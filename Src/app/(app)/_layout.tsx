@@ -26,7 +26,7 @@ export default function AppLayout() {
       />
 
       <Stack.Screen 
-        name="AddFriend" 
+        name="add-friend" 
         options={{ 
           title: 'Add Friend',
           presentation: 'modal' // makes it slide up from the bottom

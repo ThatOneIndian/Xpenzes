@@ -3,56 +3,39 @@ import { Ionicons, MaterialIcons } from '@expo/vector-icons'
 
 export default function TabsLayout() {
     return (
-<Tabs 
-            screenOptions={{
-                tabBarActiveTintColor: 'black', // Makes the active text and icon black
-                tabBarInactiveTintColor: 'gray', // Makes the unselected tabs gray
-            }}
-        >
-            {/* HOME TAB */}
-            <Tabs.Screen 
-                name="Home" 
-                options={{
-                    title: "Home",
-                    tabBarIcon: ({ color, size }) => (
-                        <Ionicons name="home" size={size} color={color} />
-                    )
-                }}
-            />
+        <Tabs screenOptions={{ tabBarActiveTintColor: '#007AFF' }}>
+  <Tabs.Screen
+    name="index" // If your home file is still Home.tsx, change this to "home" if you renamed it!
+    options={{
+      title: 'Home',
+      tabBarIcon: ({ color }) => <Ionicons name="home" size={24} color={color} />,
+    }}
+  />
+  
+  {/* UPDATE THIS SECTION */}
+  <Tabs.Screen
+    name="groups" // This MUST match the lowercase filename groups.tsx
+    options={{
+      title: 'Groups', // This is what the user sees in the Nav Bar!
+      tabBarIcon: ({ color }) => <Ionicons name="people" size={24} color={color} />,
+    }}
+  />
 
-            {/* GROUPS TAB */}
-            <Tabs.Screen 
-                name="Groups" 
-                options={{ 
-                    title: "Groups",
-                    headerShown: false,
-                    tabBarIcon: ({ color, size }) => (
-                        <MaterialIcons name="groups" size={size} color={color} />
-                    )
-                }}
-            />
+  <Tabs.Screen
+    name="notifications" // Match the lowercase notifications.tsx
+    options={{
+      title: 'Notifications',
+      tabBarIcon: ({ color }) => <Ionicons name="notifications" size={24} color={color} />,
+    }}
+  />
 
-            {/*NOTIFICATIONS TAB*/}
-            <Tabs.Screen
-                name="Notifications"
-                options={{
-                    title: "Notifications",
-                    tabBarIcon: ({ color, size}) => (
-                        <Ionicons name="notifications" size={size} color={color} />
-                    )
-                }}
-            />
-            
-            {/* SETTINGS TAB */}
-            <Tabs.Screen 
-                name="Settings" 
-                options={{
-                    title: "Settings",
-                    tabBarIcon: ({ color, size }) => (
-                        <Ionicons name="settings" size={size} color={color} />
-                    )
-                }}
-            />
-        </Tabs>
+  <Tabs.Screen
+    name="settings" // Match the lowercase settings.tsx
+    options={{
+      title: 'Settings',
+      tabBarIcon: ({ color }) => <Ionicons name="settings" size={24} color={color} />,
+    }}
+  />
+</Tabs>
     );
 }
