@@ -1,8 +1,8 @@
 {
   "expo": {
-    "scheme": "Xpenzes",
+    "scheme": "xpenzes",
     "name": "Xpenzes",
-    "slug": "Xpenzes",
+    "slug": "xpenzes",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -15,7 +15,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.Xpenzes"
+      "bundleIdentifier": "com.darshan.Xpenzes"
     },
     "android": {
       "adaptiveIcon": {
@@ -23,7 +23,7 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.anonymous.Xpenzes"
+      "package": "com.darshan.Xpenzes"
     },
     "web": {
       "favicon": "./assets/favicon.png"

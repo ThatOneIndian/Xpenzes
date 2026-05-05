@@ -54,3 +54,16 @@ export const createSessionFromUrl = async (url: string) => {
 Linking.addEventListener('url', ({ url }) => {
   if (url) createSessionFromUrl(url);
 });
+// 1. Keep your existing createSessionFromUrl function exactly as it is.
+
+// 2. Add this helper to handle the "Catch"
+const handleUrl = (url: string | null) => {
+  if (!url) return;
+  createSessionFromUrl(url);
+};
+
+// 3. Listen for links while the app is ALREADY open
+Linking.addEventListener('url', ({ url }) => handleUrl(url));
+
+// 4. THE FIX: Check for the link that OPENED the app (Cold Start)
+Linking.getInitialURL().then((url) => handleUrl(url));
