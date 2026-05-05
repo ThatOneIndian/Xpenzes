@@ -227,7 +227,13 @@ export default function GroupDetailsScreen() {
         </View>
       </View>
 
-      <TouchableOpacity style={styles.addExpenseButton}>
+      <TouchableOpacity 
+        style={styles.addExpenseButton}
+        onPress={() => router.push({
+          pathname: '/group/add-expense',
+          params: { groupId: id }
+        })}
+      >
         <Ionicons name="add" size={24} color="#fff" />
         <Text style={styles.addExpenseButtonText}>Add Expense</Text>
       </TouchableOpacity>
