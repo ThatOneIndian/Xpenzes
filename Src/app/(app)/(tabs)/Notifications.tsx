@@ -1,12 +1,153 @@
-import { View, Text} from "react-native";
+import { useState, useCallback } from "react";
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Alert, ScrollView } from "react-native";
+import { supabase } from "../../../utils/supabase";
+import { useAuthStore } from "../../../utils/authStore";
+import { useFocusEffect } from "expo-router";
+import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from "react-native-safe-area-context";
 
+type FriendRequest = { id: number; user_id: string; full_name: string; username: string; };
+type GroupInvite = { id: number; group_name: string; };
 
 export default function NotificationsScreen() {
-    return (
-        <View>
-            <Text>Notifications Screen</Text>
+    const { session } = useAuthStore();
+    const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
+    const [groupInvites, setGroupInvites] = useState<GroupInvite[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
 
+    const fetchNotifications = async () => {
+        if (!session?.user) return;
+        setIsLoading(true);
+
+        // 1. Fetch Friend Requests
+        const { data: pendingFriends } = await supabase.from('friends').select('id, user_id').eq('friend_id', session.user.id).eq('status', 'pending');
+        if (pendingFriends && pendingFriends.length > 0) {
+            const senderIds = pendingFriends.map(req => req.user_id);
+            const { data: profiles } = await supabase.from('profiles').select('id, full_name, username').in('id', senderIds);
             
-        </View>
+            const combinedData = pendingFriends.map(req => {
+                const profile = profiles?.find(p => p.id === req.user_id);
+                return { id: req.id, user_id: req.user_id, full_name: profile?.full_name || 'Unknown', username: profile?.username || 'unknown' };
+            });
+            setFriendRequests(combinedData);
+        } else {
+            setFriendRequests([]);
+        }
+
+        // 2. Fetch Group Invites
+        const { data: pendingGroups } = await supabase
+            .from('group_members')
+            .select('id, groups(name)')
+            .eq('user_id', session.user.id)
+            .eq('status', 'pending');
+            
+        if (pendingGroups) {
+            const formattedGroups = pendingGroups.map((req: any) => ({
+                id: req.id,
+                group_name: req.groups?.name || 'Unknown Group'
+            }));
+            setGroupInvites(formattedGroups);
+        }
+
+        setIsLoading(false);
+    };
+
+    useFocusEffect(useCallback(() => { fetchNotifications(); }, [session]));
+
+    // --- Actions ---
+    const handleAcceptFriend = async (requestId: number, senderId: string) => {
+        await supabase.from('friends').update({ status: 'accepted' }).eq('id', requestId);
+        await supabase.from('friends').insert([{ user_id: session?.user?.id, friend_id: senderId, status: 'accepted' }]);
+        fetchNotifications();
+    };
+
+    const handleDeclineFriend = async (requestId: number) => {
+        await supabase.from('friends').delete().eq('id', requestId);
+        fetchNotifications();
+    };
+
+    const handleAcceptGroup = async (linkId: number) => {
+        await supabase.from('group_members').update({ status: 'accepted' }).eq('id', linkId);
+        fetchNotifications();
+    };
+
+    const handleDeclineGroup = async (linkId: number) => {
+        await supabase.from('group_members').delete().eq('id', linkId);
+        fetchNotifications();
+    };
+
+    return (
+        <SafeAreaView style={styles.safeArea}>
+            <Text style={styles.headerTitle}>Notifications</Text>
+            
+            {isLoading ? (
+                <ActivityIndicator size="large" color="#007AFF" style={{ marginTop: 40 }} />
+            ) : (
+                <ScrollView contentContainerStyle={styles.scrollContent}>
+                    
+                    {/* FRIEND REQUESTS SECTION */}
+                    <Text style={styles.sectionTitle}>Friend Requests</Text>
+                    {friendRequests.length === 0 ? (
+                        <Text style={styles.emptyText}>No pending friend requests.</Text>
+                    ) : (
+                        friendRequests.map((item) => (
+                            <View key={`friend-${item.id}`} style={styles.card}>
+                                <View style={styles.infoRow}>
+                                    <View style={styles.avatar}><Text style={styles.avatarText}>{item.full_name.charAt(0).toUpperCase()}</Text></View>
+                                    <View>
+                                        <Text style={styles.nameText}>{item.full_name}</Text>
+                                        <Text style={styles.subText}>wants to be friends</Text>
+                                    </View>
+                                </View>
+                                <View style={styles.actionButtons}>
+                                    <TouchableOpacity style={styles.acceptBtn} onPress={() => handleAcceptFriend(item.id, item.user_id)}><Ionicons name="checkmark" size={20} color="#fff" /></TouchableOpacity>
+                                    <TouchableOpacity style={styles.declineBtn} onPress={() => handleDeclineFriend(item.id)}><Ionicons name="close" size={20} color="#fff" /></TouchableOpacity>
+                                </View>
+                            </View>
+                        ))
+                    )}
+
+                    {/* GROUP INVITES SECTION */}
+                    <Text style={[styles.sectionTitle, { marginTop: 30 }]}>Group Invites</Text>
+                    {groupInvites.length === 0 ? (
+                        <Text style={styles.emptyText}>No pending group invites.</Text>
+                    ) : (
+                        groupInvites.map((item) => (
+                            <View key={`group-${item.id}`} style={styles.card}>
+                                <View style={styles.infoRow}>
+                                    <View style={[styles.avatar, { backgroundColor: '#FF9500' }]}><Ionicons name="people" size={20} color="#fff" /></View>
+                                    <View>
+                                        <Text style={styles.nameText}>{item.group_name}</Text>
+                                        <Text style={styles.subText}>invited you to join</Text>
+                                    </View>
+                                </View>
+                                <View style={styles.actionButtons}>
+                                    <TouchableOpacity style={styles.acceptBtn} onPress={() => handleAcceptGroup(item.id)}><Ionicons name="checkmark" size={20} color="#fff" /></TouchableOpacity>
+                                    <TouchableOpacity style={styles.declineBtn} onPress={() => handleDeclineGroup(item.id)}><Ionicons name="close" size={20} color="#fff" /></TouchableOpacity>
+                                </View>
+                            </View>
+                        ))
+                    )}
+
+                </ScrollView>
+            )}
+        </SafeAreaView>
     );
 }
+
+const styles = StyleSheet.create({
+    safeArea: { flex: 1, backgroundColor: '#f4f4f4' },
+    headerTitle: { fontSize: 28, fontWeight: 'bold', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 10 },
+    scrollContent: { padding: 20 },
+    sectionTitle: { fontSize: 18, fontWeight: 'bold', color: '#555', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 1 },
+    card: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', padding: 15, borderRadius: 12, marginBottom: 12, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2, elevation: 2 },
+    infoRow: { flexDirection: 'row', alignItems: 'center' },
+    avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#007AFF', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+    avatarText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+    nameText: { fontSize: 16, fontWeight: 'bold', color: '#333' },
+    subText: { fontSize: 14, color: '#888' },
+    actionButtons: { flexDirection: 'row', gap: 10 },
+    acceptBtn: { backgroundColor: '#34C759', padding: 8, borderRadius: 20 },
+    declineBtn: { backgroundColor: '#FF3B30', padding: 8, borderRadius: 20 },
+    emptyText: { color: '#888', fontStyle: 'italic' }
+});

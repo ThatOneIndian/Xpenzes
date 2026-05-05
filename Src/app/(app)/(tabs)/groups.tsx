@@ -39,7 +39,8 @@ export default function Groups() {
           name
         )
       `)
-      .eq('user_id', session.user.id);
+      .eq('user_id', session.user.id)
+      .eq('status', 'accepted');
 
     if (error) {
       console.error("Error fetching groups:", error);
