@@ -19,6 +19,7 @@ export default function GroupDetailsScreen() {
   const [groupOwner, setGroupOwner] = useState<string>(''); 
   const [members, setMembers] = useState<Member[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [expenses, setExpenses] = useState<any[]>([]);
 
   // --- Modal States ---
   const [isInviteModalVisible, setInviteModalVisible] = useState(false);
@@ -64,6 +65,16 @@ export default function GroupDetailsScreen() {
       }));
       setMembers(formattedMembers);
     }
+
+    //Fetch the actual expenses for the ledger
+    const { data: expenseData } = await supabase
+      .from('expenses')
+      .select('*')
+      .eq('group_id', id)
+      .order('created_at', { ascending: false }); // Newest at the top
+      
+    if (expenseData) setExpenses(expenseData);
+
     setIsLoading(false);
   };
 
@@ -220,14 +231,48 @@ export default function GroupDetailsScreen() {
 
       <View style={styles.ledgerSection}>
         <Text style={styles.sectionTitle}>Recent Expenses</Text>
-        <View style={styles.emptyLedger}>
-          <Ionicons name="receipt-outline" size={48} color="#ccc" />
-          <Text style={styles.emptyLedgerText}>No expenses yet.</Text>
-          <Text style={styles.emptyLedgerSubtext}>Add an expense to get started!</Text>
-        </View>
+        
+        {expenses.length === 0 ? (
+            <View style={styles.emptyLedger}>
+              <Ionicons name="receipt-outline" size={48} color="#ccc" />
+              <Text style={styles.emptyLedgerText}>No expenses yet.</Text>
+              <Text style={styles.emptyLedgerSubtext}>Add an expense to get started!</Text>
+            </View>
+        ) : (
+            <FlatList
+              data={expenses}
+              keyExtractor={(item) => item.id.toString()}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 100 }} // Gives room for the floating button
+              renderItem={({ item }) => {
+                // Find the name of the person who paid by matching the ID
+                const payer = members.find(m => m.user_id === item.paid_by);
+                const payerName = payer ? payer.full_name.split(' ')[0] : 'Someone';
+
+                return (
+                  <View style={styles.expenseCard}>
+                    <View style={styles.expenseIcon}>
+                      <Ionicons name="receipt" size={20} color="#007AFF" />
+                    </View>
+                    <View style={styles.expenseDetails}>
+                      <Text style={styles.expenseTitle}>{item.description}</Text>
+                      <Text style={styles.expenseSubtext}>{payerName} paid</Text>
+                    </View>
+                    <Text style={styles.expenseAmount}>${Number(item.amount).toFixed(2)}</Text>
+                  </View>
+                );
+              }}
+            />
+        )}
       </View>
 
-      <TouchableOpacity style={styles.addExpenseButton}>
+      <TouchableOpacity 
+        style={styles.addExpenseButton}
+        onPress={() => router.push({
+          pathname: '/group/add-expense',
+          params: { groupId: id }
+        })}
+      >
         <Ionicons name="add" size={24} color="#fff" />
         <Text style={styles.addExpenseButtonText}>Add Expense</Text>
       </TouchableOpacity>
@@ -313,5 +358,12 @@ const styles = StyleSheet.create({
   label: { fontSize: 16, fontWeight: '600', color: '#333', marginBottom: 8, marginTop: 15 },
   input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, fontSize: 16 },
   deleteButton: { backgroundColor: '#FF3B30', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 15, borderRadius: 8, marginTop: 40 },
-  deleteButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold', marginLeft: 8 }
+  deleteButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold', marginLeft: 8 },
+
+  expenseCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f9f9f9', padding: 15, borderRadius: 12, marginBottom: 10 },
+  expenseIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e6f0ff', justifyContent: 'center', alignItems: 'center', marginRight: 15 },
+  expenseDetails: { flex: 1 },
+  expenseTitle: { fontSize: 16, fontWeight: '600', color: '#333' },
+  expenseSubtext: { fontSize: 13, color: '#888', marginTop: 2 },
+  expenseAmount: { fontSize: 16, fontWeight: 'bold', color: '#333' },
 });
