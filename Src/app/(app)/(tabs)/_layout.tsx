@@ -3,9 +3,11 @@ import { Ionicons, MaterialIcons } from '@expo/vector-icons'
 
 export default function TabsLayout() {
     return (
-        <Tabs screenOptions={{ tabBarActiveTintColor: '#007AFF' }}>
+        <Tabs screenOptions={{ tabBarActiveTintColor: '#007AFF',
+            headerShown: false,
+         }}>
   <Tabs.Screen
-    name="index" // If your home file is still Home.tsx, change this to "home" if you renamed it!
+    name="index"
     options={{
       title: 'Home',
       tabBarIcon: ({ color }) => <Ionicons name="home" size={24} color={color} />,
