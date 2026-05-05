@@ -44,7 +44,7 @@ export default function AddExpenseScreen() {
 
 return (
         <View style={styles.container}>
-            <Stack.Screen options={{ title: 'Add Expense', presentation: 'modal' }} />
+            <Stack.Screen options={{ title: 'Add Expense' }} />
             
             <View style={styles.formCard}>
                 <Text style={styles.label}>What was this for?</Text>
