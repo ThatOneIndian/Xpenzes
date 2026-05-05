@@ -11,12 +11,13 @@ export default function RootLayout() {
 
   // 1. Listen for Supabase auth changes (No changes needed here!)
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
+    // This fires automatically as soon as setSession is called in your helper!
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session) {
+        setSession(session);
+        // Push them into the authenticated tab flow
+        router.replace('/(tabs)'); 
+      }
     });
 
     return () => subscription.unsubscribe();

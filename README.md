@@ -32,16 +32,20 @@ A React Native mobile application for tracking shared expenses, managing groups,
 1. Install dependencies:
    ```bash
    npm install
+   ```
 
 2. Set up your environment variables:
-   Create a .env.local file in the root directory.
+   Create a `.env.local` file in the root directory.
    Add your Supabase credentials:
+   ```env
    EXPO_PUBLIC_SUPABASE_URL=your_supabase_url_here
-   EXPO_PUBLIC_SUPABASE_KEY=your_supabase_anon_key_here  
+   EXPO_PUBLIC_SUPABASE_KEY=your_supabase_anon_key_here
+   ```
 
 3. Start the Expo development server (clearing the cache is recommended):
    ```bash
    npx expo start -c
-   (Note: If you are testing on a physical Android device and the app fails to load, use the tunnel flag to bypass local network firewalls: npx expo start --tunnel)
-   
+   ```
+   *(Note: If you are testing on a physical Android device and the app fails to load, use the tunnel flag to bypass local network firewalls: `npx expo start --tunnel`)*
+
 4. Open the app on your physical device using the Expo Go app, or press i / a to open on an iOS Simulator / Android Emulator.
