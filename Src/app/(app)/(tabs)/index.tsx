@@ -2,9 +2,17 @@ import { useRouter } from 'expo-router';
 import { Text, View, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuthStore } from "../../../utils/authStore";
 
 export default function Home() {
   const router = useRouter();
+  const { session } = useAuthStore();
+
+  // Extract the name from Google metadata, or fallback to the email prefix
+  const displayName = 
+    session?.user?.user_metadata?.full_name?.split(' ')[0] || 
+    session?.user?.email?.split('@')[0] || 
+    "User";
 
   return (
     <SafeAreaView style={styles.container}>
@@ -23,7 +31,7 @@ export default function Home() {
 
       <View style={styles.content}>
         <View style={styles.welcomeCard}>
-          <Text style={styles.welcomeText}>Welcome back, Darshan!</Text>
+          <Text style={styles.welcomeText}>Welcome back, {displayName}!</Text>
           <Text style={styles.subText}>Your financial summary will appear here once you have active expenses.</Text>
         </View>
       </View>
