@@ -16,7 +16,7 @@ export default function RootLayout() {
       if (session) {
         setSession(session);
         // Push them into the authenticated tab flow
-        router.replace('/(tabs)'); 
+        router.replace('/(app)/(tabs)');
       }
     });
 
@@ -44,7 +44,7 @@ export default function RootLayout() {
       
     } else if (session && hasProfile && !inAppGroup) {
       // 3. LOGGED IN AND HAS PROFILE, but stuck in the auth screens -> Send to Home
-      router.replace('/(app)/(tabs)/Home');
+      router.replace('/(app)/(tabs)');
     }
     
   }, [session, isInitialized, hasProfile, segments]);
