@@ -18,6 +18,16 @@ export default function AddExpenseScreen() {
     
     // We default 'paidBy' to the person currently logged in!
     const [paidBy, setPaidBy] = useState<string>(session?.user?.id || '');
+
+    // --- SPLIT LOGIC STATE ---
+    const [splitMode, setSplitMode] = useState<'equal' | 'custom'>('equal');
+    // This object will hold { "user_id": "15.50", "another_user_id": "5.00" }
+    const [customSplits, setCustomSplits] = useState<Record<string, string>>({});
+
+    // This magically calculates the remaining balance anytime they type a custom number!
+    const totalAmount = parseFloat(amount) || 0;
+    const allocatedAmount = Object.values(customSplits).reduce((sum, val) => sum + (parseFloat(val) || 0), 0);
+    const remainingBalance = totalAmount - allocatedAmount;
     const [groupMembers, setGroupMembers] = useState<{user_id: string, full_name: string}[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -83,15 +93,20 @@ export default function AddExpenseScreen() {
             return;
         }
 
-        // 3. The Math: Calculate the equal split
-        // (e.g., $100 / 4 people = $25.00 each)
-        const splitAmount = Number((totalAmount / groupMembers.length).toFixed(2));
+        // 3. Prevent submission if custom math doesn't equal the receipt total
+        if (splitMode === 'custom' && Math.abs(remainingBalance) > 0.01) {
+            Alert.alert("Math Error", "Your custom splits must add up exactly to the total amount.");
+            setIsSubmitting(false);
+            return;
+        }
 
-        // 4. Build an array of split records for everyone in the group
+        // 4. Build the array of split records dynamically based on the mode!
+        const equalShare = Number((totalAmount / groupMembers.length).toFixed(2));
+        
         const splitsToInsert = groupMembers.map(member => ({
-            expenses_id: newExpense.id, // Match exactly: expenses_id
+            expenses_id: newExpense.id, 
             user_id: member.user_id,
-            amount_owed: splitAmount    // Match exactly: amount_owed
+            amount_owed: splitMode === 'equal' ? equalShare : Number(parseFloat(customSplits[member.user_id] || "0").toFixed(2))
         }));
 
         // 5. Batch insert the splits!
@@ -154,7 +169,64 @@ return (
                         );
                     })}
                 </ScrollView>
+                {/* --- THE SPLIT ENGINE UI --- */}
+                <View style={styles.divider} />
                 
+                <View style={styles.splitHeader}>
+                    <Text style={styles.label}>How to split it?</Text>
+                    <View style={styles.toggleContainer}>
+                        <TouchableOpacity 
+                            style={[styles.toggleBtn, splitMode === 'equal' && styles.toggleBtnActive]}
+                            onPress={() => setSplitMode('equal')}
+                        >
+                            <Text style={[styles.toggleText, splitMode === 'equal' && styles.toggleTextActive]}>Equally</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity 
+                            style={[styles.toggleBtn, splitMode === 'custom' && styles.toggleBtnActive]}
+                            onPress={() => setSplitMode('custom')}
+                        >
+                            <Text style={[styles.toggleText, splitMode === 'custom' && styles.toggleTextActive]}>Custom</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+
+                {/* The List of People */}
+                {groupMembers.map((member) => {
+                    // Calculate the equal share on the fly if in equal mode
+                    const equalShare = totalAmount > 0 ? (totalAmount / groupMembers.length).toFixed(2) : "0.00";
+
+                    return (
+                        <View key={member.user_id} style={styles.splitRow}>
+                            <Text style={styles.splitName}>{member.full_name}</Text>
+                            
+                            {splitMode === 'equal' ? (
+                                <Text style={styles.equalAmountText}>${equalShare}</Text>
+                            ) : (
+                                <View style={styles.customInputContainer}>
+                                    <Text style={styles.currencySymbolSmall}>$</Text>
+                                    <TextInput
+                                        style={styles.customInput}
+                                        placeholder="0.00"
+                                        keyboardType="decimal-pad"
+                                        value={customSplits[member.user_id] || ''}
+                                        onChangeText={(text) => setCustomSplits(prev => ({ ...prev, [member.user_id]: text }))}
+                                    />
+                                </View>
+                            )}
+                        </View>
+                    );
+                })}
+
+                {/* Warning tracker if custom math doesn't add up! */}
+                {splitMode === 'custom' && (
+                    <View style={[styles.balanceTracker, remainingBalance === 0 ? styles.balancePerfect : styles.balanceWarning]}>
+                        <Text style={styles.balanceText}>
+                            {remainingBalance === 0 
+                                ? "Perfectly balanced! ✓" 
+                                : `Remaining to allocate: $${remainingBalance.toFixed(2)}`}
+                        </Text>
+                    </View>
+                )}
             </View>
 
             <TouchableOpacity 
@@ -211,4 +283,21 @@ const styles = StyleSheet.create({
     },
     memberTabText: { color: '#666', fontWeight: '600' },
     memberTabTextSelected: { color: '#fff' },
+    divider: { height: 1, backgroundColor: '#eee', marginVertical: 20 },
+    splitHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
+    toggleContainer: { flexDirection: 'row', backgroundColor: '#f0f0f0', borderRadius: 8, padding: 4 },
+    toggleBtn: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 6 },
+    toggleBtnActive: { backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 1, elevation: 2 },
+    toggleText: { fontSize: 14, color: '#666', fontWeight: '500' },
+    toggleTextActive: { color: '#007AFF', fontWeight: 'bold' },
+    splitRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+    splitName: { fontSize: 16, color: '#333' },
+    equalAmountText: { fontSize: 16, fontWeight: '600', color: '#888' },
+    customInputContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f9f9f9', borderWidth: 1, borderColor: '#ccc', borderRadius: 6, paddingHorizontal: 8, width: 90 },
+    currencySymbolSmall: { fontSize: 14, color: '#555', marginRight: 2 },
+    customInput: { flex: 1, paddingVertical: 8, fontSize: 16, fontWeight: '600', color: '#333', textAlign: 'right' },
+    balanceTracker: { marginTop: 10, padding: 10, borderRadius: 8, alignItems: 'center' },
+    balancePerfect: { backgroundColor: '#e6ffe6' },
+    balanceWarning: { backgroundColor: '#ffe6e6' },
+    balanceText: { fontSize: 14, fontWeight: '600', color: '#333' },
 });
