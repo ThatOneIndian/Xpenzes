@@ -1,3 +1,6 @@
 .env.local
 **/.DS_Store
 Src/node_modules/.DS_Store
+.expo/
+android/
+ios/
