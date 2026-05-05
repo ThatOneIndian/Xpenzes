@@ -42,6 +42,17 @@ export default function TabsLayout() {
                     )
                 }}
             />
+
+            {/*NOTIFICATIONS TAB*/}
+            <Tabs.Screen
+                name="Notifications"
+                options={{
+                    title: "Notifications",
+                    tabBarIcon: ({ color, size}) => (
+                        <Ionicons name="notifications" size={size} color={color} />
+                    )
+                }}
+            />
         </Tabs>
     );
 }
