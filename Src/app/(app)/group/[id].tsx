@@ -35,7 +35,6 @@ export default function GroupDetailsScreen() {
       .from('group_members')
       .select(`user_id, profiles (full_name)`)
       .eq('group_id', id);
-
     if (error) {
       Alert.alert("Error", "Could not load group members.");
     } else if (data) {
@@ -65,7 +64,8 @@ export default function GroupDetailsScreen() {
     const { data: friendLinks } = await supabase
       .from('friends')
       .select('friend_id')
-      .eq('user_id', session.user.id);
+      .eq('user_id', session.user.id)
+      .eq('status', 'accepted');
 
     if (!friendLinks || friendLinks.length === 0) {
         setAvailableFriends([]);

@@ -66,7 +66,7 @@ export default function AddFriend() {
             Alert.alert("Error", "Could not add friend.");
         }
     } else {
-      Alert.alert("Success!", `${friendName} has been added to your friends list.`);
+      Alert.alert("Success!", `Friend request sent to ${friendName}!`);
       router.back(); // Go back to the previous screen
     }
   };
