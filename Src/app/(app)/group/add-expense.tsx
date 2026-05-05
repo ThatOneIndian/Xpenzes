@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
@@ -18,6 +18,29 @@ export default function AddExpenseScreen() {
     
     // We default 'paidBy' to the person currently logged in!
     const [paidBy, setPaidBy] = useState<string>(session?.user?.id || '');
+    const [groupMembers, setGroupMembers] = useState<{user_id: string, full_name: string}[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchMembers = async () => {
+            const { data } = await supabase
+                .from('group_members')
+                .select(`user_id, profiles (full_name)`)
+                .eq('group_id', groupId)
+                .eq('status', 'accepted');
+
+            if (data) {
+                const formatted = data.map((m: any) => ({
+                    user_id: m.user_id,
+                    full_name: m.profiles.full_name
+                }));
+                setGroupMembers(formatted);
+            }
+            setIsLoading(false);
+        };
+
+        fetchMembers();
+    }, [groupId]);
 
 return (
         <View style={styles.container}>
@@ -44,7 +67,28 @@ return (
                     />
                 </View>
 
-                {/* We will insert the "Who Paid" picker here in the next step */}
+                <Text style={styles.label}>Who paid?</Text>
+                <ScrollView 
+                    horizontal 
+                    showsHorizontalScrollIndicator={false} 
+                    style={styles.memberScroll}
+                >
+                    {groupMembers.map((member) => {
+                        const isSelected = paidBy === member.user_id;
+                        return (
+                            <TouchableOpacity 
+                                key={member.user_id}
+                                style={[styles.memberTab, isSelected && styles.memberTabSelected]}
+                                onPress={() => setPaidBy(member.user_id)}
+                            >
+                                <Text style={[styles.memberTabText, isSelected && styles.memberTabTextSelected]}>
+                                    {isSelected ? '✓ ' : ''}{member.full_name.split(' ')[0]}
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </ScrollView>
+                
             </View>
 
             <TouchableOpacity style={styles.submitButton}>
@@ -55,8 +99,7 @@ return (
 }
 
 const styles = StyleSheet.create({
-    // Swap '#87ceeb' with the exact hex code from your groups tab!
-    container: { flex: 1, padding: 20, backgroundColor: '#87ceeb' }, 
+    container: { flex: 1, padding: 20, backgroundColor: '#87CEEB' }, 
     
     formCard: { 
         backgroundColor: '#fff', 
@@ -77,5 +120,21 @@ const styles = StyleSheet.create({
     amountInput: { flex: 1, paddingVertical: 12, fontSize: 24, fontWeight: 'bold', color: '#333' },
     
     submitButton: { backgroundColor: '#007AFF', paddingVertical: 15, borderRadius: 10, alignItems: 'center', marginTop: 'auto', marginBottom: 20 },
-    submitButtonText: { color: '#fff', fontSize: 18, fontWeight: 'bold' }
+    submitButtonText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
+    memberScroll: { flexDirection: 'row', marginTop: 5 },
+    memberTab: { 
+        backgroundColor: '#f0f0f0', 
+        paddingHorizontal: 15, 
+        paddingVertical: 8, 
+        borderRadius: 20, 
+        marginRight: 10,
+        borderWidth: 1,
+        borderColor: '#ddd'
+    },
+    memberTabSelected: { 
+        backgroundColor: '#007AFF', 
+        borderColor: '#007AFF' 
+    },
+    memberTabText: { color: '#666', fontWeight: '600' },
+    memberTabTextSelected: { color: '#fff' },
 });
