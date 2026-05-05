@@ -22,6 +22,10 @@ export default function GroupDetailsScreen() {
   const [expenses, setExpenses] = useState<any[]>([]);
   const [balances, setBalances] = useState<Record<string, number>>({});
 
+// --- SETTLE UP STATE ---
+  const [isSettleModalVisible, setIsSettleModalVisible] = useState(false);
+  const [settleData, setSettleData] = useState<{ memberName: string, amount: number, payerId: string, splitUserId: string, message: string } | null>(null);
+
   // --- Modal States ---
   const [isInviteModalVisible, setInviteModalVisible] = useState(false);
   const [availableFriends, setAvailableFriends] = useState<Friend[]>([]);
@@ -31,6 +35,63 @@ export default function GroupDetailsScreen() {
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
+
+  // --- SETTLE UP LOGIC ---
+  const handleOpenSettle = (member: any, balance: number) => {
+    if (member.user_id === session?.user?.id) {
+        Alert.alert("That's you!", "Tap on a friend's name to settle up with them.");
+        return;
+    }
+
+    const amount = Math.abs(balance);
+    let payerId, splitUserId, message;
+
+    if (balance < 0) {
+        // They owe money. We assume they are paying YOU.
+        payerId = member.user_id;
+        splitUserId = session?.user?.id;
+        message = `Did ${member.full_name} pay you $${amount.toFixed(2)}?`;
+    } else {
+        // They are owed money. We assume YOU are paying them.
+        payerId = session?.user?.id;
+        splitUserId = member.user_id;
+        message = `Did you pay ${member.full_name} $${amount.toFixed(2)}?`;
+    }
+
+    setSettleData({ memberName: member.full_name, amount, payerId: payerId as string, splitUserId: splitUserId as string, message });
+    setIsSettleModalVisible(true);
+  };
+
+  const handleConfirmSettle = async () => {
+    if (!settleData || !session?.user) return;
+    setIsUpdating(true); 
+
+    // 1. Create the payment receipt
+    const { data: newExpense, error: expenseError } = await supabase
+        .from('expenses')
+        .insert([{
+            group_id: id,
+            paid_by: settleData.payerId,
+            description: `💸 Settle Up`,
+            amount: settleData.amount
+        }])
+        .select().single();
+
+    // 2. Assign the split to cancel out the debt
+    if (!expenseError && newExpense) {
+        await supabase
+            .from('expense_splits')
+            .insert([{
+                expenses_id: newExpense.id,
+                user_id: settleData.splitUserId,
+                amount_owed: settleData.amount
+            }]);
+    }
+
+    setIsSettleModalVisible(false);
+    setIsUpdating(false);
+    fetchGroupDetails(); // Instantly refresh the balances!
+  };
 
   // --- Fetching Logic ---
   const fetchGroupDetails = async () => {
@@ -158,7 +219,7 @@ export default function GroupDetailsScreen() {
     ]);
   };
 
-  // --- Invite Friends Logic ---
+// --- Invite Friends Logic ---
   const handleOpenInviteModal = async () => { 
     setInviteModalVisible(true);
     setIsFetchingFriends(true);
@@ -170,7 +231,9 @@ export default function GroupDetailsScreen() {
     const friendIds = friendLinks.map(f => f.friend_id);
     const { data: profiles } = await supabase.from('profiles').select('id, full_name, username').in('id', friendIds);
     
-    const existingMemberIds = members.map(m => m.user_id);
+    const { data: allExisting } = await supabase.from('group_members').select('user_id').eq('group_id', id);
+    const existingMemberIds = allExisting?.map(m => m.user_id) || [];
+    
     const friendsToInvite = profiles?.filter(p => !existingMemberIds.includes(p.id)) || [];
     setAvailableFriends(friendsToInvite);
     setIsFetchingFriends(false);
@@ -270,7 +333,11 @@ export default function GroupDetailsScreen() {
                 const isOwed = balance > 0;
 
                 return (
-                    <View key={`balance-${member.user_id}`} style={styles.balanceRow}>
+                    <TouchableOpacity 
+                        key={`balance-${member.user_id}`} 
+                        style={styles.balanceRow}
+                        onPress={() => handleOpenSettle(member, balance)}
+                    >
                         <View style={styles.balanceUserInfo}>
                             <View style={[styles.tinyAvatar, { backgroundColor: isOwed ? '#34C759' : '#FF3B30' }]}>
                                 <Text style={styles.tinyAvatarText}>{member.full_name.charAt(0).toUpperCase()}</Text>
@@ -282,7 +349,7 @@ export default function GroupDetailsScreen() {
                             {isOwed ? 'gets back ' : 'owes '}
                             ${Math.abs(balance).toFixed(2)}
                         </Text>
-                    </View>
+                    </TouchableOpacity>
                 );
             })
         )}
@@ -377,6 +444,26 @@ export default function GroupDetailsScreen() {
         </View>
       </Modal>
 
+      {/* --- SETTLE UP POP-UP --- */}
+      <Modal visible={isSettleModalVisible} animationType="fade" transparent={true} onRequestClose={() => setIsSettleModalVisible(false)}>
+          <View style={styles.modalOverlay}>
+              <View style={styles.settleCard}>
+                  <Ionicons name="cash-outline" size={54} color="#34C759" style={{ alignSelf: 'center', marginBottom: 10 }}/>
+                  <Text style={styles.settleTitle}>Settle Up</Text>
+                  <Text style={styles.settleMessage}>{settleData?.message}</Text>
+                  
+                  <View style={styles.settleButtons}>
+                      <TouchableOpacity style={styles.settleCancelBtn} onPress={() => setIsSettleModalVisible(false)}>
+                          <Text style={styles.settleCancelText}>Cancel</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.settleConfirmBtn} onPress={handleConfirmSettle}>
+                          {isUpdating ? <ActivityIndicator color="#fff" /> : <Text style={styles.settleConfirmText}>Confirm</Text>}
+                      </TouchableOpacity>
+                  </View>
+              </View>
+          </View>
+      </Modal>
+
     </View>
   );
 }
@@ -433,4 +520,15 @@ const styles = StyleSheet.create({
   tinyAvatarText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
   balanceName: { fontSize: 15, fontWeight: '600', color: '#333' },
   balanceAmount: { fontSize: 15, fontWeight: 'bold' },
+
+  // SETTLE UP MODAL STYLES
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' },
+  settleCard: { width: '80%', backgroundColor: '#fff', borderRadius: 20, padding: 25, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 10, elevation: 5 },
+  settleTitle: { fontSize: 22, fontWeight: 'bold', textAlign: 'center', color: '#333', marginBottom: 10 },
+  settleMessage: { fontSize: 16, textAlign: 'center', color: '#555', marginBottom: 25, lineHeight: 22 },
+  settleButtons: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  settleCancelBtn: { flex: 1, paddingVertical: 12, backgroundColor: '#f0f0f0', borderRadius: 10, alignItems: 'center' },
+  settleCancelText: { fontSize: 16, fontWeight: '600', color: '#555' },
+  settleConfirmBtn: { flex: 1, paddingVertical: 12, backgroundColor: '#34C759', borderRadius: 10, alignItems: 'center' },
+  settleConfirmText: { fontSize: 16, fontWeight: 'bold', color: '#fff' },
 });
