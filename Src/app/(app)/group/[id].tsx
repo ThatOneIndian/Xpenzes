@@ -24,7 +24,8 @@ export default function GroupDetailsScreen() {
 
 // --- SETTLE UP STATE ---
   const [isSettleModalVisible, setIsSettleModalVisible] = useState(false);
-  const [settleData, setSettleData] = useState<{ memberName: string, amount: number, payerId: string, splitUserId: string, message: string } | null>(null);
+  const [settleInputValue, setSettleInputValue] = useState('');
+  const [settleData, setSettleData] = useState<{ memberName: string, maxAmount: number, payerId: string, splitUserId: string, isReceiving: boolean } | null>(null);
 
   // --- Modal States ---
   const [isInviteModalVisible, setInviteModalVisible] = useState(false);
@@ -44,53 +45,76 @@ export default function GroupDetailsScreen() {
     }
 
     const amount = Math.abs(balance);
-    let payerId, splitUserId, message;
+    let payerId, splitUserId, isReceiving;
 
     if (balance < 0) {
-        // They owe money. We assume they are paying YOU.
+        // They owe money. They are paying YOU.
         payerId = member.user_id;
         splitUserId = session?.user?.id;
-        message = `Did ${member.full_name} pay you $${amount.toFixed(2)}?`;
+        isReceiving = true;
     } else {
-        // They are owed money. We assume YOU are paying them.
+        // They are owed money. YOU are paying THEM.
         payerId = session?.user?.id;
         splitUserId = member.user_id;
-        message = `Did you pay ${member.full_name} $${amount.toFixed(2)}?`;
+        isReceiving = false;
     }
 
-    setSettleData({ memberName: member.full_name, amount, payerId: payerId as string, splitUserId: splitUserId as string, message });
+    setSettleData({ memberName: member.full_name, maxAmount: amount, payerId: payerId as string, splitUserId: splitUserId as string, isReceiving });
+    setSettleInputValue(amount.toFixed(2)); // Default to the full amount
     setIsSettleModalVisible(true);
   };
 
   const handleConfirmSettle = async () => {
     if (!settleData || !session?.user) return;
+    
+    // Validate the custom amount!
+    const finalAmount = parseFloat(settleInputValue);
+    if (isNaN(finalAmount) || finalAmount <= 0) {
+        Alert.alert("Invalid Amount", "Please enter a valid payment amount.");
+        return;
+    }
+    if (finalAmount > settleData.maxAmount) {
+        Alert.alert("Overpayment", "You cannot settle more than the current balance.");
+        return;
+    }
+
     setIsUpdating(true); 
 
-    // 1. Create the payment receipt
+    // 1. Create the payment receipt using the custom amount
     const { data: newExpense, error: expenseError } = await supabase
         .from('expenses')
         .insert([{
             group_id: id,
             paid_by: settleData.payerId,
             description: `💸 Settle Up`,
-            amount: settleData.amount
+            amount: finalAmount
         }])
         .select().single();
 
-    // 2. Assign the split to cancel out the debt
+    // 2. Assign the split to reduce the debt
     if (!expenseError && newExpense) {
         await supabase
             .from('expense_splits')
             .insert([{
                 expenses_id: newExpense.id,
                 user_id: settleData.splitUserId,
-                amount_owed: settleData.amount
+                amount_owed: finalAmount
             }]);
+
+        // 3. Send the Notification!
+        const receiverId = settleData.payerId === session.user.id ? settleData.splitUserId : settleData.payerId;
+        
+        await supabase.from('notifications').insert([{
+            user_id: receiverId,           
+            sender_id: session.user.id,    
+            type: 'settlement',            
+            message: `Just settled up $${finalAmount.toFixed(2)} with you in ${currentGroupName}.`
+        }]);
     }
 
     setIsSettleModalVisible(false);
     setIsUpdating(false);
-    fetchGroupDetails(); // Instantly refresh the balances!
+    fetchGroupDetails(); 
   };
 
   // --- Fetching Logic ---
@@ -346,7 +370,7 @@ export default function GroupDetailsScreen() {
                         </View>
                         
                         <Text style={[styles.balanceAmount, { color: isOwed ? '#34C759' : '#FF3B30' }]}>
-                            {isOwed ? 'gets back ' : 'owes '}
+                            {isOwed ? "You're Owed " : 'You Owe '}
                             ${Math.abs(balance).toFixed(2)}
                         </Text>
                     </TouchableOpacity>
@@ -444,13 +468,29 @@ export default function GroupDetailsScreen() {
         </View>
       </Modal>
 
-      {/* --- SETTLE UP POP-UP --- */}
+     {/* --- SETTLE UP POP-UP --- */}
       <Modal visible={isSettleModalVisible} animationType="fade" transparent={true} onRequestClose={() => setIsSettleModalVisible(false)}>
           <View style={styles.modalOverlay}>
               <View style={styles.settleCard}>
                   <Ionicons name="cash-outline" size={54} color="#34C759" style={{ alignSelf: 'center', marginBottom: 10 }}/>
                   <Text style={styles.settleTitle}>Settle Up</Text>
-                  <Text style={styles.settleMessage}>{settleData?.message}</Text>
+                  
+                  <Text style={styles.settleMessage}>
+                      {settleData?.isReceiving 
+                          ? `How much did ${settleData?.memberName} pay you?` 
+                          : `How much did you pay ${settleData?.memberName}?`}
+                  </Text>
+
+                  <View style={styles.settleInputContainer}>
+                      <Text style={styles.settleCurrency}>$</Text>
+                      <TextInput 
+                          style={styles.settleAmountInput}
+                          value={settleInputValue}
+                          onChangeText={setSettleInputValue}
+                          keyboardType="decimal-pad"
+                          selectTextOnFocus={true} 
+                      />
+                  </View>
                   
                   <View style={styles.settleButtons}>
                       <TouchableOpacity style={styles.settleCancelBtn} onPress={() => setIsSettleModalVisible(false)}>
@@ -531,4 +571,7 @@ const styles = StyleSheet.create({
   settleCancelText: { fontSize: 16, fontWeight: '600', color: '#555' },
   settleConfirmBtn: { flex: 1, paddingVertical: 12, backgroundColor: '#34C759', borderRadius: 10, alignItems: 'center' },
   settleConfirmText: { fontSize: 16, fontWeight: 'bold', color: '#fff' },
+  settleInputContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f9f9f9', borderWidth: 1, borderColor: '#ccc', borderRadius: 12, paddingHorizontal: 15, paddingVertical: 10, marginBottom: 25 },
+  settleCurrency: { fontSize: 24, fontWeight: 'bold', color: '#333', marginRight: 5 },
+  settleAmountInput: { fontSize: 28, fontWeight: 'bold', color: '#333', minWidth: 80, textAlign: 'center' },
 });
