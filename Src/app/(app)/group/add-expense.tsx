@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ScrollView, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
@@ -41,6 +41,72 @@ export default function AddExpenseScreen() {
 
         fetchMembers();
     }, [groupId]);
+
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const handleSubmitExpense = async () => {
+        // 1. Validation: Stop them if they left fields blank or typed gibberish
+        if (!description.trim() || !amount.trim()) {
+            Alert.alert("Missing Info", "Please enter a description and an amount.");
+            return;
+        }
+
+        const totalAmount = parseFloat(amount);
+        if (isNaN(totalAmount) || totalAmount <= 0) {
+            Alert.alert("Invalid Amount", "Please enter a valid number greater than zero.");
+            return;
+        }
+
+        if (groupMembers.length === 0) {
+            Alert.alert("Error", "There is no one in this group to split the bill with!");
+            return;
+        }
+
+        setIsSubmitting(true);
+
+        // 2. Save the main receipt to the 'expenses' table
+        const { data: newExpense, error: expenseError } = await supabase
+            .from('expenses')
+            .insert([{
+                group_id: groupId,
+                paid_by: paidBy,
+                description: description.trim(),
+                amount: totalAmount
+            }])
+            .select()
+            .single(); // We need .select().single() to grab the ID of the new row!
+
+        if (expenseError || !newExpense) {
+            console.error("Expense Error:", expenseError);
+            Alert.alert("Error", "Could not save the receipt. Check console.");
+            setIsSubmitting(false);
+            return;
+        }
+
+        // 3. The Math: Calculate the equal split
+        // (e.g., $100 / 4 people = $25.00 each)
+        const splitAmount = Number((totalAmount / groupMembers.length).toFixed(2));
+
+        // 4. Build an array of split records for everyone in the group
+        const splitsToInsert = groupMembers.map(member => ({
+            expenses_id: newExpense.id, // Match exactly: expenses_id
+            user_id: member.user_id,
+            amount_owed: splitAmount    // Match exactly: amount_owed
+        }));
+
+        // 5. Batch insert the splits!
+        const { error: splitsError } = await supabase
+            .from('expense_splits')
+            .insert(splitsToInsert);
+
+        if (splitsError) {
+            console.error("Splits Error:", splitsError);
+            Alert.alert("Warning", "Receipt saved, but there was an error splitting it.");
+        }
+
+        setIsSubmitting(false);
+        router.back(); // Success! Slide the modal back down automatically.
+    };
 
 return (
         <View style={styles.container}>
@@ -91,8 +157,16 @@ return (
                 
             </View>
 
-            <TouchableOpacity style={styles.submitButton}>
-                <Text style={styles.submitButtonText}>Next Step: Split it</Text>
+            <TouchableOpacity 
+                style={[styles.submitButton, isSubmitting && { backgroundColor: '#a0c8ff' }]} 
+                onPress={handleSubmitExpense}
+                disabled={isSubmitting}
+            >
+                {isSubmitting ? (
+                    <ActivityIndicator color="#fff" />
+                ) : (
+                    <Text style={styles.submitButtonText}>Split Bill</Text>
+                )}
             </TouchableOpacity>
         </View>
     );
