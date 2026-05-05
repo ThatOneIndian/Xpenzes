@@ -45,6 +45,7 @@ export default function CreateGroup() {
                 {
                     group_id: newGroup.id, // The ID of the group we just made
                     user_id: session.user.id,
+                    status: 'accepted'
                 }
             ]);
 
