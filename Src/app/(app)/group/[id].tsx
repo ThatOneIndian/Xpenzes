@@ -20,6 +20,7 @@ export default function GroupDetailsScreen() {
   const [members, setMembers] = useState<Member[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [expenses, setExpenses] = useState<any[]>([]);
+  const [balances, setBalances] = useState<Record<string, number>>({});
 
   // --- Modal States ---
   const [isInviteModalVisible, setInviteModalVisible] = useState(false);
@@ -35,45 +36,67 @@ export default function GroupDetailsScreen() {
   const fetchGroupDetails = async () => {
     setIsLoading(true);
     
-    const { data: groupData } = await supabase
-        .from('groups')
-        .select('name, created_by, description')
-        .eq('id', id)
-        .single();
-        
+    const { data: groupData } = await supabase.from('groups').select('name, created_by, description').eq('id', id).single();
     if (groupData) {
         setCurrentGroupName(groupData.name);
         setGroupOwner(groupData.created_by);
         setGroupDescription(groupData.description);
-        
-        // Pre-fill the edit form with the current data
         setEditName(groupData.name);
         setEditDescription(groupData.description || '');
     }
 
-    const { data, error } = await supabase
-      .from('group_members')
-      .select(`id, user_id, profiles (full_name)`)
-      .eq('group_id', id)
-      .eq('status', 'accepted'); 
+    // THE FIX: Create a temporary array outside the 'if' block so the math engine can see it!
+    let currentMembers: any[] = []; 
 
-    if (!error && data) {
-      const formattedMembers = data.map((item: any) => ({
+    const { data: memberData } = await supabase.from('group_members').select(`id, user_id, profiles (full_name)`).eq('group_id', id).eq('status', 'accepted'); 
+    if (memberData) {
+      currentMembers = memberData.map((item: any) => ({
         id: item.id,
         user_id: item.user_id,
         full_name: item.profiles?.full_name || 'Unknown User',
       }));
-      setMembers(formattedMembers);
+      setMembers(currentMembers);
     }
 
-    //Fetch the actual expenses for the ledger
     const { data: expenseData } = await supabase
       .from('expenses')
       .select('*')
       .eq('group_id', id)
-      .order('created_at', { ascending: false }); // Newest at the top
+      .order('created_at', { ascending: false });
       
-    if (expenseData) setExpenses(expenseData);
+    if (expenseData && expenseData.length > 0) {
+        setExpenses(expenseData);
+
+        const expenseIds = expenseData.map((e: any) => e.id);
+        
+        const { data: splitData } = await supabase
+            .from('expense_splits')
+            .select('*')
+            .in('expenses_id', expenseIds);
+
+        const newBalances: Record<string, number> = {};
+        
+        currentMembers.forEach((m: any) => newBalances[m.user_id] = 0);
+
+        expenseData.forEach((expense: any) => {
+            if (newBalances[expense.paid_by] !== undefined) {
+                newBalances[expense.paid_by] += Number(expense.amount);
+            }
+        });
+
+        if (splitData) {
+            splitData.forEach((split: any) => {
+                if (newBalances[split.user_id] !== undefined) {
+                    newBalances[split.user_id] -= Number(split.amount_owed);
+                }
+            });
+        }
+
+        setBalances(newBalances);
+    } else {
+        setExpenses([]);
+        setBalances({});
+    }
 
     setIsLoading(false);
   };
@@ -103,19 +126,22 @@ export default function GroupDetailsScreen() {
   const handleDeleteGroup = () => {
     Alert.alert(
         "Delete Group", 
-        "Are you sure you want to permanently delete this group? This cannot be undone.", 
+        "Are you sure you want to permanently delete this group? All expenses and receipts will be destroyed. This cannot be undone.", 
         [
             { text: "Cancel", style: "cancel" },
             { 
                 text: "Delete", 
                 style: "destructive", 
                 onPress: async () => {
-                    // 1. Delete all members first to prevent database reference blocks
-                    await supabase.from('group_members').delete().eq('group_id', id);
-                    // 2. Delete the group
-                    await supabase.from('groups').delete().eq('id', id);
+                    // Because we turned on "Cascade Delete" in Supabase, 
+                    // deleting the group instantly wipes out the members, expenses, and splits automatically!
+                    const { error } = await supabase.from('groups').delete().eq('id', id);
                     
-                    router.replace('/(app)/(tabs)/groups'); // Go back to the groups tab
+                    if (error) {
+                        Alert.alert("Error", "Could not delete the group.");
+                    } else {
+                        router.replace('/(app)/(tabs)/groups'); 
+                    }
                 }
             }
         ]
@@ -228,7 +254,39 @@ export default function GroupDetailsScreen() {
           />
         </View>
       )}
+{/* NEW: GROUP BALANCES SECTION */}
+      <View style={styles.balancesContainer}>
+        <Text style={styles.sectionTitle}>Group Balances</Text>
+        
+        {Object.keys(balances).length === 0 ? (
+            <Text style={styles.emptyBalanceText}>No balances yet.</Text>
+        ) : (
+            members.map((member) => {
+                const balance = balances[member.user_id] || 0;
+                
+                // If they are exactly at $0.00, we don't need to show them!
+                if (Math.abs(balance) < 0.01) return null; 
 
+                const isOwed = balance > 0;
+
+                return (
+                    <View key={`balance-${member.user_id}`} style={styles.balanceRow}>
+                        <View style={styles.balanceUserInfo}>
+                            <View style={[styles.tinyAvatar, { backgroundColor: isOwed ? '#34C759' : '#FF3B30' }]}>
+                                <Text style={styles.tinyAvatarText}>{member.full_name.charAt(0).toUpperCase()}</Text>
+                            </View>
+                            <Text style={styles.balanceName}>{member.full_name}</Text>
+                        </View>
+                        
+                        <Text style={[styles.balanceAmount, { color: isOwed ? '#34C759' : '#FF3B30' }]}>
+                            {isOwed ? 'gets back ' : 'owes '}
+                            ${Math.abs(balance).toFixed(2)}
+                        </Text>
+                    </View>
+                );
+            })
+        )}
+      </View>
       <View style={styles.ledgerSection}>
         <Text style={styles.sectionTitle}>Recent Expenses</Text>
         
@@ -366,4 +424,13 @@ const styles = StyleSheet.create({
   expenseTitle: { fontSize: 16, fontWeight: '600', color: '#333' },
   expenseSubtext: { fontSize: 13, color: '#888', marginTop: 2 },
   expenseAmount: { fontSize: 16, fontWeight: 'bold', color: '#333' },
+  // BALANCE STYLES
+  balancesContainer: { backgroundColor: '#fff', marginHorizontal: 20, marginTop: 15, padding: 15, borderRadius: 12, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 2, elevation: 2 },
+  emptyBalanceText: { color: '#888', fontStyle: 'italic', marginTop: 10 },
+  balanceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
+  balanceUserInfo: { flexDirection: 'row', alignItems: 'center' },
+  tinyAvatar: { width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', marginRight: 10 },
+  tinyAvatarText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
+  balanceName: { fontSize: 15, fontWeight: '600', color: '#333' },
+  balanceAmount: { fontSize: 15, fontWeight: 'bold' },
 });
