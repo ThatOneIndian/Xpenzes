@@ -141,7 +141,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   card: {
-    flex: 1,
     margin: 8,
     padding: 18,
     borderWidth: 2,

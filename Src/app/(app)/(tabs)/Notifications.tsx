@@ -189,22 +189,42 @@ const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: '#87ceeb' },
     
     // Header
-    headerTitle: { fontSize: 28, fontWeight: 'bold', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 10, color: '#333' },
-    scrollContent: { padding: 20, paddingBottom: 40 },
+    headerTitle: { 
+        fontSize: 32, // Make it a bit bigger for that "Apple" look
+        fontWeight: 'bold', 
+        paddingHorizontal: 25, 
+        paddingTop: 20, // Give it breathing room from the notch
+        paddingBottom: 20, 
+        color: '#333' 
+    },
+
+    scrollContent: { 
+        paddingHorizontal: 20, 
+        paddingBottom: 40 
+    },
     
     // The New White Section Boxes
     sectionCard: {
         backgroundColor: '#fff',
-        borderRadius: 15,
-        padding: 15,
+        borderRadius: 20, // Rounder corners look friendlier
+        padding: 20,
         marginBottom: 20,
+        // Softer shadows
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
+        shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3
+        shadowRadius: 8,
+        elevation: 5
     },
-    sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#555', marginBottom: 12, textTransform: 'uppercase', letterSpacing: 1 },
+
+    sectionTitle: {
+        fontSize: 14, // Slightly smaller, all-caps subheader
+        fontWeight: '800', 
+        color: '#666', 
+        marginBottom: 15, 
+        textTransform: 'uppercase', 
+        letterSpacing: 1.5 
+    },
     emptyText: { color: '#888', fontStyle: 'italic', marginBottom: 5 },
     
     // The Individual Notification Rows (inside the white boxes)
