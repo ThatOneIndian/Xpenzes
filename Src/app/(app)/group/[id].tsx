@@ -20,6 +20,12 @@ export default function GroupDetailsScreen() {
   const [members, setMembers] = useState<Member[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [expenses, setExpenses] = useState<any[]>([]);
+  const [balances, setBalances] = useState<Record<string, number>>({});
+
+// --- SETTLE UP STATE ---
+  const [isSettleModalVisible, setIsSettleModalVisible] = useState(false);
+  const [settleInputValue, setSettleInputValue] = useState('');
+  const [settleData, setSettleData] = useState<{ memberName: string, maxAmount: number, payerId: string, splitUserId: string, isReceiving: boolean } | null>(null);
 
   // --- Modal States ---
   const [isInviteModalVisible, setInviteModalVisible] = useState(false);
@@ -31,49 +37,151 @@ export default function GroupDetailsScreen() {
   const [editDescription, setEditDescription] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
 
+  // --- SETTLE UP LOGIC ---
+  const handleOpenSettle = (member: any, balance: number) => {
+    if (member.user_id === session?.user?.id) {
+        Alert.alert("That's you!", "Tap on a friend's name to settle up with them.");
+        return;
+    }
+
+    const amount = Math.abs(balance);
+    let payerId, splitUserId, isReceiving;
+
+    if (balance < 0) {
+        // They owe money. They are paying YOU.
+        payerId = member.user_id;
+        splitUserId = session?.user?.id;
+        isReceiving = true;
+    } else {
+        // They are owed money. YOU are paying THEM.
+        payerId = session?.user?.id;
+        splitUserId = member.user_id;
+        isReceiving = false;
+    }
+
+    setSettleData({ memberName: member.full_name, maxAmount: amount, payerId: payerId as string, splitUserId: splitUserId as string, isReceiving });
+    setSettleInputValue(amount.toFixed(2)); // Default to the full amount
+    setIsSettleModalVisible(true);
+  };
+
+  const handleConfirmSettle = async () => {
+    if (!settleData || !session?.user) return;
+    
+    // Validate the custom amount!
+    const finalAmount = parseFloat(settleInputValue);
+    if (isNaN(finalAmount) || finalAmount <= 0) {
+        Alert.alert("Invalid Amount", "Please enter a valid payment amount.");
+        return;
+    }
+    if (finalAmount > settleData.maxAmount) {
+        Alert.alert("Overpayment", "You cannot settle more than the current balance.");
+        return;
+    }
+
+    setIsUpdating(true); 
+
+    // 1. Create the payment receipt using the custom amount
+    const { data: newExpense, error: expenseError } = await supabase
+        .from('expenses')
+        .insert([{
+            group_id: id,
+            paid_by: settleData.payerId,
+            description: `💸 Settle Up`,
+            amount: finalAmount
+        }])
+        .select().single();
+
+    // 2. Assign the split to reduce the debt
+    if (!expenseError && newExpense) {
+        await supabase
+            .from('expense_splits')
+            .insert([{
+                expenses_id: newExpense.id,
+                user_id: settleData.splitUserId,
+                amount_owed: finalAmount
+            }]);
+
+        // 3. Send the Notification!
+        const receiverId = settleData.payerId === session.user.id ? settleData.splitUserId : settleData.payerId;
+        
+        await supabase.from('notifications').insert([{
+            user_id: receiverId,           
+            sender_id: session.user.id,    
+            type: 'settlement',            
+            message: `Just settled up $${finalAmount.toFixed(2)} with you in ${currentGroupName}.`
+        }]);
+    }
+
+    setIsSettleModalVisible(false);
+    setIsUpdating(false);
+    fetchGroupDetails(); 
+  };
+
   // --- Fetching Logic ---
   const fetchGroupDetails = async () => {
     setIsLoading(true);
     
-    const { data: groupData } = await supabase
-        .from('groups')
-        .select('name, created_by, description')
-        .eq('id', id)
-        .single();
-        
+    const { data: groupData } = await supabase.from('groups').select('name, created_by, description').eq('id', id).single();
     if (groupData) {
         setCurrentGroupName(groupData.name);
         setGroupOwner(groupData.created_by);
         setGroupDescription(groupData.description);
-        
-        // Pre-fill the edit form with the current data
         setEditName(groupData.name);
         setEditDescription(groupData.description || '');
     }
 
-    const { data, error } = await supabase
-      .from('group_members')
-      .select(`id, user_id, profiles (full_name)`)
-      .eq('group_id', id)
-      .eq('status', 'accepted'); 
+    // THE FIX: Create a temporary array outside the 'if' block so the math engine can see it!
+    let currentMembers: any[] = []; 
 
-    if (!error && data) {
-      const formattedMembers = data.map((item: any) => ({
+    const { data: memberData } = await supabase.from('group_members').select(`id, user_id, profiles (full_name)`).eq('group_id', id).eq('status', 'accepted'); 
+    if (memberData) {
+      currentMembers = memberData.map((item: any) => ({
         id: item.id,
         user_id: item.user_id,
         full_name: item.profiles?.full_name || 'Unknown User',
       }));
-      setMembers(formattedMembers);
+      setMembers(currentMembers);
     }
 
-    //Fetch the actual expenses for the ledger
     const { data: expenseData } = await supabase
       .from('expenses')
       .select('*')
       .eq('group_id', id)
-      .order('created_at', { ascending: false }); // Newest at the top
+      .order('created_at', { ascending: false });
       
-    if (expenseData) setExpenses(expenseData);
+    if (expenseData && expenseData.length > 0) {
+        setExpenses(expenseData);
+
+        const expenseIds = expenseData.map((e: any) => e.id);
+        
+        const { data: splitData } = await supabase
+            .from('expense_splits')
+            .select('*')
+            .in('expenses_id', expenseIds);
+
+        const newBalances: Record<string, number> = {};
+        
+        currentMembers.forEach((m: any) => newBalances[m.user_id] = 0);
+
+        expenseData.forEach((expense: any) => {
+            if (newBalances[expense.paid_by] !== undefined) {
+                newBalances[expense.paid_by] += Number(expense.amount);
+            }
+        });
+
+        if (splitData) {
+            splitData.forEach((split: any) => {
+                if (newBalances[split.user_id] !== undefined) {
+                    newBalances[split.user_id] -= Number(split.amount_owed);
+                }
+            });
+        }
+
+        setBalances(newBalances);
+    } else {
+        setExpenses([]);
+        setBalances({});
+    }
 
     setIsLoading(false);
   };
@@ -103,19 +211,22 @@ export default function GroupDetailsScreen() {
   const handleDeleteGroup = () => {
     Alert.alert(
         "Delete Group", 
-        "Are you sure you want to permanently delete this group? This cannot be undone.", 
+        "Are you sure you want to permanently delete this group? All expenses and receipts will be destroyed. This cannot be undone.", 
         [
             { text: "Cancel", style: "cancel" },
             { 
                 text: "Delete", 
                 style: "destructive", 
                 onPress: async () => {
-                    // 1. Delete all members first to prevent database reference blocks
-                    await supabase.from('group_members').delete().eq('group_id', id);
-                    // 2. Delete the group
-                    await supabase.from('groups').delete().eq('id', id);
+                    // Because we turned on "Cascade Delete" in Supabase, 
+                    // deleting the group instantly wipes out the members, expenses, and splits automatically!
+                    const { error } = await supabase.from('groups').delete().eq('id', id);
                     
-                    router.replace('/(app)/(tabs)/groups'); // Go back to the groups tab
+                    if (error) {
+                        Alert.alert("Error", "Could not delete the group.");
+                    } else {
+                        router.replace('/(app)/(tabs)/groups'); 
+                    }
                 }
             }
         ]
@@ -132,7 +243,7 @@ export default function GroupDetailsScreen() {
     ]);
   };
 
-  // --- Invite Friends Logic ---
+// --- Invite Friends Logic ---
   const handleOpenInviteModal = async () => { 
     setInviteModalVisible(true);
     setIsFetchingFriends(true);
@@ -144,7 +255,9 @@ export default function GroupDetailsScreen() {
     const friendIds = friendLinks.map(f => f.friend_id);
     const { data: profiles } = await supabase.from('profiles').select('id, full_name, username').in('id', friendIds);
     
-    const existingMemberIds = members.map(m => m.user_id);
+    const { data: allExisting } = await supabase.from('group_members').select('user_id').eq('group_id', id);
+    const existingMemberIds = allExisting?.map(m => m.user_id) || [];
+    
     const friendsToInvite = profiles?.filter(p => !existingMemberIds.includes(p.id)) || [];
     setAvailableFriends(friendsToInvite);
     setIsFetchingFriends(false);
@@ -228,7 +341,43 @@ export default function GroupDetailsScreen() {
           />
         </View>
       )}
+{/* NEW: GROUP BALANCES SECTION */}
+      <View style={styles.balancesContainer}>
+        <Text style={styles.sectionTitle}>Group Balances</Text>
+        
+        {Object.keys(balances).length === 0 ? (
+            <Text style={styles.emptyBalanceText}>No balances yet.</Text>
+        ) : (
+            members.map((member) => {
+                const balance = balances[member.user_id] || 0;
+                
+                // If they are exactly at $0.00, we don't need to show them!
+                if (Math.abs(balance) < 0.01) return null; 
 
+                const isOwed = balance > 0;
+
+                return (
+                    <TouchableOpacity 
+                        key={`balance-${member.user_id}`} 
+                        style={styles.balanceRow}
+                        onPress={() => handleOpenSettle(member, balance)}
+                    >
+                        <View style={styles.balanceUserInfo}>
+                            <View style={[styles.tinyAvatar, { backgroundColor: isOwed ? '#34C759' : '#FF3B30' }]}>
+                                <Text style={styles.tinyAvatarText}>{member.full_name.charAt(0).toUpperCase()}</Text>
+                            </View>
+                            <Text style={styles.balanceName}>{member.full_name}</Text>
+                        </View>
+                        
+                        <Text style={[styles.balanceAmount, { color: isOwed ? '#34C759' : '#FF3B30' }]}>
+                            {isOwed ? "You're Owed " : 'You Owe '}
+                            ${Math.abs(balance).toFixed(2)}
+                        </Text>
+                    </TouchableOpacity>
+                );
+            })
+        )}
+      </View>
       <View style={styles.ledgerSection}>
         <Text style={styles.sectionTitle}>Recent Expenses</Text>
         
@@ -319,6 +468,42 @@ export default function GroupDetailsScreen() {
         </View>
       </Modal>
 
+     {/* --- SETTLE UP POP-UP --- */}
+      <Modal visible={isSettleModalVisible} animationType="fade" transparent={true} onRequestClose={() => setIsSettleModalVisible(false)}>
+          <View style={styles.modalOverlay}>
+              <View style={styles.settleCard}>
+                  <Ionicons name="cash-outline" size={54} color="#34C759" style={{ alignSelf: 'center', marginBottom: 10 }}/>
+                  <Text style={styles.settleTitle}>Settle Up</Text>
+                  
+                  <Text style={styles.settleMessage}>
+                      {settleData?.isReceiving 
+                          ? `How much did ${settleData?.memberName} pay you?` 
+                          : `How much did you pay ${settleData?.memberName}?`}
+                  </Text>
+
+                  <View style={styles.settleInputContainer}>
+                      <Text style={styles.settleCurrency}>$</Text>
+                      <TextInput 
+                          style={styles.settleAmountInput}
+                          value={settleInputValue}
+                          onChangeText={setSettleInputValue}
+                          keyboardType="decimal-pad"
+                          selectTextOnFocus={true} 
+                      />
+                  </View>
+                  
+                  <View style={styles.settleButtons}>
+                      <TouchableOpacity style={styles.settleCancelBtn} onPress={() => setIsSettleModalVisible(false)}>
+                          <Text style={styles.settleCancelText}>Cancel</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.settleConfirmBtn} onPress={handleConfirmSettle}>
+                          {isUpdating ? <ActivityIndicator color="#fff" /> : <Text style={styles.settleConfirmText}>Confirm</Text>}
+                      </TouchableOpacity>
+                  </View>
+              </View>
+          </View>
+      </Modal>
+
     </View>
   );
 }
@@ -366,4 +551,27 @@ const styles = StyleSheet.create({
   expenseTitle: { fontSize: 16, fontWeight: '600', color: '#333' },
   expenseSubtext: { fontSize: 13, color: '#888', marginTop: 2 },
   expenseAmount: { fontSize: 16, fontWeight: 'bold', color: '#333' },
+  // BALANCE STYLES
+  balancesContainer: { backgroundColor: '#fff', marginHorizontal: 20, marginTop: 15, padding: 15, borderRadius: 12, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 2, elevation: 2 },
+  emptyBalanceText: { color: '#888', fontStyle: 'italic', marginTop: 10 },
+  balanceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
+  balanceUserInfo: { flexDirection: 'row', alignItems: 'center' },
+  tinyAvatar: { width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', marginRight: 10 },
+  tinyAvatarText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
+  balanceName: { fontSize: 15, fontWeight: '600', color: '#333' },
+  balanceAmount: { fontSize: 15, fontWeight: 'bold' },
+
+  // SETTLE UP MODAL STYLES
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' },
+  settleCard: { width: '80%', backgroundColor: '#fff', borderRadius: 20, padding: 25, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 10, elevation: 5 },
+  settleTitle: { fontSize: 22, fontWeight: 'bold', textAlign: 'center', color: '#333', marginBottom: 10 },
+  settleMessage: { fontSize: 16, textAlign: 'center', color: '#555', marginBottom: 25, lineHeight: 22 },
+  settleButtons: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  settleCancelBtn: { flex: 1, paddingVertical: 12, backgroundColor: '#f0f0f0', borderRadius: 10, alignItems: 'center' },
+  settleCancelText: { fontSize: 16, fontWeight: '600', color: '#555' },
+  settleConfirmBtn: { flex: 1, paddingVertical: 12, backgroundColor: '#34C759', borderRadius: 10, alignItems: 'center' },
+  settleConfirmText: { fontSize: 16, fontWeight: 'bold', color: '#fff' },
+  settleInputContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f9f9f9', borderWidth: 1, borderColor: '#ccc', borderRadius: 12, paddingHorizontal: 15, paddingVertical: 10, marginBottom: 25 },
+  settleCurrency: { fontSize: 24, fontWeight: 'bold', color: '#333', marginRight: 5 },
+  settleAmountInput: { fontSize: 28, fontWeight: 'bold', color: '#333', minWidth: 80, textAlign: 'center' },
 });
