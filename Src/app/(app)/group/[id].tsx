@@ -1,44 +1,60 @@
 import { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert, Modal } from 'react-native';
-import { useLocalSearchParams, Stack, useFocusEffect } from 'expo-router';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert, Modal, TextInput } from 'react-native';
+import { useLocalSearchParams, Stack, useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
 import { Ionicons } from '@expo/vector-icons';
 
-type Member = {
-  id: number; // The link ID (needed to delete them)
-  user_id: string;
-  full_name: string;
-};
-
+type Member = { id: number; user_id: string; full_name: string; };
 type Friend = { id: string; full_name: string; username: string; };
 
 export default function GroupDetailsScreen() {
+  const router = useRouter();
   const { id, name } = useLocalSearchParams(); 
   const { session } = useAuthStore();
   
+  // --- Group Data State ---
+  const [currentGroupName, setCurrentGroupName] = useState((name as string) || '');
+  const [groupDescription, setGroupDescription] = useState<string | null>(null);
+  const [groupOwner, setGroupOwner] = useState<string>(''); 
   const [members, setMembers] = useState<Member[]>([]);
-  const [groupOwner, setGroupOwner] = useState<string>(''); // NEW: Tracks the owner
   const [isLoading, setIsLoading] = useState(true);
 
+  // --- Modal States ---
   const [isInviteModalVisible, setInviteModalVisible] = useState(false);
   const [availableFriends, setAvailableFriends] = useState<Friend[]>([]);
   const [isFetchingFriends, setIsFetchingFriends] = useState(false);
 
-  // 1. Fetch Group Details & Members
+  const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  // --- Fetching Logic ---
   const fetchGroupDetails = async () => {
     setIsLoading(true);
     
-    // Grab the owner of the group
-    const { data: groupData } = await supabase.from('groups').select('created_by').eq('id', id).single();
-    if (groupData) setGroupOwner(groupData.created_by);
+    const { data: groupData } = await supabase
+        .from('groups')
+        .select('name, created_by, description')
+        .eq('id', id)
+        .single();
+        
+    if (groupData) {
+        setCurrentGroupName(groupData.name);
+        setGroupOwner(groupData.created_by);
+        setGroupDescription(groupData.description);
+        
+        // Pre-fill the edit form with the current data
+        setEditName(groupData.name);
+        setEditDescription(groupData.description || '');
+    }
 
-    // Grab only accepted members
     const { data, error } = await supabase
       .from('group_members')
       .select(`id, user_id, profiles (full_name)`)
       .eq('group_id', id)
-      .eq('status', 'accepted'); // Only show accepted members!
+      .eq('status', 'accepted'); 
 
     if (!error && data) {
       const formattedMembers = data.map((item: any) => ({
@@ -53,18 +69,60 @@ export default function GroupDetailsScreen() {
 
   useFocusEffect(useCallback(() => { fetchGroupDetails(); }, [id]));
 
-  // 2. Remove Member Function (For the Owner)
+  // --- Owner Actions (Edit & Delete) ---
+  const handleUpdateGroup = async () => {
+    if (!editName.trim()) return Alert.alert("Error", "Group name cannot be empty.");
+    setIsUpdating(true);
+
+    const { error } = await supabase
+        .from('groups')
+        .update({ name: editName.trim(), description: editDescription.trim() })
+        .eq('id', id);
+
+    if (error) {
+        Alert.alert("Error", "Could not update group.");
+    } else {
+        setCurrentGroupName(editName.trim());
+        setGroupDescription(editDescription.trim());
+        setIsEditModalVisible(false);
+    }
+    setIsUpdating(false);
+  };
+
+  const handleDeleteGroup = () => {
+    Alert.alert(
+        "Delete Group", 
+        "Are you sure you want to permanently delete this group? This cannot be undone.", 
+        [
+            { text: "Cancel", style: "cancel" },
+            { 
+                text: "Delete", 
+                style: "destructive", 
+                onPress: async () => {
+                    // 1. Delete all members first to prevent database reference blocks
+                    await supabase.from('group_members').delete().eq('group_id', id);
+                    // 2. Delete the group
+                    await supabase.from('groups').delete().eq('id', id);
+                    
+                    router.replace('/(app)/(tabs)/groups'); // Go back to the groups tab
+                }
+            }
+        ]
+    );
+  };
+
   const handleRemoveMember = async (linkId: number, memberName: string) => {
     Alert.alert("Remove Member", `Are you sure you want to kick ${memberName} out of the group?`, [
       { text: "Cancel", style: "cancel" },
       { text: "Remove", style: "destructive", onPress: async () => {
           await supabase.from('group_members').delete().eq('id', linkId);
-          fetchGroupDetails(); // Refresh the list
+          fetchGroupDetails(); 
       }}
     ]);
   };
 
-  const handleOpenInviteModal = async () => { /* ... Keep your existing friend fetch logic ... */
+  // --- Invite Friends Logic ---
+  const handleOpenInviteModal = async () => { 
     setInviteModalVisible(true);
     setIsFetchingFriends(true);
     if (!session?.user) return;
@@ -82,18 +140,12 @@ export default function GroupDetailsScreen() {
   };
 
   const handleInviteFriend = async (friendId: string, friendName: string) => {
-    // Sends a PENDING invite instead of forcing them in!
-    const { error } = await supabase
-      .from('group_members')
-      .insert([{ group_id: id, user_id: friendId, status: 'pending' }]);
-
+    const { error } = await supabase.from('group_members').insert([{ group_id: id, user_id: friendId, status: 'pending' }]);
     if (error) { Alert.alert("Error", `Could not invite ${friendName}.`); } 
-    else {
-      Alert.alert("Success", `Invite sent to ${friendName}!`);
-      setInviteModalVisible(false);
-    }
+    else { Alert.alert("Success", `Invite sent to ${friendName}!`); setInviteModalVisible(false); }
   };
 
+  // --- Renderers ---
   const renderMember = ({ item }: { item: Member }) => {
     const isOwnerLooking = session?.user?.id === groupOwner;
     const isSelf = session?.user?.id === item.user_id;
@@ -102,8 +154,6 @@ export default function GroupDetailsScreen() {
       <View style={styles.memberRow}>
         <View style={styles.avatarPlaceholder}>
           <Text style={styles.avatarText}>{item.full_name.charAt(0).toUpperCase()}</Text>
-          
-          {/* Show a tiny remove badge if you are the owner and not looking at yourself */}
           {isOwnerLooking && !isSelf && (
             <TouchableOpacity style={styles.removeBadge} onPress={() => handleRemoveMember(item.id, item.full_name)}>
               <Ionicons name="close" size={12} color="#fff" />
@@ -129,7 +179,23 @@ export default function GroupDetailsScreen() {
 
   return (
     <View style={styles.container}>
-      <Stack.Screen options={{ title: (name as string) || 'Group Details' }} />
+      {/* DYNAMIC HEADER WITH EDIT BUTTON */}
+      <Stack.Screen 
+        options={{ 
+            title: currentGroupName,
+            headerRight: () => session?.user?.id === groupOwner ? (
+                <TouchableOpacity onPress={() => setIsEditModalVisible(true)}>
+                    <Text style={styles.headerEditText}>Edit</Text>
+                </TouchableOpacity>
+            ) : null
+        }} 
+      />
+
+      {groupDescription ? (
+        <View style={styles.descriptionContainer}>
+            <Text style={styles.descriptionText}>{groupDescription}</Text>
+        </View>
+      ) : null}
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Members</Text>
@@ -152,7 +218,6 @@ export default function GroupDetailsScreen() {
         </View>
       )}
 
-      {/* ... KEEP YOUR LEDGER AND EXPENSE BUTTON HERE ... */}
       <View style={styles.ledgerSection}>
         <Text style={styles.sectionTitle}>Recent Expenses</Text>
         <View style={styles.emptyLedger}>
@@ -162,25 +227,50 @@ export default function GroupDetailsScreen() {
         </View>
       </View>
 
-      {/* --- INVITE FRIENDS MODAL --- */}
+      <TouchableOpacity style={styles.addExpenseButton}>
+        <Ionicons name="add" size={24} color="#fff" />
+        <Text style={styles.addExpenseButtonText}>Add Expense</Text>
+      </TouchableOpacity>
+
+      {/* --- INVITE MODAL --- */}
       <Modal visible={isInviteModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setInviteModalVisible(false)}>
         <View style={styles.modalContainer}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Invite Friends</Text>
-            <TouchableOpacity onPress={() => setInviteModalVisible(false)}>
-              <Ionicons name="close-circle" size={28} color="#888" />
-            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setInviteModalVisible(false)}><Ionicons name="close-circle" size={28} color="#888" /></TouchableOpacity>
           </View>
-
           {isFetchingFriends ? ( <ActivityIndicator size="large" color="#007AFF" style={{ marginTop: 40 }} /> ) : (
-            <FlatList
-              data={availableFriends}
-              renderItem={renderFriend}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={{ padding: 20 }}
-              ListEmptyComponent={<Text style={styles.emptyFriendsText}>No friends available to invite.</Text>}
-            />
+            <FlatList data={availableFriends} renderItem={renderFriend} keyExtractor={(item) => item.id} contentContainerStyle={{ padding: 20 }} ListEmptyComponent={<Text style={styles.emptyFriendsText}>No friends available to invite.</Text>} />
           )}
+        </View>
+      </Modal>
+
+      {/* --- EDIT GROUP MODAL --- */}
+      <Modal visible={isEditModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setIsEditModalVisible(false)}>
+        <View style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+                <TouchableOpacity onPress={() => setIsEditModalVisible(false)}>
+                    <Text style={{ fontSize: 16, color: '#888' }}>Cancel</Text>
+                </TouchableOpacity>
+                <Text style={styles.modalTitle}>Edit Group</Text>
+                <TouchableOpacity onPress={handleUpdateGroup}>
+                    {isUpdating ? <ActivityIndicator size="small" color="#007AFF" /> : <Text style={styles.headerEditText}>Save</Text>}
+                </TouchableOpacity>
+            </View>
+
+            <View style={{ padding: 20 }}>
+                <Text style={styles.label}>Group Name</Text>
+                <TextInput style={styles.input} value={editName} onChangeText={setEditName} />
+
+                <Text style={styles.label}>Description</Text>
+                <TextInput style={[styles.input, { height: 80 }]} value={editDescription} onChangeText={setEditDescription} multiline />
+
+                {/* Big Red Delete Button */}
+                <TouchableOpacity style={styles.deleteButton} onPress={handleDeleteGroup}>
+                    <Ionicons name="trash-outline" size={20} color="#fff" />
+                    <Text style={styles.deleteButtonText}>Delete Group</Text>
+                </TouchableOpacity>
+            </View>
         </View>
       </Modal>
 
@@ -188,10 +278,11 @@ export default function GroupDetailsScreen() {
   );
 }
 
-// Just add this ONE new style to the bottom of your styles list:
 const styles = StyleSheet.create({
-  /* ... Keep all your existing styles ... */
   container: { flex: 1, backgroundColor: '#f4f4f4' },
+  headerEditText: { color: '#007AFF', fontSize: 16, fontWeight: '600' },
+  descriptionContainer: { backgroundColor: '#fff', padding: 15, marginHorizontal: 20, marginTop: 15, borderRadius: 10, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 2, elevation: 2 },
+  descriptionText: { fontSize: 15, color: '#555', fontStyle: 'italic', lineHeight: 22 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 10 },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
   inviteButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#e6f0ff', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
@@ -216,18 +307,11 @@ const styles = StyleSheet.create({
   addButton: { backgroundColor: '#007AFF', paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20 },
   addButtonText: { color: '#fff', fontWeight: 'bold' },
   emptyFriendsText: { textAlign: 'center', color: '#888', marginTop: 40, fontSize: 16, lineHeight: 24 },
-  // THE ONE NEW STYLE:
-  removeBadge: {
-    position: 'absolute',
-    top: -5,
-    right: -5,
-    backgroundColor: '#FF3B30',
-    borderRadius: 10,
-    width: 20,
-    height: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#fff',
-  }
+  removeBadge: { position: 'absolute', top: -5, right: -5, backgroundColor: '#FF3B30', borderRadius: 10, width: 20, height: 20, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: '#fff' },
+  
+  // EDIT FORM STYLES
+  label: { fontSize: 16, fontWeight: '600', color: '#333', marginBottom: 8, marginTop: 15 },
+  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, fontSize: 16 },
+  deleteButton: { backgroundColor: '#FF3B30', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 15, borderRadius: 8, marginTop: 40 },
+  deleteButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold', marginLeft: 8 }
 });
