@@ -91,6 +91,8 @@ export default function GroupDetailsScreen() {
 
   // 3. Add the friend to the group
   const handleInviteFriend = async (friendId: string, friendName: string) => {
+    console.log("Attempting to add friend ID:", friendId, "to group ID:", id); // Let's check the IDs!
+
     const { error } = await supabase
       .from('group_members')
       .insert([
@@ -98,7 +100,8 @@ export default function GroupDetailsScreen() {
       ]);
 
     if (error) {
-      Alert.alert("Error", `Could not add ${friendName} to the group.`);
+      console.error("SUPABASE ERROR:", error); // This will print the exact reason to your terminal!
+      Alert.alert("Error", `Could not add ${friendName} to the group. Check VS Code terminal.`);
     } else {
       Alert.alert("Success", `${friendName} joined the group!`);
       // Refresh the UI
