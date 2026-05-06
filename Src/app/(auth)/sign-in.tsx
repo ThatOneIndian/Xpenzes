@@ -1,5 +1,5 @@
 import { View, Text, Button, StyleSheet } from "react-native";
-import GoogleSignIn from "./GoogleSignIn";
+import GoogleSignIn from "../../components/GoogleSignIn";
 
 export default function SignInScreen() {
   return (

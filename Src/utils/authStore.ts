@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface AuthState {
   session: Session | null;
@@ -34,9 +35,18 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   
   },
+signOut: async () => {
+  // 1. Nuke the UI state
+  set({ session: null, hasProfile: false });
 
-  signOut: async () => {
+  // 2. Nuke the physical storage so the Ghost Session can't revive
+  await AsyncStorage.clear(); 
+
+  // 3. Tell Supabase (won't matter if it fails now)
+  try {
     await supabase.auth.signOut();
-    set({ session: null, hasProfile: false });
-  },
+  } catch (error) {
+    console.log("Network failed, but storage is wiped.");
+  }
+},
 }));

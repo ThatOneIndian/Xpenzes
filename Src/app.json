@@ -15,7 +15,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.darshan.Xpenzes"
+      "bundleIdentifier": "com.darshan.xpenzes"
     },
     "android": {
       "adaptiveIcon": {
@@ -23,7 +23,7 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.darshan.Xpenzes"
+      "package": "com.darshan.xpenzes"
     },
     "web": {
       "favicon": "./assets/favicon.png"
