@@ -11,17 +11,22 @@ export default function RootLayout() {
 
   // 1. Listen for Supabase auth changes (No changes needed here!)
   useEffect(() => {
-    // This fires automatically as soon as setSession is called in your helper!
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session) {
-        setSession(session);
-        // Push them into the authenticated tab flow
-        router.replace('/(app)/(tabs)');
-      }
-    });
+  const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    console.log("🔑 Auth Event Fired:", event);
+    
+    // ALWAYS update the store, even if session is null
+    setSession(session); 
 
-    return () => subscription.unsubscribe();
-  }, []);
+    if (session) {
+      router.replace('/(app)/(tabs)'); 
+    } else {
+      // If we log out, force the app back to the sign-in screen
+      router.replace('/(auth)/sign-in');
+    }
+  });
+
+  return () => subscription.unsubscribe();
+}, []);
 
   // 2. Handle routing based on auth and profile state
   useEffect(() => {
