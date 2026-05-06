@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 import { useRouter, useFocusEffect } from "expo-router";
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context";
-import AntDesign from "@expo/vector-icons/AntDesign";
 import { supabase } from "../../../utils/supabase";
 import { useAuthStore } from "../../../utils/authStore";
 
@@ -17,19 +16,15 @@ export default function Groups() {
   const router = useRouter();
   const { session } = useAuthStore();
   
-  // 1. Replace the dummy array with State!
   const [groups, setGroups] = useState<Group[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const goToCreateGroup = () => { router.push('/create-group') };
 
-  // 2. The function to fetch your real data
   const fetchGroups = async () => {
     if (!session?.user) return;
     setIsRefreshing(true);
 
-    // Query the group_members table to find where this user belongs, 
-    // and grab the associated group info at the same time!
     const { data, error } = await supabase
       .from('group_members')
       .select(`
@@ -46,12 +41,11 @@ export default function Groups() {
       console.error("Error fetching groups:", error);
       Alert.alert("Error", "Could not load your groups.");
     } else if (data) {
-      // Map the weird database shape into our clean 'Group' type
       const formattedGroups: Group[] = data.map((item: any) => ({
         id: item.groups.id,
         name: item.groups.name,
-        amountOwed: 0,  // We'll calculate this later when you add expenses!
-        amountToPay: 0  // We'll calculate this later when you add expenses!
+        amountOwed: 0,  
+        amountToPay: 0  
       }));
       
       setGroups(formattedGroups);
@@ -60,7 +54,6 @@ export default function Groups() {
     setIsRefreshing(false);
   };
 
-  // 3. Run fetchGroups every time the user navigates to this tab
   useFocusEffect(
     useCallback(() => {
       fetchGroups();
@@ -69,7 +62,6 @@ export default function Groups() {
 
   const renderGroupCard = ({ item }: { item: Group }) => {
     return(
-      //Add onPress to navigate to the dynamic route, passing the ID and Name
       <TouchableOpacity 
         style={styles.card}
         onPress={() => router.push({
@@ -91,8 +83,9 @@ export default function Groups() {
         <View style={styles.headerContainer}>
           <Text style={styles.headerTitle}>Groups</Text>
 
-          <TouchableOpacity onPress={goToCreateGroup}>
-            <AntDesign name="addusergroup" size={28} color="black" />
+          {/* Corrected "Add Friend" Button */}
+          <TouchableOpacity onPress={() => router.push('/add-friend')}>
+            <Text style={styles.addFriendText}>+ Add Friend</Text>
           </TouchableOpacity>
         </View>
 
@@ -106,11 +99,17 @@ export default function Groups() {
               keyExtractor={(item) => item.id}
               numColumns={2}
               columnWrapperStyle={{ justifyContent: 'space-between' }}
-              onRefresh={fetchGroups} // Pull-to-refresh!
+              onRefresh={fetchGroups} 
               refreshing={isRefreshing}
             />
           )}
         </View>
+
+        {/* New Native Floating Action Button for Create Group */}
+        <TouchableOpacity style={styles.fab} onPress={goToCreateGroup}>
+          <Text style={styles.fabText}>+ New Group</Text>
+        </TouchableOpacity>
+
       </View>
     </SafeAreaView>
   );
@@ -126,22 +125,28 @@ const styles = StyleSheet.create({
     paddingHorizontal:16,
   },
   headerContainer: {
-    alignItems: 'flex-end',
+    alignItems: 'center', // Changed to center so the text aligns nicely
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical:10,
+    paddingVertical: 10,
     marginBottom: 10,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 28, // Made slightly larger to match Android headers
     fontWeight: 'bold',
+  },
+  addFriendText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#0056b3', // Darker blue to stand out against the sky blue background
   },
   FlatList: {
     flex: 1,
   },
   card: {
-    margin: 8,
+    marginVertical: 8,
+    flex: 1, // Allows cards to space evenly in columns
+    marginHorizontal: 4,
     padding: 18,
     borderWidth: 2,
     borderRadius: 12,
@@ -158,5 +163,25 @@ const styles = StyleSheet.create({
     marginTop: 50,
     fontSize: 16,
     color: '#555',
+  },
+  // Styles for the new Floating Action Button
+  fab: {
+    position: 'absolute',
+    bottom: 20,
+    right: 20,
+    backgroundColor: '#007AFF',
+    paddingVertical: 15,
+    paddingHorizontal: 20,
+    borderRadius: 30,
+    elevation: 5, // Adds native shadow on Android
+    shadowColor: '#000', // Adds shadow on iOS
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
+  },
+  fabText: {
+    color: 'white',
+    fontWeight: 'bold',
+    fontSize: 16,
   }
 });
