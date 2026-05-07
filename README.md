@@ -2,30 +2,35 @@
 
 A React Native mobile application for tracking shared expenses, managing groups, and splitting bills. Built with Expo, TypeScript, and Supabase.
 
-## Features (Work in Progress)
+## Features
 
 * **Authentication & Profiles**: 
   * Google OAuth integration via Supabase with deep linking.
-  * Protected app routing (users are securely redirected to sign-in if unauthenticated).
-  * Automatic user profile creation upon first login.
-* **Tab Navigation**: Seamless file-based routing using Expo Router with custom-icon bottom tabs for **Home**, **Groups**, and **Settings**.
-* **Groups Dashboard**: 
-  * View a grid list of all your active groups fetched live from the Supabase database.
-  * Pull-to-refresh functionality to update your groups on the fly.
-  * Displays "Amount Owed" and "Amount To Pay" for each group.
-* **Group Management**:
-  * "Create Group" flow that securely creates database records and links the user as the first group member.
-  * Dynamic routing to individual Group Detail screens (`/group/[id]`) by tapping a group card.
-* **Settings**: Simple settings screen with sign-out functionality integrated with a global auth store.
+  * Protected app routing with automatic redirection based on auth state.
+  * Automatic profile creation and metadata synchronization.
+* **Navigation & UI**:
+  * Expo Router file-based navigation with a polished bottom tab bar.
+  * **Production-Ready UI**: Integrated `SafeAreaView` for consistent layouts on devices with notches and edge-to-edge displays.
+  * **Icon Reliability**: Explicit font pre-loading ensures vector icons load instantly in production builds.
+* **Friend Management**:
+  * Search for users by username to send friend requests.
+  * Dedicated notification center to accept or decline incoming requests.
+* **Groups & Expense Tracking**:
+  * Create groups and invite friends.
+  * Dynamic group details with member management and activity ledger.
+  * **Intelligent Bill Splitting**: Add expenses with support for equal splits or custom amounts.
+  * **Debt Settlement**: Visual "Group Balances" view with a streamlined "Settle Up" flow to track payments between members.
+* **Notifications**: Real-time alerts for friend requests, group invites, and payment activities.
+* **State Management**: Robust global authentication and session handling using Zustand.
 
 ## Tech Stack
 
-* **Framework**: React Native with [Expo](https://expo.dev/)
-* **Backend & Database**: [Supabase](https://supabase.com/) (PostgreSQL, Auth, Row Level Security)
-* **Routing**: Expo Router (File-based routing & Dynamic Routes)
-* **Language**: TypeScript
-* **UI & Styling**: React Native `StyleSheet`, `react-native-safe-area-context`, and `@expo/vector-icons`
-* **State Management**: Custom global authentication store (`useAuthStore`)
+* **Framework**: React Native with [Expo SDK 53](https://expo.dev/)
+* **Backend**: [Supabase](https://supabase.com/) (PostgreSQL, Auth, RLS, Storage)
+* **Routing**: Expo Router v5
+* **State Management**: [Zustand](https://github.com/pmndrs/zustand)
+* **Icons**: `@expo/vector-icons` (Ionicons)
+* **Styling**: Native StyleSheet with `react-native-safe-area-context` for adaptive layouts.
 
 ## Getting Started
 
