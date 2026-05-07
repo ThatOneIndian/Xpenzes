@@ -23,9 +23,9 @@ export default function Home() {
         {/* Your new Add Friend Icon! */}
         <TouchableOpacity 
           style={styles.iconButton} 
-          onPress={() => router.push('/group/add-friend')} // Fixed path
+          onPress={() => router.push('/add-friend')} 
         >
-          <Ionicons name="person-add-outline" size={28} color="#333" />
+          <Ionicons name="person-add-outline" size={28} color="#000" />
         </TouchableOpacity>
       </View>
 
@@ -51,9 +51,14 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 32, fontWeight: 'bold', color: '#333' },
   iconButton: { 
-    backgroundColor: 'rgba(255,255,255,0.3)', 
-    padding: 8, 
-    borderRadius: 12 
+    backgroundColor: 'white', 
+    padding: 10, 
+    borderRadius: 50,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
   },
   content: { flex: 1, paddingHorizontal: 20 },
   welcomeCard: {

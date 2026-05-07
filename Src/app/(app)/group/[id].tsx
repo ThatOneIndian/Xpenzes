@@ -4,6 +4,7 @@ import { useLocalSearchParams, Stack, useFocusEffect, useRouter } from 'expo-rou
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 type Member = { id: number; user_id: string; full_name: string; };
 type Friend = { id: string; full_name: string; username: string; };
@@ -302,7 +303,7 @@ export default function GroupDetailsScreen() {
   );
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       {/* DYNAMIC HEADER WITH EDIT BUTTON */}
       <Stack.Screen 
         options={{ 
@@ -504,7 +505,7 @@ export default function GroupDetailsScreen() {
           </View>
       </Modal>
 
-    </View>
+    </SafeAreaView>
   );
 }
 

@@ -4,6 +4,7 @@ import { supabase } from '../../utils/supabase';
 import { useAuthStore } from '../../utils/authStore';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 // Define what a profile looks like
 type Profile = {
@@ -90,7 +91,7 @@ export default function AddFriend() {
   );
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       
       <View style={styles.searchContainer}>
         <TextInput 
@@ -120,7 +121,7 @@ export default function AddFriend() {
         />
       )}
       
-    </View>
+    </SafeAreaView>
   );
 }
 

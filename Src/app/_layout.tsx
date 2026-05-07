@@ -3,34 +3,41 @@ import React, { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
 import { useAuthStore } from "../utils/authStore";
 import { supabase } from "../utils/supabase";
+import { useFonts } from 'expo-font';
+import { Ionicons } from '@expo/vector-icons';
 
 export default function RootLayout() {
   const { session, isInitialized, hasProfile, setSession } = useAuthStore();
   const segments = useSegments();
   const router = useRouter();
 
-  // 1. Listen for Supabase auth changes (No changes needed here!)
-  useEffect(() => {
-  const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-    console.log("🔑 Auth Event Fired:", event);
-    
-    // ALWAYS update the store, even if session is null
-    setSession(session); 
-
-    if (session) {
-      router.replace('/(app)/(tabs)'); 
-    } else {
-      // If we log out, force the app back to the sign-in screen
-      router.replace('/(auth)/sign-in');
-    }
+  // Load fonts
+  const [fontsLoaded] = useFonts({
+    ...Ionicons.font,
   });
 
-  return () => subscription.unsubscribe();
-}, []);
+  // 1. Listen for Supabase auth changes (No changes needed here!)
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      console.log("🔑 Auth Event Fired:", event);
+      
+      // ALWAYS update the store, even if session is null
+      setSession(session); 
+
+      if (session) {
+        router.replace('/(app)/(tabs)'); 
+      } else {
+        // If we log out, force the app back to the sign-in screen
+        router.replace('/(auth)/sign-in');
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   // 2. Handle routing based on auth and profile state
   useEffect(() => {
-    if (!isInitialized || hasProfile === null) return;
+    if (!isInitialized || hasProfile === null || !fontsLoaded) return;
 
     // Check which top-level route group we are currently in
     const inAppGroup = segments[0] === '(app)';
@@ -52,7 +59,11 @@ export default function RootLayout() {
       router.replace('/(app)/(tabs)');
     }
     
-  }, [session, isInitialized, hasProfile, segments]);
+  }, [session, isInitialized, hasProfile, segments, fontsLoaded]);
+
+  if (!fontsLoaded) {
+    return null;
+  }
 
   return (
     <React.Fragment>
