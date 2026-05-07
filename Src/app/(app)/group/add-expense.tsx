@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ScrollView,
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function AddExpenseScreen() {
     const router = useRouter();
@@ -124,7 +125,7 @@ export default function AddExpenseScreen() {
     };
 
 return (
-        <View style={styles.container}>
+        <SafeAreaView style={styles.container}>
             <Stack.Screen options={{ title: 'Add Expense' }} />
             
             <View style={styles.formCard}>
@@ -240,7 +241,7 @@ return (
                     <Text style={styles.submitButtonText}>Split Bill</Text>
                 )}
             </TouchableOpacity>
-        </View>
+        </SafeAreaView>
     );
 }
 
