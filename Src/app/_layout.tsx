@@ -4,7 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { useAuthStore } from "../utils/authStore";
 import { supabase } from "../utils/supabase";
 import { useFonts } from 'expo-font';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, FontAwesome } from '@expo/vector-icons';
 import * as SplashScreen from 'expo-splash-screen';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
@@ -18,9 +18,10 @@ export default function RootLayout() {
   const router = useRouter();
   const [appIsReady, setAppIsReady] = useState(false);
 
-  // Load fonts
+  // Load fonts - Include FontAwesome as well just in case
   const [fontsLoaded, fontError] = useFonts({
     ...Ionicons.font,
+    ...FontAwesome.font,
   });
 
   // 1. Initial Setup: Check env and start auth listener
