@@ -20,20 +20,29 @@ export const useAuthStore = create<AuthState>((set) => ({
   setHasProfile: (status) => set({ hasProfile: status }),
 
   setSession: async (session) => {
-    set({session}); 
+    try {
+      set({ session });
 
-    if (session) {
-      const { data } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('id', session.user.id)
-        .single();
+      if (session) {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('id', session.user.id)
+          .single();
 
-      set({ hasProfile: !!data, isInitialized: true});
-    } else {
-      set({ hasProfile: false, isInitialized: true});
+        if (error && error.code !== 'PGRST116') {
+          console.error("❌ Error fetching profile:", error);
+        }
+        
+        set({ hasProfile: !!data, isInitialized: true });
+      } else {
+        set({ hasProfile: false, isInitialized: true });
+      }
+    } catch (error) {
+      console.error("❌ AuthStore setSession Error:", error);
+      // Ensure we don't hang the app if there's a network error
+      set({ isInitialized: true });
     }
-  
   },
 signOut: async () => {
   // 1. Nuke the UI state
