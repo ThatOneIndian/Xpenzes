@@ -137,7 +137,7 @@ export default function NotificationsScreen() {
                                 <View key={`group-${item.id}`} style={styles.innerCard}>
                                     <View style={styles.infoRow}>
                                         <View style={[styles.avatar, { backgroundColor: '#FF9500' }]}><Ionicons name="people" size={20} color="#fff" /></View>
-                                        <View style={{ flex: 1, paddingRight: 10 }}>
+                                        <View>
                                             <Text style={styles.nameText}>{item.group_name}</Text>
                                             <Text style={styles.subText}>invited you to join</Text>
                                         </View>
@@ -174,7 +174,7 @@ export default function NotificationsScreen() {
                                         style={styles.dismissBtn} 
                                         onPress={() => handleDismissNotif(item.id)}
                                     >
-                                        <Ionicons name="close-outline" size={24} color="#333" />
+                                        <Ionicons name="close" size={22} color="#888" />
                                     </TouchableOpacity>
                                 </View>
                             ))

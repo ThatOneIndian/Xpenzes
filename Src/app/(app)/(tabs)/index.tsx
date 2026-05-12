@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Text, View, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from "../../../utils/authStore";
 
 export default function Home() {

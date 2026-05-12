@@ -4,14 +4,9 @@ import { StatusBar } from "expo-status-bar";
 import { useAuthStore } from "../utils/authStore";
 import { supabase } from "../utils/supabase";
 import { useFonts } from 'expo-font';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import FontAwesome from "@expo/vector-icons/FontAwesome";
 import * as SplashScreen from 'expo-splash-screen';
 
-// Prevent the splash screen from auto-hiding before asset loading is complete.
-SplashScreen.preventAutoHideAsync().catch(() => {
-  /* reloading the app might cause this to error, so we catch it */
-});
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   const { session, isInitialized, hasProfile, setSession } = useAuthStore();
@@ -19,10 +14,10 @@ export default function RootLayout() {
   const router = useRouter();
   const [appIsReady, setAppIsReady] = useState(false);
 
-  // Load fonts - Include FontAwesome as well just in case
+  // THE FIX: Hard-code the font paths so Android cannot ignore them
   const [fontsLoaded, fontError] = useFonts({
-    ...Ionicons.font,
-    ...FontAwesome.font,
+    Ionicons: require('@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf'),
+    FontAwesome: require('@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome.ttf'),
   });
 
   // 1. Initial Setup: Check env and start auth listener
