@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, 
 import { useLocalSearchParams, Stack, useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 type Member = { id: number; user_id: string; full_name: string; };

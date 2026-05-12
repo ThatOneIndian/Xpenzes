@@ -113,7 +113,7 @@ export default function NotificationsScreen() {
                                 <View key={`friend-${item.id}`} style={styles.innerCard}>
                                     <View style={styles.infoRow}>
                                         <View style={styles.avatar}><Text style={styles.avatarText}>{item.full_name.charAt(0).toUpperCase()}</Text></View>
-                                        <View>
+                                        <View style={{ flex: 1, paddingRight: 10 }}>
                                             <Text style={styles.nameText}>{item.full_name}</Text>
                                             <Text style={styles.subText}>wants to be friends</Text>
                                         </View>
@@ -137,7 +137,7 @@ export default function NotificationsScreen() {
                                 <View key={`group-${item.id}`} style={styles.innerCard}>
                                     <View style={styles.infoRow}>
                                         <View style={[styles.avatar, { backgroundColor: '#FF9500' }]}><Ionicons name="people" size={20} color="#fff" /></View>
-                                        <View>
+                                        <View style={{ flex: 1, paddingRight: 10 }}>
                                             <Text style={styles.nameText}>{item.group_name}</Text>
                                             <Text style={styles.subText}>invited you to join</Text>
                                         </View>
@@ -159,7 +159,7 @@ export default function NotificationsScreen() {
                         ) : (
                             generalNotifs.map((item) => (
                                 <View key={`notif-${item.id}`} style={styles.innerCard}>
-                                    <View style={[styles.infoRow, { flex: 1 }]}>
+                                    <View style={styles.infoRow}>
                                         <View style={[styles.avatar, { backgroundColor: '#34C759' }]}>
                                             <Ionicons name="cash" size={20} color="#fff" />
                                         </View>
@@ -170,8 +170,11 @@ export default function NotificationsScreen() {
                                             <Text style={styles.subText}>{item.message}</Text>
                                         </View>
                                     </View>
-                                    <TouchableOpacity onPress={() => handleDismissNotif(item.id)}>
-                                        <Ionicons name="close" size={24} color="#ccc" />
+                                    <TouchableOpacity 
+                                        style={styles.dismissBtn} 
+                                        onPress={() => handleDismissNotif(item.id)}
+                                    >
+                                        <Ionicons name="close-outline" size={24} color="#333" />
                                     </TouchableOpacity>
                                 </View>
                             ))
@@ -251,4 +254,5 @@ const styles = StyleSheet.create({
     actionButtons: { flexDirection: 'row', gap: 10 },
     acceptBtn: { backgroundColor: '#34C759', padding: 8, borderRadius: 20 },
     declineBtn: { backgroundColor: '#FF3B30', padding: 8, borderRadius: 20 },
+    dismissBtn: { padding: 8 },
 });
