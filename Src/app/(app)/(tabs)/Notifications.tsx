@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Alert, Scr
 import { supabase } from "../../../utils/supabase";
 import { useAuthStore } from "../../../utils/authStore";
 import { useFocusEffect } from "expo-router";
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from "react-native-safe-area-context";
 
 type FriendRequest = { id: number; user_id: string; full_name: string; username: string; };
