@@ -376,7 +376,9 @@ export default function GroupDetailsScreen() {
                         </View>
                         
                         <Text style={[styles.balanceAmount, { color: isOwed ? '#34C759' : '#FF3B30' }]}>
-                            {isOwed ? "You're Owed " : 'You Owe '}
+                            {member.user_id === session?.user?.id 
+                                ? (isOwed ? "You're Owed " : 'You Owe ')
+                                : (isOwed ? "Is Owed " : 'Owes ')}
                             ${Math.abs(balance).toFixed(2)}
                         </Text>
                     </TouchableOpacity>
@@ -527,8 +529,8 @@ const styles = StyleSheet.create({
   inviteButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(124,158,248,0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(124,158,248,0.2)' },
   inviteText: { fontFamily: 'Outfit_500Medium', color: '#7c9ef8', marginLeft: 4 },
   
-  membersListContainer: { height: 85 },
-  memberRow: { alignItems: 'center', marginRight: 15, width: 70 },
+  membersListContainer: { height: 95 },
+  memberRow: { alignItems: 'center', marginRight: 15, width: 70, paddingTop: 8 },
   avatarPlaceholder: { width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(124,158,248,0.15)', borderWidth: 1, borderColor: 'rgba(124,158,248,0.3)', justifyContent: 'center', alignItems: 'center', marginBottom: 5 },
   avatarText: { fontFamily: 'Outfit_600SemiBold', color: '#7c9ef8', fontSize: 20 },
   memberName: { fontFamily: 'Outfit_400Regular', fontSize: 12, color: 'rgba(255,255,255,0.65)', textAlign: 'center' },
