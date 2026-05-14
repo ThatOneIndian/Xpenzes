@@ -5,7 +5,7 @@ export default function TabsLayout() {
   return (
     <Tabs screenOptions={{ 
       tabBarActiveTintColor: '#7c9ef8', // The web accent blue
-      tabBarInactiveTintColor: 'rgba(255,255,255,0.38)', // The web muted text
+      tabBarInactiveTintColor: 'rgba(255,255,255,0.6)', // The web muted text
       headerShown: false,
       tabBarStyle: {
         backgroundColor: '#0b0c1a', // The web --ink background

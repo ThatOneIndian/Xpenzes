@@ -8,7 +8,6 @@ export default function Home() {
   const router = useRouter();
   const { session } = useAuthStore();
 
-  // Extract the name from Google metadata, or fallback to the email prefix
   const displayName = 
     session?.user?.user_metadata?.full_name?.split(' ')[0] || 
     session?.user?.email?.split('@')[0] || 
@@ -16,22 +15,20 @@ export default function Home() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* HEADER ROW */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Xpenzes</Text>
         
-        {/* Your new Add Friend Icon! */}
         <TouchableOpacity 
           style={styles.iconButton} 
           onPress={() => router.push('/add-friend')} 
         >
-          <Ionicons name="person-add-outline" size={28} color="#000" />
+          <Ionicons name="person-add-outline" size={22} color="#ffffff" />
         </TouchableOpacity>
       </View>
 
       <View style={styles.content}>
         <View style={styles.welcomeCard}>
-          <Text style={styles.welcomeText}>Welcome back, {displayName}!</Text>
+          <Text style={styles.welcomeText}>Welcome back, {displayName}.</Text>
           <Text style={styles.subText}>Your financial summary will appear here once you have active expenses.</Text>
         </View>
       </View>
@@ -40,7 +37,7 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#87ceeb' },
+  container: { flex: 1, backgroundColor: '#0b0c1a' },
   header: { 
     flexDirection: 'row', 
     justifyContent: 'space-between', 
@@ -49,28 +46,37 @@ const styles = StyleSheet.create({
     paddingTop: 10, 
     paddingBottom: 20 
   },
-  headerTitle: { fontSize: 32, fontWeight: 'bold', color: '#333' },
+  headerTitle: { 
+    fontFamily: 'CormorantGaramond_600SemiBold', // <-- NEW
+    fontSize: 36, // Increased slightly for the serif font
+    color: '#ffffff',
+    letterSpacing: 0.5 
+  },
   iconButton: { 
-    backgroundColor: 'white', 
+    backgroundColor: 'rgba(255,255,255,0.05)', 
     padding: 10, 
     borderRadius: 50,
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
   },
   content: { flex: 1, paddingHorizontal: 20 },
   welcomeCard: {
-    backgroundColor: '#fff',
+    backgroundColor: '#12132a', 
     padding: 25,
     borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.07)', 
   },
-  welcomeText: { fontSize: 20, fontWeight: 'bold', color: '#333', marginBottom: 10 },
-  subText: { fontSize: 15, color: '#666', lineHeight: 22 }
+  welcomeText: { 
+    fontFamily: 'Outfit_500Medium', // <-- NEW
+    fontSize: 22, 
+    color: '#ffffff', 
+    marginBottom: 10 
+  },
+  subText: { 
+    fontFamily: 'Outfit_300Light', // <-- NEW
+    fontSize: 16, 
+    color: 'rgba(255,255,255,0.65)', 
+    lineHeight: 24 
+  }
 });
