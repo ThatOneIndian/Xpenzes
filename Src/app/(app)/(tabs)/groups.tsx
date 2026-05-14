@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert } from "react
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../utils/supabase";
 import { useAuthStore } from "../../../utils/authStore";
+import Starfield from '../../../components/Starfield';
 
 type Group = {
   id: string;
@@ -79,6 +80,7 @@ export default function Groups() {
 
   return (
     <SafeAreaView style={styles.SafeAreaView}>
+      <Starfield />
       <View style={styles.container}>
 
         <View style={styles.headerContainer}>

@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Starfield from '../../../components/Starfield';
 
 export default function AddExpenseScreen() {
     const router = useRouter();
@@ -126,6 +127,7 @@ export default function AddExpenseScreen() {
 
 return (
         <SafeAreaView style={styles.container}>
+            <Starfield />
             <Stack.Screen options={{ title: 'Add Expense' }} />
             
             <View style={styles.formCard}>
@@ -133,6 +135,7 @@ return (
                 <TextInput 
                     style={styles.input}
                     placeholder="e.g., Sushi dinner, Uber..."
+                    placeholderTextColor="rgba(255,255,255,0.38)"
                     value={description}
                     onChangeText={setDescription}
                 />
@@ -143,6 +146,7 @@ return (
                     <TextInput 
                         style={styles.amountInput}
                         placeholder="0.00"
+                        placeholderTextColor="rgba(255,255,255,0.38)"
                         value={amount}
                         onChangeText={setAmount}
                         keyboardType="decimal-pad" // Forces the number keyboard!
@@ -208,6 +212,7 @@ return (
                                     <TextInput
                                         style={styles.customInput}
                                         placeholder="0.00"
+                                        placeholderTextColor="rgba(255,255,255,0.38)"
                                         keyboardType="decimal-pad"
                                         value={customSplits[member.user_id] || ''}
                                         onChangeText={(text) => setCustomSplits(prev => ({ ...prev, [member.user_id]: text }))}
@@ -246,59 +251,58 @@ return (
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, padding: 20, backgroundColor: '#87CEEB' }, 
+    container: { flex: 1, padding: 20, backgroundColor: '#0b0c1a' }, 
     
     formCard: { 
-        backgroundColor: '#fff', 
+        backgroundColor: '#12132a', 
         padding: 20, 
-        borderRadius: 15, 
-        shadowColor: '#000', 
-        shadowOffset: { width: 0, height: 2 }, 
-        shadowOpacity: 0.1, 
-        shadowRadius: 4, 
-        elevation: 3, 
+        borderRadius: 20, 
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.07)',
         marginTop: 10 
     },
-    label: { fontSize: 16, fontWeight: '600', color: '#555', marginBottom: 8, marginTop: 15 },
-    input: { backgroundColor: '#f9f9f9', borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, fontSize: 16 },
+    label: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: 'rgba(255,255,255,0.65)', marginBottom: 8, marginTop: 15 },
+    input: { fontFamily: 'Outfit_400Regular', backgroundColor: 'rgba(255,255,255,0.05)', color: '#ffffff', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 12, padding: 12, fontSize: 16 },
     
-    amountContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f9f9f9', borderWidth: 1, borderColor: '#ccc', borderRadius: 8, paddingHorizontal: 12 },
-    currencySymbol: { fontSize: 24, fontWeight: 'bold', color: '#333', marginRight: 5 },
-    amountInput: { flex: 1, paddingVertical: 12, fontSize: 24, fontWeight: 'bold', color: '#333' },
+    amountContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 12, paddingHorizontal: 15 },
+    currencySymbol: { fontFamily: 'Outfit_600SemiBold', fontSize: 24, color: 'rgba(255,255,255,0.38)', marginRight: 5 },
+    amountInput: { flex: 1, fontFamily: 'Outfit_600SemiBold', paddingVertical: 12, fontSize: 24, color: '#ffffff' },
     
-    submitButton: { backgroundColor: '#007AFF', paddingVertical: 15, borderRadius: 10, alignItems: 'center', marginTop: 'auto', marginBottom: 20 },
-    submitButtonText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
+    submitButton: { backgroundColor: '#7c9ef8', paddingVertical: 16, borderRadius: 12, alignItems: 'center', marginTop: 'auto', marginBottom: 20 },
+    submitButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#0b0c1a', fontSize: 16 },
+    
     memberScroll: { flexDirection: 'row', marginTop: 5 },
     memberTab: { 
-        backgroundColor: '#f0f0f0', 
-        paddingHorizontal: 15, 
-        paddingVertical: 8, 
+        backgroundColor: 'rgba(255,255,255,0.05)', 
+        paddingHorizontal: 16, 
+        paddingVertical: 10, 
         borderRadius: 20, 
         marginRight: 10,
         borderWidth: 1,
-        borderColor: '#ddd'
+        borderColor: 'rgba(255,255,255,0.1)'
     },
-    memberTabSelected: { 
-        backgroundColor: '#007AFF', 
-        borderColor: '#007AFF' 
-    },
-    memberTabText: { color: '#666', fontWeight: '600' },
-    memberTabTextSelected: { color: '#fff' },
-    divider: { height: 1, backgroundColor: '#eee', marginVertical: 20 },
+    memberTabSelected: { backgroundColor: '#7c9ef8', borderColor: '#7c9ef8' },
+    memberTabText: { fontFamily: 'Outfit_500Medium', color: 'rgba(255,255,255,0.65)' },
+    memberTabTextSelected: { color: '#0b0c1a', fontFamily: 'Outfit_600SemiBold' },
+    
+    divider: { height: 1, backgroundColor: 'rgba(255,255,255,0.07)', marginVertical: 24 },
     splitHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
-    toggleContainer: { flexDirection: 'row', backgroundColor: '#f0f0f0', borderRadius: 8, padding: 4 },
+    toggleContainer: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 8, padding: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)' },
     toggleBtn: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 6 },
-    toggleBtnActive: { backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 1, elevation: 2 },
-    toggleText: { fontSize: 14, color: '#666', fontWeight: '500' },
-    toggleTextActive: { color: '#007AFF', fontWeight: 'bold' },
-    splitRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-    splitName: { fontSize: 16, color: '#333' },
-    equalAmountText: { fontSize: 16, fontWeight: '600', color: '#888' },
-    customInputContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f9f9f9', borderWidth: 1, borderColor: '#ccc', borderRadius: 6, paddingHorizontal: 8, width: 90 },
-    currencySymbolSmall: { fontSize: 14, color: '#555', marginRight: 2 },
-    customInput: { flex: 1, paddingVertical: 8, fontSize: 16, fontWeight: '600', color: '#333', textAlign: 'right' },
-    balanceTracker: { marginTop: 10, padding: 10, borderRadius: 8, alignItems: 'center' },
-    balancePerfect: { backgroundColor: '#e6ffe6' },
-    balanceWarning: { backgroundColor: '#ffe6e6' },
-    balanceText: { fontSize: 14, fontWeight: '600', color: '#333' },
+    toggleBtnActive: { backgroundColor: '#12132a', borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)' },
+    toggleText: { fontFamily: 'Outfit_500Medium', fontSize: 13, color: 'rgba(255,255,255,0.38)' },
+    toggleTextActive: { color: '#7c9ef8', fontFamily: 'Outfit_600SemiBold' },
+    
+    splitRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
+    splitName: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff' },
+    equalAmountText: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, color: 'rgba(255,255,255,0.38)' },
+    
+    customInputContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 8, paddingHorizontal: 10, width: 100 },
+    currencySymbolSmall: { fontFamily: 'Outfit_500Medium', fontSize: 14, color: 'rgba(255,255,255,0.38)', marginRight: 2 },
+    customInput: { flex: 1, fontFamily: 'Outfit_600SemiBold', paddingVertical: 10, fontSize: 16, color: '#ffffff', textAlign: 'right' },
+    
+    balanceTracker: { marginTop: 15, padding: 12, borderRadius: 10, alignItems: 'center', borderWidth: 1 },
+    balancePerfect: { backgroundColor: 'rgba(94,207,177,0.1)', borderColor: 'rgba(94,207,177,0.2)' },
+    balanceWarning: { backgroundColor: 'rgba(255,59,48,0.1)', borderColor: 'rgba(255,59,48,0.2)' },
+    balanceText: { fontFamily: 'Outfit_500Medium', fontSize: 14, color: '#ffffff' },
 });

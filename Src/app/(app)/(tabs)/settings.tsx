@@ -2,12 +2,14 @@ import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { useAuthStore } from "../../../utils/authStore";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from '@expo/vector-icons';
+import Starfield from '../../../components/Starfield';
 
 export default function SettingsScreen() {
     const { signOut, session } = useAuthStore();
 
     return (
         <SafeAreaView style={styles.container}>
+            <Starfield />
             {/* HEADER */}
             <View style={styles.header}>
                 <Text style={styles.headerTitle}>Settings</Text>

@@ -5,6 +5,7 @@ import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Starfield from '../../../components/Starfield';
 
 type Member = { id: number; user_id: string; full_name: string; };
 type Friend = { id: string; full_name: string; username: string; };
@@ -304,6 +305,7 @@ export default function GroupDetailsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <Starfield />
       {/* DYNAMIC HEADER WITH EDIT BUTTON */}
       <Stack.Screen 
         options={{ 

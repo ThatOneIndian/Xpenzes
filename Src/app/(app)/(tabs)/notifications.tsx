@@ -5,6 +5,7 @@ import { useAuthStore } from "../../../utils/authStore";
 import { useFocusEffect } from "expo-router";
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from "react-native-safe-area-context";
+import Starfield from '../../../components/Starfield';
 
 type FriendRequest = { id: number; user_id: string; full_name: string; username: string; };
 type GroupInvite = { id: number; group_name: string; };
@@ -96,6 +97,7 @@ export default function NotificationsScreen() {
 
     return (
         <SafeAreaView style={styles.safeArea}>
+            <Starfield />
             <Text style={styles.headerTitle}>Notifications</Text>
             
             {isLoading ? (

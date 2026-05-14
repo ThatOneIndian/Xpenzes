@@ -3,6 +3,7 @@ import { Text, View, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from "../../../utils/authStore";
+import Starfield from '../../../components/Starfield';
 
 export default function Home() {
   const router = useRouter();
@@ -15,6 +16,7 @@ export default function Home() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <Starfield />
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Xpenzes</Text>
         

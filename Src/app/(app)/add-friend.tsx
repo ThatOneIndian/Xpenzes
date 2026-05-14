@@ -5,6 +5,7 @@ import { useAuthStore } from '../../utils/authStore';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Starfield from '../../components/Starfield';
 
 type Profile = {
   id: string;
@@ -95,6 +96,7 @@ export default function AddFriend() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <Starfield />
       
       <View style={styles.searchContainer}>
         <Ionicons name="search" size={20} color="#888" style={styles.searchIcon} />
