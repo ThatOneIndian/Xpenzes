@@ -7,3 +7,4 @@ ios/
 node_modules/
 gemini.md
 dist/
+credentials.json 
