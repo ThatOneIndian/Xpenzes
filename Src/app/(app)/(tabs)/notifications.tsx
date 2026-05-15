@@ -5,6 +5,7 @@ import { useAuthStore } from "../../../utils/authStore";
 import { useFocusEffect } from "expo-router";
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from "react-native-safe-area-context";
+import Starfield from '../../../components/Starfield';
 
 type FriendRequest = { id: number; user_id: string; full_name: string; username: string; };
 type GroupInvite = { id: number; group_name: string; };
@@ -96,6 +97,7 @@ export default function NotificationsScreen() {
 
     return (
         <SafeAreaView style={styles.safeArea}>
+            <Starfield />
             <Text style={styles.headerTitle}>Notifications</Text>
             
             {isLoading ? (
@@ -188,71 +190,62 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
-    // Main App Background
-    safeArea: { flex: 1, backgroundColor: '#87ceeb' },
+    safeArea: { flex: 1, backgroundColor: '#0b0c1a' },
     
-    // Header
     headerTitle: { 
-        fontSize: 32, // Make it a bit bigger for that "Apple" look
-        fontWeight: 'bold', 
+        fontFamily: 'CormorantGaramond_600SemiBold',
+        fontSize: 36, 
         paddingHorizontal: 25, 
-        paddingTop: 20, // Give it breathing room from the notch
+        paddingTop: 20, 
         paddingBottom: 20, 
-        color: '#333' 
+        color: '#ffffff' 
     },
-
-    scrollContent: { 
-        paddingHorizontal: 20, 
-        paddingBottom: 40 
-    },
+    scrollContent: { paddingHorizontal: 20, paddingBottom: 40 },
     
-    // The New White Section Boxes
     sectionCard: {
-        backgroundColor: '#fff',
-        borderRadius: 20, // Rounder corners look friendlier
+        backgroundColor: '#12132a',
+        borderRadius: 20, 
         padding: 20,
         marginBottom: 20,
-        // Softer shadows
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
-        elevation: 5
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.07)',
     },
-
     sectionTitle: {
-        fontSize: 14, // Slightly smaller, all-caps subheader
-        fontWeight: '800', 
-        color: '#666', 
+        fontFamily: 'Outfit_500Medium',
+        fontSize: 13, 
+        color: 'rgba(255,255,255,0.38)', 
         marginBottom: 15, 
         textTransform: 'uppercase', 
         letterSpacing: 1.5 
     },
-    emptyText: { color: '#888', fontStyle: 'italic', marginBottom: 5 },
+    emptyText: { fontFamily: 'Outfit_300Light', color: 'rgba(255,255,255,0.38)', fontStyle: 'italic', marginBottom: 5 },
     
-    // The Individual Notification Rows (inside the white boxes)
     innerCard: { 
         flexDirection: 'row', 
         justifyContent: 'space-between', 
         alignItems: 'center', 
-        backgroundColor: '#f9f9f9', // Light gray so it stands out against the white box
+        backgroundColor: 'rgba(255,255,255,0.03)', 
         borderWidth: 1,
-        borderColor: '#eee',
+        borderColor: 'rgba(255,255,255,0.05)',
         padding: 12, 
-        borderRadius: 10, 
+        borderRadius: 12, 
         marginBottom: 10 
     },
     
-    // User Info Layouts
     infoRow: { flexDirection: 'row', alignItems: 'center' },
-    avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#007AFF', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-    avatarText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-    nameText: { fontSize: 16, fontWeight: 'bold', color: '#333' },
-    subText: { fontSize: 14, color: '#888' },
+    avatar: { 
+        width: 40, height: 40, borderRadius: 20, 
+        backgroundColor: 'rgba(124,158,248,0.15)', 
+        borderWidth: 1, borderColor: 'rgba(124,158,248,0.3)',
+        justifyContent: 'center', alignItems: 'center', marginRight: 12 
+    },
+    avatarText: { fontFamily: 'Outfit_600SemiBold', color: '#7c9ef8', fontSize: 16 },
+    nameText: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff' },
+    subText: { fontFamily: 'Outfit_300Light', fontSize: 14, color: 'rgba(255,255,255,0.65)' },
     
-    // Buttons
     actionButtons: { flexDirection: 'row', gap: 10 },
-    acceptBtn: { backgroundColor: '#34C759', padding: 8, borderRadius: 20 },
-    declineBtn: { backgroundColor: '#FF3B30', padding: 8, borderRadius: 20 },
-    dismissBtn: { padding: 8 },
+    // Soft green and red for the accept/decline buttons
+    acceptBtn: { backgroundColor: 'rgba(94,207,177,0.15)', borderWidth: 1, borderColor: 'rgba(94,207,177,0.3)', padding: 8, borderRadius: 20 },
+    declineBtn: { backgroundColor: 'rgba(255,59,48,0.15)', borderWidth: 1, borderColor: 'rgba(255,59,48,0.3)', padding: 8, borderRadius: 20 },
+    dismissBtn: { padding: 5 },
 });

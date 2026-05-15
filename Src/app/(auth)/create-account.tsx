@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View, Text, TextInput, Button, StyleSheet, Image } from 'react-native';
 import { supabase } from '../../utils/supabase';
 import { useAuthStore } from '../../utils/authStore';
+import Starfield from '../../components/Starfield';
 
 export default function CreateAccountScreen() {
   const { session, setHasProfile } = useAuthStore();
@@ -62,6 +63,7 @@ export default function CreateAccountScreen() {
 
   return (
     <View style={styles.container}>
+      <Starfield />
       <Text style={styles.title}>Complete Your Profile</Text>
 
       {googleAvatar ? (
@@ -71,6 +73,7 @@ export default function CreateAccountScreen() {
       <TextInput
         style={styles.input}
         placeholder="Choose a Username"
+        placeholderTextColor="rgba(255,255,255,0.38)"
         value={username}
         onChangeText={setUsername}
         autoCapitalize="none"
@@ -79,6 +82,7 @@ export default function CreateAccountScreen() {
       <TextInput
         style={styles.input}
         placeholder="Full Name"
+        placeholderTextColor="rgba(255,255,255,0.38)"
         value={fullName}
         onChangeText={setFullName}
       />
@@ -98,30 +102,44 @@ const styles = StyleSheet.create({
     flex: 1, 
     justifyContent: 'center', 
     alignItems: 'center', 
-    padding: 20 
+    padding: 30,
+    backgroundColor: '#0b0c1a'
   },
   title: { 
-    fontSize: 24, 
-    marginBottom: 20, 
-    textAlign: 'center' 
+    fontFamily: 'CormorantGaramond_600SemiBold',
+    fontSize: 32, 
+    marginBottom: 40, 
+    textAlign: 'center',
+    color: '#ffffff',
+    zIndex: 1
   },
   avatar: { 
     width: 100, 
     height: 100, 
     borderRadius: 50, 
-    marginBottom: 20 
+    marginBottom: 30,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.1)',
+    zIndex: 1
   },
   input: { 
+    fontFamily: 'Outfit_400Regular',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1, 
-    borderColor: '#ccc', 
-    padding: 10, 
+    borderColor: 'rgba(255,255,255,0.1)', 
+    padding: 16, 
     marginBottom: 15, 
-    borderRadius: 5,
-    width: '100%' 
+    borderRadius: 12,
+    width: '100%',
+    color: '#ffffff',
+    fontSize: 16,
+    zIndex: 1
   },
   errorText: {
-    color: 'red',
-    marginBottom: 15,
-    textAlign: 'center'
+    fontFamily: 'Outfit_500Medium',
+    color: '#FF3B30',
+    marginBottom: 20,
+    textAlign: 'center',
+    zIndex: 1
   }
 });

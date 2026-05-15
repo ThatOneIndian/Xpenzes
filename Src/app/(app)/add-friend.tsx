@@ -5,6 +5,7 @@ import { useAuthStore } from '../../utils/authStore';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Starfield from '../../components/Starfield';
 
 type Profile = {
   id: string;
@@ -95,6 +96,7 @@ export default function AddFriend() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <Starfield />
       
       <View style={styles.searchContainer}>
         <Ionicons name="search" size={20} color="#888" style={styles.searchIcon} />
@@ -128,14 +130,34 @@ export default function AddFriend() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f4f4' },
-  searchContainer: { flexDirection: 'row', alignItems: 'center', padding: 15, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#eee' },
+  container: { flex: 1, backgroundColor: '#0b0c1a' },
+  searchContainer: { 
+    flexDirection: 'row', padding: 20, 
+    backgroundColor: '#12132a', 
+    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)' 
+  },
+  searchInput: { 
+    flex: 1, fontFamily: 'Outfit_400Regular', 
+    backgroundColor: 'rgba(255,255,255,0.05)', 
+    color: '#ffffff', // Ensures typing is visible
+    padding: 12, borderRadius: 12, marginRight: 10, fontSize: 16,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)'
+  },
+  searchButton: { backgroundColor: '#7c9ef8', padding: 12, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+  
+  resultCard: { 
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', 
+    backgroundColor: '#12132a', padding: 15, borderRadius: 16, marginBottom: 10, 
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' 
+  },
+  resultName: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff' },
+  resultUsername: { fontFamily: 'Outfit_300Light', fontSize: 14, color: 'rgba(255,255,255,0.65)', marginTop: 2 },
+  addButton: { 
+    flexDirection: 'row', backgroundColor: 'rgba(124,158,248,0.15)', 
+    borderWidth: 1, borderColor: 'rgba(124,158,248,0.3)',
+    paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20, alignItems: 'center' 
+  },
+  addButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#7c9ef8', marginLeft: 5 },
+  emptyText: { fontFamily: 'Outfit_300Light', textAlign: 'center', color: 'rgba(255,255,255,0.38)', marginTop: 40, fontSize: 16 },
   searchIcon: { marginRight: 10 },
-  searchInput: { flex: 1, fontSize: 16, color: '#333' },
-  resultCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', padding: 15, borderRadius: 12, marginBottom: 10, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2, elevation: 2 },
-  resultName: { fontSize: 16, fontWeight: 'bold', color: '#333' },
-  resultUsername: { fontSize: 14, color: '#888', marginTop: 2 },
-  addButton: { flexDirection: 'row', backgroundColor: '#007AFF', paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20, alignItems: 'center' },
-  addButtonText: { color: '#fff', fontWeight: 'bold', marginLeft: 5 },
-  emptyText: { textAlign: 'center', color: '#888', marginTop: 40, fontSize: 16 }
 });

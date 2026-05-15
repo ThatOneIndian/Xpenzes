@@ -5,6 +5,7 @@ import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../utils/authStore';
 import { Ionicons } from '@expo/vector-icons';
+import Starfield from '../../components/Starfield';
 type Friend = { id: string; full_name: string; username: string; };
 
 export default function CreateGroup() {
@@ -128,6 +129,7 @@ export default function CreateGroup() {
 
     return(
         <SafeAreaView style={styles.safeArea}>
+            <Starfield />
             <View style={styles.container}>
                 <Text style={styles.header}>Create a Group!</Text>
 
@@ -136,6 +138,7 @@ export default function CreateGroup() {
                     <TextInput 
                         style={styles.input}
                         placeholder="e.g., Japan Trip 2026"
+                        placeholderTextColor="rgba(255,255,255,0.38)"
                         value={groupName}
                         onChangeText={setGroupName}
                     />
@@ -147,6 +150,7 @@ export default function CreateGroup() {
                     <TextInput 
                         style={styles.input}
                         placeholder="What is this group for?"
+                        placeholderTextColor="rgba(255,255,255,0.38)"
                         value={description}
                         onChangeText={setDescription}
                         multiline={true}
@@ -210,29 +214,31 @@ export default function CreateGroup() {
 }
 
 const styles = StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: '#fff' },
+    safeArea: { flex: 1, backgroundColor: '#0b0c1a' },
     container: { flex: 1, paddingHorizontal: 20, paddingTop: 20 },
-    header: { fontSize: 28, fontWeight: "bold", marginBottom: 30, color: '#333' },
+    header: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 32, marginBottom: 30, color: '#ffffff' },
     inputContainer: { marginBottom: 25 },
-    label: { fontSize: 16, fontWeight: '600', marginBottom: 8, color: '#555' },
-    required: { color: 'red' },
-    input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, fontSize: 16, backgroundColor: '#f9f9f9' },
-    addMemberButton: { flexDirection: 'row', paddingVertical: 15, borderWidth: 1, borderColor: '#007AFF', borderRadius: 8, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f0f8ff' },
-    addMemberText: { color: '#007AFF', fontWeight: '600', marginLeft: 8, fontSize: 16 },
-    selectionSummaryText: { marginTop: 8, color: '#34C759', fontWeight: 'bold', fontSize: 14, textAlign: 'right' },
-    submitButton: { backgroundColor: '#007AFF', paddingVertical: 15, borderRadius: 10, alignItems: 'center', marginTop: 'auto', marginBottom: 20 },
-    submitButtonDisabled: { backgroundColor: '#a0c8ff' },
-    submitButtonText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
-    modalContainer: { flex: 1, backgroundColor: '#f4f4f4' },
-    modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#ddd' },
-    modalTitle: { fontSize: 18, fontWeight: 'bold' },
-    modalActionText: { fontSize: 16, color: '#007AFF', fontWeight: '600' },
-    friendCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', padding: 15, borderRadius: 12, marginBottom: 10, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2, elevation: 2, borderWidth: 2, borderColor: 'transparent' },
-    friendCardSelected: { borderColor: '#007AFF', backgroundColor: '#f0f8ff' },
+    label: { fontFamily: 'Outfit_500Medium', fontSize: 16, marginBottom: 8, color: 'rgba(255,255,255,0.65)' },
+    required: { color: '#7c9ef8' },
+    input: { fontFamily: 'Outfit_400Regular', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 12, padding: 12, fontSize: 16, backgroundColor: 'rgba(255,255,255,0.05)', color: '#ffffff' },
+    addMemberButton: { flexDirection: 'row', paddingVertical: 15, borderWidth: 1, borderColor: 'rgba(124,158,248,0.3)', borderRadius: 12, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(124,158,248,0.05)' },
+    addMemberText: { fontFamily: 'Outfit_500Medium', color: '#7c9ef8', marginLeft: 8, fontSize: 16 },
+    selectionSummaryText: { fontFamily: 'Outfit_500Medium', marginTop: 10, color: '#5ecfb1', fontSize: 14, textAlign: 'right' },
+    submitButton: { backgroundColor: '#7c9ef8', paddingVertical: 16, borderRadius: 12, alignItems: 'center', marginTop: 'auto', marginBottom: 20 },
+    submitButtonDisabled: { backgroundColor: 'rgba(124,158,248,0.3)' },
+    submitButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#0b0c1a', fontSize: 16 },
+    
+    modalContainer: { flex: 1, backgroundColor: '#0b0c1a' },
+    modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, backgroundColor: '#12132a', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)' },
+    modalTitle: { fontFamily: 'Outfit_600SemiBold', fontSize: 18, color: '#ffffff' },
+    modalActionText: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, color: '#7c9ef8' },
+    
+    friendCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#12132a', padding: 15, borderRadius: 16, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
+    friendCardSelected: { borderColor: '#7c9ef8', backgroundColor: 'rgba(124,158,248,0.1)' },
     friendInfo: { flexDirection: 'row', alignItems: 'center' },
-    avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#007AFF', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-    avatarText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-    friendName: { fontSize: 16, fontWeight: 'bold', color: '#333' },
-    friendUsername: { fontSize: 14, color: '#888' },
-    emptyFriendsText: { textAlign: 'center', color: '#888', marginTop: 40, fontSize: 16 }
+    avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(124,158,248,0.15)', justifyContent: 'center', alignItems: 'center', marginRight: 12, borderWidth: 1, borderColor: 'rgba(124,158,248,0.3)' },
+    avatarText: { fontFamily: 'Outfit_600SemiBold', color: '#7c9ef8', fontSize: 16 },
+    friendName: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff' },
+    friendUsername: { fontFamily: 'Outfit_300Light', fontSize: 14, color: 'rgba(255,255,255,0.65)' },
+    emptyFriendsText: { fontFamily: 'Outfit_300Light', textAlign: 'center', color: 'rgba(255,255,255,0.38)', marginTop: 40, fontSize: 16 }
 });

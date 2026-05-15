@@ -5,6 +5,7 @@ import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Starfield from '../../../components/Starfield';
 
 type Member = { id: number; user_id: string; full_name: string; };
 type Friend = { id: string; full_name: string; username: string; };
@@ -304,10 +305,14 @@ export default function GroupDetailsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <Starfield />
       {/* DYNAMIC HEADER WITH EDIT BUTTON */}
       <Stack.Screen 
         options={{ 
             title: currentGroupName,
+            headerStyle: { backgroundColor: '#0b0c1a' },
+            headerTintColor: '#ffffff',
+            headerTitleStyle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 24 },
             headerRight: () => session?.user?.id === groupOwner ? (
                 <TouchableOpacity onPress={() => setIsEditModalVisible(true)}>
                     <Text style={styles.headerEditText}>Edit</Text>
@@ -371,7 +376,9 @@ export default function GroupDetailsScreen() {
                         </View>
                         
                         <Text style={[styles.balanceAmount, { color: isOwed ? '#34C759' : '#FF3B30' }]}>
-                            {isOwed ? "You're Owed " : 'You Owe '}
+                            {member.user_id === session?.user?.id 
+                                ? (isOwed ? "You're Owed " : 'You Owe ')
+                                : (isOwed ? "Is Owed " : 'Owes ')}
                             ${Math.abs(balance).toFixed(2)}
                         </Text>
                     </TouchableOpacity>
@@ -510,69 +517,80 @@ export default function GroupDetailsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f4f4' },
-  headerEditText: { color: '#007AFF', fontSize: 16, fontWeight: '600' },
-  descriptionContainer: { backgroundColor: '#fff', padding: 15, marginHorizontal: 20, marginTop: 15, borderRadius: 10, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 2, elevation: 2 },
-  descriptionText: { fontSize: 15, color: '#555', fontStyle: 'italic', lineHeight: 22 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 10 },
-  sectionTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
-  inviteButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#e6f0ff', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
-  inviteText: { color: '#007AFF', fontWeight: '600', marginLeft: 4 },
-  membersListContainer: { height: 80 },
-  memberRow: { alignItems: 'center', marginRight: 15, width: 70 },
-  avatarPlaceholder: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#007AFF', justifyContent: 'center', alignItems: 'center', marginBottom: 5 },
-  avatarText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
-  memberName: { fontSize: 12, color: '#333', textAlign: 'center' },
-  ledgerSection: { flex: 1, backgroundColor: '#fff', marginTop: 10, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20 },
-  emptyLedger: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  emptyLedgerText: { fontSize: 18, fontWeight: '600', color: '#555', marginTop: 10 },
-  emptyLedgerSubtext: { fontSize: 14, color: '#888', marginTop: 5 },
-  addExpenseButton: { position: 'absolute', bottom: 30, alignSelf: 'center', backgroundColor: '#007AFF', flexDirection: 'row', alignItems: 'center', paddingVertical: 15, paddingHorizontal: 30, borderRadius: 30, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 5, elevation: 8 },
-  addExpenseButtonText: { color: '#fff', fontSize: 18, fontWeight: 'bold', marginLeft: 8 },
-  modalContainer: { flex: 1, backgroundColor: '#f4f4f4' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#ddd' },
-  modalTitle: { fontSize: 20, fontWeight: 'bold' },
-  friendCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', padding: 15, borderRadius: 12, marginBottom: 10, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2, elevation: 2 },
-  friendName: { fontSize: 16, fontWeight: 'bold', color: '#333' },
-  friendUsername: { fontSize: 14, color: '#888', marginTop: 2 },
-  addButton: { backgroundColor: '#007AFF', paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20 },
-  addButtonText: { color: '#fff', fontWeight: 'bold' },
-  emptyFriendsText: { textAlign: 'center', color: '#888', marginTop: 40, fontSize: 16, lineHeight: 24 },
-  removeBadge: { position: 'absolute', top: -5, right: -5, backgroundColor: '#FF3B30', borderRadius: 10, width: 20, height: 20, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: '#fff' },
+  container: { flex: 1, backgroundColor: '#0b0c1a' },
+  headerEditText: { fontFamily: 'Outfit_500Medium', color: '#7c9ef8', fontSize: 16 },
   
-  // EDIT FORM STYLES
-  label: { fontSize: 16, fontWeight: '600', color: '#333', marginBottom: 8, marginTop: 15 },
-  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, fontSize: 16 },
-  deleteButton: { backgroundColor: '#FF3B30', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 15, borderRadius: 8, marginTop: 40 },
-  deleteButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold', marginLeft: 8 },
-
-  expenseCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f9f9f9', padding: 15, borderRadius: 12, marginBottom: 10 },
-  expenseIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e6f0ff', justifyContent: 'center', alignItems: 'center', marginRight: 15 },
-  expenseDetails: { flex: 1 },
-  expenseTitle: { fontSize: 16, fontWeight: '600', color: '#333' },
-  expenseSubtext: { fontSize: 13, color: '#888', marginTop: 2 },
-  expenseAmount: { fontSize: 16, fontWeight: 'bold', color: '#333' },
-  // BALANCE STYLES
-  balancesContainer: { backgroundColor: '#fff', marginHorizontal: 20, marginTop: 15, padding: 15, borderRadius: 12, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 2, elevation: 2 },
-  emptyBalanceText: { color: '#888', fontStyle: 'italic', marginTop: 10 },
-  balanceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
+  descriptionContainer: { backgroundColor: '#12132a', padding: 15, marginHorizontal: 20, marginTop: 15, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
+  descriptionText: { fontFamily: 'Outfit_300Light', fontSize: 15, color: 'rgba(255,255,255,0.65)', fontStyle: 'italic', lineHeight: 22 },
+  
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 25, paddingBottom: 10 },
+  sectionTitle: { fontFamily: 'Outfit_500Medium', fontSize: 14, color: 'rgba(255,255,255,0.38)', textTransform: 'uppercase', letterSpacing: 1.5 },
+  
+  inviteButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(124,158,248,0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(124,158,248,0.2)' },
+  inviteText: { fontFamily: 'Outfit_500Medium', color: '#7c9ef8', marginLeft: 4 },
+  
+  membersListContainer: { height: 95 },
+  memberRow: { alignItems: 'center', marginRight: 15, width: 70, paddingTop: 8 },
+  avatarPlaceholder: { width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(124,158,248,0.15)', borderWidth: 1, borderColor: 'rgba(124,158,248,0.3)', justifyContent: 'center', alignItems: 'center', marginBottom: 5 },
+  avatarText: { fontFamily: 'Outfit_600SemiBold', color: '#7c9ef8', fontSize: 20 },
+  memberName: { fontFamily: 'Outfit_400Regular', fontSize: 12, color: 'rgba(255,255,255,0.65)', textAlign: 'center' },
+  removeBadge: { position: 'absolute', top: -5, right: -5, backgroundColor: '#FF3B30', borderRadius: 10, width: 20, height: 20, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: '#12132a' },
+  
+  // LEDGER
+  ledgerSection: { flex: 1, backgroundColor: '#12132a', marginTop: 10, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
+  emptyLedger: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  emptyLedgerText: { fontFamily: 'Outfit_500Medium', fontSize: 18, color: 'rgba(255,255,255,0.65)', marginTop: 10 },
+  emptyLedgerSubtext: { fontFamily: 'Outfit_300Light', fontSize: 14, color: 'rgba(255,255,255,0.38)', marginTop: 5 },
+  
+  addExpenseButton: { position: 'absolute', bottom: 30, alignSelf: 'center', backgroundColor: '#7c9ef8', flexDirection: 'row', alignItems: 'center', paddingVertical: 16, paddingHorizontal: 32, borderRadius: 30, shadowColor: '#7c9ef8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 8 },
+  addExpenseButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#0b0c1a', fontSize: 16, marginLeft: 8 },
+  
+  // BALANCES
+  balancesContainer: { backgroundColor: '#12132a', marginHorizontal: 20, marginTop: 15, padding: 15, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
+  emptyBalanceText: { fontFamily: 'Outfit_300Light', color: 'rgba(255,255,255,0.38)', fontStyle: 'italic', marginTop: 10 },
+  balanceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
   balanceUserInfo: { flexDirection: 'row', alignItems: 'center' },
   tinyAvatar: { width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', marginRight: 10 },
-  tinyAvatarText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
-  balanceName: { fontSize: 15, fontWeight: '600', color: '#333' },
-  balanceAmount: { fontSize: 15, fontWeight: 'bold' },
+  tinyAvatarText: { fontFamily: 'Outfit_600SemiBold', color: '#ffffff', fontSize: 12 },
+  balanceName: { fontFamily: 'Outfit_500Medium', fontSize: 15, color: '#ffffff' },
+  balanceAmount: { fontFamily: 'Outfit_600SemiBold', fontSize: 15 },
+  
+  // EXPENSE CARDS
+  expenseCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.03)', padding: 15, borderRadius: 16, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)' },
+  expenseIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(124,158,248,0.1)', justifyContent: 'center', alignItems: 'center', marginRight: 15 },
+  expenseDetails: { flex: 1 },
+  expenseTitle: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff' },
+  expenseSubtext: { fontFamily: 'Outfit_300Light', fontSize: 13, color: 'rgba(255,255,255,0.65)', marginTop: 2 },
+  expenseAmount: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, color: '#ffffff' },
+
+  // KEEP YOUR EXISTING MODAL STYLES HERE
+  modalContainer: { flex: 1, backgroundColor: '#0b0c1a' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, backgroundColor: '#12132a', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)' },
+  modalTitle: { fontFamily: 'Outfit_600SemiBold', fontSize: 18, color: '#ffffff' },
+  friendCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#12132a', padding: 15, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
+  friendName: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff' },
+  friendUsername: { fontFamily: 'Outfit_300Light', fontSize: 14, color: 'rgba(255,255,255,0.65)', marginTop: 2 },
+  addButton: { backgroundColor: 'rgba(124,158,248,0.15)', paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(124,158,248,0.3)' },
+  addButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#7c9ef8' },
+  emptyFriendsText: { fontFamily: 'Outfit_300Light', textAlign: 'center', color: 'rgba(255,255,255,0.38)', marginTop: 40, fontSize: 16, lineHeight: 24 },
+  
+  // EDIT FORM STYLES
+  label: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, color: 'rgba(255,255,255,0.65)', marginBottom: 8, marginTop: 15 },
+  input: { fontFamily: 'Outfit_400Regular', backgroundColor: 'rgba(255,255,255,0.05)', color: '#ffffff', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 12, padding: 12, fontSize: 16 },
+  deleteButton: { backgroundColor: 'rgba(255,59,48,0.15)', borderWidth: 1, borderColor: 'rgba(255,59,48,0.3)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 15, borderRadius: 12, marginTop: 40 },
+  deleteButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#FF3B30', fontSize: 16, marginLeft: 8 },
 
   // SETTLE UP MODAL STYLES
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' },
-  settleCard: { width: '80%', backgroundColor: '#fff', borderRadius: 20, padding: 25, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 10, elevation: 5 },
-  settleTitle: { fontSize: 22, fontWeight: 'bold', textAlign: 'center', color: '#333', marginBottom: 10 },
-  settleMessage: { fontSize: 16, textAlign: 'center', color: '#555', marginBottom: 25, lineHeight: 22 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(11,12,26,0.8)', justifyContent: 'center', alignItems: 'center' },
+  settleCard: { width: '80%', backgroundColor: '#12132a', borderRadius: 24, padding: 25, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.5, shadowRadius: 20, elevation: 10 },
+  settleTitle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 28, textAlign: 'center', color: '#ffffff', marginBottom: 10 },
+  settleMessage: { fontFamily: 'Outfit_300Light', fontSize: 16, textAlign: 'center', color: 'rgba(255,255,255,0.65)', marginBottom: 25, lineHeight: 22 },
   settleButtons: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
-  settleCancelBtn: { flex: 1, paddingVertical: 12, backgroundColor: '#f0f0f0', borderRadius: 10, alignItems: 'center' },
-  settleCancelText: { fontSize: 16, fontWeight: '600', color: '#555' },
-  settleConfirmBtn: { flex: 1, paddingVertical: 12, backgroundColor: '#34C759', borderRadius: 10, alignItems: 'center' },
-  settleConfirmText: { fontSize: 16, fontWeight: 'bold', color: '#fff' },
-  settleInputContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f9f9f9', borderWidth: 1, borderColor: '#ccc', borderRadius: 12, paddingHorizontal: 15, paddingVertical: 10, marginBottom: 25 },
-  settleCurrency: { fontSize: 24, fontWeight: 'bold', color: '#333', marginRight: 5 },
-  settleAmountInput: { fontSize: 28, fontWeight: 'bold', color: '#333', minWidth: 80, textAlign: 'center' },
+  settleCancelBtn: { flex: 1, paddingVertical: 14, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
+  settleCancelText: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff' },
+  settleConfirmBtn: { flex: 1, paddingVertical: 14, backgroundColor: '#34C759', borderRadius: 12, alignItems: 'center' },
+  settleConfirmText: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, color: '#0b0c1a' },
+  settleInputContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.03)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 16, paddingHorizontal: 15, paddingVertical: 15, marginBottom: 25 },
+  settleCurrency: { fontFamily: 'Outfit_600SemiBold', fontSize: 28, color: 'rgba(255,255,255,0.38)', marginRight: 5 },
+  settleAmountInput: { fontFamily: 'Outfit_600SemiBold', fontSize: 32, color: '#ffffff', minWidth: 80, textAlign: 'center' },
 });

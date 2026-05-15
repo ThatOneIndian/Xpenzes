@@ -3,9 +3,23 @@ import React, { useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { useAuthStore } from "../utils/authStore";
 import { supabase } from "../utils/supabase";
-import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 
+// --- FONT IMPORTS ---
+import { useFonts } from 'expo-font';
+import { Ionicons, FontAwesome } from '@expo/vector-icons';
+import { 
+  CormorantGaramond_300Light,
+  CormorantGaramond_400Regular,
+  CormorantGaramond_600SemiBold,
+  CormorantGaramond_300Light_Italic
+} from '@expo-google-fonts/cormorant-garamond';
+import {
+  Outfit_300Light,
+  Outfit_400Regular,
+  Outfit_500Medium,
+  Outfit_600SemiBold
+} from '@expo-google-fonts/outfit';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
@@ -14,10 +28,18 @@ export default function RootLayout() {
   const router = useRouter();
   const [appIsReady, setAppIsReady] = useState(false);
 
-  // THE FIX: Hard-code the font paths so Android cannot ignore them
+  // --- MERGED FONT LOADER ---
   const [fontsLoaded, fontError] = useFonts({
-    Ionicons: require('@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf'),
-    FontAwesome: require('@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome.ttf'),
+    ...Ionicons.font,
+    ...FontAwesome.font,
+    CormorantGaramond_300Light,
+    CormorantGaramond_400Regular,
+    CormorantGaramond_600SemiBold,
+    CormorantGaramond_300Light_Italic,
+    Outfit_300Light,
+    Outfit_400Regular,
+    Outfit_500Medium,
+    Outfit_600SemiBold,
   });
 
   // 1. Initial Setup: Check env and start auth listener

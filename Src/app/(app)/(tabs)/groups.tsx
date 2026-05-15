@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert } from "react
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../utils/supabase";
 import { useAuthStore } from "../../../utils/authStore";
+import Starfield from '../../../components/Starfield';
 
 type Group = {
   id: string;
@@ -70,14 +71,16 @@ export default function Groups() {
         })}
       >
         <Text style={styles.groupName}>{item.name}</Text>
-        <Text>Amount Owed: ${item.amountOwed}</Text>
-        <Text>Amount To Pay: ${item.amountToPay}</Text>
+        {/* ADDED STYLES HERE */}
+        <Text style={styles.cardSubText}>Amount Owed: ${item.amountOwed}</Text>
+        <Text style={styles.cardSubText}>Amount To Pay: ${item.amountToPay}</Text>
       </TouchableOpacity>
     );
   };
 
   return (
     <SafeAreaView style={styles.SafeAreaView}>
+      <Starfield />
       <View style={styles.container}>
 
         <View style={styles.headerContainer}>
@@ -117,71 +120,83 @@ export default function Groups() {
 
 const styles = StyleSheet.create({
   SafeAreaView:{
-    backgroundColor: '#87CEEB',
+    backgroundColor: '#0b0c1a',
     flex: 1
   },
   container: {
     flex: 1,
-    paddingHorizontal:16,
+    paddingHorizontal: 16,
   },
   headerContainer: {
-    alignItems: 'center', // Changed to center so the text aligns nicely
+    alignItems: 'center', 
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 10,
     marginBottom: 10,
   },
   headerTitle: {
-    fontSize: 28, // Made slightly larger to match Android headers
-    fontWeight: 'bold',
+    fontFamily: 'CormorantGaramond_600SemiBold', // <-- NEW
+    fontSize: 36, 
+    color: '#ffffff',
   },
   addFriendText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#0056b3', // Darker blue to stand out against the sky blue background
+    fontFamily: 'Outfit_500Medium', // <-- NEW
+    fontSize: 14,
+    color: '#7c9ef8', 
+    textTransform: 'uppercase',
+    letterSpacing: 1.2,
   },
   FlatList: {
     flex: 1,
   },
   card: {
     marginVertical: 8,
-    flex: 1, // Allows cards to space evenly in columns
+    flex: 1, 
     marginHorizontal: 4,
-    padding: 18,
-    borderWidth: 2,
-    borderRadius: 12,
-    backgroundColor: 'white',
+    padding: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.07)',
+    borderRadius: 18,
+    backgroundColor: '#12132a',
     aspectRatio: 1,
+    justifyContent: 'center'
   },
   groupName: {
-    fontWeight: 'bold',
+    fontFamily: 'Outfit_500Medium', // <-- NEW
     marginBottom: 8,
-    fontSize: 16,
+    fontSize: 18,
+    color: '#ffffff',
+  },
+  cardSubText: {
+    fontFamily: 'Outfit_300Light',
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.65)', // This is the 'var(--soft)' from your CSS
+    lineHeight: 22,
   },
   emptyText: {
+    fontFamily: 'Outfit_300Light', // <-- NEW
     textAlign: 'center',
     marginTop: 50,
     fontSize: 16,
-    color: '#555',
+    color: 'rgba(255,255,255,0.38)',
   },
-  // Styles for the new Floating Action Button
   fab: {
     position: 'absolute',
     bottom: 20,
     right: 20,
-    backgroundColor: '#007AFF',
-    paddingVertical: 15,
-    paddingHorizontal: 20,
+    backgroundColor: '#7c9ef8', 
+    paddingVertical: 16,
+    paddingHorizontal: 24,
     borderRadius: 30,
-    elevation: 5, // Adds native shadow on Android
-    shadowColor: '#000', // Adds shadow on iOS
-    shadowOffset: { width: 0, height: 2 },
+    elevation: 5, 
+    shadowColor: '#000', 
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
-    shadowRadius: 3,
+    shadowRadius: 5,
   },
   fabText: {
-    color: 'white',
-    fontWeight: 'bold',
-    fontSize: 16,
+    fontFamily: 'Outfit_600SemiBold', // <-- NEW
+    color: '#0b0c1a', 
+    fontSize: 15,
   }
 });

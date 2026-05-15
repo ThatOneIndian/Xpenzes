@@ -2,12 +2,14 @@ import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { useAuthStore } from "../../../utils/authStore";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from '@expo/vector-icons';
+import Starfield from '../../../components/Starfield';
 
 export default function SettingsScreen() {
     const { signOut, session } = useAuthStore();
 
     return (
         <SafeAreaView style={styles.container}>
+            <Starfield />
             {/* HEADER */}
             <View style={styles.header}>
                 <Text style={styles.headerTitle}>Settings</Text>
@@ -44,51 +46,43 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#87ceeb' },
+    container: { flex: 1, backgroundColor: '#0b0c1a' },
     header: { 
         paddingHorizontal: 25, 
         paddingTop: 10, 
         paddingBottom: 20 
     },
-    headerTitle: { fontSize: 32, fontWeight: 'bold', color: '#333' },
+    headerTitle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 36, color: '#ffffff' },
     content: { flex: 1, paddingHorizontal: 20 },
     
     sectionCard: {
-        backgroundColor: '#fff',
+        backgroundColor: '#12132a',
         borderRadius: 20,
         padding: 20,
         marginBottom: 20,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
-        elevation: 5
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.07)'
     },
     sectionTitle: { 
-        fontSize: 14, 
-        fontWeight: '800', 
-        color: '#666', 
+        fontFamily: 'Outfit_500Medium',
+        fontSize: 13, 
+        color: 'rgba(255,255,255,0.38)', 
         marginBottom: 15, 
         textTransform: 'uppercase', 
         letterSpacing: 1.5 
     },
     profileRow: { flexDirection: 'row', alignItems: 'center', gap: 15 },
     avatar: { 
-        width: 50, 
-        height: 50, 
-        borderRadius: 25, 
-        backgroundColor: '#007AFF', 
-        justifyContent: 'center', 
-        alignItems: 'center' 
+        width: 50, height: 50, borderRadius: 25, 
+        backgroundColor: 'rgba(124,158,248,0.15)', 
+        borderWidth: 1, borderColor: 'rgba(124,158,248,0.3)',
+        justifyContent: 'center', alignItems: 'center' 
     },
-    userName: { fontSize: 18, fontWeight: 'bold', color: '#333' },
-    userEmail: { fontSize: 14, color: '#888' },
+    userName: { fontFamily: 'Outfit_500Medium', fontSize: 18, color: '#ffffff' },
+    userEmail: { fontFamily: 'Outfit_300Light', fontSize: 14, color: 'rgba(255,255,255,0.65)' },
 
     signOutBtn: { 
-        flexDirection: 'row', 
-        alignItems: 'center', 
-        gap: 10,
-        paddingVertical: 10
+        flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10
     },
-    signOutText: { fontSize: 16, fontWeight: '600', color: '#FF3B30' }
+    signOutText: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#FF3B30' }
 });

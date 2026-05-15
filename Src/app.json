@@ -1,6 +1,6 @@
 {
   "expo": {
-    "scheme": "xpenzes",
+    "scheme": "hoshizora-xpenzes",
     "name": "Xpenzes",
     "slug": "Xpenzes",
     "version": "1.0.0",
@@ -14,14 +14,14 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.darshan.xpenzes"
+      "bundleIdentifier": "com.hoshizora.xpenzes"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.darshan.xpenzes"
+      "package": "com.hoshizora.xpenzes"
     },
     "web": {
       "favicon": "./assets/favicon.png"

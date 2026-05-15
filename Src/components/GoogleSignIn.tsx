@@ -15,7 +15,7 @@ export default function GoogleSignIn() {
     console.log("1. Supabase URL loaded:", process.env.EXPO_PUBLIC_SUPABASE_URL ? "YES" : "NO");
 
     const redirectUrl = makeRedirectUri({
-      scheme: 'xpenzes',
+      scheme: 'hoshizora-xpenzes',
       path: 'auth/callback',
     });
     console.log("2. App expects redirect to:", redirectUrl); 
