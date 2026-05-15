@@ -17,11 +17,12 @@
       "bundleIdentifier": "com.hoshizora.xpenzes"
     },
     "android": {
+      "package": "com.hoshizora.xpenzes",
+      "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
-      },
-      "package": "com.hoshizora.xpenzes"
+      }
     },
     "web": {
       "favicon": "./assets/favicon.png"
