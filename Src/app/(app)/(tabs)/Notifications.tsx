@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Alert, ScrollView } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, ScrollView, RefreshControl } from "react-native";
 import { supabase } from "../../../utils/supabase";
 import { useAuthStore } from "../../../utils/authStore";
 import { useFocusEffect } from "expo-router";
@@ -17,6 +17,13 @@ export default function NotificationsScreen() {
     const [groupInvites, setGroupInvites] = useState<GroupInvite[]>([]);
     const [generalNotifs, setGeneralNotifs] = useState<AppNotification[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+
+    const onRefresh = useCallback(async () => {
+        setRefreshing(true);
+        await fetchNotifications();
+        setRefreshing(false);
+    }, []);
 
     const fetchNotifications = async () => {
         if (!session?.user) return;
@@ -103,8 +110,19 @@ export default function NotificationsScreen() {
             {isLoading ? (
                 <ActivityIndicator size="large" color="#fff" style={{ marginTop: 40 }} />
             ) : (
-                <ScrollView contentContainerStyle={styles.scrollContent}>
-                    
+                <ScrollView 
+                    contentContainerStyle={styles.scrollContent}
+                    refreshControl={
+                        <RefreshControl
+                            refreshing={refreshing}
+                            onRefresh={onRefresh}
+                            tintColor="#7c9ef8" 
+                            colors={['#7c9ef8']} 
+                            progressBackgroundColor="#12132a" 
+                        />
+                    }
+                >
+
                     {/* FRIEND REQUESTS SECTION */}
                     <View style={styles.sectionCard}>
                         <Text style={styles.sectionTitle}>Friend Requests</Text>
@@ -232,7 +250,7 @@ const styles = StyleSheet.create({
         marginBottom: 10 
     },
     
-    infoRow: { flexDirection: 'row', alignItems: 'center' },
+    infoRow: { flexDirection: 'row', alignItems: 'center', flex: 1 },
     avatar: { 
         width: 40, height: 40, borderRadius: 20, 
         backgroundColor: 'rgba(124,158,248,0.15)', 

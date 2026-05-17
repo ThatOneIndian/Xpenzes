@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useRouter, useFocusEffect } from "expo-router";
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert } from "react-native"
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, RefreshControl} from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../utils/supabase";
 import { useAuthStore } from "../../../utils/authStore";
@@ -22,9 +22,14 @@ export default function Groups() {
 
   const goToCreateGroup = () => { router.push('/create-group') };
 
+  const onRefresh = useCallback(async () => {
+        setIsRefreshing(true);
+        await fetchGroups();
+        setIsRefreshing(false);
+    }, []);
+
   const fetchGroups = async () => {
     if (!session?.user) return;
-    setIsRefreshing(true);
 
     const { data, error } = await supabase
       .from('group_members')
@@ -102,8 +107,15 @@ export default function Groups() {
               keyExtractor={(item) => item.id}
               numColumns={2}
               columnWrapperStyle={{ justifyContent: 'space-between' }}
-              onRefresh={fetchGroups} 
-              refreshing={isRefreshing}
+              refreshControl={
+                <RefreshControl
+                  refreshing={isRefreshing}
+                  onRefresh={onRefresh}
+                  tintColor="#7c9ef8" 
+                  colors={['#7c9ef8']} 
+                  progressBackgroundColor="#12132a" 
+                />
+              }
             />
           )}
         </View>

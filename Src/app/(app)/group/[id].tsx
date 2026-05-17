@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert, Modal, TextInput } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert, Modal, TextInput, RefreshControl } from 'react-native';
 import { useLocalSearchParams, Stack, useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
@@ -23,8 +23,9 @@ export default function GroupDetailsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [expenses, setExpenses] = useState<any[]>([]);
   const [balances, setBalances] = useState<Record<string, number>>({});
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-// --- SETTLE UP STATE ---
+  // --- SETTLE UP STATE ---
   const [isSettleModalVisible, setIsSettleModalVisible] = useState(false);
   const [settleInputValue, setSettleInputValue] = useState('');
   const [settleData, setSettleData] = useState<{ memberName: string, maxAmount: number, payerId: string, splitUserId: string, isReceiving: boolean } | null>(null);
@@ -39,6 +40,13 @@ export default function GroupDetailsScreen() {
   const [editDescription, setEditDescription] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
 
+  // --- Refresh Logic ---
+  const onRefresh = useCallback(async () => {
+      setIsRefreshing(true);
+      await fetchGroupDetails();
+      setIsRefreshing(false);
+  }, [id]);
+
   // --- SETTLE UP LOGIC ---
   const handleOpenSettle = (member: any, balance: number) => {
     if (member.user_id === session?.user?.id) {
@@ -50,26 +58,23 @@ export default function GroupDetailsScreen() {
     let payerId, splitUserId, isReceiving;
 
     if (balance < 0) {
-        // They owe money. They are paying YOU.
         payerId = member.user_id;
         splitUserId = session?.user?.id;
         isReceiving = true;
     } else {
-        // They are owed money. YOU are paying THEM.
         payerId = session?.user?.id;
         splitUserId = member.user_id;
         isReceiving = false;
     }
 
     setSettleData({ memberName: member.full_name, maxAmount: amount, payerId: payerId as string, splitUserId: splitUserId as string, isReceiving });
-    setSettleInputValue(amount.toFixed(2)); // Default to the full amount
+    setSettleInputValue(amount.toFixed(2)); 
     setIsSettleModalVisible(true);
   };
 
   const handleConfirmSettle = async () => {
     if (!settleData || !session?.user) return;
     
-    // Validate the custom amount!
     const finalAmount = parseFloat(settleInputValue);
     if (isNaN(finalAmount) || finalAmount <= 0) {
         Alert.alert("Invalid Amount", "Please enter a valid payment amount.");
@@ -82,7 +87,6 @@ export default function GroupDetailsScreen() {
 
     setIsUpdating(true); 
 
-    // 1. Create the payment receipt using the custom amount
     const { data: newExpense, error: expenseError } = await supabase
         .from('expenses')
         .insert([{
@@ -93,7 +97,6 @@ export default function GroupDetailsScreen() {
         }])
         .select().single();
 
-    // 2. Assign the split to reduce the debt
     if (!expenseError && newExpense) {
         await supabase
             .from('expense_splits')
@@ -103,7 +106,6 @@ export default function GroupDetailsScreen() {
                 amount_owed: finalAmount
             }]);
 
-        // 3. Send the Notification!
         const receiverId = settleData.payerId === session.user.id ? settleData.splitUserId : settleData.payerId;
         
         await supabase.from('notifications').insert([{
@@ -121,7 +123,7 @@ export default function GroupDetailsScreen() {
 
   // --- Fetching Logic ---
   const fetchGroupDetails = async () => {
-    setIsLoading(true);
+    if (!isRefreshing) setIsLoading(true);
     
     const { data: groupData } = await supabase.from('groups').select('name, created_by, description').eq('id', id).single();
     if (groupData) {
@@ -132,7 +134,6 @@ export default function GroupDetailsScreen() {
         setEditDescription(groupData.description || '');
     }
 
-    // THE FIX: Create a temporary array outside the 'if' block so the math engine can see it!
     let currentMembers: any[] = []; 
 
     const { data: memberData } = await supabase.from('group_members').select(`id, user_id, profiles (full_name)`).eq('group_id', id).eq('status', 'accepted'); 
@@ -190,7 +191,7 @@ export default function GroupDetailsScreen() {
 
   useFocusEffect(useCallback(() => { fetchGroupDetails(); }, [id]));
 
-  // --- Owner Actions (Edit & Delete) ---
+  // --- Actions ---
   const handleUpdateGroup = async () => {
     if (!editName.trim()) return Alert.alert("Error", "Group name cannot be empty.");
     setIsUpdating(true);
@@ -220,10 +221,7 @@ export default function GroupDetailsScreen() {
                 text: "Delete", 
                 style: "destructive", 
                 onPress: async () => {
-                    // Because we turned on "Cascade Delete" in Supabase, 
-                    // deleting the group instantly wipes out the members, expenses, and splits automatically!
                     const { error } = await supabase.from('groups').delete().eq('id', id);
-                    
                     if (error) {
                         Alert.alert("Error", "Could not delete the group.");
                     } else {
@@ -245,7 +243,6 @@ export default function GroupDetailsScreen() {
     ]);
   };
 
-// --- Invite Friends Logic ---
   const handleOpenInviteModal = async () => { 
     setInviteModalVisible(true);
     setIsFetchingFriends(true);
@@ -303,24 +300,8 @@ export default function GroupDetailsScreen() {
     </View>
   );
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <Starfield />
-      {/* DYNAMIC HEADER WITH EDIT BUTTON */}
-      <Stack.Screen 
-        options={{ 
-            title: currentGroupName,
-            headerStyle: { backgroundColor: '#0b0c1a' },
-            headerTintColor: '#ffffff',
-            headerTitleStyle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 24 },
-            headerRight: () => session?.user?.id === groupOwner ? (
-                <TouchableOpacity onPress={() => setIsEditModalVisible(true)}>
-                    <Text style={styles.headerEditText}>Edit</Text>
-                </TouchableOpacity>
-            ) : null
-        }} 
-      />
-
+  const renderHeader = () => (
+    <>
       {groupDescription ? (
         <View style={styles.descriptionContainer}>
             <Text style={styles.descriptionText}>{groupDescription}</Text>
@@ -335,7 +316,7 @@ export default function GroupDetailsScreen() {
         </TouchableOpacity>
       </View>
 
-      {isLoading ? ( <ActivityIndicator size="large" color="#007AFF" style={{ marginTop: 20 }} /> ) : (
+      {isLoading && !isRefreshing ? ( <ActivityIndicator size="large" color="#007AFF" style={{ marginTop: 20 }} /> ) : (
         <View style={styles.membersListContainer}>
           <FlatList
             data={members}
@@ -347,7 +328,7 @@ export default function GroupDetailsScreen() {
           />
         </View>
       )}
-{/* NEW: GROUP BALANCES SECTION */}
+
       <View style={styles.balancesContainer}>
         <Text style={styles.sectionTitle}>Group Balances</Text>
         
@@ -356,8 +337,6 @@ export default function GroupDetailsScreen() {
         ) : (
             members.map((member) => {
                 const balance = balances[member.user_id] || 0;
-                
-                // If they are exactly at $0.00, we don't need to show them!
                 if (Math.abs(balance) < 0.01) return null; 
 
                 const isOwed = balance > 0;
@@ -386,41 +365,68 @@ export default function GroupDetailsScreen() {
             })
         )}
       </View>
-      <View style={styles.ledgerSection}>
-        <Text style={styles.sectionTitle}>Recent Expenses</Text>
-        
-        {expenses.length === 0 ? (
+      <Text style={[styles.sectionTitle, {marginLeft: 20, marginTop: 20, marginBottom: 10}]}>Recent Expenses</Text>
+    </>
+  );
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <Starfield />
+      <Stack.Screen 
+        options={{ 
+            title: currentGroupName,
+            headerStyle: { backgroundColor: '#0b0c1a' },
+            headerTintColor: '#ffffff',
+            headerTitleStyle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 24 },
+            headerRight: () => session?.user?.id === groupOwner ? (
+                <TouchableOpacity onPress={() => setIsEditModalVisible(true)}>
+                    <Text style={styles.headerEditText}>Edit</Text>
+                </TouchableOpacity>
+            ) : null
+        }} 
+      />
+
+      <View style={[styles.ledgerSection, { marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0, borderWidth: 0 }]}>
+        <FlatList
+          data={expenses}
+          keyExtractor={(item) => item.id.toString()}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 100 }}
+          ListHeaderComponent={renderHeader}
+          ListEmptyComponent={
             <View style={styles.emptyLedger}>
               <Ionicons name="receipt-outline" size={48} color="#ccc" />
               <Text style={styles.emptyLedgerText}>No expenses yet.</Text>
               <Text style={styles.emptyLedgerSubtext}>Add an expense to get started!</Text>
             </View>
-        ) : (
-            <FlatList
-              data={expenses}
-              keyExtractor={(item) => item.id.toString()}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: 100 }} // Gives room for the floating button
-              renderItem={({ item }) => {
-                // Find the name of the person who paid by matching the ID
-                const payer = members.find(m => m.user_id === item.paid_by);
-                const payerName = payer ? payer.full_name.split(' ')[0] : 'Someone';
+          }
+          refreshControl={
+              <RefreshControl
+                  refreshing={isRefreshing}
+                  onRefresh={onRefresh}
+                  tintColor="#7c9ef8" 
+                  colors={['#7c9ef8']} 
+                  progressBackgroundColor="#12132a" 
+              />
+          }
+          renderItem={({ item }) => {
+            const payer = members.find(m => m.user_id === item.paid_by);
+            const payerName = payer ? payer.full_name.split(' ')[0] : 'Someone';
 
-                return (
-                  <View style={styles.expenseCard}>
-                    <View style={styles.expenseIcon}>
-                      <Ionicons name="receipt" size={20} color="#007AFF" />
-                    </View>
-                    <View style={styles.expenseDetails}>
-                      <Text style={styles.expenseTitle}>{item.description}</Text>
-                      <Text style={styles.expenseSubtext}>{payerName} paid</Text>
-                    </View>
-                    <Text style={styles.expenseAmount}>${Number(item.amount).toFixed(2)}</Text>
-                  </View>
-                );
-              }}
-            />
-        )}
+            return (
+              <View style={styles.expenseCard}>
+                <View style={styles.expenseIcon}>
+                  <Ionicons name="receipt" size={20} color="#007AFF" />
+                </View>
+                <View style={styles.expenseDetails}>
+                  <Text style={styles.expenseTitle}>{item.description}</Text>
+                  <Text style={styles.expenseSubtext}>{payerName} paid</Text>
+                </View>
+                <Text style={styles.expenseAmount}>${Number(item.amount).toFixed(2)}</Text>
+              </View>
+            );
+          }}
+        />
       </View>
 
       <TouchableOpacity 
@@ -467,7 +473,6 @@ export default function GroupDetailsScreen() {
                 <Text style={styles.label}>Description</Text>
                 <TextInput style={[styles.input, { height: 80 }]} value={editDescription} onChangeText={setEditDescription} multiline />
 
-                {/* Big Red Delete Button */}
                 <TouchableOpacity style={styles.deleteButton} onPress={handleDeleteGroup}>
                     <Ionicons name="trash-outline" size={20} color="#fff" />
                     <Text style={styles.deleteButtonText}>Delete Group</Text>
@@ -538,7 +543,7 @@ const styles = StyleSheet.create({
   
   // LEDGER
   ledgerSection: { flex: 1, backgroundColor: '#12132a', marginTop: 10, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
-  emptyLedger: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  emptyLedger: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: 40 },
   emptyLedgerText: { fontFamily: 'Outfit_500Medium', fontSize: 18, color: 'rgba(255,255,255,0.65)', marginTop: 10 },
   emptyLedgerSubtext: { fontFamily: 'Outfit_300Light', fontSize: 14, color: 'rgba(255,255,255,0.38)', marginTop: 5 },
   
@@ -563,7 +568,7 @@ const styles = StyleSheet.create({
   expenseSubtext: { fontFamily: 'Outfit_300Light', fontSize: 13, color: 'rgba(255,255,255,0.65)', marginTop: 2 },
   expenseAmount: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, color: '#ffffff' },
 
-  // KEEP YOUR EXISTING MODAL STYLES HERE
+  // MODALS
   modalContainer: { flex: 1, backgroundColor: '#0b0c1a' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, backgroundColor: '#12132a', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)' },
   modalTitle: { fontFamily: 'Outfit_600SemiBold', fontSize: 18, color: '#ffffff' },
@@ -574,13 +579,13 @@ const styles = StyleSheet.create({
   addButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#7c9ef8' },
   emptyFriendsText: { fontFamily: 'Outfit_300Light', textAlign: 'center', color: 'rgba(255,255,255,0.38)', marginTop: 40, fontSize: 16, lineHeight: 24 },
   
-  // EDIT FORM STYLES
+  // EDIT FORM
   label: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, color: 'rgba(255,255,255,0.65)', marginBottom: 8, marginTop: 15 },
   input: { fontFamily: 'Outfit_400Regular', backgroundColor: 'rgba(255,255,255,0.05)', color: '#ffffff', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 12, padding: 12, fontSize: 16 },
   deleteButton: { backgroundColor: 'rgba(255,59,48,0.15)', borderWidth: 1, borderColor: 'rgba(255,59,48,0.3)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 15, borderRadius: 12, marginTop: 40 },
   deleteButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#FF3B30', fontSize: 16, marginLeft: 8 },
 
-  // SETTLE UP MODAL STYLES
+  // SETTLE UP MODAL
   modalOverlay: { flex: 1, backgroundColor: 'rgba(11,12,26,0.8)', justifyContent: 'center', alignItems: 'center' },
   settleCard: { width: '80%', backgroundColor: '#12132a', borderRadius: 24, padding: 25, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.5, shadowRadius: 20, elevation: 10 },
   settleTitle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 28, textAlign: 'center', color: '#ffffff', marginBottom: 10 },
