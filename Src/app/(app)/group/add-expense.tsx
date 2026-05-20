@@ -33,6 +33,16 @@ export default function AddExpenseScreen() {
     const [groupMembers, setGroupMembers] = useState<{user_id: string, full_name: string}[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
+    const CURRENCIES = [
+        { code: 'USD', symbol: '$' },
+        { code: 'JPY', symbol: '¥' },
+        { code: 'EUR', symbol: '€' },
+        { code: 'GBP', symbol: '£' },
+        ];
+
+    // Inside your AddExpenseScreen component:
+    const [currency, setCurrency] = useState('USD');
+
     useEffect(() => {
         const fetchMembers = async () => {
             const { data } = await supabase
