@@ -111,65 +111,44 @@ export default function AddExpenseScreen() {
         }
 
         const totalAmount = parseFloat(amount);
-        if (isNaN(totalAmount) || totalAmount <= 0) {
-            Alert.alert("Invalid Amount", "Please enter a valid number greater than zero.");
-            return;
-        }
+        if (isNaN(totalAmount) || totalAmount <= 0) return;
 
-        if (groupMembers.length === 0) {
-            Alert.alert("Error", "There is no one in this group to split the bill with!");
-            return;
-        }
+        // 1. Calculate Split
+        const decimalPlaces = currency === 'JPY' ? 0 : 2;
+        const factor = Math.pow(10, decimalPlaces);
+        
+        // Perform math in integers to avoid float precision issues
+        const totalCents = Math.round(totalAmount * factor);
+        const baseShare = Math.floor(totalCents / groupMembers.length);
+        const remainder = totalCents % groupMembers.length;
 
-        if (splitMode === 'custom' && Math.abs(remainingBalance) > 0.01) {
-            Alert.alert("Math Error", "Your custom splits must add up exactly to the total amount.");
-            return;
-        }
-
+        // 2. Insert Expense
         setIsSubmitting(true);
-
         const { data: newExpense, error: expenseError } = await supabase
             .from('expenses')
-            .insert([{
-                group_id: groupId,
-                paid_by: paidBy,
-                description: description.trim(),
-                amount: totalAmount,
-                currency: currency
-            }])
-            .select()
-            .single();
+            .insert([{ group_id: groupId, paid_by: paidBy, description: description.trim(), amount: totalAmount, currency: currency }])
+            .select().single();
 
-        if (expenseError || !newExpense) {
-            console.error("Expense Error:", expenseError);
-            Alert.alert("Error", "Could not save the receipt. Check console.");
-            setIsSubmitting(false);
-            return;
-        }
+        if (expenseError) { setIsSubmitting(false); return; }
 
-        const decimalPlaces = currency === 'JPY' ? 0 : 2;
-        const equalShare = Number((totalAmount / groupMembers.length).toFixed(decimalPlaces));
+        // 3. Distribute shares, assigning the 'remainder' pennies to the payer
+        const splitsToInsert = groupMembers.map((member, index) => {
+        let cents = baseShare;
+        // Add 1 cent to each person until the remainder is exhausted
+        if (index < remainder) cents += 1;
         
-        const splitsToInsert = groupMembers.map(member => ({
-            expenses_id: newExpense.id, 
+        return {
+            expenses_id: newExpense.id,
             user_id: member.user_id,
-            amount_owed: splitMode === 'equal' ? equalShare : Number(parseFloat(customSplits[member.user_id] || "0").toFixed(decimalPlaces))
-        }));
+            amount_owed: cents / factor
+        };
+        });
 
-        const { error: splitsError } = await supabase
-            .from('expense_splits')
-            .insert(splitsToInsert);
-
-        if (splitsError) {
-            console.error("Splits Error:", splitsError);
-            Alert.alert("Warning", "Receipt saved, but there was an error splitting it.");
-        }
-
-        // --- SUCCESS! CLEAR THE DRAFT SO IT DOESN'T SHOW UP NEXT TIME ---
+        await supabase.from('expense_splits').insert(splitsToInsert);
+        
         await AsyncStorage.removeItem(`@expense_draft_${groupId}`);
-
         setIsSubmitting(false);
-        router.back(); 
+        router.back();
     };
 
     return (

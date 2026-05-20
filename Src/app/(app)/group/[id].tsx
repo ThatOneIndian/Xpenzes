@@ -98,18 +98,21 @@ export default function GroupDetailsScreen() {
     setIsSettleModalVisible(true);
   };
 
-  const handleConfirmSettle = async () => {
-    if (!settleData || !session?.user) return;
-    
-    const finalAmount = parseFloat(settleInputValue);
-    if (isNaN(finalAmount) || finalAmount <= 0) {
-        Alert.alert("Invalid Amount", "Please enter a valid payment amount.");
-        return;
-    }
-    if (finalAmount > settleData.maxAmount) {
-        Alert.alert("Overpayment", "You cannot settle more than the current balance.");
-        return;
-    }
+    const handleConfirmSettle = async () => {
+      if (!settleData || !session?.user) return;
+      
+      const finalAmount = parseFloat(parseFloat(settleInputValue).toFixed(settleData.currencyCode === 'JPY' ? 0 : 2));
+      
+      if (isNaN(finalAmount) || finalAmount <= 0) {
+          Alert.alert("Invalid Amount", "Please enter a valid amount.");
+          return;
+      }
+      
+      // Add a tiny buffer (epsilon) to the comparison to handle floating point noise
+      if (finalAmount > settleData.maxAmount + 0.01) {
+          Alert.alert("Overpayment", "You cannot settle more than the current balance.");
+          return;
+      }
 
     setIsUpdating(true); 
 
