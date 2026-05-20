@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert, Modal, TextInput, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert, Modal, TextInput, RefreshControl, Keyboard, TouchableWithoutFeedback, ScrollView } from 'react-native';
 import { useLocalSearchParams, Stack, useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
@@ -504,28 +504,24 @@ export default function GroupDetailsScreen() {
       </Modal>
 
       {/* --- EDIT GROUP MODAL --- */}
-      <Modal visible={isEditModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setIsEditModalVisible(false)}>
-        <View style={styles.modalContainer}>
-            <View style={styles.modalHeader}>
-                <TouchableOpacity onPress={() => setIsEditModalVisible(false)}><Text style={{ fontSize: 16, color: '#888' }}>Cancel</Text></TouchableOpacity>
-                <Text style={styles.modalTitle}>Edit Group</Text>
-                <TouchableOpacity onPress={handleUpdateGroup}>
-                    {isUpdating ? <ActivityIndicator size="small" color="#7c9ef8" /> : <Text style={styles.headerEditText}>Save</Text>}
-                </TouchableOpacity>
-            </View>
+      <Modal visible={isEditModalVisible} >
+        {/* Wrap modal base container with input handlers */}
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+          <View style={styles.modalContainer}>
+            <View style={styles.modalHeader}>...</View>
 
-            <View style={{ padding: 20 }}>
+            {/* Convert the inner layout block into a ScrollView */}
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ padding: 20 }}>
                 <Text style={styles.label}>Group Name</Text>
                 <TextInput style={styles.input} value={editName} onChangeText={setEditName} />
+                
                 <Text style={styles.label}>Description</Text>
                 <TextInput style={[styles.input, { height: 80 }]} value={editDescription} onChangeText={setEditDescription} multiline />
 
-                <TouchableOpacity style={styles.deleteButton} onPress={handleDeleteGroup}>
-                    <Ionicons name="trash-outline" size={20} color="#fff" />
-                    <Text style={styles.deleteButtonText}>Delete Group</Text>
-                </TouchableOpacity>
-            </View>
-        </View>
+                <TouchableOpacity style={styles.deleteButton} onPress={handleDeleteGroup}>...</TouchableOpacity>
+            </ScrollView>
+          </View>
+        </TouchableWithoutFeedback>
       </Modal>
 
      {/* --- SETTLE UP POP-UP --- */}
@@ -600,7 +596,7 @@ const styles = StyleSheet.create({
   addExpenseButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#0b0c1a', fontSize: 16, marginLeft: 8 },
   
   // BALANCES CARD STYLING & CONSTRAINT OVERRIDES
-  balancesContainer: { backgroundColor: '#12132a', marginHorizontal: 20, marginTop: 15, padding: 15, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
+  balancesContainer: { backgroundColor: '#12132a', marginHorizontal: 1, marginTop: 15, padding: 15, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
   emptyBalanceText: { fontFamily: 'Outfit_300Light', color: 'rgba(255,255,255,0.38)', fontStyle: 'italic', marginTop: 10 },
   balanceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
   
