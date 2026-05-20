@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Text, View, StyleSheet, TextInput, TouchableOpacity, Alert, Modal, FlatList, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../../utils/supabase';
-import { useRouter } from 'expo-router';
+import { useRouter, Stack } from 'expo-router';
 import { useAuthStore } from '../../utils/authStore';
 import { Ionicons } from '@expo/vector-icons';
 import Starfield from '../../components/Starfield';
@@ -129,10 +129,17 @@ export default function CreateGroup() {
 
     return(
         <SafeAreaView style={styles.safeArea}>
+            <Stack.Screen options={{ headerShown: false }} />
             <Starfield />
-            <View style={styles.container}>
-                <Text style={styles.header}>Create a Group!</Text>
+            <View style={styles.headerRow}>
+                <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+                    <Ionicons name="arrow-back" size={24} color="#fff" />
+                </TouchableOpacity>
+                <Text style={styles.headerTitle}>Create a Group!</Text>
+                <View style={{ width: 44 }} /> 
+            </View>
 
+            <View style={styles.container}>
                 <View style={styles.inputContainer}>
                     <Text style={styles.label}>Group Name <Text style={styles.required}>*</Text></Text>
                     <TextInput 
@@ -216,6 +223,9 @@ export default function CreateGroup() {
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: '#0b0c1a' },
     container: { flex: 1, paddingHorizontal: 20, paddingTop: 20 },
+    headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20 },
+    headerTitle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 28, color: '#fff' },
+    backBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'flex-start' },
     header: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 32, marginBottom: 30, color: '#ffffff' },
     inputContainer: { marginBottom: 25 },
     label: { fontFamily: 'Outfit_500Medium', fontSize: 16, marginBottom: 8, color: 'rgba(255,255,255,0.65)' },
