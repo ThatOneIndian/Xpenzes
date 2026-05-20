@@ -1,30 +1,45 @@
 import { useState, useCallback } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, RefreshControl, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, RefreshControl, ActivityIndicator, Keyboard, TouchableWithoutFeedback } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { supabase } from "../../../utils/supabase";
 import { useAuthStore } from "../../../utils/authStore";
 import Starfield from "../../../components/Starfield";
-import { useRouter } from "expo-router";
 import { Ionicons } from '@expo/vector-icons';
+
+const CURRENCIES = [
+  { code: 'USD', symbol: '$' },
+  { code: 'JPY', symbol: '¥' },
+  { code: 'EUR', symbol: '€' },
+  { code: 'GBP', symbol: '£' },
+];
+
+const convertToUSD = (amount: number, currencyCode: string) => {
+  const code = currencyCode?.toUpperCase() || 'USD';
+  if (code === 'JPY') return amount / 155.0; 
+  if (code === 'EUR') return amount * 1.08;
+  if (code === 'GBP') return amount * 1.25;
+  return amount;
+};
 
 export default function HomeScreen() {
   const { session } = useAuthStore();
+  const router = useRouter();
   const [firstName, setFirstName] = useState("");
   const [totalOwedToYou, setTotalOwedToYou] = useState(0);
   const [totalYouOwe, setTotalYouOwe] = useState(0);
+  const [totalLifetimePaid, setTotalLifetimePaid] = useState(0);
+  const [currencyBreakdown, setCurrencyBreakdown] = useState<{code: string, symbol: string, net: number}[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const router = useRouter();
 
   const fetchGlobalFinancials = async () => {
     if (!session?.user) return;
     
-    // Parse presentation handle details
     const fullName = session.user.user_metadata?.full_name || "there";
     setFirstName(fullName.split(" ")[0].toLowerCase());
 
-    // 1. Collect targeted group structures
+    // 1. Fetch group mappings
     const { data: memberData } = await supabase
       .from('group_members')
       .select('group_id')
@@ -34,16 +49,18 @@ export default function HomeScreen() {
     if (!memberData || memberData.length === 0) {
       setTotalOwedToYou(0);
       setTotalYouOwe(0);
+      setTotalLifetimePaid(0);
+      setCurrencyBreakdown([]);
       setIsLoading(false);
       return;
     }
 
     const groupIds = memberData.map(m => m.group_id);
 
-    // 2. Fetch network line receipts
+    // 2. Fetch expenses
     const { data: expensesData } = await supabase
       .from('expenses')
-      .select('id, group_id, paid_by, amount')
+      .select('id, group_id, paid_by, amount, currency')
       .in('group_id', groupIds);
 
     let splitsData: any[] = [];
@@ -56,31 +73,59 @@ export default function HomeScreen() {
       if (fetchedSplits) splitsData = fetchedSplits;
     }
 
-    // 3. Process balances partitioned safely across groups
-    let aggregateOwed = 0;
-    let aggregateOwe = 0;
+    // 3. Process safe-currency structures
+    let aggregateOwedUSD = 0;
+    let aggregateOweUSD = 0;
+    let rawLifetimePaidUSD = 0;
+    
+    // Track detailed non-converted currency matrices for accurate itemization tabs
+    const nativeNetMap: Record<string, number> = { USD: 0, JPY: 0, EUR: 0, GBP: 0 };
 
     groupIds.forEach(groupId => {
-      let groupNet = 0;
       const targetExpenses = expensesData?.filter(e => e.group_id === groupId) || [];
-      
-      targetExpenses.forEach(exp => {
-        if (exp.paid_by === session.user.id) groupNet += Number(exp.amount);
-      });
-
       const targetExpenseIds = targetExpenses.map(e => e.id);
       const targetSplits = splitsData.filter(s => targetExpenseIds.includes(s.expenses_id));
-      
-      targetSplits.forEach(split => {
-        if (split.user_id === session.user.id) groupNet -= Number(split.amount_owed);
+
+      // Separate loops to safely evaluate currency fields on parent records
+      targetExpenses.forEach(exp => {
+        const curr = exp.currency || 'USD';
+        const val = Number(exp.amount);
+        
+        if (exp.paid_by === session.user.id) {
+          rawLifetimePaidUSD += convertToUSD(val, curr);
+          if (nativeNetMap[curr] !== undefined) nativeNetMap[curr] += val;
+        }
       });
 
-      if (groupNet > 0) aggregateOwed += groupNet;
-      if (groupNet < 0) aggregateOwe += Math.abs(groupNet);
+      targetSplits.forEach(split => {
+        if (split.user_id === session.user.id) {
+          const parentExpense = expensesData?.find((e: any) => e.id === split.expenses_id);
+          const curr = parentExpense?.currency || 'USD';
+          const oweVal = Number(split.amount_owed);
+          
+          if (nativeNetMap[curr] !== undefined) nativeNetMap[curr] -= oweVal;
+        }
+      });
     });
 
-    setTotalOwedToYou(aggregateOwed);
-    setTotalYouOwe(aggregateOwe);
+    // Translate localized aggregated indices into base summary metric cards safely
+    CURRENCIES.forEach(curr => {
+      const balance = nativeNetMap[curr.code];
+      if (balance > 0) aggregateOwedUSD += convertToUSD(balance, curr.code);
+      if (balance < 0) aggregateOweUSD += convertToUSD(Math.abs(balance), curr.code);
+    });
+
+    // Format active breakdowns for rendering UI sub-rows
+    const breakdownList = CURRENCIES.map(curr => ({
+      code: curr.code,
+      symbol: curr.symbol,
+      net: nativeNetMap[curr.code]
+    })).filter(item => Math.abs(item.net) >= 0.01);
+
+    setTotalOwedToYou(aggregateOwedUSD);
+    setTotalYouOwe(aggregateOweUSD);
+    setTotalLifetimePaid(rawLifetimePaidUSD);
+    setCurrencyBreakdown(breakdownList);
     setIsLoading(false);
   };
 
@@ -95,6 +140,10 @@ export default function HomeScreen() {
       fetchGlobalFinancials();
     }, [session])
   );
+
+  // Math helper for structural percentage visuals
+  const totalBalancePool = totalOwedToYou + totalYouOwe;
+  const owedPercentage = totalBalancePool > 0 ? (totalOwedToYou / totalBalancePool) * 100 : 50;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -112,43 +161,84 @@ export default function HomeScreen() {
 
       <ScrollView
         contentContainerStyle={styles.scrollContainer}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl 
-            refreshing={refreshing} 
-            onRefresh={onRefresh} 
-            tintColor="#7c9ef8"
-            colors={["#7c9ef8"]}
-            progressBackgroundColor="#12132a"
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#7c9ef8" colors={["#7c9ef8"]} progressBackgroundColor="#12132a" />
         }
       >
         {isLoading ? (
           <ActivityIndicator size="large" color="#7c9ef8" style={{ marginTop: 40 }} />
         ) : (
-          <View style={styles.summaryCard}>
-            <Text style={styles.welcomeText}>Welcome back, {firstName}.</Text>
-            
-            {totalOwedToYou === 0 && totalYouOwe === 0 ? (
-              <Text style={styles.secondaryCardText}>
-                Your financial summary will appear here once you have active expenses.
-              </Text>
-            ) : (
-              <View style={styles.financialMetricsContainer}>
-                <View style={styles.metricColumn}>
-                  <Text style={styles.metricLabel}>You are owed</Text>
-                  <Text style={[styles.metricValue, styles.positiveGreen]}>
-                    ${totalOwedToYou.toFixed(2)}
-                  </Text>
-                </View>
-                
-                <View style={styles.dividerVertical} />
+          <View style={{ gap: 20 }}>
+            {/* MAIN BALANCE SUMMARY CARD */}
+            <View style={styles.summaryCard}>
+              <Text style={styles.welcomeText}>Welcome back, {firstName}.</Text>
+              
+              {totalOwedToYou === 0 && totalYouOwe === 0 ? (
+                <Text style={styles.secondaryCardText}>
+                  Your financial summary will appear here once you have active expenses.
+                </Text>
+              ) : (
+                <View>
+                  <View style={styles.financialMetricsContainer}>
+                    <View style={styles.metricColumn}>
+                      <Text style={styles.metricLabel}>Total Owed To You</Text>
+                      <Text style={[styles.metricValue, styles.positiveGreen]}>
+                        ${totalOwedToYou.toFixed(2)}
+                      </Text>
+                      <Text style={styles.conversionLabel}>Normalized USD</Text>
+                    </View>
+                    
+                    <View style={styles.dividerVertical} />
 
-                <View style={styles.metricColumn}>
-                  <Text style={styles.metricLabel}>You owe</Text>
-                  <Text style={[styles.metricValue, styles.negativeRed]}>
-                    ${totalYouOwe.toFixed(2)}
-                  </Text>
+                    <View style={styles.metricColumn}>
+                      <Text style={styles.metricLabel}>Total You Owe</Text>
+                      <Text style={[styles.metricValue, styles.negativeRed]}>
+                        ${totalYouOwe.toFixed(2)}
+                      </Text>
+                      <Text style={styles.conversionLabel}>Normalized USD</Text>
+                    </View>
+                  </View>
+
+                  {/* CUSTOM GLASSMORPHIC RATIO VISUAL GRAPH */}
+                  <View style={styles.graphTrack}>
+                    <View style={[styles.graphFillOwed, { width: `${owedPercentage}%` }]} />
+                  </View>
                 </View>
+              )}
+            </View>
+
+            {/* LIFETIME METRICS AND INSIGHTS CARD */}
+            <View style={styles.statsCard}>
+               <Text style={styles.cardHeaderTitle}>Network Insights</Text>
+               <View style={styles.statMetricRow}>
+                  <View style={styles.iconContainer}>
+                     <Ionicons name="wallet-outline" size={20} color="#7c9ef8" />
+                  </View>
+                  <View style={{flex: 1}}>
+                     <Text style={styles.statSubLabel}>Total Fronted Capital</Text>
+                     <Text style={styles.statMainValue}>${totalLifetimePaid.toFixed(2)}</Text>
+                  </View>
+               </View>
+            </View>
+
+            {/* DETAILED NATIVE CURRENCY ITEMIZATION TRACKER */}
+            {currencyBreakdown.length > 0 && (
+              <View style={styles.statsCard}>
+                <Text style={styles.cardHeaderTitle}>Balance by Currency</Text>
+                {currencyBreakdown.map((item) => {
+                  const isPositive = item.net > 0;
+                  const fractionDigits = item.code === 'JPY' ? 0 : 2;
+                  return (
+                    <View key={item.code} style={styles.currencyBreakdownRow}>
+                      <Text style={styles.currencyCodeText}>{item.code}</Text>
+                      <Text style={[styles.currencyAmtText, isPositive ? styles.positiveGreen : styles.negativeRed]}>
+                        {isPositive ? '+' : ''}{item.symbol}{item.net.toFixed(fractionDigits)}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
             )}
           </View>
@@ -160,66 +250,35 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: "#0b0c1a" },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 25,
-    paddingTop: 20,
-    paddingBottom: 10,
-  },
-  brandHeader: {
-    fontFamily: "CormorantGaramond_600SemiBold",
-    fontSize: 36,
-    color: "#ffffff",
-  },
-  friendsHeaderBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  scrollContainer: { paddingHorizontal: 20, paddingTop: 10 },
-  summaryCard: {
-    backgroundColor: "#12132a",
-    borderRadius: 24,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.07)",
-  },
-  welcomeText: {
-    fontFamily: "Outfit_600SemiBold",
-    fontSize: 22,
-    color: "#ffffff",
-    marginBottom: 12,
-  },
-  secondaryCardText: {
-    fontFamily: "Outfit_300Light",
-    fontSize: 15,
-    color: "rgba(255,255,255,0.65)",
-    lineHeight: 22,
-  },
-  financialMetricsContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 15,
-  },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 25, paddingTop: 20, paddingBottom: 10 },
+  brandHeader: { fontFamily: "CormorantGaramond_600SemiBold", fontSize: 36, color: "#ffffff" },
+  friendsHeaderBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', justifyContent: 'center', alignItems: 'center' },
+  scrollContainer: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 40 },
+  summaryCard: { backgroundColor: "#12132a", borderRadius: 24, padding: 24, borderWidth: 1, borderColor: "rgba(255,255,255,0.07)" },
+  welcomeText: { fontFamily: "Outfit_600SemiBold", fontSize: 22, color: "#ffffff", marginBottom: 12 },
+  secondaryCardText: { fontFamily: "Outfit_300Light", fontSize: 15, color: "rgba(255,255,255,0.65)", lineHeight: 22 },
+  financialMetricsContainer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 5, marginBottom: 20 },
   metricColumn: { flex: 1, alignItems: "center" },
-  metricLabel: {
-    fontFamily: "Outfit_500Medium",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.38)",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginBottom: 6,
-  },
+  metricLabel: { fontFamily: "Outfit_500Medium", fontSize: 11, color: "rgba(255,255,255,0.38)", textTransform: "uppercase", letterSpacing: 1, marginBottom: 4 },
   metricValue: { fontFamily: "Outfit_600SemiBold", fontSize: 24 },
+  conversionLabel: { fontFamily: "Outfit_300Light", fontSize: 10, color: "rgba(255,255,255,0.25)", marginTop: 2 },
   positiveGreen: { color: "#34C759" },
   negativeRed: { color: "#FF3B30" },
-  dividerVertical: { width: 1, height: 40, backgroundColor: "rgba(255,255,255,0.1)" },
+  dividerVertical: { width: 1, height: 45, backgroundColor: "rgba(255,255,255,0.1)" },
+  
+  // Custom Visual Graph Line Components
+  graphTrack: { height: 6, width: '100%', backgroundColor: '#FF3B30', borderRadius: 3, overflow: 'hidden', marginTop: 5 },
+  graphFillOwed: { height: '100%', backgroundColor: '#34C759' },
+
+  // Stats Card System
+  statsCard: { backgroundColor: '#12132a', borderRadius: 20, padding: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
+  cardHeaderTitle: { fontFamily: 'Outfit_500Medium', fontSize: 12, color: 'rgba(255,255,255,0.38)', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 16 },
+  statMetricRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  iconContainer: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(124,158,248,0.1)', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(124,158,248,0.15)' },
+  statSubLabel: { fontFamily: 'Outfit_400Regular', fontSize: 14, color: 'rgba(255,255,255,0.45)' },
+  statMainValue: { fontFamily: 'Outfit_600SemiBold', fontSize: 20, color: '#ffffff', marginTop: 2 },
+  
+  currencyBreakdownRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)' },
+  currencyCodeText: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff' },
+  currencyAmtText: { fontFamily: 'Outfit_600SemiBold', fontSize: 16 }
 });

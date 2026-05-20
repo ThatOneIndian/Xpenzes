@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useRouter, useFocusEffect } from "expo-router";
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, RefreshControl} from "react-native"
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, RefreshControl } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../utils/supabase";
 import { useAuthStore } from "../../../utils/authStore";
@@ -13,6 +13,15 @@ type Group = {
   amountToPay: number;
 };
 
+// Currency baseline translation mapping layer (Declared outside to optimize re-renders)
+const convertToUSD = (amount: number, currencyCode: string) => {
+  const code = currencyCode?.toUpperCase() || 'USD';
+  if (code === 'JPY') return amount / 155.0; // Steady base conversion mapping
+  if (code === 'EUR') return amount * 1.08;
+  if (code === 'GBP') return amount * 1.25;
+  return amount;
+};
+
 export default function Groups() {
   const router = useRouter();
   const { session } = useAuthStore();
@@ -22,17 +31,11 @@ export default function Groups() {
 
   const goToCreateGroup = () => { router.push('/create-group') };
 
-  const onRefresh = useCallback(async () => {
-        setIsRefreshing(true);
-        await fetchGroups();
-        setIsRefreshing(false);
-    }, []);
-
+  // Fetch all accepted group balances across multiple localized currencies
   const fetchGroups = async () => {
     if (!session?.user) return;
     setIsRefreshing(true);
 
-    // 1. Get all groups the user has accepted entries for
     const { data: memberData, error: memberError } = await supabase
       .from('group_members')
       .select(`
@@ -58,16 +61,14 @@ export default function Groups() {
       return;
     }
 
-    // Extract the group IDs to batch pull financials
     const groupIds = memberData.map((item: any) => item.group_id);
 
-    // 2. Fetch all expenses for these specific groups
+    // Fetch all related line-item ledger rows
     const { data: expensesData } = await supabase
       .from('expenses')
-      .select('id, group_id, paid_by, amount')
+      .select('id, group_id, paid_by, amount, currency')
       .in('group_id', groupIds);
 
-    // 3. Fetch all splits related to those expenses
     let splitsData: any[] = [];
     if (expensesData && expensesData.length > 0) {
       const expenseIds = expensesData.map(e => e.id);
@@ -78,40 +79,44 @@ export default function Groups() {
       if (fetchedSplits) splitsData = fetchedSplits;
     }
 
-    // 4. Map and calculate ledger sheets on a per-group basis
+    // Map and normalize multi-currency totals into a single reference tracking layer
     const formattedGroups: Group[] = memberData.map((item: any) => {
       const targetGroupId = item.groups.id;
-      let netBalance = 0;
+      let netBalanceUSD = 0;
 
-      // Add what the current user paid out front
       const groupExpenses = expensesData?.filter(e => e.group_id === targetGroupId) || [];
       groupExpenses.forEach(expense => {
         if (expense.paid_by === session.user.id) {
-          netBalance += Number(expense.amount);
+          netBalanceUSD += convertToUSD(Number(expense.amount), expense.currency);
         }
       });
 
-      // Subtract what the current user was split into
       const groupExpenseIds = groupExpenses.map(e => e.id);
       const groupSplits = splitsData.filter(s => groupExpenseIds.includes(s.expenses_id));
       groupSplits.forEach(split => {
         if (split.user_id === session.user.id) {
-          netBalance -= Number(split.amount_owed);
+          const parentExpense = groupExpenses.find(e => e.id === split.expenses_id);
+          netBalanceUSD -= convertToUSD(Number(split.amount_owed), parentExpense?.currency || 'USD');
         }
       });
 
-      // Determine dynamic display indicators
       return {
         id: targetGroupId,
         name: item.groups.name,
-        amountOwed: netBalance > 0 ? Number(netBalance.toFixed(2)) : 0,
-        amountToPay: netBalance < 0 ? Number(Math.abs(netBalance).toFixed(2)) : 0
+        amountOwed: netBalanceUSD > 0 ? Number(netBalanceUSD.toFixed(2)) : 0,
+        amountToPay: netBalanceUSD < 0 ? Number(Math.abs(netBalanceUSD).toFixed(2)) : 0
       };
     });
 
     setGroups(formattedGroups);
     setIsRefreshing(false);
   };
+
+  const onRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    await fetchGroups();
+    setIsRefreshing(false);
+  }, [session]);
 
   useFocusEffect(
     useCallback(() => {
@@ -128,8 +133,7 @@ export default function Groups() {
           params: { id: item.id, name: item.name }
         })}
       >
-        <Text style={styles.groupName}>{item.name}</Text>
-        {/* ADDED STYLES HERE */}
+        <Text style={styles.groupName} numberOfLines={1} ellipsizeMode="tail">{item.name}</Text>
         <Text style={styles.cardSubText}>Amount Owed: ${item.amountOwed}</Text>
         <Text style={styles.cardSubText}>Amount To Pay: ${item.amountToPay}</Text>
       </TouchableOpacity>
@@ -143,8 +147,6 @@ export default function Groups() {
 
         <View style={styles.headerContainer}>
           <Text style={styles.headerTitle}>Groups</Text>
-
-          {/* Corrected "Add Friend" Button */}
           <TouchableOpacity onPress={() => router.push('/add-friend')}>
             <Text style={styles.addFriendText}>+ Add Friend</Text>
           </TouchableOpacity>
@@ -173,7 +175,6 @@ export default function Groups() {
           )}
         </View>
 
-        {/* New Native Floating Action Button for Create Group */}
         <TouchableOpacity style={styles.fab} onPress={goToCreateGroup}>
           <Text style={styles.fabText}>+ New Group</Text>
         </TouchableOpacity>
@@ -200,12 +201,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   headerTitle: {
-    fontFamily: 'CormorantGaramond_600SemiBold', // <-- NEW
+    fontFamily: 'CormorantGaramond_600SemiBold',
     fontSize: 36, 
     color: '#ffffff',
   },
   addFriendText: {
-    fontFamily: 'Outfit_500Medium', // <-- NEW
+    fontFamily: 'Outfit_500Medium',
     fontSize: 14,
     color: '#7c9ef8', 
     textTransform: 'uppercase',
@@ -218,7 +219,7 @@ const styles = StyleSheet.create({
     marginVertical: 8,
     flex: 1, 
     marginHorizontal: 4,
-    padding: 20,
+    padding: 16,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.07)',
     borderRadius: 18,
@@ -227,7 +228,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   groupName: {
-    fontFamily: 'Outfit_500Medium', // <-- NEW
+    fontFamily: 'Outfit_500Medium',
     marginBottom: 8,
     fontSize: 18,
     color: '#ffffff',
@@ -235,11 +236,11 @@ const styles = StyleSheet.create({
   cardSubText: {
     fontFamily: 'Outfit_300Light',
     fontSize: 14,
-    color: 'rgba(255,255,255,0.65)', // This is the 'var(--soft)' from your CSS
+    color: 'rgba(255,255,255,0.65)',
     lineHeight: 22,
   },
   emptyText: {
-    fontFamily: 'Outfit_300Light', // <-- NEW
+    fontFamily: 'Outfit_300Light',
     textAlign: 'center',
     marginTop: 50,
     fontSize: 16,
@@ -260,7 +261,7 @@ const styles = StyleSheet.create({
     shadowRadius: 5,
   },
   fabText: {
-    fontFamily: 'Outfit_600SemiBold', // <-- NEW
+    fontFamily: 'Outfit_600SemiBold',
     color: '#0b0c1a', 
     fontSize: 15,
   }
