@@ -6,6 +6,13 @@ import { useAuthStore } from '../../../utils/authStore';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Starfield from '../../../components/Starfield';
 
+const CURRENCIES = [
+    { code: 'USD', symbol: '$' },
+    { code: 'JPY', symbol: '¥' },
+    { code: 'EUR', symbol: '€' },
+    { code: 'GBP', symbol: '£' },
+];
+
 export default function AddExpenseScreen() {
     const router = useRouter();
     const { session } = useAuthStore();
@@ -14,34 +21,28 @@ export default function AddExpenseScreen() {
     const { groupId } = useLocalSearchParams(); 
 
     // --- FORM STATE ---
-    // These will hold what the user types into the inputs
     const [description, setDescription] = useState('');
     const [amount, setAmount] = useState('');
+    const [currency, setCurrency] = useState('USD');
     
     // We default 'paidBy' to the person currently logged in!
     const [paidBy, setPaidBy] = useState<string>(session?.user?.id || '');
 
     // --- SPLIT LOGIC STATE ---
     const [splitMode, setSplitMode] = useState<'equal' | 'custom'>('equal');
-    // This object will hold { "user_id": "15.50", "another_user_id": "5.00" }
     const [customSplits, setCustomSplits] = useState<Record<string, string>>({});
 
-    // This magically calculates the remaining balance anytime they type a custom number!
+    // Dynamic currency info helper
+    const activeCurrency = CURRENCIES.find(c => c.code === currency) || CURRENCIES[0];
+
+    // Calculate remaining balances dynamically
     const totalAmount = parseFloat(amount) || 0;
     const allocatedAmount = Object.values(customSplits).reduce((sum, val) => sum + (parseFloat(val) || 0), 0);
     const remainingBalance = totalAmount - allocatedAmount;
+    
     const [groupMembers, setGroupMembers] = useState<{user_id: string, full_name: string}[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-
-    const CURRENCIES = [
-        { code: 'USD', symbol: '$' },
-        { code: 'JPY', symbol: '¥' },
-        { code: 'EUR', symbol: '€' },
-        { code: 'GBP', symbol: '£' },
-        ];
-
-    // Inside your AddExpenseScreen component:
-    const [currency, setCurrency] = useState('USD');
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
         const fetchMembers = async () => {
@@ -64,8 +65,6 @@ export default function AddExpenseScreen() {
         fetchMembers();
     }, [groupId]);
 
-    const [isSubmitting, setIsSubmitting] = useState(false);
-
     const handleSubmitExpense = async () => {
         // 1. Validation: Stop them if they left fields blank or typed gibberish
         if (!description.trim() || !amount.trim()) {
@@ -84,6 +83,12 @@ export default function AddExpenseScreen() {
             return;
         }
 
+        // 3. Prevent submission if custom math doesn't equal the receipt total
+        if (splitMode === 'custom' && Math.abs(remainingBalance) > 0.01) {
+            Alert.alert("Math Error", "Your custom splits must add up exactly to the total amount.");
+            return;
+        }
+
         setIsSubmitting(true);
 
         // 2. Save the main receipt to the 'expenses' table
@@ -91,12 +96,13 @@ export default function AddExpenseScreen() {
             .from('expenses')
             .insert([{
                 group_id: groupId,
-                paid_by: paidBy,
+                paid_by: paidBy, // Uses the selected payer state variable
                 description: description.trim(),
-                amount: totalAmount
+                amount: totalAmount,
+                currency: currency
             }])
             .select()
-            .single(); // We need .select().single() to grab the ID of the new row!
+            .single(); // Grab the ID of the new row!
 
         if (expenseError || !newExpense) {
             console.error("Expense Error:", expenseError);
@@ -105,20 +111,14 @@ export default function AddExpenseScreen() {
             return;
         }
 
-        // 3. Prevent submission if custom math doesn't equal the receipt total
-        if (splitMode === 'custom' && Math.abs(remainingBalance) > 0.01) {
-            Alert.alert("Math Error", "Your custom splits must add up exactly to the total amount.");
-            setIsSubmitting(false);
-            return;
-        }
-
-        // 4. Build the array of split records dynamically based on the mode!
-        const equalShare = Number((totalAmount / groupMembers.length).toFixed(2));
+        // 4. Build the array of split records dynamically based on the mode (handling Yen decimal precision logic)
+        const decimalPlaces = currency === 'JPY' ? 0 : 2;
+        const equalShare = Number((totalAmount / groupMembers.length).toFixed(decimalPlaces));
         
         const splitsToInsert = groupMembers.map(member => ({
             expenses_id: newExpense.id, 
             user_id: member.user_id,
-            amount_owed: splitMode === 'equal' ? equalShare : Number(parseFloat(customSplits[member.user_id] || "0").toFixed(2))
+            amount_owed: splitMode === 'equal' ? equalShare : Number(parseFloat(customSplits[member.user_id] || "0").toFixed(decimalPlaces))
         }));
 
         // 5. Batch insert the splits!
@@ -135,134 +135,165 @@ export default function AddExpenseScreen() {
         router.back(); // Success! Slide the modal back down automatically.
     };
 
-return (
+    return (
         <SafeAreaView style={styles.container}>
             <Starfield />
-            <Stack.Screen options={{ title: 'Add Expense' }} />
+            <Stack.Screen options={{ title: 'Add Expense', headerStyle: { backgroundColor: '#0b0c1a' }, headerTintColor: '#fff', headerTitleStyle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 24 } }} />
             
-            <View style={styles.formCard}>
-                <Text style={styles.label}>What was this for?</Text>
-                <TextInput 
-                    style={styles.input}
-                    placeholder="e.g., Sushi dinner, Uber..."
-                    placeholderTextColor="rgba(255,255,255,0.38)"
-                    value={description}
-                    onChangeText={setDescription}
-                />
+            {isLoading ? (
+                <ActivityIndicator size="large" color="#7c9ef8" style={{ marginTop: 40 }} />
+            ) : (
+                <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                    <View style={styles.formCard}>
+                        <Text style={styles.label}>What was this for?</Text>
+                        <TextInput 
+                            style={styles.input}
+                            placeholder="e.g., Sushi dinner, Uber..."
+                            placeholderTextColor="rgba(255,255,255,0.38)"
+                            value={description}
+                            onChangeText={setDescription}
+                        />
 
-                <Text style={styles.label}>How much?</Text>
-                <View style={styles.amountContainer}>
-                    <Text style={styles.currencySymbol}>$</Text>
-                    <TextInput 
-                        style={styles.amountInput}
-                        placeholder="0.00"
-                        placeholderTextColor="rgba(255,255,255,0.38)"
-                        value={amount}
-                        onChangeText={setAmount}
-                        keyboardType="decimal-pad" // Forces the number keyboard!
-                    />
-                </View>
-
-                <Text style={styles.label}>Who paid?</Text>
-                <ScrollView 
-                    horizontal 
-                    showsHorizontalScrollIndicator={false} 
-                    style={styles.memberScroll}
-                >
-                    {groupMembers.map((member) => {
-                        const isSelected = paidBy === member.user_id;
-                        return (
-                            <TouchableOpacity 
-                                key={member.user_id}
-                                style={[styles.memberTab, isSelected && styles.memberTabSelected]}
-                                onPress={() => setPaidBy(member.user_id)}
-                            >
-                                <Text style={[styles.memberTabText, isSelected && styles.memberTabTextSelected]}>
-                                    {isSelected ? '✓ ' : ''}{member.full_name.split(' ')[0]}
-                                </Text>
-                            </TouchableOpacity>
-                        );
-                    })}
-                </ScrollView>
-                {/* --- THE SPLIT ENGINE UI --- */}
-                <View style={styles.divider} />
-                
-                <View style={styles.splitHeader}>
-                    <Text style={styles.label}>How to split it?</Text>
-                    <View style={styles.toggleContainer}>
-                        <TouchableOpacity 
-                            style={[styles.toggleBtn, splitMode === 'equal' && styles.toggleBtnActive]}
-                            onPress={() => setSplitMode('equal')}
-                        >
-                            <Text style={[styles.toggleText, splitMode === 'equal' && styles.toggleTextActive]}>Equally</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity 
-                            style={[styles.toggleBtn, splitMode === 'custom' && styles.toggleBtnActive]}
-                            onPress={() => setSplitMode('custom')}
-                        >
-                            <Text style={[styles.toggleText, splitMode === 'custom' && styles.toggleTextActive]}>Custom</Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-
-                {/* The List of People */}
-                {groupMembers.map((member) => {
-                    // Calculate the equal share on the fly if in equal mode
-                    const equalShare = totalAmount > 0 ? (totalAmount / groupMembers.length).toFixed(2) : "0.00";
-
-                    return (
-                        <View key={member.user_id} style={styles.splitRow}>
-                            <Text style={styles.splitName}>{member.full_name}</Text>
-                            
-                            {splitMode === 'equal' ? (
-                                <Text style={styles.equalAmountText}>${equalShare}</Text>
-                            ) : (
-                                <View style={styles.customInputContainer}>
-                                    <Text style={styles.currencySymbolSmall}>$</Text>
-                                    <TextInput
-                                        style={styles.customInput}
-                                        placeholder="0.00"
-                                        placeholderTextColor="rgba(255,255,255,0.38)"
-                                        keyboardType="decimal-pad"
-                                        value={customSplits[member.user_id] || ''}
-                                        onChangeText={(text) => setCustomSplits(prev => ({ ...prev, [member.user_id]: text }))}
-                                    />
-                                </View>
-                            )}
+                        <Text style={styles.label}>Select Currency</Text>
+                        <View style={styles.currencyRow}>
+                            {CURRENCIES.map((item) => {
+                                const isActive = currency === item.code;
+                                return (
+                                    <TouchableOpacity
+                                        key={item.code}
+                                        style={[styles.currencyChip, isActive && styles.currencyChipActive]}
+                                        onPress={() => {
+                                            setCurrency(item.code);
+                                            setCustomSplits({}); // Clear any custom splits to prevent cross-currency decimal errors
+                                        }}
+                                    >
+                                        <Text style={[styles.currencyText, isActive && styles.currencyTextActive]}>
+                                            {item.symbol} {item.code}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
                         </View>
-                    );
-                })}
 
-                {/* Warning tracker if custom math doesn't add up! */}
-                {splitMode === 'custom' && (
-                    <View style={[styles.balanceTracker, remainingBalance === 0 ? styles.balancePerfect : styles.balanceWarning]}>
-                        <Text style={styles.balanceText}>
-                            {remainingBalance === 0 
-                                ? "Perfectly balanced! ✓" 
-                                : `Remaining to allocate: $${remainingBalance.toFixed(2)}`}
-                        </Text>
+                        <Text style={styles.label}>How much?</Text>
+                        <View style={styles.amountContainer}>
+                            <Text style={styles.currencySymbol}>{activeCurrency.symbol}</Text>
+                            <TextInput 
+                                style={styles.amountInput}
+                                placeholder={currency === 'JPY' ? "0" : "0.00"}
+                                placeholderTextColor="rgba(255,255,255,0.38)"
+                                value={amount}
+                                onChangeText={setAmount}
+                                keyboardType="decimal-pad"
+                            />
+                        </View>
+
+                        <Text style={styles.label}>Who paid?</Text>
+                        <ScrollView 
+                            horizontal 
+                            showsHorizontalScrollIndicator={false} 
+                            style={styles.memberScroll}
+                            contentContainerStyle={{ paddingRight: 10 }}
+                        >
+                            {groupMembers.map((member) => {
+                                const isSelected = paidBy === member.user_id;
+                                return (
+                                    <TouchableOpacity 
+                                        key={member.user_id}
+                                        style={[styles.memberTab, isSelected && styles.memberTabSelected]}
+                                        onPress={() => setPaidBy(member.user_id)}
+                                    >
+                                        <Text style={[styles.memberTabText, isSelected && styles.memberTabTextSelected]}>
+                                            {isSelected ? '✓ ' : ''}{member.full_name.split(' ')[0]}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </ScrollView>
+
+                        {/* --- THE SPLIT ENGINE UI --- */}
+                        <View style={styles.divider} />
+                        
+                        <View style={styles.splitHeader}>
+                            <Text style={styles.label}>How to split it?</Text>
+                            <View style={styles.toggleContainer}>
+                                <TouchableOpacity 
+                                    style={[styles.toggleBtn, splitMode === 'equal' && styles.toggleBtnActive]}
+                                    onPress={() => setSplitMode('equal')}
+                                >
+                                    <Text style={[styles.toggleText, splitMode === 'equal' && styles.toggleTextActive]}>Equally</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity 
+                                    style={[styles.toggleBtn, splitMode === 'custom' && styles.toggleBtnActive]}
+                                    onPress={() => setSplitMode('custom')}
+                                >
+                                    <Text style={[styles.toggleText, splitMode === 'custom' && styles.toggleTextActive]}>Custom</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+
+                        {/* The List of People */}
+                        <View style={{ minHeight: 60 }}>
+                            {groupMembers.map((member) => {
+                                const equalShare = totalAmount > 0 
+                                    ? (totalAmount / groupMembers.length).toFixed(currency === 'JPY' ? 0 : 2) 
+                                    : (currency === 'JPY' ? "0" : "0.00");
+
+                                return (
+                                    <View key={member.user_id} style={styles.splitRow}>
+                                        <Text style={styles.splitName} numberOfLines={1} ellipsizeMode="tail">{member.full_name}</Text>
+                                        
+                                        {splitMode === 'equal' ? (
+                                            <Text style={styles.equalAmountText}>{activeCurrency.symbol}{equalShare}</Text>
+                                        ) : (
+                                            <View style={styles.customInputContainer}>
+                                                <Text style={styles.currencySymbolSmall}>{activeCurrency.symbol}</Text>
+                                                <TextInput
+                                                    style={styles.customInput}
+                                                    placeholder={currency === 'JPY' ? "0" : "0.00"}
+                                                    placeholderTextColor="rgba(255,255,255,0.38)"
+                                                    keyboardType="decimal-pad"
+                                                    value={customSplits[member.user_id] || ''}
+                                                    onChangeText={(text) => setCustomSplits(prev => ({ ...prev, [member.user_id]: text }))}
+                                                />
+                                            </View>
+                                        )}
+                                    </View>
+                                );
+                            })}
+                        </View>
+
+                        {/* Warning tracker if custom math doesn't add up! */}
+                        {splitMode === 'custom' && (
+                            <View style={[styles.balanceTracker, remainingBalance === 0 ? styles.balancePerfect : styles.balanceWarning]}>
+                                <Text style={styles.balanceText}>
+                                    {remainingBalance === 0 
+                                        ? "Perfectly balanced! ✓" 
+                                        : `Remaining to allocate: ${activeCurrency.symbol}${remainingBalance.toFixed(currency === 'JPY' ? 0 : 2)}`}
+                                </Text>
+                            </View>
+                        )}
                     </View>
-                )}
-            </View>
 
-            <TouchableOpacity 
-                style={[styles.submitButton, isSubmitting && { backgroundColor: '#a0c8ff' }]} 
-                onPress={handleSubmitExpense}
-                disabled={isSubmitting}
-            >
-                {isSubmitting ? (
-                    <ActivityIndicator color="#fff" />
-                ) : (
-                    <Text style={styles.submitButtonText}>Split Bill</Text>
-                )}
-            </TouchableOpacity>
+                    <TouchableOpacity 
+                        style={[styles.submitButton, isSubmitting && { backgroundColor: 'rgba(124,158,248,0.5)' }]} 
+                        onPress={handleSubmitExpense}
+                        disabled={isSubmitting}
+                    >
+                        {isSubmitting ? (
+                            <ActivityIndicator color="#0b0c1a" />
+                        ) : (
+                            <Text style={styles.submitButtonText}>Split Bill</Text>
+                        )}
+                    </TouchableOpacity>
+                </ScrollView>
+            )}
         </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, padding: 20, backgroundColor: '#0b0c1a' }, 
-    
+    container: { flex: 1, backgroundColor: '#0b0c1a', paddingHorizontal: 20 }, 
     formCard: { 
         backgroundColor: '#12132a', 
         padding: 20, 
@@ -271,48 +302,54 @@ const styles = StyleSheet.create({
         borderColor: 'rgba(255,255,255,0.07)',
         marginTop: 10 
     },
-    label: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: 'rgba(255,255,255,0.65)', marginBottom: 8, marginTop: 15 },
-    input: { fontFamily: 'Outfit_400Regular', backgroundColor: 'rgba(255,255,255,0.05)', color: '#ffffff', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 12, padding: 12, fontSize: 16 },
+    label: { fontFamily: 'Outfit_500Medium', fontSize: 13, color: 'rgba(255,255,255,0.38)', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 8, marginTop: 15 },
+    input: { fontFamily: 'Outfit_400Regular', backgroundColor: 'rgba(255,255,255,0.04)', color: '#ffffff', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', borderRadius: 12, padding: 12, fontSize: 16 },
     
-    amountContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 12, paddingHorizontal: 15 },
+    amountContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.04)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', borderRadius: 12, paddingHorizontal: 15 },
     currencySymbol: { fontFamily: 'Outfit_600SemiBold', fontSize: 24, color: 'rgba(255,255,255,0.38)', marginRight: 5 },
     amountInput: { flex: 1, fontFamily: 'Outfit_600SemiBold', paddingVertical: 12, fontSize: 24, color: '#ffffff' },
     
-    submitButton: { backgroundColor: '#7c9ef8', paddingVertical: 16, borderRadius: 12, alignItems: 'center', marginTop: 'auto', marginBottom: 20 },
+    submitButton: { backgroundColor: '#7c9ef8', paddingVertical: 16, borderRadius: 12, alignItems: 'center', marginTop: 25 },
     submitButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#0b0c1a', fontSize: 16 },
     
-    memberScroll: { flexDirection: 'row', marginTop: 5 },
+    memberScroll: { flexDirection: 'row', marginTop: 5, maxHeight: 45 },
     memberTab: { 
-        backgroundColor: 'rgba(255,255,255,0.05)', 
+        backgroundColor: 'rgba(255,255,255,0.04)', 
         paddingHorizontal: 16, 
         paddingVertical: 10, 
         borderRadius: 20, 
         marginRight: 10,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)'
+        borderColor: 'rgba(255,255,255,0.08)'
     },
-    memberTabSelected: { backgroundColor: '#7c9ef8', borderColor: '#7c9ef8' },
+    memberTabSelected: { backgroundColor: 'rgba(124,158,248,0.15)', borderColor: '#7c9ef8' },
     memberTabText: { fontFamily: 'Outfit_500Medium', color: 'rgba(255,255,255,0.65)' },
-    memberTabTextSelected: { color: '#0b0c1a', fontFamily: 'Outfit_600SemiBold' },
+    memberTabTextSelected: { color: '#7c9ef8', fontFamily: 'Outfit_600SemiBold' },
     
-    divider: { height: 1, backgroundColor: 'rgba(255,255,255,0.07)', marginVertical: 24 },
+    divider: { height: 1, backgroundColor: 'rgba(255,255,255,0.07)', marginVertical: 20 },
     splitHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
-    toggleContainer: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 8, padding: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)' },
+    toggleContainer: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 8, padding: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
     toggleBtn: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 6 },
     toggleBtnActive: { backgroundColor: '#12132a', borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)' },
     toggleText: { fontFamily: 'Outfit_500Medium', fontSize: 13, color: 'rgba(255,255,255,0.38)' },
     toggleTextActive: { color: '#7c9ef8', fontFamily: 'Outfit_600SemiBold' },
     
-    splitRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
-    splitName: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff' },
-    equalAmountText: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, color: 'rgba(255,255,255,0.38)' },
+    splitRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+    splitName: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff', flex: 1, marginRight: 10 },
+    equalAmountText: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, color: 'rgba(255,255,255,0.5)' },
     
-    customInputContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 8, paddingHorizontal: 10, width: 100 },
+    customInputContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.04)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', borderRadius: 8, paddingHorizontal: 10, width: 110 },
     currencySymbolSmall: { fontFamily: 'Outfit_500Medium', fontSize: 14, color: 'rgba(255,255,255,0.38)', marginRight: 2 },
-    customInput: { flex: 1, fontFamily: 'Outfit_600SemiBold', paddingVertical: 10, fontSize: 16, color: '#ffffff', textAlign: 'right' },
+    customInput: { flex: 1, fontFamily: 'Outfit_600SemiBold', paddingVertical: 8, fontSize: 16, color: '#ffffff', textAlign: 'right' },
     
     balanceTracker: { marginTop: 15, padding: 12, borderRadius: 10, alignItems: 'center', borderWidth: 1 },
     balancePerfect: { backgroundColor: 'rgba(94,207,177,0.1)', borderColor: 'rgba(94,207,177,0.2)' },
     balanceWarning: { backgroundColor: 'rgba(255,59,48,0.1)', borderColor: 'rgba(255,59,48,0.2)' },
     balanceText: { fontFamily: 'Outfit_500Medium', fontSize: 14, color: '#ffffff' },
+    
+    currencyRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 4, marginBottom: 12 },
+    currencyChip: { flex: 1, paddingVertical: 10, backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', alignItems: 'center' },
+    currencyChipActive: { backgroundColor: 'rgba(124,158,248,0.15)', borderColor: '#7c9ef8' },
+    currencyText: { fontFamily: 'Outfit_500Medium', fontSize: 14, color: 'rgba(255,255,255,0.45)' },
+    currencyTextActive: { color: '#7c9ef8', fontFamily: 'Outfit_600SemiBold' },
 });

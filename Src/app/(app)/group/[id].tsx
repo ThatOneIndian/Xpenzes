@@ -10,6 +10,30 @@ import Starfield from '../../../components/Starfield';
 type Member = { id: number; user_id: string; full_name: string; };
 type Friend = { id: string; full_name: string; username: string; };
 
+const CURRENCIES = [
+  { code: 'USD', symbol: '$' },
+  { code: 'JPY', symbol: '¥' },
+  { code: 'EUR', symbol: '€' },
+  { code: 'GBP', symbol: '£' },
+];
+
+const formatCurrencyDisplay = (amount: number, currencyCode: string) => {
+  const code = currencyCode?.toUpperCase() || 'USD';
+  let symbol = '$';
+  let fractionDigits = 2;
+
+  if (code === 'JPY') {
+    symbol = '¥';
+    fractionDigits = 0; 
+  } else if (code === 'EUR') {
+    symbol = '€';
+  } else if (code === 'GBP') {
+    symbol = '£';
+  }
+
+  return `${symbol}${Number(amount).toFixed(fractionDigits)}`;
+};
+
 export default function GroupDetailsScreen() {
   const router = useRouter();
   const { id, name } = useLocalSearchParams(); 
@@ -22,13 +46,15 @@ export default function GroupDetailsScreen() {
   const [members, setMembers] = useState<Member[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [expenses, setExpenses] = useState<any[]>([]);
-  const [balances, setBalances] = useState<Record<string, number>>({});
+  
+  // FIXED: Nested multi-currency balance structure
+  const [balances, setBalances] = useState<Record<string, Record<string, number>>>({});
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // --- SETTLE UP STATE ---
   const [isSettleModalVisible, setIsSettleModalVisible] = useState(false);
   const [settleInputValue, setSettleInputValue] = useState('');
-  const [settleData, setSettleData] = useState<{ memberName: string, maxAmount: number, payerId: string, splitUserId: string, isReceiving: boolean } | null>(null);
+  const [settleData, setSettleData] = useState<{ memberName: string, maxAmount: number, payerId: string, splitUserId: string, isReceiving: boolean, currencyCode: string } | null>(null);
 
   // --- Modal States ---
   const [isInviteModalVisible, setInviteModalVisible] = useState(false);
@@ -48,7 +74,7 @@ export default function GroupDetailsScreen() {
   }, [id]);
 
   // --- SETTLE UP LOGIC ---
-  const handleOpenSettle = (member: any, balance: number) => {
+  const handleOpenSettle = (member: any, balance: number, currencyCode: string) => {
     if (member.user_id === session?.user?.id) {
         Alert.alert("That's you!", "Tap on a friend's name to settle up with them.");
         return;
@@ -67,8 +93,15 @@ export default function GroupDetailsScreen() {
         isReceiving = false;
     }
 
-    setSettleData({ memberName: member.full_name, maxAmount: amount, payerId: payerId as string, splitUserId: splitUserId as string, isReceiving });
-    setSettleInputValue(amount.toFixed(2)); 
+    setSettleData({ 
+        memberName: member.full_name, 
+        maxAmount: amount, 
+        payerId: payerId as string, 
+        splitUserId: splitUserId as string, 
+        isReceiving,
+        currencyCode
+    });
+    setSettleInputValue(amount.toFixed(currencyCode === 'JPY' ? 0 : 2)); 
     setIsSettleModalVisible(true);
   };
 
@@ -93,7 +126,8 @@ export default function GroupDetailsScreen() {
             group_id: id,
             paid_by: settleData.payerId,
             description: `💸 Settle Up`,
-            amount: finalAmount
+            amount: finalAmount,
+            currency: settleData.currencyCode
         }])
         .select().single();
 
@@ -107,12 +141,13 @@ export default function GroupDetailsScreen() {
             }]);
 
         const receiverId = settleData.payerId === session.user.id ? settleData.splitUserId : settleData.payerId;
+        const formattedAmt = formatCurrencyDisplay(finalAmount, settleData.currencyCode);
         
         await supabase.from('notifications').insert([{
             user_id: receiverId,           
             sender_id: session.user.id,    
             type: 'settlement',            
-            message: `Just settled up $${finalAmount.toFixed(2)} with you in ${currentGroupName}.`
+            message: `Just settled up ${formattedAmt} with you in ${currentGroupName}.`
         }]);
     }
 
@@ -162,20 +197,29 @@ export default function GroupDetailsScreen() {
             .select('*')
             .in('expenses_id', expenseIds);
 
-        const newBalances: Record<string, number> = {};
+        // Map partitioned safe-currency layers
+        const newBalances: Record<string, Record<string, number>> = {};
         
-        currentMembers.forEach((m: any) => newBalances[m.user_id] = 0);
+        currentMembers.forEach((m: any) => {
+            newBalances[m.user_id] = {};
+        });
 
         expenseData.forEach((expense: any) => {
+            const curr = expense.currency || 'USD';
             if (newBalances[expense.paid_by] !== undefined) {
-                newBalances[expense.paid_by] += Number(expense.amount);
+                if (!newBalances[expense.paid_by][curr]) newBalances[expense.paid_by][curr] = 0;
+                newBalances[expense.paid_by][curr] += Number(expense.amount);
             }
         });
 
         if (splitData) {
             splitData.forEach((split: any) => {
+                const parentExpense = expenseData.find((e: any) => e.id === split.expenses_id);
+                const curr = parentExpense?.currency || 'USD';
+
                 if (newBalances[split.user_id] !== undefined) {
-                    newBalances[split.user_id] -= Number(split.amount_owed);
+                    if (!newBalances[split.user_id][curr]) newBalances[split.user_id][curr] = 0;
+                    newBalances[split.user_id][curr] -= Number(split.amount_owed);
                 }
             });
         }
@@ -283,16 +327,16 @@ export default function GroupDetailsScreen() {
             </TouchableOpacity>
           )}
         </View>
-        <Text style={styles.memberName}>{item.full_name}</Text>
+        <Text style={styles.memberName} numberOfLines={1}>{item.full_name.split(' ')[0]}</Text>
       </View>
     );
   };
 
   const renderFriend = ({ item }: { item: Friend }) => (
     <View style={styles.friendCard}>
-      <View>
-        <Text style={styles.friendName}>{item.full_name}</Text>
-        <Text style={styles.friendUsername}>@{item.username}</Text>
+      <View style={{ flex: 1, paddingRight: 10 }}>
+        <Text style={styles.friendName} numberOfLines={1}>{item.full_name}</Text>
+        <Text style={styles.friendUsername} numberOfLines={1}>@{item.username}</Text>
       </View>
       <TouchableOpacity style={styles.addButton} onPress={() => handleInviteFriend(item.id, item.full_name)}>
         <Text style={styles.addButtonText}>Invite</Text>
@@ -311,12 +355,12 @@ export default function GroupDetailsScreen() {
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Members</Text>
         <TouchableOpacity style={styles.inviteButton} onPress={handleOpenInviteModal}>
-          <Ionicons name="person-add" size={18} color="#007AFF" />
+          <Ionicons name="person-add" size={18} color="#7c9ef8" />
           <Text style={styles.inviteText}>Invite</Text>
         </TouchableOpacity>
       </View>
 
-      {isLoading && !isRefreshing ? ( <ActivityIndicator size="large" color="#007AFF" style={{ marginTop: 20 }} /> ) : (
+      {isLoading && !isRefreshing ? ( <ActivityIndicator size="large" color="#7c9ef8" style={{ marginTop: 20 }} /> ) : (
         <View style={styles.membersListContainer}>
           <FlatList
             data={members}
@@ -329,43 +373,56 @@ export default function GroupDetailsScreen() {
         </View>
       )}
 
+      {/* FIXED CSS & LAYOUT ROW BLEEDING CONTROLS */}
       <View style={styles.balancesContainer}>
         <Text style={styles.sectionTitle}>Group Balances</Text>
         
         {Object.keys(balances).length === 0 ? (
-            <Text style={styles.emptyBalanceText}>No balances yet.</Text>
+            <Text style={styles.emptyBalanceText}>No active debts.</Text>
         ) : (
-            members.map((member) => {
-                const balance = balances[member.user_id] || 0;
-                if (Math.abs(balance) < 0.01) return null; 
+            members.flatMap((member) => {
+                const userBalances = balances[member.user_id] || {};
+                const activeCurrencies = Object.keys(userBalances).filter(curr => Math.abs(userBalances[curr]) >= 0.01);
+                
+                return activeCurrencies.map((curr) => {
+                    const balance = userBalances[curr];
+                    const isOwed = balance > 0;
 
-                const isOwed = balance > 0;
-
-                return (
-                    <TouchableOpacity 
-                        key={`balance-${member.user_id}`} 
-                        style={styles.balanceRow}
-                        onPress={() => handleOpenSettle(member, balance)}
-                    >
-                        <View style={styles.balanceUserInfo}>
-                            <View style={[styles.tinyAvatar, { backgroundColor: isOwed ? '#34C759' : '#FF3B30' }]}>
-                                <Text style={styles.tinyAvatarText}>{member.full_name.charAt(0).toUpperCase()}</Text>
+                    return (
+                        <TouchableOpacity 
+                            key={`balance-${member.user_id}-${curr}`} 
+                            style={styles.balanceRow}
+                            onPress={() => handleOpenSettle(member, balance, curr)}
+                        >
+                            <View style={styles.balanceUserInfo}>
+                                <View style={[styles.tinyAvatar, { backgroundColor: isOwed ? 'rgba(52,199,89,0.15)' : 'rgba(255,59,48,0.15)', borderWidth: 1, borderColor: isOwed ? '#34C759' : '#FF3B30' }]}>
+                                    <Text style={[styles.tinyAvatarText, { color: isOwed ? '#34C759' : '#FF3B30' }]}>{member.full_name.charAt(0).toUpperCase()}</Text>
+                                </View>
+                                <Text style={styles.balanceName} numberOfLines={1} ellipsizeMode="tail">
+                                    {member.full_name}
+                                </Text>
                             </View>
-                            <Text style={styles.balanceName}>{member.full_name}</Text>
-                        </View>
-                        
-                        <Text style={[styles.balanceAmount, { color: isOwed ? '#34C759' : '#FF3B30' }]}>
-                            {member.user_id === session?.user?.id 
-                                ? (isOwed ? "You're Owed " : 'You Owe ')
-                                : (isOwed ? "Is Owed " : 'Owes ')}
-                            ${Math.abs(balance).toFixed(2)}
-                        </Text>
-                    </TouchableOpacity>
-                );
+                            
+                            <View style={styles.balanceAmountContainer}>
+                                <Text 
+                                    style={[styles.balanceAmount, { color: isOwed ? '#34C759' : '#FF3B30' }]}
+                                    numberOfLines={1}
+                                    adjustsFontSizeToFit
+                                    minimumFontScale={0.75}
+                                >
+                                    {member.user_id === session?.user?.id 
+                                        ? (isOwed ? "You're owed " : 'You owe ')
+                                        : (isOwed ? "Is owed " : 'Owes ')}
+                                    {formatCurrencyDisplay(Math.abs(balance), curr)}
+                                </Text>
+                            </View>
+                        </TouchableOpacity>
+                    );
+                });
             })
         )}
       </View>
-      <Text style={[styles.sectionTitle, {marginLeft: 20, marginTop: 20, marginBottom: 10}]}>Recent Expenses</Text>
+      <Text style={[styles.sectionTitle, {marginLeft: 20, marginTop: 25, marginBottom: 10}]}>Recent Expenses</Text>
     </>
   );
 
@@ -391,23 +448,17 @@ export default function GroupDetailsScreen() {
           data={expenses}
           keyExtractor={(item) => item.id.toString()}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 100 }}
+          contentContainerStyle={{ paddingBottom: 110 }}
           ListHeaderComponent={renderHeader}
           ListEmptyComponent={
             <View style={styles.emptyLedger}>
-              <Ionicons name="receipt-outline" size={48} color="#ccc" />
+              <Ionicons name="receipt-outline" size={48} color="rgba(255,255,255,0.2)" />
               <Text style={styles.emptyLedgerText}>No expenses yet.</Text>
               <Text style={styles.emptyLedgerSubtext}>Add an expense to get started!</Text>
             </View>
           }
           refreshControl={
-              <RefreshControl
-                  refreshing={isRefreshing}
-                  onRefresh={onRefresh}
-                  tintColor="#7c9ef8" 
-                  colors={['#7c9ef8']} 
-                  progressBackgroundColor="#12132a" 
-              />
+              <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor="#7c9ef8" colors={['#7c9ef8']} progressBackgroundColor="#12132a" />
           }
           renderItem={({ item }) => {
             const payer = members.find(m => m.user_id === item.paid_by);
@@ -416,13 +467,15 @@ export default function GroupDetailsScreen() {
             return (
               <View style={styles.expenseCard}>
                 <View style={styles.expenseIcon}>
-                  <Ionicons name="receipt" size={20} color="#007AFF" />
+                  <Ionicons name="receipt" size={20} color="#7c9ef8" />
                 </View>
                 <View style={styles.expenseDetails}>
-                  <Text style={styles.expenseTitle}>{item.description}</Text>
+                  <Text style={styles.expenseTitle} numberOfLines={1}>{item.description}</Text>
                   <Text style={styles.expenseSubtext}>{payerName} paid</Text>
                 </View>
-                <Text style={styles.expenseAmount}>${Number(item.amount).toFixed(2)}</Text>
+                <Text style={styles.expenseAmount}>
+                    {formatCurrencyDisplay(item.amount, item.currency)}
+                </Text>
               </View>
             );
           }}
@@ -431,12 +484,9 @@ export default function GroupDetailsScreen() {
 
       <TouchableOpacity 
         style={styles.addExpenseButton}
-        onPress={() => router.push({
-          pathname: '/group/add-expense',
-          params: { groupId: id }
-        })}
+        onPress={() => router.push({ pathname: '/group/add-expense', params: { groupId: id } })}
       >
-        <Ionicons name="add" size={24} color="#fff" />
+        <Ionicons name="add" size={24} color="#0b0c1a" />
         <Text style={styles.addExpenseButtonText}>Add Expense</Text>
       </TouchableOpacity>
 
@@ -447,7 +497,7 @@ export default function GroupDetailsScreen() {
             <Text style={styles.modalTitle}>Invite Friends</Text>
             <TouchableOpacity onPress={() => setInviteModalVisible(false)}><Ionicons name="close-circle" size={28} color="#888" /></TouchableOpacity>
           </View>
-          {isFetchingFriends ? ( <ActivityIndicator size="large" color="#007AFF" style={{ marginTop: 40 }} /> ) : (
+          {isFetchingFriends ? ( <ActivityIndicator size="large" color="#7c9ef8" style={{ marginTop: 40 }} /> ) : (
             <FlatList data={availableFriends} renderItem={renderFriend} keyExtractor={(item) => item.id} contentContainerStyle={{ padding: 20 }} ListEmptyComponent={<Text style={styles.emptyFriendsText}>No friends available to invite.</Text>} />
           )}
         </View>
@@ -457,19 +507,16 @@ export default function GroupDetailsScreen() {
       <Modal visible={isEditModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setIsEditModalVisible(false)}>
         <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
-                <TouchableOpacity onPress={() => setIsEditModalVisible(false)}>
-                    <Text style={{ fontSize: 16, color: '#888' }}>Cancel</Text>
-                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setIsEditModalVisible(false)}><Text style={{ fontSize: 16, color: '#888' }}>Cancel</Text></TouchableOpacity>
                 <Text style={styles.modalTitle}>Edit Group</Text>
                 <TouchableOpacity onPress={handleUpdateGroup}>
-                    {isUpdating ? <ActivityIndicator size="small" color="#007AFF" /> : <Text style={styles.headerEditText}>Save</Text>}
+                    {isUpdating ? <ActivityIndicator size="small" color="#7c9ef8" /> : <Text style={styles.headerEditText}>Save</Text>}
                 </TouchableOpacity>
             </View>
 
             <View style={{ padding: 20 }}>
                 <Text style={styles.label}>Group Name</Text>
                 <TextInput style={styles.input} value={editName} onChangeText={setEditName} />
-
                 <Text style={styles.label}>Description</Text>
                 <TextInput style={[styles.input, { height: 80 }]} value={editDescription} onChangeText={setEditDescription} multiline />
 
@@ -495,7 +542,9 @@ export default function GroupDetailsScreen() {
                   </Text>
 
                   <View style={styles.settleInputContainer}>
-                      <Text style={styles.settleCurrency}>$</Text>
+                      <Text style={styles.settleCurrency}>
+                          {CURRENCIES.find(c => c.code === settleData?.currencyCode)?.symbol || '$'}
+                      </Text>
                       <TextInput 
                           style={styles.settleAmountInput}
                           value={settleInputValue}
@@ -510,7 +559,7 @@ export default function GroupDetailsScreen() {
                           <Text style={styles.settleCancelText}>Cancel</Text>
                       </TouchableOpacity>
                       <TouchableOpacity style={styles.settleConfirmBtn} onPress={handleConfirmSettle}>
-                          {isUpdating ? <ActivityIndicator color="#fff" /> : <Text style={styles.settleConfirmText}>Confirm</Text>}
+                          {isUpdating ? <ActivityIndicator color="#0b0c1a" /> : <Text style={styles.settleConfirmText}>Confirm</Text>}
                       </TouchableOpacity>
                   </View>
               </View>
@@ -529,7 +578,7 @@ const styles = StyleSheet.create({
   descriptionText: { fontFamily: 'Outfit_300Light', fontSize: 15, color: 'rgba(255,255,255,0.65)', fontStyle: 'italic', lineHeight: 22 },
   
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 25, paddingBottom: 10 },
-  sectionTitle: { fontFamily: 'Outfit_500Medium', fontSize: 14, color: 'rgba(255,255,255,0.38)', textTransform: 'uppercase', letterSpacing: 1.5 },
+  sectionTitle: { fontFamily: 'Outfit_500Medium', fontSize: 13, color: 'rgba(255,255,255,0.38)', textTransform: 'uppercase', letterSpacing: 1.5 },
   
   inviteButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(124,158,248,0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(124,158,248,0.2)' },
   inviteText: { fontFamily: 'Outfit_500Medium', color: '#7c9ef8', marginLeft: 4 },
@@ -550,20 +599,23 @@ const styles = StyleSheet.create({
   addExpenseButton: { position: 'absolute', bottom: 30, alignSelf: 'center', backgroundColor: '#7c9ef8', flexDirection: 'row', alignItems: 'center', paddingVertical: 16, paddingHorizontal: 32, borderRadius: 30, shadowColor: '#7c9ef8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 8 },
   addExpenseButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#0b0c1a', fontSize: 16, marginLeft: 8 },
   
-  // BALANCES
+  // BALANCES CARD STYLING & CONSTRAINT OVERRIDES
   balancesContainer: { backgroundColor: '#12132a', marginHorizontal: 20, marginTop: 15, padding: 15, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
   emptyBalanceText: { fontFamily: 'Outfit_300Light', color: 'rgba(255,255,255,0.38)', fontStyle: 'italic', marginTop: 10 },
   balanceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
-  balanceUserInfo: { flexDirection: 'row', alignItems: 'center' },
+  
+  balanceUserInfo: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }, // Contained size structure
   tinyAvatar: { width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', marginRight: 10 },
-  tinyAvatarText: { fontFamily: 'Outfit_600SemiBold', color: '#ffffff', fontSize: 12 },
-  balanceName: { fontFamily: 'Outfit_500Medium', fontSize: 15, color: '#ffffff' },
-  balanceAmount: { fontFamily: 'Outfit_600SemiBold', fontSize: 15 },
+  tinyAvatarText: { fontFamily: 'Outfit_600SemiBold', fontSize: 12 },
+  balanceName: { fontFamily: 'Outfit_500Medium', fontSize: 15, color: '#ffffff', flexShrink: 1 }, // Prevents string overlap
+  
+  balanceAmountContainer: { alignItems: 'flex-end', justifyContent: 'center', minWidth: 120, marginLeft: 5 }, // Prevents box bounding overflows
+  balanceAmount: { fontFamily: 'Outfit_600SemiBold', fontSize: 15, textAlign: 'right' },
   
   // EXPENSE CARDS
   expenseCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.03)', padding: 15, borderRadius: 16, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)' },
   expenseIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(124,158,248,0.1)', justifyContent: 'center', alignItems: 'center', marginRight: 15 },
-  expenseDetails: { flex: 1 },
+  expenseDetails: { flex: 1, paddingRight: 10 },
   expenseTitle: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff' },
   expenseSubtext: { fontFamily: 'Outfit_300Light', fontSize: 13, color: 'rgba(255,255,255,0.65)', marginTop: 2 },
   expenseAmount: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, color: '#ffffff' },
