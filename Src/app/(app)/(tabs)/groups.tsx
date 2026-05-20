@@ -30,8 +30,10 @@ export default function Groups() {
 
   const fetchGroups = async () => {
     if (!session?.user) return;
+    setIsRefreshing(true);
 
-    const { data, error } = await supabase
+    // 1. Get all groups the user has accepted entries for
+    const { data: memberData, error: memberError } = await supabase
       .from('group_members')
       .select(`
         group_id,
@@ -43,20 +45,71 @@ export default function Groups() {
       .eq('user_id', session.user.id)
       .eq('status', 'accepted');
 
-    if (error) {
-      console.error("Error fetching groups:", error);
+    if (memberError) {
+      console.error("Error fetching groups:", memberError);
       Alert.alert("Error", "Could not load your groups.");
-    } else if (data) {
-      const formattedGroups: Group[] = data.map((item: any) => ({
-        id: item.groups.id,
-        name: item.groups.name,
-        amountOwed: 0,  
-        amountToPay: 0  
-      }));
-      
-      setGroups(formattedGroups);
+      setIsRefreshing(false);
+      return;
     }
-    
+
+    if (!memberData || memberData.length === 0) {
+      setGroups([]);
+      setIsRefreshing(false);
+      return;
+    }
+
+    // Extract the group IDs to batch pull financials
+    const groupIds = memberData.map((item: any) => item.group_id);
+
+    // 2. Fetch all expenses for these specific groups
+    const { data: expensesData } = await supabase
+      .from('expenses')
+      .select('id, group_id, paid_by, amount')
+      .in('group_id', groupIds);
+
+    // 3. Fetch all splits related to those expenses
+    let splitsData: any[] = [];
+    if (expensesData && expensesData.length > 0) {
+      const expenseIds = expensesData.map(e => e.id);
+      const { data: fetchedSplits } = await supabase
+        .from('expense_splits')
+        .select('expenses_id, user_id, amount_owed')
+        .in('expenses_id', expenseIds);
+      if (fetchedSplits) splitsData = fetchedSplits;
+    }
+
+    // 4. Map and calculate ledger sheets on a per-group basis
+    const formattedGroups: Group[] = memberData.map((item: any) => {
+      const targetGroupId = item.groups.id;
+      let netBalance = 0;
+
+      // Add what the current user paid out front
+      const groupExpenses = expensesData?.filter(e => e.group_id === targetGroupId) || [];
+      groupExpenses.forEach(expense => {
+        if (expense.paid_by === session.user.id) {
+          netBalance += Number(expense.amount);
+        }
+      });
+
+      // Subtract what the current user was split into
+      const groupExpenseIds = groupExpenses.map(e => e.id);
+      const groupSplits = splitsData.filter(s => groupExpenseIds.includes(s.expenses_id));
+      groupSplits.forEach(split => {
+        if (split.user_id === session.user.id) {
+          netBalance -= Number(split.amount_owed);
+        }
+      });
+
+      // Determine dynamic display indicators
+      return {
+        id: targetGroupId,
+        name: item.groups.name,
+        amountOwed: netBalance > 0 ? Number(netBalance.toFixed(2)) : 0,
+        amountToPay: netBalance < 0 ? Number(Math.abs(netBalance).toFixed(2)) : 0
+      };
+    });
+
+    setGroups(formattedGroups);
     setIsRefreshing(false);
   };
 

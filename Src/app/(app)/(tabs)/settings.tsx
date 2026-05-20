@@ -3,9 +3,11 @@ import { useAuthStore } from "../../../utils/authStore";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from '@expo/vector-icons';
 import Starfield from '../../../components/Starfield';
+import { useRouter } from "expo-router";
 
 export default function SettingsScreen() {
     const { signOut, session } = useAuthStore();
+    const router = useRouter();
 
     return (
         <SafeAreaView style={styles.container}>
@@ -14,6 +16,8 @@ export default function SettingsScreen() {
             <View style={styles.header}>
                 <Text style={styles.headerTitle}>Settings</Text>
             </View>
+
+            
 
             <View style={styles.content}>
                 {/* PROFILE SECTION */}
@@ -31,7 +35,10 @@ export default function SettingsScreen() {
                         </View>
                     </View>
                 </View>
-
+                    <TouchableOpacity style={styles.settingRow} onPress={() => router.push('/profile')}>
+                        <Ionicons name="person-outline" size={22} color="#7c9ef8" />
+                        <Text style={styles.settingText}>Account Profile</Text>
+                    </TouchableOpacity>
                 {/* ACTIONS SECTION */}
                 <View style={styles.sectionCard}>
                     <Text style={styles.sectionTitle}>Actions</Text>
@@ -84,5 +91,7 @@ const styles = StyleSheet.create({
     signOutBtn: { 
         flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10
     },
-    signOutText: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#FF3B30' }
+    signOutText: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#FF3B30' },
+    settingRow: { },
+    settingText: { },
 });
