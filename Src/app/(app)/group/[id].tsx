@@ -39,24 +39,19 @@ export default function GroupDetailsScreen() {
   const { id, name } = useLocalSearchParams(); 
   const { session } = useAuthStore();
   
-  // --- Group Data State ---
   const [currentGroupName, setCurrentGroupName] = useState((name as string) || '');
   const [groupDescription, setGroupDescription] = useState<string | null>(null);
   const [groupOwner, setGroupOwner] = useState<string>(''); 
   const [members, setMembers] = useState<Member[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [expenses, setExpenses] = useState<any[]>([]);
-  
-  // FIXED: Nested multi-currency balance structure
   const [balances, setBalances] = useState<Record<string, Record<string, number>>>({});
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // --- SETTLE UP STATE ---
   const [isSettleModalVisible, setIsSettleModalVisible] = useState(false);
   const [settleInputValue, setSettleInputValue] = useState('');
   const [settleData, setSettleData] = useState<{ memberName: string, maxAmount: number, payerId: string, splitUserId: string, isReceiving: boolean, currencyCode: string } | null>(null);
 
-  // --- Modal States ---
   const [isInviteModalVisible, setInviteModalVisible] = useState(false);
   const [availableFriends, setAvailableFriends] = useState<Friend[]>([]);
   const [isFetchingFriends, setIsFetchingFriends] = useState(false);
@@ -66,14 +61,12 @@ export default function GroupDetailsScreen() {
   const [editDescription, setEditDescription] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
 
-  // --- Refresh Logic ---
   const onRefresh = useCallback(async () => {
       setIsRefreshing(true);
       await fetchGroupDetails();
       setIsRefreshing(false);
   }, [id]);
 
-  // --- SETTLE UP LOGIC ---
   const handleOpenSettle = (member: any, balance: number, currencyCode: string) => {
     if (member.user_id === session?.user?.id) {
         Alert.alert("That's you!", "Tap on a friend's name to settle up with them.");
@@ -156,7 +149,6 @@ export default function GroupDetailsScreen() {
     fetchGroupDetails(); 
   };
 
-  // --- Fetching Logic ---
   const fetchGroupDetails = async () => {
     if (!isRefreshing) setIsLoading(true);
     
@@ -197,7 +189,6 @@ export default function GroupDetailsScreen() {
             .select('*')
             .in('expenses_id', expenseIds);
 
-        // Map partitioned safe-currency layers
         const newBalances: Record<string, Record<string, number>> = {};
         
         currentMembers.forEach((m: any) => {
@@ -235,7 +226,6 @@ export default function GroupDetailsScreen() {
 
   useFocusEffect(useCallback(() => { fetchGroupDetails(); }, [id]));
 
-  // --- Actions ---
   const handleUpdateGroup = async () => {
     if (!editName.trim()) return Alert.alert("Error", "Group name cannot be empty.");
     setIsUpdating(true);
@@ -312,7 +302,6 @@ export default function GroupDetailsScreen() {
     else { Alert.alert("Success", `Invite sent to ${friendName}!`); setInviteModalVisible(false); }
   };
 
-  // --- Renderers ---
   const renderMember = ({ item }: { item: Member }) => {
     const isOwnerLooking = session?.user?.id === groupOwner;
     const isSelf = session?.user?.id === item.user_id;
@@ -373,7 +362,6 @@ export default function GroupDetailsScreen() {
         </View>
       )}
 
-      {/* FIXED CSS & LAYOUT ROW BLEEDING CONTROLS */}
       <View style={styles.balancesContainer}>
         <Text style={styles.sectionTitle}>Group Balances</Text>
         
@@ -490,7 +478,6 @@ export default function GroupDetailsScreen() {
         <Text style={styles.addExpenseButtonText}>Add Expense</Text>
       </TouchableOpacity>
 
-      {/* --- INVITE MODAL --- */}
       <Modal visible={isInviteModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setInviteModalVisible(false)}>
         <View style={styles.modalContainer}>
           <View style={styles.modalHeader}>
@@ -503,63 +490,78 @@ export default function GroupDetailsScreen() {
         </View>
       </Modal>
 
-      {/* --- EDIT GROUP MODAL --- */}
-      <Modal visible={isEditModalVisible} >
-        {/* Wrap modal base container with input handlers */}
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-          <View style={styles.modalContainer}>
-            <View style={styles.modalHeader}>...</View>
+      <Modal visible={isEditModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setIsEditModalVisible(false)}>
+        {/* DISMISS KEYBOARD FIX FOR EDIT MODAL */}
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+            <View style={styles.modalContainer}>
+                <View style={styles.modalHeader}>
+                    <TouchableOpacity onPress={() => setIsEditModalVisible(false)}>
+                        <Text style={{ fontSize: 16, color: '#888' }}>Cancel</Text>
+                    </TouchableOpacity>
+                    <Text style={styles.modalTitle}>Edit Group</Text>
+                    <TouchableOpacity onPress={handleUpdateGroup}>
+                        {isUpdating ? <ActivityIndicator size="small" color="#7c9ef8" /> : <Text style={styles.headerEditText}>Save</Text>}
+                    </TouchableOpacity>
+                </View>
 
-            {/* Convert the inner layout block into a ScrollView */}
-            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ padding: 20 }}>
-                <Text style={styles.label}>Group Name</Text>
-                <TextInput style={styles.input} value={editName} onChangeText={setEditName} />
-                
-                <Text style={styles.label}>Description</Text>
-                <TextInput style={[styles.input, { height: 80 }]} value={editDescription} onChangeText={setEditDescription} multiline />
+                {/* KEYBOARD SCROLL FIX */}
+                <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20 }}>
+                    <Text style={styles.label}>Group Name</Text>
+                    <TextInput style={styles.input} value={editName} onChangeText={setEditName} />
+                    <Text style={styles.label}>Description</Text>
+                    <TextInput style={[styles.input, { height: 80 }]} value={editDescription} onChangeText={setEditDescription} multiline />
 
-                <TouchableOpacity style={styles.deleteButton} onPress={handleDeleteGroup}>...</TouchableOpacity>
-            </ScrollView>
-          </View>
+                    <TouchableOpacity style={styles.deleteButton} onPress={handleDeleteGroup}>
+                        <Ionicons name="trash-outline" size={20} color="#fff" />
+                        <Text style={styles.deleteButtonText}>Delete Group</Text>
+                    </TouchableOpacity>
+                </ScrollView>
+            </View>
         </TouchableWithoutFeedback>
       </Modal>
 
-     {/* --- SETTLE UP POP-UP --- */}
       <Modal visible={isSettleModalVisible} animationType="fade" transparent={true} onRequestClose={() => setIsSettleModalVisible(false)}>
-          <View style={styles.modalOverlay}>
-              <View style={styles.settleCard}>
-                  <Ionicons name="cash-outline" size={54} color="#34C759" style={{ alignSelf: 'center', marginBottom: 10 }}/>
-                  <Text style={styles.settleTitle}>Settle Up</Text>
-                  
-                  <Text style={styles.settleMessage}>
-                      {settleData?.isReceiving 
-                          ? `How much did ${settleData?.memberName} pay you?` 
-                          : `How much did you pay ${settleData?.memberName}?`}
-                  </Text>
-
-                  <View style={styles.settleInputContainer}>
-                      <Text style={styles.settleCurrency}>
-                          {CURRENCIES.find(c => c.code === settleData?.currencyCode)?.symbol || '$'}
+          {/* DISMISS KEYBOARD FIX FOR SETTLE UP MODAL */}
+          <TouchableOpacity 
+            style={styles.modalOverlay} 
+            activeOpacity={1} 
+            onPress={Keyboard.dismiss}
+          >
+              <TouchableWithoutFeedback>
+                  <View style={styles.settleCard}>
+                      <Ionicons name="cash-outline" size={54} color="#34C759" style={{ alignSelf: 'center', marginBottom: 10 }}/>
+                      <Text style={styles.settleTitle}>Settle Up</Text>
+                      
+                      <Text style={styles.settleMessage}>
+                          {settleData?.isReceiving 
+                              ? `How much did ${settleData?.memberName} pay you?` 
+                              : `How much did you pay ${settleData?.memberName}?`}
                       </Text>
-                      <TextInput 
-                          style={styles.settleAmountInput}
-                          value={settleInputValue}
-                          onChangeText={setSettleInputValue}
-                          keyboardType="decimal-pad"
-                          selectTextOnFocus={true} 
-                      />
+
+                      <View style={styles.settleInputContainer}>
+                          <Text style={styles.settleCurrency}>
+                              {CURRENCIES.find(c => c.code === settleData?.currencyCode)?.symbol || '$'}
+                          </Text>
+                          <TextInput 
+                              style={styles.settleAmountInput}
+                              value={settleInputValue}
+                              onChangeText={setSettleInputValue}
+                              keyboardType="decimal-pad"
+                              selectTextOnFocus={true} 
+                          />
+                      </View>
+                      
+                      <View style={styles.settleButtons}>
+                          <TouchableOpacity style={styles.settleCancelBtn} onPress={() => setIsSettleModalVisible(false)}>
+                              <Text style={styles.settleCancelText}>Cancel</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity style={styles.settleConfirmBtn} onPress={handleConfirmSettle}>
+                              {isUpdating ? <ActivityIndicator color="#0b0c1a" /> : <Text style={styles.settleConfirmText}>Confirm</Text>}
+                          </TouchableOpacity>
+                      </View>
                   </View>
-                  
-                  <View style={styles.settleButtons}>
-                      <TouchableOpacity style={styles.settleCancelBtn} onPress={() => setIsSettleModalVisible(false)}>
-                          <Text style={styles.settleCancelText}>Cancel</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity style={styles.settleConfirmBtn} onPress={handleConfirmSettle}>
-                          {isUpdating ? <ActivityIndicator color="#0b0c1a" /> : <Text style={styles.settleConfirmText}>Confirm</Text>}
-                      </TouchableOpacity>
-                  </View>
-              </View>
-          </View>
+              </TouchableWithoutFeedback>
+          </TouchableOpacity>
       </Modal>
 
     </SafeAreaView>
@@ -586,7 +588,6 @@ const styles = StyleSheet.create({
   memberName: { fontFamily: 'Outfit_400Regular', fontSize: 12, color: 'rgba(255,255,255,0.65)', textAlign: 'center' },
   removeBadge: { position: 'absolute', top: -5, right: -5, backgroundColor: '#FF3B30', borderRadius: 10, width: 20, height: 20, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: '#12132a' },
   
-  // LEDGER
   ledgerSection: { flex: 1, backgroundColor: '#12132a', marginTop: 10, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
   emptyLedger: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: 40 },
   emptyLedgerText: { fontFamily: 'Outfit_500Medium', fontSize: 18, color: 'rgba(255,255,255,0.65)', marginTop: 10 },
@@ -595,20 +596,16 @@ const styles = StyleSheet.create({
   addExpenseButton: { position: 'absolute', bottom: 30, alignSelf: 'center', backgroundColor: '#7c9ef8', flexDirection: 'row', alignItems: 'center', paddingVertical: 16, paddingHorizontal: 32, borderRadius: 30, shadowColor: '#7c9ef8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 8 },
   addExpenseButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#0b0c1a', fontSize: 16, marginLeft: 8 },
   
-  // BALANCES CARD STYLING & CONSTRAINT OVERRIDES
   balancesContainer: { backgroundColor: '#12132a', marginHorizontal: 1, marginTop: 15, padding: 15, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
   emptyBalanceText: { fontFamily: 'Outfit_300Light', color: 'rgba(255,255,255,0.38)', fontStyle: 'italic', marginTop: 10 },
   balanceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
-  
-  balanceUserInfo: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }, // Contained size structure
+  balanceUserInfo: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 },
   tinyAvatar: { width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', marginRight: 10 },
   tinyAvatarText: { fontFamily: 'Outfit_600SemiBold', fontSize: 12 },
-  balanceName: { fontFamily: 'Outfit_500Medium', fontSize: 15, color: '#ffffff', flexShrink: 1 }, // Prevents string overlap
-  
-  balanceAmountContainer: { alignItems: 'flex-end', justifyContent: 'center', minWidth: 120, marginLeft: 5 }, // Prevents box bounding overflows
+  balanceName: { fontFamily: 'Outfit_500Medium', fontSize: 15, color: '#ffffff', flexShrink: 1 },
+  balanceAmountContainer: { alignItems: 'flex-end', justifyContent: 'center', minWidth: 120, marginLeft: 5 },
   balanceAmount: { fontFamily: 'Outfit_600SemiBold', fontSize: 15, textAlign: 'right' },
   
-  // EXPENSE CARDS
   expenseCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.03)', padding: 15, borderRadius: 16, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)' },
   expenseIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(124,158,248,0.1)', justifyContent: 'center', alignItems: 'center', marginRight: 15 },
   expenseDetails: { flex: 1, paddingRight: 10 },
@@ -616,7 +613,6 @@ const styles = StyleSheet.create({
   expenseSubtext: { fontFamily: 'Outfit_300Light', fontSize: 13, color: 'rgba(255,255,255,0.65)', marginTop: 2 },
   expenseAmount: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, color: '#ffffff' },
 
-  // MODALS
   modalContainer: { flex: 1, backgroundColor: '#0b0c1a' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, backgroundColor: '#12132a', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)' },
   modalTitle: { fontFamily: 'Outfit_600SemiBold', fontSize: 18, color: '#ffffff' },
@@ -627,13 +623,11 @@ const styles = StyleSheet.create({
   addButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#7c9ef8' },
   emptyFriendsText: { fontFamily: 'Outfit_300Light', textAlign: 'center', color: 'rgba(255,255,255,0.38)', marginTop: 40, fontSize: 16, lineHeight: 24 },
   
-  // EDIT FORM
   label: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, color: 'rgba(255,255,255,0.65)', marginBottom: 8, marginTop: 15 },
   input: { fontFamily: 'Outfit_400Regular', backgroundColor: 'rgba(255,255,255,0.05)', color: '#ffffff', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 12, padding: 12, fontSize: 16 },
   deleteButton: { backgroundColor: 'rgba(255,59,48,0.15)', borderWidth: 1, borderColor: 'rgba(255,59,48,0.3)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 15, borderRadius: 12, marginTop: 40 },
   deleteButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#FF3B30', fontSize: 16, marginLeft: 8 },
 
-  // SETTLE UP MODAL
   modalOverlay: { flex: 1, backgroundColor: 'rgba(11,12,26,0.8)', justifyContent: 'center', alignItems: 'center' },
   settleCard: { width: '80%', backgroundColor: '#12132a', borderRadius: 24, padding: 25, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.5, shadowRadius: 20, elevation: 10 },
   settleTitle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 28, textAlign: 'center', color: '#ffffff', marginBottom: 10 },

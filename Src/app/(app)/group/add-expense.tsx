@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ScrollView, ActivityIndicator, Keyboard, TouchableWithoutFeedback } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage'; // <-- NEW IMPORT
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -38,7 +39,11 @@ export default function AddExpenseScreen() {
     const [groupMembers, setGroupMembers] = useState<{user_id: string, full_name: string}[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    
+    // --- DRAFT STATE TRACKER ---
+    const [isDraftLoaded, setIsDraftLoaded] = useState(false);
 
+    // 1. Fetch Group Members
     useEffect(() => {
         const fetchMembers = async () => {
             const { data } = await supabase
@@ -56,9 +61,48 @@ export default function AddExpenseScreen() {
             }
             setIsLoading(false);
         };
-
         fetchMembers();
     }, [groupId]);
+
+    // 2. Load Any Saved Draft on Mount
+    useEffect(() => {
+        const loadDraft = async () => {
+            try {
+                const draftStr = await AsyncStorage.getItem(`@expense_draft_${groupId}`);
+                if (draftStr) {
+                    const draft = JSON.parse(draftStr);
+                    if (draft.description) setDescription(draft.description);
+                    if (draft.amount) setAmount(draft.amount);
+                    if (draft.currency) setCurrency(draft.currency);
+                    if (draft.paidBy) setPaidBy(draft.paidBy);
+                    if (draft.splitMode) setSplitMode(draft.splitMode);
+                    if (draft.customSplits) setCustomSplits(draft.customSplits);
+                }
+            } catch (e) {
+                console.error("Could not load expense draft", e);
+            } finally {
+                setIsDraftLoaded(true); // Always mark as loaded so we can start saving new edits
+            }
+        };
+        loadDraft();
+    }, [groupId]);
+
+    // 3. Auto-Save Draft on Keystrokes
+    useEffect(() => {
+        // Prevent overwriting the saved draft with blanks before it finishes loading!
+        if (!isDraftLoaded) return; 
+
+        const saveDraft = async () => {
+            try {
+                const draft = { description, amount, currency, paidBy, splitMode, customSplits };
+                await AsyncStorage.setItem(`@expense_draft_${groupId}`, JSON.stringify(draft));
+            } catch (e) {
+                // Ignore silent save errors
+            }
+        };
+        saveDraft();
+    }, [description, amount, currency, paidBy, splitMode, customSplits, isDraftLoaded, groupId]);
+
 
     const handleSubmitExpense = async () => {
         if (!description.trim() || !amount.trim()) {
@@ -121,6 +165,9 @@ export default function AddExpenseScreen() {
             Alert.alert("Warning", "Receipt saved, but there was an error splitting it.");
         }
 
+        // --- SUCCESS! CLEAR THE DRAFT SO IT DOESN'T SHOW UP NEXT TIME ---
+        await AsyncStorage.removeItem(`@expense_draft_${groupId}`);
+
         setIsSubmitting(false);
         router.back(); 
     };
@@ -131,7 +178,7 @@ export default function AddExpenseScreen() {
                 <Starfield />
                 <Stack.Screen options={{ title: 'Add Expense', headerStyle: { backgroundColor: '#0b0c1a' }, headerTintColor: '#fff', headerTitleStyle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 24 } }} />
                 
-                {isLoading ? (
+                {isLoading || !isDraftLoaded ? (
                     <ActivityIndicator size="large" color="#7c9ef8" style={{ marginTop: 40 }} />
                 ) : (
                     <ScrollView 
