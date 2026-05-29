@@ -67,7 +67,16 @@ export default function NotificationsScreen() {
             .order('created_at', { ascending: false });
 
         if (notifs) setGeneralNotifs(notifs);
+        // NEW: Once notifications are fetched and rendered on screen, update them to read
+        const { error } = await supabase
+            .from('notifications')
+            .update({ is_read: true })
+            .eq('user_id', session.user.id)
+            .eq('is_read', false);
 
+        if (error) {
+            console.error("Could not clear notification badges:", error);
+        }
         setIsLoading(false);
     };
 
