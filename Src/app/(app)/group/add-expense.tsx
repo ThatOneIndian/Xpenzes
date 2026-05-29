@@ -38,7 +38,12 @@ export default function AddExpenseScreen() {
 
     const activeCurrency = CURRENCIES.find(c => c.code === currency) || CURRENCIES[0];
 
+    // --- TAX SYSTEM STATE ---
+    const [isTaxEnabled, setIsTaxEnabled] = useState<boolean>(false);
+    const [taxRateInput, setTaxRateInput] = useState<string>(''); // Stores the raw string text percentage (e.g. "8.25")
+
     // --- DYNAMIC MATH ENGINE ---
+    // Calculate custom splits accurately, accounting for blank inputs and explicit 0 allocations
     const totalAmount = parseFloat(amount) || 0;
     const allocatedAmount = Object.values(customSplits).reduce((sum, val) => sum + (parseFloat(val) || 0), 0);
     const remainingBalance = totalAmount - allocatedAmount;
@@ -47,7 +52,13 @@ export default function AddExpenseScreen() {
     const decimalPlaces = currency === 'JPY' ? 0 : 2;
     const factor = Math.pow(10, decimalPlaces);
 
-    const totalCents = Math.round(totalAmount * factor);
+    // --- GLOBAL TAX CALCULATION ENGINE ---
+    const parsedTaxRate = parseFloat(taxRateInput) || 0;
+    // If tax is enabled, the input amount represents the "Subtotal before tax"
+    const taxMultiplier = isTaxEnabled ? (1 + parsedTaxRate / 100) : 1;
+
+    // Scale up the base amount with tax inclusion factored into the system integers
+    const totalCents = Math.round((totalAmount * taxMultiplier) * factor);
     const baseShareCents = activeSharersCount > 0 ? Math.floor(totalCents / activeSharersCount) : 0;
     const remainderCents = activeSharersCount > 0 ? totalCents % activeSharersCount : 0;
 
@@ -130,85 +141,93 @@ export default function AddExpenseScreen() {
     };
 
     const handleSubmitExpense = async () => {
-        if (!description.trim() || !amount.trim()) {
-            Alert.alert("Missing Info", "Please enter a description and an amount.");
-            return;
-        }
+    if (!description.trim() || !amount.trim()) {
+        Alert.alert("Missing Info", "Please enter a description and an amount.");
+        return;
+    }
 
-        if (isNaN(totalAmount) || totalAmount <= 0) {
-            Alert.alert("Invalid Amount", "Please enter a valid amount.");
-            return;
-        }
+    // Calculate absolute totals including tax scaling
+    const finalGroupTotal = Number((totalAmount * taxMultiplier).toFixed(decimalPlaces));
 
-        if (activeSharersCount === 0) {
-            Alert.alert("Selection Error", "At least one member must be selected to split the bill.");
-            return;
-        }
+    if (isNaN(finalGroupTotal) || finalGroupTotal <= 0) {
+        Alert.alert("Invalid Amount", "Please enter a valid amount.");
+        return;
+    }
 
-        if (splitMode === 'custom' && Math.abs(remainingBalance) > 0.01) {
-            Alert.alert("Math Error", "Your custom splits must add up exactly to the total amount.");
-            return;
-        }
+    if (activeSharersCount === 0) {
+        Alert.alert("Selection Error", "At least one member must be selected to split the bill.");
+        return;
+    }
 
-        setIsSubmitting(true);
+    if (splitMode === 'custom' && Math.abs(remainingBalance) > 0.01) {
+        Alert.alert("Math Error", "Your custom splits must add up exactly to the subtotal amount.");
+        return;
+    }
 
-        const { data: newExpense, error: expenseError } = await supabase
-            .from('expenses')
-            .insert([{
-                group_id: groupId,
-                paid_by: paidBy,
-                description: description.trim(),
-                amount: totalAmount,
-                currency: currency
-            }])
-            .select()
-            .single();
+    setIsSubmitting(true);
 
-        if (expenseError || !newExpense) {
-            console.error("Expense Error:", expenseError);
-            Alert.alert("Error", "Could not save expense.");
-            setIsSubmitting(false);
-            return;
-        }
+    // 1. Insert the master expense line item with full tax total
+    const { data: newExpense, error: expenseError } = await supabase
+        .from('expenses')
+        .insert([{
+            group_id: groupId,
+            paid_by: paidBy,
+            description: description.trim(),
+            amount: finalGroupTotal, // Tracks total amount paid inside the main table
+            currency: currency
+        }])
+        .select()
+        .single();
 
-        const splitsToInsert = groupMembers.map((member) => {
-            let finalAmountOwed = 0;
-            const isInvolved = involvedMembers.includes(member.user_id);
-
-            if (isInvolved) {
-                if (splitMode === 'equal') {
-                    const involvedIndex = involvedMembers.indexOf(member.user_id);
-                    let cents = baseShareCents;
-                    if (involvedIndex < remainderCents) cents += 1;
-                    finalAmountOwed = cents / factor;
-                } else {
-                    const customValue = customSplits[member.user_id];
-                    const parsedValue = parseFloat(customValue || "0");
-                    finalAmountOwed = isNaN(parsedValue) || parsedValue <= 0 
-                        ? 0 
-                        : Number(parsedValue.toFixed(decimalPlaces));
-                }
-            }
-
-            return {
-                expenses_id: newExpense.id,
-                user_id: member.user_id,
-                amount_owed: finalAmountOwed
-            };
-        });
-
-        const { error: splitsError } = await supabase
-            .from('expense_splits')
-            .insert(splitsToInsert);
-
-        if (splitsError) {
-            console.error("Splits Error:", splitsError);
-            Alert.alert("Warning", "Expense saved, but splits failed to track.");
-        }
-
-        await AsyncStorage.removeItem(`@expense_draft_${groupId}`);
+    if (expenseError || !newExpense) {
+        console.error("Expense Error:", expenseError);
+        Alert.alert("Error", "Could not save expense.");
         setIsSubmitting(false);
-        router.back(); 
+        return;
+    }
+
+    // 2. Map split rows applying individual tax logic
+    const splitsToInsert = groupMembers.map((member) => {
+        let finalAmountOwed = 0;
+        const isInvolved = involvedMembers.includes(member.user_id);
+
+        if (isInvolved) {
+            if (splitMode === 'equal') {
+                const involvedIndex = involvedMembers.indexOf(member.user_id);
+                let cents = baseShareCents;
+                if (involvedIndex < remainderCents) cents += 1;
+                finalAmountOwed = cents / factor;
+            } else {
+                // Custom Split Mode: Multiply their unique base items directly by the tax rate
+                const customValue = customSplits[member.user_id];
+                const basePersonAmount = parseFloat(customValue || "0");
+                const taxedPersonAmount = basePersonAmount * taxMultiplier;
+                
+                finalAmountOwed = isNaN(taxedPersonAmount) || taxedPersonAmount <= 0 
+                    ? 0 
+                    : Number(taxedPersonAmount.toFixed(decimalPlaces));
+            }
+        }
+
+        return {
+            expenses_id: newExpense.id,
+            user_id: member.user_id,
+            amount_owed: finalAmountOwed
+        };
+    });
+
+    const { error: splitsError } = await supabase
+        .from('expense_splits')
+        .insert(splitsToInsert);
+
+    if (splitsError) {
+        console.error("Splits Error:", splitsError);
+        Alert.alert("Warning", "Expense saved, but splits failed to track.");
+    }
+
+    await AsyncStorage.removeItem(`@expense_draft_${groupId}`);
+    setIsSubmitting(false);
+    router.back(); 
     };
 
     return (
@@ -264,6 +283,44 @@ export default function AddExpenseScreen() {
                                     keyboardType="decimal-pad"
                                 />
                             </View>
+
+                            {/* --- TAX EXTRA COMPONENT LAYER --- */}
+                            <View style={styles.taxToggleContainer}>
+                                <TouchableOpacity 
+                                    style={styles.taxCheckboxRow} 
+                                    onPress={() => {
+                                        setIsTaxEnabled(!isTaxEnabled);
+                                        setTaxRateInput(''); // Wipe inputs if turned off
+                                    }}
+                                >
+                                    <View style={[styles.taxCheckbox, isTaxEnabled && styles.taxCheckboxChecked]}>
+                                        {isTaxEnabled && <Ionicons name="checkmark" size={12} color="#0b0c1a" />}
+                                    </View>
+                                    <Text style={styles.taxLabelText}>Add Global Tax Rate</Text>
+                                </TouchableOpacity>
+
+                                {isTaxEnabled && (
+                                    <View style={styles.taxInputWrapper}>
+                                        <TextInput
+                                            style={styles.taxTextInput}
+                                            placeholder="8.25"
+                                            placeholderTextColor="rgba(255,255,255,0.3)"
+                                            keyboardType="numeric"
+                                            value={taxRateInput}
+                                            onChangeText={setTaxRateInput}
+                                            maxLength={6}
+                                        />
+                                        <Text style={styles.taxPercentSymbol}>%</Text>
+                                    </View>
+                                )}
+                            </View>
+
+                            {/* Dynamic subtotal notice if tax mode runs active */}
+                            {isTaxEnabled && totalAmount > 0 && (
+                                <Text style={styles.taxCalculationSubtext}>
+                                    Subtotal: {activeCurrency.symbol}{totalAmount.toFixed(decimalPlaces)} + Tax ({parsedTaxRate}%) = Total: {activeCurrency.symbol}{(totalAmount * taxMultiplier).toFixed(decimalPlaces)}
+                                </Text>
+                            )}
 
                             <Text style={styles.label}>Who paid?</Text>
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.memberScroll} contentContainerStyle={{ paddingRight: 10 }}>
@@ -418,4 +475,74 @@ const styles = StyleSheet.create({
     checkboxTouch: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10, paddingVertical: 4 },
     uiCheckbox: { width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
     uiCheckboxChecked: { backgroundColor: '#7c9ef8', borderColor: '#7c9ef8' },
+    taxToggleContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(255,255,255,0.02)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 10,
+    marginBottom: 10,
+    height: 54,
+},
+taxCheckboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+},
+taxCheckbox: {
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+},
+taxCheckboxChecked: {
+    backgroundColor: '#7c9ef8',
+    borderColor: '#7c9ef8',
+},
+taxLabelText: {
+    fontFamily: 'Outfit_500Medium',
+    fontSize: 15,
+    color: '#ffffff',
+},
+taxInputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    width: 85,
+    height: 36,
+},
+taxTextInput: {
+    flex: 1,
+    fontFamily: 'Outfit_600SemiBold',
+    color: '#ffffff',
+    fontSize: 15,
+    textAlign: 'right',
+    paddingVertical: 0,
+},
+taxPercentSymbol: {
+    fontFamily: 'Outfit_500Medium',
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.4)',
+    marginLeft: 3,
+},
+taxCalculationSubtext: {
+    fontFamily: 'Outfit_400Regular',
+    fontSize: 13,
+    color: '#7c9ef8',
+    marginTop: 4,
+    marginBottom: 10,
+    paddingHorizontal: 4,
+},
 });
