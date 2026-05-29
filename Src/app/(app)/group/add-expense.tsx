@@ -132,15 +132,30 @@ export default function AddExpenseScreen() {
         if (expenseError) { setIsSubmitting(false); return; }
 
         // 3. Distribute shares, assigning the 'remainder' pennies to the payer
+        // Calculate custom splits accurately, accounting for blank inputs and explicit 0 allocations
         const splitsToInsert = groupMembers.map((member, index) => {
-        let cents = baseShare;
-        // Add 1 cent to each person until the remainder is exhausted
-        if (index < remainder) cents += 1;
-        
+        let finalAmountOwed = 0;
+
+        if (splitMode === 'equal') {
+            // Standard equal distribution logic with remainder penny optimization
+            let cents = baseShare;
+            if (index < remainder) cents += 1;
+            finalAmountOwed = cents / factor;
+        } else {
+            // Custom Split Mode: Parse input text carefully. 
+            // If blank or empty string, treat it strictly as 0 instead of defaulting to an equal share.
+            const customValue = customSplits[member.user_id];
+            const parsedValue = parseFloat(customValue || "0");
+            
+            finalAmountOwed = isNaN(parsedValue) || parsedValue <= 0 
+            ? 0 
+            : Number(parsedValue.toFixed(decimalPlaces));
+        }
+
         return {
             expenses_id: newExpense.id,
             user_id: member.user_id,
-            amount_owed: cents / factor
+            amount_owed: finalAmountOwed
         };
         });
 
