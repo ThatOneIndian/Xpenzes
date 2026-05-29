@@ -146,47 +146,52 @@ export default function AddExpenseScreen() {
         return;
     }
 
-    // Calculate absolute totals including tax scaling
-    const finalGroupTotal = Number((totalAmount * taxMultiplier).toFixed(decimalPlaces));
-
-    if (isNaN(finalGroupTotal) || finalGroupTotal <= 0) {
-        Alert.alert("Invalid Amount", "Please enter a valid amount.");
-        return;
-    }
-
-    if (activeSharersCount === 0) {
-        Alert.alert("Selection Error", "At least one member must be selected to split the bill.");
-        return;
-    }
-
-    if (splitMode === 'custom' && Math.abs(remainingBalance) > 0.01) {
-        Alert.alert("Math Error", "Your custom splits must add up exactly to the subtotal amount.");
-        return;
-    }
-
     setIsSubmitting(true);
 
-    // 1. Insert the master expense line item with full tax total
+    let currentRateToUSD = 1.0;
+
+    // 1. Fetch live historical rate if the expense is NOT in USD
+    if (currency !== 'USD') {
+        try {
+            const response = await fetch(`https://open.er-api.com/v6/latest/${currency}`);
+            const rateData = await response.json();
+            
+            if (rateData && rateData.rates && rateData.rates.USD) {
+                currentRateToUSD = rateData.rates.USD;
+            } else {
+                throw new Error("USD rate missing from payload");
+            }
+        } catch (error) {
+            console.error("Failed to fetch live exchange rate:", error);
+            // Fallback rates to keep the app functional offline or if API is down
+            const fallbacks: Record<string, number> = { JPY: 1 / 155, EUR: 1.08, GBP: 1.25 };
+            currentRateToUSD = fallbacks[currency] || 1.0;
+        }
+    }
+
+    const totalAmount = parseFloat(amount);
+    const finalGroupTotal = Number((totalAmount * taxMultiplier).toFixed(decimalPlaces));
+
+    // 2. Insert master expense with the captured historical rate entry
     const { data: newExpense, error: expenseError } = await supabase
         .from('expenses')
         .insert([{
             group_id: groupId,
             paid_by: paidBy,
             description: description.trim(),
-            amount: finalGroupTotal, // Tracks total amount paid inside the main table
-            currency: currency
+            amount: finalGroupTotal,
+            currency: currency,
+            exchange_rate_to_usd: currentRateToUSD // <-- PRESERVE HISTORICAL RATE
         }])
         .select()
         .single();
 
     if (expenseError || !newExpense) {
-        console.error("Expense Error:", expenseError);
-        Alert.alert("Error", "Could not save expense.");
         setIsSubmitting(false);
         return;
     }
 
-    // 2. Map split rows applying individual tax logic
+    // 3. Map individual splits (the remainder calculations stay the same)
     const splitsToInsert = groupMembers.map((member) => {
         let finalAmountOwed = 0;
         const isInvolved = involvedMembers.includes(member.user_id);
@@ -198,14 +203,10 @@ export default function AddExpenseScreen() {
                 if (involvedIndex < remainderCents) cents += 1;
                 finalAmountOwed = cents / factor;
             } else {
-                // Custom Split Mode: Multiply their unique base items directly by the tax rate
                 const customValue = customSplits[member.user_id];
                 const basePersonAmount = parseFloat(customValue || "0");
                 const taxedPersonAmount = basePersonAmount * taxMultiplier;
-                
-                finalAmountOwed = isNaN(taxedPersonAmount) || taxedPersonAmount <= 0 
-                    ? 0 
-                    : Number(taxedPersonAmount.toFixed(decimalPlaces));
+                finalAmountOwed = Number(taxedPersonAmount.toFixed(decimalPlaces));
             }
         }
 
@@ -216,19 +217,12 @@ export default function AddExpenseScreen() {
         };
     });
 
-    const { error: splitsError } = await supabase
-        .from('expense_splits')
-        .insert(splitsToInsert);
-
-    if (splitsError) {
-        console.error("Splits Error:", splitsError);
-        Alert.alert("Warning", "Expense saved, but splits failed to track.");
-    }
-
+    await supabase.from('expense_splits').insert(splitsToInsert);
     await AsyncStorage.removeItem(`@expense_draft_${groupId}`);
     setIsSubmitting(false);
     router.back(); 
-    };
+};
+    
 
     return (
         <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>

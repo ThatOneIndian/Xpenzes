@@ -65,9 +65,10 @@ export default function Groups() {
 
       const groupIds = memberData.map((item: any) => item.group_id);
 
+      // 1. Fetch your ledger data lines, including the new exchange_rate_to_usd column
       const { data: expensesData } = await supabase
         .from('expenses')
-        .select('id, group_id, paid_by, amount, currency')
+        .select('id, group_id, paid_by, amount, currency, exchange_rate_to_usd') // <-- FETCH RATE
         .in('group_id', groupIds);
 
       let splitsData: any[] = [];
@@ -80,24 +81,31 @@ export default function Groups() {
         if (fetchedSplits) splitsData = fetchedSplits;
       }
 
-      // 3. Normalize ledger parameters into local tracking structures
+      // 2. Map totals using saved rates instead of real-time assumptions
       const formattedGroups: Group[] = memberData.map((item: any) => {
         const targetGroupId = item.groups.id;
         let netBalanceUSD = 0;
 
         const groupExpenses = expensesData?.filter(e => e.group_id === targetGroupId) || [];
+        
         groupExpenses.forEach(expense => {
+          // Read individual rates saved on the expense row (fallback to 1 if null)
+          const rate = expense.exchange_rate_to_usd ? Number(expense.exchange_rate_to_usd) : 1.0;
+          
           if (expense.paid_by === session.user.id) {
-            netBalanceUSD += convertToUSD(Number(expense.amount), expense.currency);
+            netBalanceUSD += Number(expense.amount) * rate; // <-- PROPORTIONAL HISTORICAL USD VAL
           }
         });
 
         const groupExpenseIds = groupExpenses.map(e => e.id);
         const groupSplits = splitsData.filter(s => groupExpenseIds.includes(s.expenses_id));
+        
         groupSplits.forEach(split => {
           if (split.user_id === session.user.id) {
             const parentExpense = groupExpenses.find(e => e.id === split.expenses_id);
-            netBalanceUSD -= convertToUSD(Number(split.amount_owed), parentExpense?.currency || 'USD');
+            const rate = parentExpense?.exchange_rate_to_usd ? Number(parentExpense.exchange_rate_to_usd) : 1.0;
+            
+            netBalanceUSD -= Number(split.amount_owed) * rate; // <-- PROPORTIONAL HISTORICAL USD DEBT
           }
         });
 
