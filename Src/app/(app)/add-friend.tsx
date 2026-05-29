@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, TextInput, Alert, FlatList, TouchableOpacity, ActivityIndicator, Keyboard, TouchableWithoutFeedback } from 'react-native';
+import { View, Text, StyleSheet, TextInput, FlatList, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, Stack } from 'expo-router';
+import { useRouter, Stack } from 'expo-router'; 
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../utils/supabase';
 import { useAuthStore } from '../../utils/authStore';
@@ -42,55 +42,54 @@ export default function AddFriendScreen() {
   };
 
   return (
-    <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-      <SafeAreaView style={styles.container}>
-        <Stack.Screen options={{ headerShown: false }} />
-        <Starfield />
-        
-        <View style={styles.headerRow}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-              <Ionicons name="arrow-back" size={24} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Add Friend</Text>
-          <View style={{ width: 44 }} /> 
+    <SafeAreaView style={styles.container}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <Starfield />
+      
+      <View style={styles.headerRow}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <Ionicons name="arrow-back" size={24} color="#fff" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Add Friend</Text>
+        <View style={{ width: 44 }} /> 
+      </View>
+
+      <View style={styles.content}>
+        <View style={styles.searchContainer}>
+          <Ionicons name="search" size={20} color="rgba(255,255,255,0.38)" style={{ marginLeft: 12 }} />
+          <TextInput 
+            style={styles.searchInput}
+            placeholder="Search by name or @username..."
+            placeholderTextColor="rgba(255,255,255,0.38)"
+            value={query}
+            onChangeText={handleSearch}
+            autoCapitalize="none"
+          />
         </View>
 
-        <View style={styles.content}>
-          <View style={styles.searchContainer}>
-            <Ionicons name="search" size={20} color="rgba(255,255,255,0.38)" style={{ marginLeft: 12 }} />
-            <TextInput 
-              style={styles.searchInput}
-              placeholder="Search by name or @username..."
-              placeholderTextColor="rgba(255,255,255,0.38)"
-              value={query}
-              onChangeText={handleSearch}
-              autoCapitalize="none"
-            />
-          </View>
-
-          {isSearching ? (
-            <ActivityIndicator color="#7c9ef8" style={{ marginTop: 20 }} />
-          ) : (
-            <FlatList 
-              data={results}
-              keyExtractor={(item) => item.id}
-              keyboardShouldPersistTaps="handled" // FIXED: Allows clicking buttons while keyboard is up
-              renderItem={({ item }) => (
-                <View style={styles.userCard}>
-                  <View style={{flex: 1}}>
-                    <Text style={styles.userName}>{item.full_name}</Text>
-                    <Text style={styles.userHandle}>@{item.username}</Text>
-                  </View>
-                  <TouchableOpacity style={styles.addButton} onPress={() => addFriend(item.id)}>
-                     <Text style={styles.addButtonText}>Add</Text>
-                  </TouchableOpacity>
+        {isSearching ? (
+          <ActivityIndicator color="#7c9ef8" style={{ marginTop: 20 }} />
+        ) : (
+          <FlatList 
+            data={results}
+            keyExtractor={(item) => item.id}
+            keyboardShouldPersistTaps="always" // Ensures interactions process instantly without closing keyboard
+            keyboardDismissMode="on-drag"      // Naturally closes keyboard when scrolling list items
+            renderItem={({ item }) => (
+              <View style={styles.userCard}>
+                <View style={{flex: 1}}>
+                  <Text style={styles.userName}>{item.full_name}</Text>
+                  <Text style={styles.userHandle}>@{item.username}</Text>
                 </View>
-              )}
-            />
-          )}
-        </View>
-      </SafeAreaView>
-    </TouchableWithoutFeedback>
+                <TouchableOpacity style={styles.addButton} onPress={() => addFriend(item.id)}>
+                   <Text style={styles.addButtonText}>Add</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          />
+        )}
+      </View>
+    </SafeAreaView>
   );
 }
 

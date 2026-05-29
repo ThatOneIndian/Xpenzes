@@ -2,9 +2,11 @@ import { useCallback, useState } from "react";
 import { useRouter, useFocusEffect } from "expo-router";
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, RefreshControl } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage"; // <-- NEW IMPORT
 import { supabase } from "../../../utils/supabase";
 import { useAuthStore } from "../../../utils/authStore";
 import Starfield from '../../../components/Starfield';
+import { Ionicons } from "@expo/vector-icons"; // <-- NEW IMPORT
 
 type Group = {
   id: string;
@@ -13,10 +15,9 @@ type Group = {
   amountToPay: number;
 };
 
-// Currency baseline translation mapping layer (Declared outside to optimize re-renders)
 const convertToUSD = (amount: number, currencyCode: string) => {
   const code = currencyCode?.toUpperCase() || 'USD';
-  if (code === 'JPY') return amount / 155.0; // Steady base conversion mapping
+  if (code === 'JPY') return amount / 155.0; 
   if (code === 'EUR') return amount * 1.08;
   if (code === 'GBP') return amount * 1.25;
   return amount;
@@ -27,95 +28,134 @@ export default function Groups() {
   const { session } = useAuthStore();
   
   const [groups, setGroups] = useState<Group[]>([]);
+  const [pinnedGroupIds, setPinnedGroupIds] = useState<string[]>([]); // <-- NEW STATE TRACKER
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const goToCreateGroup = () => { router.push('/create-group') };
 
-  // Fetch all accepted group balances across multiple localized currencies
   const fetchGroups = async () => {
     if (!session?.user) return;
     setIsRefreshing(true);
 
-    const { data: memberData, error: memberError } = await supabase
-      .from('group_members')
-      .select(`
-        group_id,
-        groups (
-          id,
-          name
-        )
-      `)
-      .eq('user_id', session.user.id)
-      .eq('status', 'accepted');
+    try {
+      // 1. Fetch locally pinned group ID references first
+      const storedPins = await AsyncStorage.getItem(`@pinned_groups_${session.user.id}`);
+      const pins = storedPins ? JSON.parse(storedPins) : [];
+      setPinnedGroupIds(pins);
 
-    if (memberError) {
-      console.error("Error fetching groups:", memberError);
-      Alert.alert("Error", "Could not load your groups.");
-      setIsRefreshing(false);
-      return;
-    }
+      // 2. Fetch user group membership records
+      const { data: memberData, error: memberError } = await supabase
+        .from('group_members')
+        .select(`
+          group_id,
+          groups (
+            id,
+            name
+          )
+        `)
+        .eq('user_id', session.user.id)
+        .eq('status', 'accepted');
 
-    if (!memberData || memberData.length === 0) {
-      setGroups([]);
-      setIsRefreshing(false);
-      return;
-    }
+      if (memberError) throw memberError;
 
-    const groupIds = memberData.map((item: any) => item.group_id);
+      if (!memberData || memberData.length === 0) {
+        setGroups([]);
+        return;
+      }
 
-    // Fetch all related line-item ledger rows
-    const { data: expensesData } = await supabase
-      .from('expenses')
-      .select('id, group_id, paid_by, amount, currency')
-      .in('group_id', groupIds);
+      const groupIds = memberData.map((item: any) => item.group_id);
 
-    let splitsData: any[] = [];
-    if (expensesData && expensesData.length > 0) {
-      const expenseIds = expensesData.map(e => e.id);
-      const { data: fetchedSplits } = await supabase
-        .from('expense_splits')
-        .select('expenses_id, user_id, amount_owed')
-        .in('expenses_id', expenseIds);
-      if (fetchedSplits) splitsData = fetchedSplits;
-    }
+      const { data: expensesData } = await supabase
+        .from('expenses')
+        .select('id, group_id, paid_by, amount, currency')
+        .in('group_id', groupIds);
 
-    // Map and normalize multi-currency totals into a single reference tracking layer
-    const formattedGroups: Group[] = memberData.map((item: any) => {
-      const targetGroupId = item.groups.id;
-      let netBalanceUSD = 0;
+      let splitsData: any[] = [];
+      if (expensesData && expensesData.length > 0) {
+        const expenseIds = expensesData.map(e => e.id);
+        const { data: fetchedSplits } = await supabase
+          .from('expense_splits')
+          .select('expenses_id, user_id, amount_owed')
+          .in('expenses_id', expenseIds);
+        if (fetchedSplits) splitsData = fetchedSplits;
+      }
 
-      const groupExpenses = expensesData?.filter(e => e.group_id === targetGroupId) || [];
-      groupExpenses.forEach(expense => {
-        if (expense.paid_by === session.user.id) {
-          netBalanceUSD += convertToUSD(Number(expense.amount), expense.currency);
-        }
+      // 3. Normalize ledger parameters into local tracking structures
+      const formattedGroups: Group[] = memberData.map((item: any) => {
+        const targetGroupId = item.groups.id;
+        let netBalanceUSD = 0;
+
+        const groupExpenses = expensesData?.filter(e => e.group_id === targetGroupId) || [];
+        groupExpenses.forEach(expense => {
+          if (expense.paid_by === session.user.id) {
+            netBalanceUSD += convertToUSD(Number(expense.amount), expense.currency);
+          }
+        });
+
+        const groupExpenseIds = groupExpenses.map(e => e.id);
+        const groupSplits = splitsData.filter(s => groupExpenseIds.includes(s.expenses_id));
+        groupSplits.forEach(split => {
+          if (split.user_id === session.user.id) {
+            const parentExpense = groupExpenses.find(e => e.id === split.expenses_id);
+            netBalanceUSD -= convertToUSD(Number(split.amount_owed), parentExpense?.currency || 'USD');
+          }
+        });
+
+        return {
+          id: targetGroupId,
+          name: item.groups.name,
+          amountOwed: netBalanceUSD > 0 ? Number(netBalanceUSD.toFixed(2)) : 0,
+          amountToPay: netBalanceUSD < 0 ? Number(Math.abs(netBalanceUSD).toFixed(2)) : 0
+        };
       });
 
-      const groupExpenseIds = groupExpenses.map(e => e.id);
-      const groupSplits = splitsData.filter(s => groupExpenseIds.includes(s.expenses_id));
-      groupSplits.forEach(split => {
-        if (split.user_id === session.user.id) {
-          const parentExpense = groupExpenses.find(e => e.id === split.expenses_id);
-          netBalanceUSD -= convertToUSD(Number(split.amount_owed), parentExpense?.currency || 'USD');
-        }
+      // 4. SORT ENGINE: Pin favorite groups to the top of the grid
+      const sortedGroups = formattedGroups.sort((a, b) => {
+        const aPinned = pins.includes(a.id);
+        const bPinned = pins.includes(b.id);
+        if (aPinned && !bPinned) return -1; 
+        if (!aPinned && bPinned) return 1;  
+        return 0; 
       });
 
-      return {
-        id: targetGroupId,
-        name: item.groups.name,
-        amountOwed: netBalanceUSD > 0 ? Number(netBalanceUSD.toFixed(2)) : 0,
-        amountToPay: netBalanceUSD < 0 ? Number(Math.abs(netBalanceUSD).toFixed(2)) : 0
-      };
-    });
+      setGroups(sortedGroups);
+    } catch (error) {
+      console.error("Error running group compilation:", error);
+      Alert.alert("Error", "Could not synchronize groups.");
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
-    setGroups(formattedGroups);
-    setIsRefreshing(false);
+  // NEW: Pin/Unpin handler configured with contextual user scoping
+  const togglePinGroup = async (groupId: string) => {
+    if (!session?.user) return;
+    
+    try {
+      const updatedPins = pinnedGroupIds.includes(groupId)
+        ? pinnedGroupIds.filter(id => id !== groupId)
+        : [groupId, ...pinnedGroupIds];
+
+      setPinnedGroupIds(updatedPins);
+      await AsyncStorage.setItem(`@pinned_groups_${session.user.id}`, JSON.stringify(updatedPins));
+
+      // Re-sort the current render array locally for instant UI update response
+      setGroups(prev => {
+        return [...prev].sort((a, b) => {
+          const aPinned = updatedPins.includes(a.id);
+          const bPinned = updatedPins.includes(b.id);
+          if (aPinned && !bPinned) return -1;
+          if (!aPinned && bPinned) return 1;
+          return 0;
+        });
+      });
+    } catch (err) {
+      console.error("Could not write pin alterations:", err);
+    }
   };
 
   const onRefresh = useCallback(async () => {
-    setIsRefreshing(true);
     await fetchGroups();
-    setIsRefreshing(false);
   }, [session]);
 
   useFocusEffect(
@@ -125,18 +165,30 @@ export default function Groups() {
   );
 
   const renderGroupCard = ({ item }: { item: Group }) => {
+    const isPinned = pinnedGroupIds.includes(item.id);
     return(
-      <TouchableOpacity 
-        style={styles.card}
-        onPress={() => router.push({
-          pathname: '/group/[id]',
-          params: { id: item.id, name: item.name }
-        })}
-      >
-        <Text style={styles.groupName} numberOfLines={1} ellipsizeMode="tail">{item.name}</Text>
-        <Text style={styles.cardSubText}>Amount Owed: ${item.amountOwed}</Text>
-        <Text style={styles.cardSubText}>Amount To Pay: ${item.amountToPay}</Text>
-      </TouchableOpacity>
+      <View style={[styles.cardContainer, isPinned && styles.cardContainerPinned]}>
+        <TouchableOpacity 
+          style={styles.cardMainArea}
+          onPress={() => router.push({
+            pathname: `/group/${item.id}`,
+            params: { name: item.name }
+          })}
+        >
+          <Text style={styles.groupName} numberOfLines={1} ellipsizeMode="tail">{item.name}</Text>
+          <Text style={styles.cardSubText}>Owed: ${item.amountOwed}</Text>
+          <Text style={styles.cardSubText}>To Pay: ${item.amountToPay}</Text>
+        </TouchableOpacity>
+
+        {/* PIN ACTION LINK BUTTON */}
+        <TouchableOpacity style={styles.pinIconWrapper} onPress={() => togglePinGroup(item.id)}>
+          <Ionicons 
+            name={isPinned ? "pin" : "pin-outline"} 
+            size={16} 
+            color={isPinned ? "#7c9ef8" : "rgba(255,255,255,0.15)"} 
+          />
+        </TouchableOpacity>
+      </View>
     );
   };
 
@@ -215,29 +267,49 @@ const styles = StyleSheet.create({
   FlatList: {
     flex: 1,
   },
-  card: {
+  // Modified layout architectures to handle side-by-side pin placement buttons smoothly
+  cardContainer: {
     marginVertical: 8,
     flex: 1, 
     marginHorizontal: 4,
-    padding: 16,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.07)',
     borderRadius: 18,
     backgroundColor: '#12132a',
     aspectRatio: 1,
-    justifyContent: 'center'
+    position: 'relative',
+    overflow: 'hidden'
+  },
+  cardContainerPinned: {
+    borderColor: 'rgba(124,158,248,0.35)',
+    backgroundColor: '#161836'
+  },
+  cardMainArea: {
+    flex: 1,
+    padding: 16,
+    justifyContent: 'center',
   },
   groupName: {
     fontFamily: 'Outfit_500Medium',
-    marginBottom: 8,
+    marginBottom: 6,
     fontSize: 18,
     color: '#ffffff',
+    paddingRight: 14 // Keeps text strings clean of floating pin icon headers
   },
   cardSubText: {
     fontFamily: 'Outfit_300Light',
     fontSize: 14,
     color: 'rgba(255,255,255,0.65)',
-    lineHeight: 22,
+    lineHeight: 20,
+  },
+  pinIconWrapper: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 26,
+    height: 26,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   emptyText: {
     fontFamily: 'Outfit_300Light',
