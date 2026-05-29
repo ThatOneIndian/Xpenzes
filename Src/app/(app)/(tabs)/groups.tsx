@@ -65,49 +65,57 @@ export default function Groups() {
 
       const groupIds = memberData.map((item: any) => item.group_id);
 
-      const { data: expensesData } = await supabase
-        .from('expenses')
-        .select('id, group_id, paid_by, amount, currency')
-        .in('group_id', groupIds);
+      // 1. Fetch your ledger data lines, including the new exchange_rate_to_usd column
+  const { data: expensesData } = await supabase
+    .from('expenses')
+    .select('id, group_id, paid_by, amount, currency, exchange_rate_to_usd') // <-- FETCH RATE
+    .in('group_id', groupIds);
 
-      let splitsData: any[] = [];
-      if (expensesData && expensesData.length > 0) {
-        const expenseIds = expensesData.map(e => e.id);
-        const { data: fetchedSplits } = await supabase
-          .from('expense_splits')
-          .select('expenses_id, user_id, amount_owed')
-          .in('expenses_id', expenseIds);
-        if (fetchedSplits) splitsData = fetchedSplits;
+  let splitsData: any[] = [];
+  if (expensesData && expensesData.length > 0) {
+    const expenseIds = expensesData.map(e => e.id);
+    const { data: fetchedSplits } = await supabase
+      .from('expense_splits')
+      .select('expenses_id, user_id, amount_owed')
+      .in('expenses_id', expenseIds);
+    if (fetchedSplits) splitsData = fetchedSplits;
+  }
+
+  // 2. Map totals using saved rates instead of real-time assumptions
+  const formattedGroups: Group[] = memberData.map((item: any) => {
+    const targetGroupId = item.groups.id;
+    let netBalanceUSD = 0;
+
+    const groupExpenses = expensesData?.filter(e => e.group_id === targetGroupId) || [];
+    
+    groupExpenses.forEach(expense => {
+      // Read individual rates saved on the expense row (fallback to 1 if null)
+      const rate = expense.exchange_rate_to_usd ? Number(expense.exchange_rate_to_usd) : 1.0;
+      
+      if (expense.paid_by === session.user.id) {
+        netBalanceUSD += Number(expense.amount) * rate; // <-- PROPORTIONAL HISTORICAL USD VAL
       }
+    });
 
-      // 3. Normalize ledger parameters into local tracking structures
-      const formattedGroups: Group[] = memberData.map((item: any) => {
-        const targetGroupId = item.groups.id;
-        let netBalanceUSD = 0;
+    const groupExpenseIds = groupExpenses.map(e => e.id);
+    const groupSplits = splitsData.filter(s => groupExpenseIds.includes(s.expenses_id));
+    
+    groupSplits.forEach(split => {
+      if (split.user_id === session.user.id) {
+        const parentExpense = groupExpenses.find(e => e.id === split.expenses_id);
+        const rate = parentExpense?.exchange_rate_to_usd ? Number(parentExpense.exchange_rate_to_usd) : 1.0;
+        
+        netBalanceUSD -= Number(split.amount_owed) * rate; // <-- PROPORTIONAL HISTORICAL USD DEBT
+      }
+    });
 
-        const groupExpenses = expensesData?.filter(e => e.group_id === targetGroupId) || [];
-        groupExpenses.forEach(expense => {
-          if (expense.paid_by === session.user.id) {
-            netBalanceUSD += convertToUSD(Number(expense.amount), expense.currency);
-          }
-        });
-
-        const groupExpenseIds = groupExpenses.map(e => e.id);
-        const groupSplits = splitsData.filter(s => groupExpenseIds.includes(s.expenses_id));
-        groupSplits.forEach(split => {
-          if (split.user_id === session.user.id) {
-            const parentExpense = groupExpenses.find(e => e.id === split.expenses_id);
-            netBalanceUSD -= convertToUSD(Number(split.amount_owed), parentExpense?.currency || 'USD');
-          }
-        });
-
-        return {
-          id: targetGroupId,
-          name: item.groups.name,
-          amountOwed: netBalanceUSD > 0 ? Number(netBalanceUSD.toFixed(2)) : 0,
-          amountToPay: netBalanceUSD < 0 ? Number(Math.abs(netBalanceUSD).toFixed(2)) : 0
-        };
-      });
+    return {
+      id: targetGroupId,
+      name: item.groups.name,
+      amountOwed: netBalanceUSD > 0 ? Number(netBalanceUSD.toFixed(2)) : 0,
+      amountToPay: netBalanceUSD < 0 ? Number(Math.abs(netBalanceUSD).toFixed(2)) : 0
+    };
+  });
 
       // 4. SORT ENGINE: Pin favorite groups to the top of the grid
       const sortedGroups = formattedGroups.sort((a, b) => {

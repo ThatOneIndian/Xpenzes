@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react'; // <-- SWITCH TO useEffect HERE
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, Alert, ScrollView, Keyboard, TouchableWithoutFeedback } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../../utils/supabase';
 import { useAuthStore } from '../../utils/authStore';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router'; // Added useRouter to navigate back smoothly
 import Starfield from '../../components/Starfield';
 
 export default function ProfileScreen() {
   const { session } = useAuthStore();
+  const router = useRouter();
 
   const [fullName, setFullName] = useState(session?.user?.user_metadata?.full_name || '');
   const [username, setUsername] = useState('');
@@ -15,17 +16,24 @@ export default function ProfileScreen() {
   const [password, setPassword] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
 
-  useState(() => {
+  // FIXED: Changed from useState to a proper useEffect profile data hook
+  useEffect(() => {
     async function loadProfile() {
       if (!session?.user) return;
-      const { data } = await supabase.from('profiles').select('username, full_name').eq('id', session.user.id).single();
-      if (data) {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('username, full_name')
+        .eq('id', session.user.id)
+        .single();
+        
+      if (data && !error) {
         setUsername(data.username || '');
+        // Only set fullName if the state hasn't already been primed by user metadata
         if (!fullName) setFullName(data.full_name || '');
       }
     }
     loadProfile();
-  });
+  }, [session]);
 
   const handleSaveProfile = async () => {
     if (!fullName.trim() || !username.trim() || !email.trim()) {
@@ -35,6 +43,7 @@ export default function ProfileScreen() {
 
     setIsUpdating(true);
     try {
+      // 1. Update the Public Profile Table row 
       const { error: profileError } = await supabase
         .from('profiles')
         .update({
@@ -45,6 +54,7 @@ export default function ProfileScreen() {
 
       if (profileError) throw profileError;
 
+      // 2. Build our Authentication instance update manifest payload
       const updateData: any = {
         email: email.trim(),
         options: { data: { full_name: fullName.trim() } }
@@ -62,7 +72,15 @@ export default function ProfileScreen() {
       const { error: authError } = await supabase.auth.updateUser(updateData);
       if (authError) throw authError;
 
-      Alert.alert("Success", "Account details updated successfully.");
+      // 3. FIXED: Force Supabase to completely rebuild the local session metadata context cache
+      await supabase.auth.refreshSession();
+
+      Alert.alert("Success", "Account details updated successfully.", [
+        {
+          text: "OK",
+          onPress: () => router.back() // Returns them to settings with updated state displaying instantly
+        }
+      ]);
       setPassword(''); 
     } catch (err: any) {
       console.error(err);

@@ -28,7 +28,6 @@ export default function CreateGroupScreen() {
   const [selectedFriendIds, setSelectedFriendIds] = useState<string[]>([]);
   const [isFetchingFriends, setIsFetchingFriends] = useState(false);
 
-  // Open the slide sheet modal and fetch the user's current friends
   const handleOpenInviteModal = async () => {
     setIsModalVisible(true);
     if (!session?.user) return;
@@ -64,7 +63,6 @@ export default function CreateGroupScreen() {
     }
   };
 
-  // Toggle selecting/deselecting a friend to include in the creation batch
   const toggleSelectFriend = (friendId: string) => {
     setSelectedFriendIds(prev => 
       prev.includes(friendId) ? prev.filter(id => id !== friendId) : [...prev, friendId]
@@ -80,7 +78,6 @@ export default function CreateGroupScreen() {
 
     setIsSubmitting(true);
     try {
-      // 1. Create the Group entry row
       const { data: groupRow, error: groupError } = await supabase
         .from('groups')
         .insert([{
@@ -93,7 +90,6 @@ export default function CreateGroupScreen() {
 
       if (groupError || !groupRow) throw groupError;
 
-      // 2. Automatically insert yourself as the accepted Owner/Member
       const memberBatch = [
         {
           group_id: groupRow.id,
@@ -102,7 +98,6 @@ export default function CreateGroupScreen() {
         }
       ];
 
-      // 3. Append chosen friends into the membership list as pending requests
       selectedFriendIds.forEach(friendId => {
         memberBatch.push({
           group_id: groupRow.id,
@@ -121,7 +116,7 @@ export default function CreateGroupScreen() {
       router.replace('/(app)/(tabs)/groups');
     } catch (error) {
       console.error("Group creation pipeline failure:", error);
-      Alert.alert("Creation Error", "Could not provision group architecture. Check logs.");
+      Alert.alert("Creation Error", "Could not provision group architecture.");
     } finally {
       setIsSubmitting(false);
     }
@@ -145,8 +140,6 @@ export default function CreateGroupScreen() {
         keyboardShouldPersistTaps="always" 
         keyboardDismissMode="interactive"
       >
-        <Text style={styles.titleText}>Create a Group!</Text>
-
         <Text style={styles.label}>Group Name *</Text>
         <TextInput
           style={styles.input}
@@ -166,7 +159,7 @@ export default function CreateGroupScreen() {
           multiline
         />
 
-        {/* --- INVITE SECTION CARD --- */}
+        {/* --- INVITE MEMBERS TRIGGER BUTTON --- */}
         <Text style={styles.label}>Invite Members</Text>
         <TouchableOpacity style={styles.inviteSelectorBox} onPress={handleOpenInviteModal}>
           <Ionicons name="people-outline" size={20} color="#7c9ef8" style={{ marginRight: 10 }} />
@@ -187,43 +180,55 @@ export default function CreateGroupScreen() {
         </TouchableOpacity>
       </ScrollView>
 
-      {/* --- FRIENDS SELECT MODAL SHEET --- */}
-      <Modal visible={isModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setIsModalVisible(false)}>
-        <View style={styles.modalContainer}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Select Friends</Text>
-            <TouchableOpacity onPress={() => setIsModalVisible(false)}>
-              <Ionicons name="close-circle" size={28} color="rgba(255,255,255,0.3)" />
-            </TouchableOpacity>
-          </View>
+      {/* --- UNIFIED GLASSMORPHIC MODAL INTERFACE --- */}
+      <Modal 
+        visible={isModalVisible} 
+        animationType="slide" 
+        transparent={true} 
+        onRequestClose={() => setIsModalVisible(false)}
+      >
+        <View style={styles.modalOverlayContainer}>
+          <View style={styles.modalContainer}>
+            
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Friends</Text>
+              <TouchableOpacity 
+                style={styles.modalCloseButton} 
+                onPress={() => setIsModalVisible(false)}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="close-circle" size={28} color="rgba(255,255,255,0.4)" />
+              </TouchableOpacity>
+            </View>
 
-          {isFetchingFriends ? (
-            <ActivityIndicator color="#7c9ef8" style={{ marginTop: 40 }} />
-          ) : (
-            <FlatList
-              data={friendsList}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={{ padding: 20 }}
-              ListEmptyComponent={<Text style={styles.emptyText}>No friends verified yet to invite.</Text>}
-              renderItem={({ item }) => {
-                const isSelected = selectedFriendIds.includes(item.id);
-                return (
-                  <TouchableOpacity 
-                    style={[styles.friendCard, isSelected && styles.friendCardSelected]} 
-                    onPress={() => toggleSelectFriend(item.id)}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.friendName}>{item.full_name}</Text>
-                      <Text style={styles.friendUsername}>@{item.username}</Text>
-                    </View>
-                    <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
-                      {isSelected && <Ionicons name="checkmark" size={14} color="#0b0c1a" />}
-                    </View>
-                  </TouchableOpacity>
-                );
-              }}
-            />
-          )}
+            {isFetchingFriends ? (
+              <ActivityIndicator color="#7c9ef8" style={{ marginTop: 40 }} />
+            ) : (
+              <FlatList
+                data={friendsList}
+                keyExtractor={(item) => item.id}
+                contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
+                ListEmptyComponent={<Text style={styles.emptyText}>No friends verified yet to invite.</Text>}
+                renderItem={({ item }) => {
+                  const isSelected = selectedFriendIds.includes(item.id);
+                  return (
+                    <TouchableOpacity 
+                      style={[styles.friendCard, isSelected && styles.friendCardSelected]} 
+                      onPress={() => toggleSelectFriend(item.id)}
+                    >
+                      <View style={{ flex: 1, paddingRight: 10 }}>
+                        <Text style={styles.friendName} numberOfLines={1}>{item.full_name}</Text>
+                        <Text style={styles.friendUsername} numberOfLines={1}>@{item.username}</Text>
+                      </View>
+                      <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
+                        {isSelected && <Ionicons name="checkmark" size={14} color="#0b0c1a" />}
+                      </View>
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            )}
+          </View>
         </View>
       </Modal>
     </SafeAreaView>
@@ -236,28 +241,57 @@ const styles = StyleSheet.create({
   headerTitle: { fontFamily: 'Outfit_500Medium', fontSize: 20, color: '#fff' },
   backBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   content: { paddingHorizontal: 25, paddingTop: 20 },
-  titleText: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 36, color: '#fff', marginBottom: 30 },
-  label: { fontFamily: 'Outfit_500Medium', fontSize: 14, color: 'rgba(255,255,255,0.65)', marginBottom: 8, marginTop: 10 },
+  label: { fontFamily: 'Outfit_500Medium', fontSize: 13, color: 'rgba(255,255,255,0.38)', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 8, marginTop: 12 },
   input: { backgroundColor: '#12132a', color: '#fff', borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', paddingHorizontal: 16, height: 50, fontSize: 16, fontFamily: 'Outfit_400Regular', marginBottom: 20 },
   multilineInput: { height: 100, paddingTop: 14, paddingBottom: 14, textAlignVertical: 'top' },
   submitButton: { backgroundColor: '#7c9ef8', height: 54, borderRadius: 14, justifyContent: 'center', alignItems: 'center', marginTop: 30, marginBottom: 50 },
   submitButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#0b0c1a', fontSize: 16 },
-  
-  // Invite Selector Bar Styles
   inviteSelectorBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#12132a', borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', paddingHorizontal: 16, height: 54, marginBottom: 10 },
   inviteSelectorText: { fontFamily: 'Outfit_500Medium', color: '#7c9ef8', fontSize: 16 },
 
-  // Modal Sheet Panel Styles
-  modalContainer: { flex: 1, backgroundColor: '#0b0c1a' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, backgroundColor: '#12132a', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)' },
-  modalTitle: { fontFamily: 'Outfit_600SemiBold', fontSize: 18, color: '#ffffff' },
-  friendCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#12132a', padding: 16, borderRadius: 14, marginBottom: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)' },
+  // Modal Structural Backdrops
+  modalOverlayContainer: { 
+    flex: 1, 
+    backgroundColor: 'rgba(11,12,26,0.98)' 
+  },
+  modalContainer: { 
+    flex: 1 
+  },
+  modalHeader: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center', 
+    paddingHorizontal: 24,
+    paddingBottom: 16,
+    paddingTop: 54, 
+    backgroundColor: '#12132a', 
+    borderBottomWidth: 1, 
+    borderBottomColor: 'rgba(255,255,255,0.07)' 
+  },
+  modalTitle: { 
+    fontFamily: 'Outfit_600SemiBold', 
+    fontSize: 20, 
+    color: '#ffffff' 
+  },
+  modalCloseButton: {
+    padding: 6, 
+    marginRight: -6,
+  },
+  friendCard: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center', 
+    backgroundColor: '#12132a', 
+    padding: 16, 
+    borderRadius: 14, 
+    marginBottom: 12, 
+    borderWidth: 1, 
+    borderColor: 'rgba(255,255,255,0.05)' 
+  },
   friendCardSelected: { borderColor: 'rgba(124,158,248,0.4)', backgroundColor: 'rgba(124,158,248,0.04)' },
   friendName: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff' },
   friendUsername: { fontFamily: 'Outfit_300Light', fontSize: 13, color: 'rgba(255,255,255,0.45)', marginTop: 2 },
   emptyText: { fontFamily: 'Outfit_300Light', textAlign: 'center', color: 'rgba(255,255,255,0.38)', marginTop: 40, fontSize: 15 },
-  
-  // Custom Glassmorphic Checklist Boxes
   checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center' },
   checkboxChecked: { backgroundColor: '#7c9ef8', borderColor: '#7c9ef8' }
 });
