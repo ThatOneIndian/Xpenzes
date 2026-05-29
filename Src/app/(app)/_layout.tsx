@@ -2,37 +2,68 @@ import { Stack } from 'expo-router';
 
 export default function AppLayout() {
   return (
-    <Stack>
-      {/* 1. Make the tabs the default view and hide the stack header */}
+    <Stack
+      screenOptions={{
+        // Global header configuration to blend smoothly with your space theme
+        headerStyle: {
+          backgroundColor: '#0b0c1a', 
+        },
+        headerTintColor: '#ffffff', // Ensures the '<' back arrow and text are crisp white
+        headerTitleStyle: {
+          fontFamily: 'CormorantGaramond_600SemiBold',
+          fontSize: 24,
+        },
+        headerShadowVisible: false, // Disables the default native bottom divider border line
+        headerBackTitle: 'Back', // Overrides the ugly folder paths like '(tabs)' with a uniform string
+      }}
+    >
+      {/* 1. Main Bottom Tab Group */}
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      
-      {/* 2. Register your create-group screen so it slides over the tabs */}
+
+      {/* 2. Group Dynamics */}
+      <Stack.Screen 
+        name="group/[id]" 
+        options={{ 
+          title: 'Group Details', 
+          headerShown: true,
+        }} 
+      />
+
+      {/* 3. Modal Presentation Overlays */}
       <Stack.Screen 
         name="create-group" 
         options={{ 
           title: 'Create Group',
-          presentation: 'modal' // makes it slide up from the bottom
+          presentation: 'modal',
+          headerShown: false,
         }} 
       />
-
-      {/* 3. Register the dynamic group details screen */}
-      <Stack.Screen 
-        name="group/[id]" 
-        options={{ 
-          title: 'Group Details',
-          headerShown: true, // We want the default back button here!
-          headerBackTitle: 'Back' 
-        }} 
-      />
-
+      
       <Stack.Screen 
         name="add-friend" 
         options={{ 
           title: 'Add Friend',
-          presentation: 'modal' // makes it slide up from the bottom
+          presentation: 'modal',
+          headerShown: false, // Kept false so your custom search bar header works perfectly
         }} 
       />
 
+      {/* --- REGISTER MISSING SCREENS TO FIX CLIPPING AND TITLES --- */}
+      <Stack.Screen 
+        name="profile" 
+        options={{ 
+          title: 'Edit Profile',
+          headerShown: true,
+        }} 
+      />
+
+      <Stack.Screen 
+        name="friends" 
+        options={{ 
+          title: 'My Friends',
+          headerShown: true,
+        }} 
+      />
     </Stack>
   );
 }
