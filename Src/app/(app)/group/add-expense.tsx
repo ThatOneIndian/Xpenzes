@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ScrollView, ActivityIndicator, Keyboard, TouchableWithoutFeedback } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage'; // <-- NEW IMPORT
+import AsyncStorage from '@react-native-async-storage/async-storage'; 
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Starfield from '../../../components/Starfield';
+import { Ionicons } from '@expo/vector-icons';
 
 const CURRENCIES = [
     { code: 'USD', symbol: '$' },
@@ -28,20 +29,27 @@ export default function AddExpenseScreen() {
     // --- SPLIT LOGIC STATE ---
     const [splitMode, setSplitMode] = useState<'equal' | 'custom'>('equal');
     const [customSplits, setCustomSplits] = useState<Record<string, string>>({});
+    const [involvedMembers, setInvolvedMembers] = useState<string[]>([]);
+    const [groupMembers, setGroupMembers] = useState<{user_id: string, full_name: string}[]>([]);
+    
+    const [isLoading, setIsLoading] = useState(true);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isDraftLoaded, setIsDraftLoaded] = useState(false);
 
     const activeCurrency = CURRENCIES.find(c => c.code === currency) || CURRENCIES[0];
 
-    // Calculate remaining balances dynamically
+    // --- DYNAMIC MATH ENGINE ---
     const totalAmount = parseFloat(amount) || 0;
     const allocatedAmount = Object.values(customSplits).reduce((sum, val) => sum + (parseFloat(val) || 0), 0);
     const remainingBalance = totalAmount - allocatedAmount;
-    
-    const [groupMembers, setGroupMembers] = useState<{user_id: string, full_name: string}[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    
-    // --- DRAFT STATE TRACKER ---
-    const [isDraftLoaded, setIsDraftLoaded] = useState(false);
+
+    const activeSharersCount = involvedMembers.length;
+    const decimalPlaces = currency === 'JPY' ? 0 : 2;
+    const factor = Math.pow(10, decimalPlaces);
+
+    const totalCents = Math.round(totalAmount * factor);
+    const baseShareCents = activeSharersCount > 0 ? Math.floor(totalCents / activeSharersCount) : 0;
+    const remainderCents = activeSharersCount > 0 ? totalCents % activeSharersCount : 0;
 
     // 1. Fetch Group Members
     useEffect(() => {
@@ -58,13 +66,14 @@ export default function AddExpenseScreen() {
                     full_name: m.profiles.full_name
                 }));
                 setGroupMembers(formatted);
+                setInvolvedMembers(formatted.map(m => m.user_id));
             }
             setIsLoading(false);
         };
         fetchMembers();
     }, [groupId]);
 
-    // 2. Load Any Saved Draft on Mount
+    // 2. Load Draft on Mount
     useEffect(() => {
         const loadDraft = async () => {
             try {
@@ -77,32 +86,48 @@ export default function AddExpenseScreen() {
                     if (draft.paidBy) setPaidBy(draft.paidBy);
                     if (draft.splitMode) setSplitMode(draft.splitMode);
                     if (draft.customSplits) setCustomSplits(draft.customSplits);
+                    if (draft.involvedMembers) setInvolvedMembers(draft.involvedMembers);
                 }
             } catch (e) {
                 console.error("Could not load expense draft", e);
             } finally {
-                setIsDraftLoaded(true); // Always mark as loaded so we can start saving new edits
+                setIsDraftLoaded(true);
             }
         };
         loadDraft();
     }, [groupId]);
 
-    // 3. Auto-Save Draft on Keystrokes
+    // 3. Auto-Save Draft
     useEffect(() => {
-        // Prevent overwriting the saved draft with blanks before it finishes loading!
         if (!isDraftLoaded) return; 
 
         const saveDraft = async () => {
             try {
-                const draft = { description, amount, currency, paidBy, splitMode, customSplits };
+                const draft = { description, amount, currency, paidBy, splitMode, customSplits, involvedMembers };
                 await AsyncStorage.setItem(`@expense_draft_${groupId}`, JSON.stringify(draft));
             } catch (e) {
                 // Ignore silent save errors
             }
         };
         saveDraft();
-    }, [description, amount, currency, paidBy, splitMode, customSplits, isDraftLoaded, groupId]);
+    }, [description, amount, currency, paidBy, splitMode, customSplits, involvedMembers, isDraftLoaded, groupId]);
 
+    const toggleMemberInvolvement = (userId: string) => {
+        setInvolvedMembers(prev => {
+            const isAlreadyInvolved = prev.includes(userId);
+            if (isAlreadyInvolved) {
+                if (prev.length === 1) return prev; 
+                setCustomSplits(prevCustom => {
+                    const updated = { ...prevCustom };
+                    delete updated[userId];
+                    return updated;
+                });
+                return prev.filter(id => id !== userId);
+            } else {
+                return [...prev, userId];
+            }
+        });
+    };
 
     const handleSubmitExpense = async () => {
         if (!description.trim() || !amount.trim()) {
@@ -110,60 +135,80 @@ export default function AddExpenseScreen() {
             return;
         }
 
-        const totalAmount = parseFloat(amount);
-        if (isNaN(totalAmount) || totalAmount <= 0) return;
-
-        // 1. Calculate Split
-        const decimalPlaces = currency === 'JPY' ? 0 : 2;
-        const factor = Math.pow(10, decimalPlaces);
-        
-        // Perform math in integers to avoid float precision issues
-        const totalCents = Math.round(totalAmount * factor);
-        const baseShare = Math.floor(totalCents / groupMembers.length);
-        const remainder = totalCents % groupMembers.length;
-
-        // 2. Insert Expense
-        setIsSubmitting(true);
-        const { data: newExpense, error: expenseError } = await supabase
-            .from('expenses')
-            .insert([{ group_id: groupId, paid_by: paidBy, description: description.trim(), amount: totalAmount, currency: currency }])
-            .select().single();
-
-        if (expenseError) { setIsSubmitting(false); return; }
-
-        // 3. Distribute shares, assigning the 'remainder' pennies to the payer
-        // Calculate custom splits accurately, accounting for blank inputs and explicit 0 allocations
-        const splitsToInsert = groupMembers.map((member, index) => {
-        let finalAmountOwed = 0;
-
-        if (splitMode === 'equal') {
-            // Standard equal distribution logic with remainder penny optimization
-            let cents = baseShare;
-            if (index < remainder) cents += 1;
-            finalAmountOwed = cents / factor;
-        } else {
-            // Custom Split Mode: Parse input text carefully. 
-            // If blank or empty string, treat it strictly as 0 instead of defaulting to an equal share.
-            const customValue = customSplits[member.user_id];
-            const parsedValue = parseFloat(customValue || "0");
-            
-            finalAmountOwed = isNaN(parsedValue) || parsedValue <= 0 
-            ? 0 
-            : Number(parsedValue.toFixed(decimalPlaces));
+        if (isNaN(totalAmount) || totalAmount <= 0) {
+            Alert.alert("Invalid Amount", "Please enter a valid amount.");
+            return;
         }
 
-        return {
-            expenses_id: newExpense.id,
-            user_id: member.user_id,
-            amount_owed: finalAmountOwed
-        };
+        if (activeSharersCount === 0) {
+            Alert.alert("Selection Error", "At least one member must be selected to split the bill.");
+            return;
+        }
+
+        if (splitMode === 'custom' && Math.abs(remainingBalance) > 0.01) {
+            Alert.alert("Math Error", "Your custom splits must add up exactly to the total amount.");
+            return;
+        }
+
+        setIsSubmitting(true);
+
+        const { data: newExpense, error: expenseError } = await supabase
+            .from('expenses')
+            .insert([{
+                group_id: groupId,
+                paid_by: paidBy,
+                description: description.trim(),
+                amount: totalAmount,
+                currency: currency
+            }])
+            .select()
+            .single();
+
+        if (expenseError || !newExpense) {
+            console.error("Expense Error:", expenseError);
+            Alert.alert("Error", "Could not save expense.");
+            setIsSubmitting(false);
+            return;
+        }
+
+        const splitsToInsert = groupMembers.map((member) => {
+            let finalAmountOwed = 0;
+            const isInvolved = involvedMembers.includes(member.user_id);
+
+            if (isInvolved) {
+                if (splitMode === 'equal') {
+                    const involvedIndex = involvedMembers.indexOf(member.user_id);
+                    let cents = baseShareCents;
+                    if (involvedIndex < remainderCents) cents += 1;
+                    finalAmountOwed = cents / factor;
+                } else {
+                    const customValue = customSplits[member.user_id];
+                    const parsedValue = parseFloat(customValue || "0");
+                    finalAmountOwed = isNaN(parsedValue) || parsedValue <= 0 
+                        ? 0 
+                        : Number(parsedValue.toFixed(decimalPlaces));
+                }
+            }
+
+            return {
+                expenses_id: newExpense.id,
+                user_id: member.user_id,
+                amount_owed: finalAmountOwed
+            };
         });
 
-        await supabase.from('expense_splits').insert(splitsToInsert);
-        
+        const { error: splitsError } = await supabase
+            .from('expense_splits')
+            .insert(splitsToInsert);
+
+        if (splitsError) {
+            console.error("Splits Error:", splitsError);
+            Alert.alert("Warning", "Expense saved, but splits failed to track.");
+        }
+
         await AsyncStorage.removeItem(`@expense_draft_${groupId}`);
         setIsSubmitting(false);
-        router.back();
+        router.back(); 
     };
 
     return (
@@ -175,11 +220,7 @@ export default function AddExpenseScreen() {
                 {isLoading || !isDraftLoaded ? (
                     <ActivityIndicator size="large" color="#7c9ef8" style={{ marginTop: 40 }} />
                 ) : (
-                    <ScrollView 
-                        contentContainerStyle={{ paddingBottom: 40 }} 
-                        keyboardShouldPersistTaps="handled" 
-                        showsVerticalScrollIndicator={false}
-                    >
+                    <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                         <View style={styles.formCard}>
                             <Text style={styles.label}>What was this for?</Text>
                             <TextInput 
@@ -225,22 +266,17 @@ export default function AddExpenseScreen() {
                             </View>
 
                             <Text style={styles.label}>Who paid?</Text>
-                            <ScrollView 
-                                horizontal 
-                                showsHorizontalScrollIndicator={false} 
-                                style={styles.memberScroll}
-                                contentContainerStyle={{ paddingRight: 10 }}
-                            >
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.memberScroll} contentContainerStyle={{ paddingRight: 10 }}>
                                 {groupMembers.map((member) => {
-                                    const isSelected = paidBy === member.user_id;
+                                    const isSelectedPayer = paidBy === member.user_id;
                                     return (
                                         <TouchableOpacity 
-                                            key={member.user_id}
-                                            style={[styles.memberTab, isSelected && styles.memberTabSelected]}
+                                            key={`payer-${member.user_id}`}
+                                            style={[styles.memberTab, isSelectedPayer && styles.memberTabSelected]}
                                             onPress={() => setPaidBy(member.user_id)}
                                         >
-                                            <Text style={[styles.memberTabText, isSelected && styles.memberTabTextSelected]}>
-                                                {isSelected ? '✓ ' : ''}{member.full_name.split(' ')[0]}
+                                            <Text style={[styles.memberTabText, isSelectedPayer && styles.memberTabTextSelected]}>
+                                                {isSelectedPayer ? '✓ ' : ''}{member.full_name.split(' ')[0]}
                                             </Text>
                                         </TouchableOpacity>
                                     );
@@ -267,20 +303,39 @@ export default function AddExpenseScreen() {
                                 </View>
                             </View>
 
+                            {/* --- MEMBER MATRIX CHECKLIST LIST --- */}
                             <View style={{ minHeight: 60 }}>
                                 {groupMembers.map((member) => {
-                                    const equalShare = totalAmount > 0 
-                                        ? (totalAmount / groupMembers.length).toFixed(currency === 'JPY' ? 0 : 2) 
-                                        : (currency === 'JPY' ? "0" : "0.00");
+                                    const isInvolved = involvedMembers.includes(member.user_id);
+                                    
+                                    let rowDisplayAmount = (currency === 'JPY' ? "0" : "0.00");
+                                    if (isInvolved) {
+                                        if (splitMode === 'equal') {
+                                            const involvedIndex = involvedMembers.indexOf(member.user_id);
+                                            let cents = baseShareCents;
+                                            if (involvedIndex < remainderCents) cents += 1;
+                                            rowDisplayAmount = (cents / factor).toFixed(decimalPlaces);
+                                        } else {
+                                            rowDisplayAmount = parseFloat(customSplits[member.user_id] || "0").toFixed(decimalPlaces);
+                                        }
+                                    }
 
                                     return (
-                                        <View key={member.user_id} style={styles.splitRow}>
-                                            <Text style={styles.splitName} numberOfLines={1} ellipsizeMode="tail">{member.full_name}</Text>
+                                        <View key={`split-${member.user_id}`} style={[styles.splitRow, !isInvolved && { opacity: 0.4 }]}>
+                                            <TouchableOpacity 
+                                                style={styles.checkboxTouch} 
+                                                onPress={() => toggleMemberInvolvement(member.user_id)}
+                                            >
+                                                <View style={[styles.uiCheckbox, isInvolved && styles.uiCheckboxChecked]}>
+                                                    {isInvolved && <Ionicons name="checkmark" size={12} color="#0b0c1a" />}
+                                                </View>
+                                                <Text style={styles.splitName} numberOfLines={1} ellipsizeMode="tail">{member.full_name}</Text>
+                                            </TouchableOpacity>
                                             
                                             {splitMode === 'equal' ? (
-                                                <Text style={styles.equalAmountText}>{activeCurrency.symbol}{equalShare}</Text>
+                                                <Text style={styles.equalAmountText}>{activeCurrency.symbol}{rowDisplayAmount}</Text>
                                             ) : (
-                                                <View style={styles.customInputContainer}>
+                                                <View style={[styles.customInputContainer, !isInvolved && { backgroundColor: 'rgba(0,0,0,0.1)' }]}>
                                                     <Text style={styles.currencySymbolSmall}>{activeCurrency.symbol}</Text>
                                                     <TextInput
                                                         style={styles.customInput}
@@ -289,6 +344,7 @@ export default function AddExpenseScreen() {
                                                         keyboardType="decimal-pad"
                                                         value={customSplits[member.user_id] || ''}
                                                         onChangeText={(text) => setCustomSplits(prev => ({ ...prev, [member.user_id]: text }))}
+                                                        editable={isInvolved}
                                                     />
                                                 </View>
                                             )}
@@ -313,11 +369,7 @@ export default function AddExpenseScreen() {
                             onPress={handleSubmitExpense}
                             disabled={isSubmitting}
                         >
-                            {isSubmitting ? (
-                                <ActivityIndicator color="#0b0c1a" />
-                            ) : (
-                                <Text style={styles.submitButtonText}>Split Bill</Text>
-                            )}
+                            {isSubmitting ? <ActivityIndicator color="#0b0c1a" /> : <Text style={styles.submitButtonText}>Split Bill</Text>}
                         </TouchableOpacity>
                     </ScrollView>
                 )}
@@ -337,7 +389,7 @@ const styles = StyleSheet.create({
     submitButton: { backgroundColor: '#7c9ef8', paddingVertical: 16, borderRadius: 12, alignItems: 'center', marginTop: 25 },
     submitButtonText: { fontFamily: 'Outfit_600SemiBold', color: '#0b0c1a', fontSize: 16 },
     memberScroll: { flexDirection: 'row', marginTop: 5, maxHeight: 45 },
-    memberTab: { backgroundColor: 'rgba(255,255,255,0.04)', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, marginRight: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+    memberTab: { backgroundColor: 'rgba(255,255,255,0.04)', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, marginRight: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', height: 40, justifyContent: 'center' },
     memberTabSelected: { backgroundColor: 'rgba(124,158,248,0.15)', borderColor: '#7c9ef8' },
     memberTabText: { fontFamily: 'Outfit_500Medium', color: 'rgba(255,255,255,0.65)' },
     memberTabTextSelected: { color: '#7c9ef8', fontFamily: 'Outfit_600SemiBold' },
@@ -363,4 +415,7 @@ const styles = StyleSheet.create({
     currencyChipActive: { backgroundColor: 'rgba(124,158,248,0.15)', borderColor: '#7c9ef8' },
     currencyText: { fontFamily: 'Outfit_500Medium', fontSize: 14, color: 'rgba(255,255,255,0.45)' },
     currencyTextActive: { color: '#7c9ef8', fontFamily: 'Outfit_600SemiBold' },
+    checkboxTouch: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10, paddingVertical: 4 },
+    uiCheckbox: { width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+    uiCheckboxChecked: { backgroundColor: '#7c9ef8', borderColor: '#7c9ef8' },
 });
