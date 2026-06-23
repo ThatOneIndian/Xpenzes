@@ -6,15 +6,19 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#0b0c1a"
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.hoshizora.xpenzes"
+      "bundleIdentifier": "com.hoshizora.xpenzes",
+      "infoPlist": {
+        "usesNonExemptEncryption": false,
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.hoshizora.xpenzes",
