@@ -15,12 +15,20 @@ type Group = {
   amountToPay: number;
 };
 
-const convertToUSD = (amount: number, currencyCode: string) => {
-  const code = currencyCode?.toUpperCase() || 'USD';
-  if (code === 'JPY') return amount / 155.0; 
-  if (code === 'EUR') return amount * 1.08;
-  if (code === 'GBP') return amount * 1.25;
-  return amount;
+const FALLBACK_RATES: Record<string, number> = {
+  USD: 1.0,
+  JPY: 1 / 155.0,
+  EUR: 1.08,
+  GBP: 1.25,
+};
+
+const getExpenseRate = (expense?: any): number => {
+  if (!expense) return 1.0;
+  if (expense.exchange_rate_to_usd && Number(expense.exchange_rate_to_usd) > 0) {
+    return Number(expense.exchange_rate_to_usd);
+  }
+  const code = expense.currency?.toUpperCase() || 'USD';
+  return FALLBACK_RATES[code] || 1.0;
 };
 
 export default function Groups() {
@@ -90,7 +98,7 @@ export default function Groups() {
     
     groupExpenses.forEach(expense => {
       // Read individual rates saved on the expense row (fallback to 1 if null)
-      const rate = expense.exchange_rate_to_usd ? Number(expense.exchange_rate_to_usd) : 1.0;
+      const rate = getExpenseRate(expense);
       
       if (expense.paid_by === session.user.id) {
         netBalanceUSD += Number(expense.amount) * rate; // <-- PROPORTIONAL HISTORICAL USD VAL
@@ -103,7 +111,7 @@ export default function Groups() {
     groupSplits.forEach(split => {
       if (split.user_id === session.user.id) {
         const parentExpense = groupExpenses.find(e => e.id === split.expenses_id);
-        const rate = parentExpense?.exchange_rate_to_usd ? Number(parentExpense.exchange_rate_to_usd) : 1.0;
+        const rate = getExpenseRate(parentExpense);
         
         netBalanceUSD -= Number(split.amount_owed) * rate; // <-- PROPORTIONAL HISTORICAL USD DEBT
       }

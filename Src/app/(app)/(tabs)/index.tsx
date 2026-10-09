@@ -14,12 +14,20 @@ const CURRENCIES = [
   { code: 'GBP', symbol: '£' },
 ];
 
-const convertToUSD = (amount: number, currencyCode: string) => {
-  const code = currencyCode?.toUpperCase() || 'USD';
-  if (code === 'JPY') return amount / 155.0; 
-  if (code === 'EUR') return amount * 1.08;
-  if (code === 'GBP') return amount * 1.25;
-  return amount;
+const FALLBACK_RATES: Record<string, number> = {
+  USD: 1.0,
+  JPY: 1 / 155.0,
+  EUR: 1.08,
+  GBP: 1.25,
+};
+
+const getExpenseRate = (expense?: any): number => {
+  if (!expense) return 1.0;
+  if (expense.exchange_rate_to_usd && Number(expense.exchange_rate_to_usd) > 0) {
+    return Number(expense.exchange_rate_to_usd);
+  }
+  const code = expense.currency?.toUpperCase() || 'USD';
+  return FALLBACK_RATES[code] || 1.0;
 };
 
 export default function HomeScreen() {
@@ -57,10 +65,10 @@ export default function HomeScreen() {
 
     const groupIds = memberData.map(m => m.group_id);
 
-    // 2. Fetch expenses
+    // 2. Fetch expenses including historical exchange rate captured at time of expense addition
     const { data: expensesData } = await supabase
       .from('expenses')
-      .select('id, group_id, paid_by, amount, currency')
+      .select('id, group_id, paid_by, amount, currency, exchange_rate_to_usd')
       .in('group_id', groupIds);
 
     let splitsData: any[] = [];
@@ -73,7 +81,7 @@ export default function HomeScreen() {
       if (fetchedSplits) splitsData = fetchedSplits;
     }
 
-    // 3. Process safe-currency structures
+    // 3. Process accurate normalized currency structures using rates from time of expense addition
     let aggregateOwedUSD = 0;
     let aggregateOweUSD = 0;
     let rawLifetimePaidUSD = 0;
@@ -86,13 +94,16 @@ export default function HomeScreen() {
       const targetExpenseIds = targetExpenses.map(e => e.id);
       const targetSplits = splitsData.filter(s => targetExpenseIds.includes(s.expenses_id));
 
-      // Separate loops to safely evaluate currency fields on parent records
+      let groupNetUSD = 0;
+
       targetExpenses.forEach(exp => {
         const curr = exp.currency || 'USD';
-        const val = Number(exp.amount);
+        const val = Number(exp.amount) || 0;
+        const rate = getExpenseRate(exp);
         
         if (exp.paid_by === session.user.id) {
-          rawLifetimePaidUSD += convertToUSD(val, curr);
+          rawLifetimePaidUSD += val * rate;
+          groupNetUSD += val * rate;
           if (nativeNetMap[curr] !== undefined) nativeNetMap[curr] += val;
         }
       });
@@ -101,18 +112,19 @@ export default function HomeScreen() {
         if (split.user_id === session.user.id) {
           const parentExpense = expensesData?.find((e: any) => e.id === split.expenses_id);
           const curr = parentExpense?.currency || 'USD';
-          const oweVal = Number(split.amount_owed);
+          const oweVal = Number(split.amount_owed) || 0;
+          const rate = getExpenseRate(parentExpense);
           
+          groupNetUSD -= oweVal * rate;
           if (nativeNetMap[curr] !== undefined) nativeNetMap[curr] -= oweVal;
         }
       });
-    });
 
-    // Translate localized aggregated indices into base summary metric cards safely
-    CURRENCIES.forEach(curr => {
-      const balance = nativeNetMap[curr.code];
-      if (balance > 0) aggregateOwedUSD += convertToUSD(balance, curr.code);
-      if (balance < 0) aggregateOweUSD += convertToUSD(Math.abs(balance), curr.code);
+      if (groupNetUSD > 0.005) {
+        aggregateOwedUSD += groupNetUSD;
+      } else if (groupNetUSD < -0.005) {
+        aggregateOweUSD += Math.abs(groupNetUSD);
+      }
     });
 
     // Format active breakdowns for rendering UI sub-rows

@@ -29,6 +29,22 @@ const CURRENCIES = [
   { code: 'GBP', symbol: '£' },
 ];
 
+const FALLBACK_RATES: Record<string, number> = {
+  USD: 1.0,
+  JPY: 1 / 155.0,
+  EUR: 1.08,
+  GBP: 1.25,
+};
+
+const getExpenseRate = (expense?: any): number => {
+  if (!expense) return 1.0;
+  if (expense.exchange_rate_to_usd && Number(expense.exchange_rate_to_usd) > 0) {
+    return Number(expense.exchange_rate_to_usd);
+  }
+  const code = expense.currency?.toUpperCase() || 'USD';
+  return FALLBACK_RATES[code] || 1.0;
+};
+
 export default function GroupDetailsScreen() {
   const router = useRouter();
   const { id: groupId, name } = useLocalSearchParams<{ id: string; name: string }>(); 
@@ -191,7 +207,7 @@ export default function GroupDetailsScreen() {
                 const debtor = split.user_id;
                 const creditor = parentExpense.paid_by;
                 const origCurrency = parentExpense.currency || 'USD';
-                const rate = parentExpense.exchange_rate_to_usd ? Number(parentExpense.exchange_rate_to_usd) : 1.0;
+                const rate = getExpenseRate(parentExpense);
                 
                 const splitAmountOrig = Number(split.amount_owed);
                 const amountUSD = splitAmountOrig * rate;

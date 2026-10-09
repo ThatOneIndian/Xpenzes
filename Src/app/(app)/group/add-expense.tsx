@@ -24,6 +24,8 @@ export default function AddExpenseScreen() {
     const [description, setDescription] = useState('');
     const [amount, setAmount] = useState('');
     const [currency, setCurrency] = useState('USD');
+    const [exchangeRate, setExchangeRate] = useState<number>(1.0);
+    const [isFetchingRate, setIsFetchingRate] = useState<boolean>(false);
     const [paidBy, setPaidBy] = useState<string>(session?.user?.id || '');
 
     // --- SPLIT LOGIC STATE ---
@@ -62,6 +64,40 @@ export default function AddExpenseScreen() {
     const baseShareCents = activeSharersCount > 0 ? Math.floor(totalCents / activeSharersCount) : 0;
     const remainderCents = activeSharersCount > 0 ? totalCents % activeSharersCount : 0;
 
+    const FALLBACK_RATES: Record<string, number> = { USD: 1.0, JPY: 1 / 155, EUR: 1.08, GBP: 1.25 };
+
+    // --- REAL-TIME EXCHANGE RATE CONVERSION ---
+    useEffect(() => {
+        if (currency === 'USD') {
+            setExchangeRate(1.0);
+            setIsFetchingRate(false);
+            return;
+        }
+
+        let isMounted = true;
+        const fetchRate = async () => {
+            setIsFetchingRate(true);
+            try {
+                const response = await fetch(`https://open.er-api.com/v6/latest/${currency}`);
+                const rateData = await response.json();
+                
+                if (rateData && rateData.rates && rateData.rates.USD) {
+                    if (isMounted) setExchangeRate(Number(rateData.rates.USD));
+                } else {
+                    throw new Error("USD rate missing from payload");
+                }
+            } catch (error) {
+                console.error("Failed to fetch live exchange rate:", error);
+                if (isMounted) setExchangeRate(FALLBACK_RATES[currency] || 1.0);
+            } finally {
+                if (isMounted) setIsFetchingRate(false);
+            }
+        };
+
+        fetchRate();
+        return () => { isMounted = false; };
+    }, [currency]);
+
     // 1. Fetch Group Members
     useEffect(() => {
         const fetchMembers = async () => {
@@ -94,6 +130,7 @@ export default function AddExpenseScreen() {
                     if (draft.description) setDescription(draft.description);
                     if (draft.amount) setAmount(draft.amount);
                     if (draft.currency) setCurrency(draft.currency);
+                    if (draft.exchangeRate) setExchangeRate(draft.exchangeRate);
                     if (draft.paidBy) setPaidBy(draft.paidBy);
                     if (draft.splitMode) setSplitMode(draft.splitMode);
                     if (draft.customSplits) setCustomSplits(draft.customSplits);
@@ -114,14 +151,14 @@ export default function AddExpenseScreen() {
 
         const saveDraft = async () => {
             try {
-                const draft = { description, amount, currency, paidBy, splitMode, customSplits, involvedMembers };
+                const draft = { description, amount, currency, exchangeRate, paidBy, splitMode, customSplits, involvedMembers };
                 await AsyncStorage.setItem(`@expense_draft_${groupId}`, JSON.stringify(draft));
             } catch (e) {
                 // Ignore silent save errors
             }
         };
         saveDraft();
-    }, [description, amount, currency, paidBy, splitMode, customSplits, involvedMembers, isDraftLoaded, groupId]);
+    }, [description, amount, currency, exchangeRate, paidBy, splitMode, customSplits, involvedMembers, isDraftLoaded, groupId]);
 
     const toggleMemberInvolvement = (userId: string) => {
         setInvolvedMembers(prev => {
@@ -141,33 +178,18 @@ export default function AddExpenseScreen() {
     };
 
     const handleSubmitExpense = async () => {
-    if (!description.trim() || !amount.trim()) {
-        Alert.alert("Missing Info", "Please enter a description and an amount.");
-        return;
-    }
-
-    setIsSubmitting(true);
-
-    let currentRateToUSD = 1.0;
-
-    // 1. Fetch live historical rate if the expense is NOT in USD
-    if (currency !== 'USD') {
-        try {
-            const response = await fetch(`https://open.er-api.com/v6/latest/${currency}`);
-            const rateData = await response.json();
-            
-            if (rateData && rateData.rates && rateData.rates.USD) {
-                currentRateToUSD = rateData.rates.USD;
-            } else {
-                throw new Error("USD rate missing from payload");
-            }
-        } catch (error) {
-            console.error("Failed to fetch live exchange rate:", error);
-            // Fallback rates to keep the app functional offline or if API is down
-            const fallbacks: Record<string, number> = { JPY: 1 / 155, EUR: 1.08, GBP: 1.25 };
-            currentRateToUSD = fallbacks[currency] || 1.0;
+        if (!description.trim() || !amount.trim()) {
+            Alert.alert("Missing Info", "Please enter a description and an amount.");
+            return;
         }
-    }
+
+        setIsSubmitting(true);
+
+        // Capture verified historical rate established at time of expense addition
+        let currentRateToUSD = exchangeRate;
+        if (!currentRateToUSD || currentRateToUSD <= 0) {
+            currentRateToUSD = FALLBACK_RATES[currency] || 1.0;
+        }
 
     const totalAmount = parseFloat(amount);
     const finalGroupTotal = Number((totalAmount * taxMultiplier).toFixed(decimalPlaces));
@@ -278,15 +300,39 @@ export default function AddExpenseScreen() {
                                 />
                             </View>
 
+                            {/* --- REAL-TIME CURRENCY CONVERSION PREVIEW --- */}
+                            {currency !== 'USD' && (
+                                <View style={styles.conversionBadge}>
+                                    <View style={styles.conversionRateRow}>
+                                        <Ionicons name="swap-horizontal" size={14} color="#7c9ef8" style={{ marginRight: 6 }} />
+                                        <Text style={styles.conversionRateLabel}>
+                                            {isFetchingRate 
+                                                ? `Fetching live ${currency}/USD exchange rate...` 
+                                                : `Rate: 1 ${currency} ≈ $${exchangeRate >= 1 ? exchangeRate.toFixed(4) : exchangeRate.toFixed(6)} USD`}
+                                        </Text>
+                                        {isFetchingRate && <ActivityIndicator size="small" color="#7c9ef8" style={{ marginLeft: 6 }} />}
+                                    </View>
+                                    {totalAmount > 0 && (
+                                        <View style={styles.convertedTotalRow}>
+                                            <Text style={styles.convertedTotalLabel}>USD Equivalent:</Text>
+                                            <Text style={styles.convertedTotalValue}>
+                                                ${((totalAmount * taxMultiplier) * exchangeRate).toFixed(2)} USD
+                                            </Text>
+                                        </View>
+                                    )}
+                                </View>
+                            )}
+
                             {/* --- TAX EXTRA COMPONENT LAYER --- */}
                             <View style={styles.taxToggleContainer}>
-                                <TouchableOpacity 
-                                    style={styles.taxCheckboxRow} 
+                                <TouchableOpacity
+                                    style={styles.taxCheckboxRow}
                                     onPress={() => {
                                         setIsTaxEnabled(!isTaxEnabled);
-                                        setTaxRateInput(''); // Wipe inputs if turned off
+                                        setTaxRateInput(""); // Wipe inputs if turned off
                                     }}
-                                >
+                                    >
+
                                     <View style={[styles.taxCheckbox, isTaxEnabled && styles.taxCheckboxChecked]}>
                                         {isTaxEnabled && <Ionicons name="checkmark" size={12} color="#0b0c1a" />}
                                     </View>
@@ -313,6 +359,7 @@ export default function AddExpenseScreen() {
                             {isTaxEnabled && totalAmount > 0 && (
                                 <Text style={styles.taxCalculationSubtext}>
                                     Subtotal: {activeCurrency.symbol}{totalAmount.toFixed(decimalPlaces)} + Tax ({parsedTaxRate}%) = Total: {activeCurrency.symbol}{(totalAmount * taxMultiplier).toFixed(decimalPlaces)}
+                                    {currency !== 'USD' && ` (≈ $${((totalAmount * taxMultiplier) * exchangeRate).toFixed(2)} USD)`}
                                 </Text>
                             )}
 
@@ -384,7 +431,14 @@ export default function AddExpenseScreen() {
                                             </TouchableOpacity>
                                             
                                             {splitMode === 'equal' ? (
-                                                <Text style={styles.equalAmountText}>{activeCurrency.symbol}{rowDisplayAmount}</Text>
+                                                <View style={{ alignItems: 'flex-end' }}>
+                                                    <Text style={styles.equalAmountText}>{activeCurrency.symbol}{rowDisplayAmount}</Text>
+                                                    {currency !== 'USD' && isInvolved && (
+                                                        <Text style={styles.equalAmountConvertedText}>
+                                                            ≈ ${(parseFloat(rowDisplayAmount) * exchangeRate).toFixed(2)} USD
+                                                        </Text>
+                                                    )}
+                                                </View>
                                             ) : (
                                                 <View style={[styles.customInputContainer, !isInvolved && { backgroundColor: 'rgba(0,0,0,0.1)' }]}>
                                                     <Text style={styles.currencySymbolSmall}>{activeCurrency.symbol}</Text>
@@ -409,7 +463,7 @@ export default function AddExpenseScreen() {
                                     <Text style={styles.balanceText}>
                                         {remainingBalance === 0 
                                             ? "Perfectly balanced! ✓" 
-                                            : `Remaining to allocate: ${activeCurrency.symbol}${remainingBalance.toFixed(currency === 'JPY' ? 0 : 2)}`}
+                                            : `Remaining to allocate: ${activeCurrency.symbol}${remainingBalance.toFixed(currency === 'JPY' ? 0 : 2)}${currency !== 'USD' ? ` (≈ $${(remainingBalance * exchangeRate).toFixed(2)} USD)` : ''}`}
                                     </Text>
                                 </View>
                             )}
@@ -538,5 +592,47 @@ taxCalculationSubtext: {
     marginTop: 4,
     marginBottom: 10,
     paddingHorizontal: 4,
+},
+conversionBadge: {
+    backgroundColor: 'rgba(124,158,248,0.08)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(124,158,248,0.2)',
+    padding: 12,
+    marginTop: 10,
+},
+conversionRateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+},
+conversionRateLabel: {
+    fontFamily: 'Outfit_500Medium',
+    fontSize: 13,
+    color: '#7c9ef8',
+},
+convertedTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 6,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(124,158,248,0.15)',
+},
+convertedTotalLabel: {
+    fontFamily: 'Outfit_400Regular',
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.6)',
+},
+convertedTotalValue: {
+    fontFamily: 'Outfit_600SemiBold',
+    fontSize: 15,
+    color: '#34C759',
+},
+equalAmountConvertedText: {
+    fontFamily: 'Outfit_400Regular',
+    fontSize: 12,
+    color: 'rgba(124,158,248,0.7)',
+    marginTop: 2,
 },
 });
