@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,18 +10,17 @@ import {
   ActivityIndicator,
   Alert,
   TextInput,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import {
   ReceiptItem,
   ScannedReceipt,
-  scanReceiptWithAI,
+  scanReceiptImage,
+  parseReceiptText,
   calculateMemberSplits,
   getSampleReceipt,
-  getSavedGeminiKey,
-  saveGeminiKey,
 } from '../utils/receiptScanner';
 
 interface GroupMember {
@@ -34,92 +33,130 @@ interface ReceiptScannerModalProps {
   onClose: () => void;
   groupMembers: GroupMember[];
   currencySymbol: string;
+  currencyCode?: string;
   onApplyReceipt: (result: {
     total: number;
     description: string;
     splits: Record<string, string>;
     involvedMemberIds: string[];
     receiptImageUri?: string;
+    currency?: string;
   }) => void;
 }
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: '$',
+  JPY: '¥',
+  EUR: '€',
+  GBP: '£',
+};
 
 export default function ReceiptScannerModal({
   visible,
   onClose,
   groupMembers,
   currencySymbol,
+  currencyCode = 'USD',
   onApplyReceipt,
 }: ReceiptScannerModalProps) {
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const cameraRef = useRef<CameraView | null>(null);
+
+  // Camera viewfinder state
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [enableTorch, setEnableTorch] = useState(false);
+  const [isCapturing, setIsCapturing] = useState(false);
+
+  // Scanned receipt state
   const [imageUri, setImageUri] = useState<string | null>(null);
+  const [isPreviewExpanded, setIsPreviewExpanded] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [merchant, setMerchant] = useState('');
   const [items, setItems] = useState<ReceiptItem[]>([]);
   const [tax, setTax] = useState('0');
   const [tip, setTip] = useState('0');
+  const [detectedCurrency, setDetectedCurrency] = useState<string | null>(null);
   const [taxDistribution, setTaxDistribution] = useState<'proportional' | 'equal'>('proportional');
 
-  // API Key State
-  const [hasApiKey, setHasApiKey] = useState(false);
-  const [apiKeyInput, setApiKeyInput] = useState('');
-  const [showKeyModal, setShowKeyModal] = useState(false);
+  // Optional raw text editor modal if user wants to paste or tweak OCR lines
+  const [rawOcrText, setRawOcrText] = useState('');
+  const [showTextParserModal, setShowTextParserModal] = useState(false);
 
-  // Check saved API key on mount/open
-  useEffect(() => {
-    if (visible) {
-      getSavedGeminiKey().then((key) => {
-        setHasApiKey(Boolean(key));
-        if (key) setApiKeyInput(key);
-      });
-    }
-  }, [visible]);
+  const activeCurrencyCode = detectedCurrency || currencyCode || 'USD';
+  const activeSymbol = CURRENCY_SYMBOLS[activeCurrencyCode] || currencySymbol || '$';
+  const decimalPlaces = activeCurrencyCode === 'JPY' ? 0 : 2;
 
-  // Reset state when modal is closed
+  // Explicitly clear scanned receipt state when starting a new scan
   const handleReset = () => {
+    setIsCameraActive(false);
+    setEnableTorch(false);
     setImageUri(null);
+    setIsPreviewExpanded(false);
     setIsScanning(false);
     setMerchant('');
     setItems([]);
     setTax('0');
     setTip('0');
+    setRawOcrText('');
+    setDetectedCurrency(null);
   };
 
+  // Close modal WITHOUT wiping state so "Review" re-opens with existing items intact
   const handleClose = () => {
-    handleReset();
+    setIsCameraActive(false);
+    setEnableTorch(false);
     onClose();
   };
 
-  // Launch Camera
-  const handleTakePhoto = async () => {
+  // Open in-app Expo Camera viewfinder
+  const handleOpenCamera = async () => {
     try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert('Permission Denied', 'Camera access is required to take photos of receipts.');
-        return;
-      }
-
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
-        allowsEditing: false,
-        quality: 0.8,
-        base64: true,
-      });
-
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        const asset = result.assets[0];
-        setImageUri(asset.uri);
-        if (asset.base64) {
-          processReceiptImage(asset.base64);
-        } else {
-          Alert.alert('Image Error', 'Could not read image data.');
+      if (!cameraPermission?.granted) {
+        const perm = await requestCameraPermission();
+        if (!perm.granted) {
+          Alert.alert(
+            'Camera Permission Needed',
+            'Please grant camera permission to take a photo of your receipt.'
+          );
+          return;
         }
       }
+      setIsCameraActive(true);
     } catch (err: any) {
-      console.error('Camera error:', err);
-      Alert.alert('Camera Error', err.message || 'Could not launch camera.');
+      console.error('Error requesting camera permission:', err);
+      Alert.alert('Camera Error', err.message || 'Could not access camera.');
     }
   };
 
-  // Launch Gallery
+  // Snap photo from embedded Expo CameraView
+  const handleCaptureFromCamera = async () => {
+    if (!cameraRef.current || isCapturing) return;
+    setIsCapturing(true);
+    try {
+      const photo = await cameraRef.current.takePictureAsync({
+        quality: 0.7,
+        base64: true,
+      });
+
+      if (photo && photo.uri) {
+        setIsCameraActive(false);
+        setEnableTorch(false);
+        setImageUri(photo.uri);
+        if (photo.base64) {
+          await processReceiptImage(photo.base64);
+        } else {
+          startManualEntryWithPhoto();
+        }
+      }
+    } catch (err: any) {
+      console.error('Capture error:', err);
+      Alert.alert('Capture Error', err.message || 'Failed to capture photo.');
+    } finally {
+      setIsCapturing(false);
+    }
+  };
+
+  // Pick image from gallery using expo-image-picker
   const handlePickImage = async () => {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -131,17 +168,18 @@ export default function ReceiptScannerModal({
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: false,
-        quality: 0.8,
+        quality: 0.7,
         base64: true,
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
+        setIsCameraActive(false);
         setImageUri(asset.uri);
         if (asset.base64) {
-          processReceiptImage(asset.base64);
+          await processReceiptImage(asset.base64);
         } else {
-          Alert.alert('Image Error', 'Could not read image data.');
+          startManualEntryWithPhoto();
         }
       }
     } catch (err: any) {
@@ -150,45 +188,105 @@ export default function ReceiptScannerModal({
     }
   };
 
-  // Process image with Gemini Vision AI
+  const startManualEntryWithPhoto = () => {
+    setItems([
+      {
+        id: `manual-${Date.now()}-1`,
+        name: 'Item 1',
+        price: 0,
+        priceText: '',
+        assignedMemberIds: [],
+      },
+    ]);
+  };
+
+  // Process image with zero-config OCR & heuristic line-item parser
   const processReceiptImage = async (base64: string) => {
     setIsScanning(true);
     try {
-      const scanned = await scanReceiptWithAI(base64);
-      applyScannedData(scanned);
-    } catch (err: any) {
-      console.error('AI Scan Error:', err);
-      if (err.message === 'NO_API_KEY') {
+      const scanned = await scanReceiptImage(base64);
+      if (scanned.rawText) {
+        setRawOcrText(scanned.rawText);
+      }
+      if (scanned.items.length === 0) {
         Alert.alert(
-          'Gemini API Key Required',
-          'To scan receipts automatically with AI, please enter a free Gemini API key, or test with a sample receipt.',
+          'No Line Items Detected',
+          'We captured your receipt photo, but could not automatically separate the item prices. You can add the items below while viewing the receipt photo, or edit the scanned text.',
           [
-            { text: 'Try Sample Receipt', onPress: () => applyScannedData(getSampleReceipt()) },
-            { text: 'Enter API Key', onPress: () => setShowKeyModal(true) },
-            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Add Items Manually',
+              onPress: () => {
+                setMerchant(scanned.merchant || '');
+                startManualEntryWithPhoto();
+              },
+            },
+            ...(scanned.rawText
+              ? [
+                  {
+                    text: 'View Scanned Text',
+                    onPress: () => {
+                      setMerchant(scanned.merchant || '');
+                      startManualEntryWithPhoto();
+                      setShowTextParserModal(true);
+                    },
+                  },
+                ]
+              : []),
           ]
         );
-      } else if (err.message === 'INVALID_API_KEY') {
-        Alert.alert('Invalid API Key', 'The provided Gemini API key was rejected. Please re-enter your key.', [
-          { text: 'Update Key', onPress: () => setShowKeyModal(true) },
-          { text: 'Cancel', style: 'cancel' },
-        ]);
-      } else {
-        Alert.alert('Scan Failed', err.message || 'Could not read the receipt. You can manually enter items or try another photo.', [
-          { text: 'Try Sample Receipt', onPress: () => applyScannedData(getSampleReceipt()) },
-          { text: 'OK', style: 'cancel' },
-        ]);
+        return;
       }
+      applyScannedData(scanned);
+    } catch (err: any) {
+      console.error('Receipt OCR Error:', err);
+      Alert.alert(
+        'Could Not Auto-Read Receipt',
+        'We saved your receipt photo so you can view it and enter the items below, or try scanning again with brighter lighting.',
+        [
+          { text: 'Enter Items from Photo', onPress: startManualEntryWithPhoto },
+          { text: 'Load Demo Receipt', onPress: () => applyScannedData(getSampleReceipt()) },
+          { text: 'Retake', onPress: handleOpenCamera, style: 'cancel' },
+        ]
+      );
     } finally {
       setIsScanning(false);
     }
   };
 
   const applyScannedData = (scanned: ScannedReceipt) => {
+    const scannedCurr = scanned.currency || currencyCode || 'USD';
+    const decimals = scannedCurr === 'JPY' ? 0 : 2;
+    setDetectedCurrency(scannedCurr);
     setMerchant(scanned.merchant || '');
-    setItems(scanned.items || []);
-    setTax(scanned.tax > 0 ? scanned.tax.toFixed(2) : '0');
-    setTip(scanned.tip > 0 ? scanned.tip.toFixed(2) : '0');
+    if (scanned.rawText) {
+      setRawOcrText(scanned.rawText);
+    }
+    setItems(
+      (scanned.items || []).map((it) => ({
+        ...it,
+        priceText: it.priceText ?? (it.price > 0 ? it.price.toFixed(decimals) : ''),
+      }))
+    );
+    setTax(scanned.tax > 0 ? scanned.tax.toFixed(decimals) : '0');
+    setTip(scanned.tip > 0 ? scanned.tip.toFixed(decimals) : '0');
+  };
+
+  // Re-parse edited raw text
+  const handleReparseText = () => {
+    if (!rawOcrText.trim()) {
+      Alert.alert('Empty Text', 'Please enter or paste receipt lines (e.g. "Burger 14.99").');
+      return;
+    }
+    const parsed = parseReceiptText(rawOcrText);
+    if (parsed.items.length === 0) {
+      Alert.alert(
+        'No Items Matched',
+        'Make sure each item line ends with a price (for example: "Spicy Tuna Roll 14.50").'
+      );
+      return;
+    }
+    applyScannedData(parsed);
+    setShowTextParserModal(false);
   };
 
   // Toggle member assignment for an individual item
@@ -220,14 +318,18 @@ export default function ReceiptScannerModal({
     );
   };
 
-  // Edit item name or price
+  // Edit item name or price while preserving raw decimal string input
   const updateItem = (itemId: string, field: 'name' | 'price', value: string) => {
     setItems((prev) =>
       prev.map((item) => {
         if (item.id !== itemId) return item;
         if (field === 'name') return { ...item, name: value };
         const parsed = parseFloat(value);
-        return { ...item, price: isNaN(parsed) ? 0 : parsed };
+        return {
+          ...item,
+          priceText: value,
+          price: isNaN(parsed) || parsed < 0 ? 0 : parsed,
+        };
       })
     );
   };
@@ -243,6 +345,7 @@ export default function ReceiptScannerModal({
       id: `manual-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       name: `Item ${items.length + 1}`,
       price: 0,
+      priceText: '',
       assignedMemberIds: [],
     };
     setItems((prev) => [...prev, newItem]);
@@ -255,7 +358,8 @@ export default function ReceiptScannerModal({
     items,
     numericTax,
     numericTip,
-    taxDistribution
+    taxDistribution,
+    decimalPlaces
   );
 
   const unassignedCount = items.filter((it) => it.assignedMemberIds.length === 0).length;
@@ -285,7 +389,7 @@ export default function ReceiptScannerModal({
     const formattedSplits: Record<string, string> = {};
     groupMembers.forEach((m) => {
       const share = memberShares[m.user_id] || 0;
-      formattedSplits[m.user_id] = share.toFixed(2);
+      formattedSplits[m.user_id] = share.toFixed(decimalPlaces);
     });
 
     const expenseDescription = merchant.trim()
@@ -300,20 +404,10 @@ export default function ReceiptScannerModal({
       splits: formattedSplits,
       involvedMemberIds: assignedMemberIds,
       receiptImageUri: imageUri || undefined,
+      currency: activeCurrencyCode,
     });
 
     handleClose();
-  };
-
-  const handleSaveApiKey = async () => {
-    if (!apiKeyInput.trim()) {
-      Alert.alert('Error', 'Please enter a valid Gemini API key.');
-      return;
-    }
-    await saveGeminiKey(apiKeyInput.trim());
-    setHasApiKey(true);
-    setShowKeyModal(false);
-    Alert.alert('Success', 'Gemini API key saved! You can now scan receipts with AI.');
   };
 
   return (
@@ -326,339 +420,518 @@ export default function ReceiptScannerModal({
           </TouchableOpacity>
           <View style={{ alignItems: 'center' }}>
             <Text style={styles.title}>Receipt Scanner</Text>
-            <Text style={styles.subtitle}>Scan & Assign Items</Text>
+            <Text style={styles.subtitle}>
+              {isCameraActive ? 'Position Receipt in Frame' : 'Scan & Assign Items'}
+            </Text>
           </View>
-          <TouchableOpacity onPress={() => setShowKeyModal(true)} style={styles.keyBtn}>
-            <Ionicons name="key-outline" size={20} color={hasApiKey ? '#34C759' : '#7c9ef8'} />
+          <TouchableOpacity
+            onPress={() => setShowTextParserModal(true)}
+            style={styles.keyBtn}
+          >
+            <Ionicons name="document-text-outline" size={20} color="#7c9ef8" />
           </TouchableOpacity>
         </View>
 
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Action Row: Camera / Gallery */}
-          {!imageUri && !isScanning && items.length === 0 ? (
-            <View style={styles.emptyStateCard}>
-              <View style={styles.emptyIconCircle}>
-                <Ionicons name="receipt-outline" size={48} color="#7c9ef8" />
-              </View>
-              <Text style={styles.emptyTitle}>Snap or Upload a Receipt</Text>
-              <Text style={styles.emptyDesc}>
-                Take a photo of your restaurant or shopping bill. AI will automatically read every item and price so you can assign them to friends!
-              </Text>
-
-              <View style={styles.pickerButtonsRow}>
-                <TouchableOpacity style={styles.cameraBtn} onPress={handleTakePhoto} activeOpacity={0.8}>
-                  <Ionicons name="camera" size={22} color="#0b0c1a" style={{ marginRight: 8 }} />
-                  <Text style={styles.cameraBtnText}>Take Photo</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.galleryBtn} onPress={handlePickImage} activeOpacity={0.8}>
-                  <Ionicons name="images-outline" size={22} color="#ffffff" style={{ marginRight: 8 }} />
-                  <Text style={styles.galleryBtnText}>Choose Photo</Text>
-                </TouchableOpacity>
-              </View>
-
-              <TouchableOpacity
-                style={styles.sampleReceiptBtn}
-                onPress={() => applyScannedData(getSampleReceipt())}
-              >
-                <Ionicons name="sparkles-outline" size={16} color="#7c9ef8" style={{ marginRight: 6 }} />
-                <Text style={styles.sampleReceiptText}>Load Demo Receipt to Test</Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-
-          {/* Scanning Progress */}
-          {isScanning && (
-            <View style={styles.scanningCard}>
-              <ActivityIndicator size="large" color="#7c9ef8" style={{ marginBottom: 16 }} />
-              <Text style={styles.scanningTitle}>Scanning Receipt...</Text>
-              <Text style={styles.scanningSubtitle}>Extracting individual items, prices, tax & total</Text>
-            </View>
-          )}
-
-          {/* Scanned Items Interface */}
-          {items.length > 0 && !isScanning && (
-            <View>
-              {/* Receipt Image Strip & Controls */}
-              {imageUri ? (
-                <View style={styles.receiptStrip}>
-                  <Image source={{ uri: imageUri }} style={styles.receiptThumb} />
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={styles.receiptStripTitle} numberOfLines={1}>
-                      {merchant || 'Receipt Photo'}
+        {/* --- IN-APP EXPO CAMERA VIEWFINDER --- */}
+        {isCameraActive ? (
+          <View style={styles.cameraContainer}>
+            <CameraView
+              ref={cameraRef}
+              style={styles.cameraView}
+              facing="back"
+              enableTorch={enableTorch}
+            >
+              {/* Framing Guide Overlay */}
+              <View style={styles.cameraOverlay}>
+                <View style={styles.cameraTopBar}>
+                  <TouchableOpacity
+                    style={[styles.cameraControlPill, enableTorch && styles.cameraControlPillActive]}
+                    onPress={() => setEnableTorch((prev) => !prev)}
+                  >
+                    <Ionicons
+                      name={enableTorch ? 'flash' : 'flash-off-outline'}
+                      size={18}
+                      color={enableTorch ? '#0b0c1a' : '#ffffff'}
+                    />
+                    <Text style={[styles.cameraControlText, enableTorch && { color: '#0b0c1a' }]}>
+                      {enableTorch ? 'Flash On' : 'Flash'}
                     </Text>
-                    <Text style={styles.receiptStripSubtitle}>
-                      {items.length} items detected
-                    </Text>
-                  </View>
-                  <TouchableOpacity style={styles.retakeBtn} onPress={handleTakePhoto}>
-                    <Ionicons name="camera-reverse-outline" size={18} color="#7c9ef8" />
-                    <Text style={styles.retakeBtnText}>Retake</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.cameraControlPill}
+                    onPress={() => {
+                      setIsCameraActive(false);
+                      setEnableTorch(false);
+                    }}
+                  >
+                    <Ionicons name="close" size={18} color="#ffffff" />
+                    <Text style={styles.cameraControlText}>Cancel</Text>
                   </TouchableOpacity>
                 </View>
-              ) : null}
 
-              {/* Merchant input */}
-              <View style={styles.merchantCard}>
-                <Text style={styles.label}>Merchant / Restaurant</Text>
-                <TextInput
-                  style={styles.merchantInput}
-                  value={merchant}
-                  onChangeText={setMerchant}
-                  placeholder="e.g., Sakura Sushi, Target"
-                  placeholderTextColor="rgba(255,255,255,0.3)"
-                />
-              </View>
-
-              {/* Items Section Header */}
-              <View style={styles.sectionHeaderRow}>
-                <View>
-                  <Text style={styles.sectionTitle}>Itemized Expenses</Text>
-                  <Text style={styles.sectionSubtitle}>Tap member avatars to assign who pays</Text>
+                <View style={styles.receiptGuideBox}>
+                  <View style={[styles.guideCorner, styles.cornerTL]} />
+                  <View style={[styles.guideCorner, styles.cornerTR]} />
+                  <View style={[styles.guideCorner, styles.cornerBL]} />
+                  <View style={[styles.guideCorner, styles.cornerBR]} />
+                  <Text style={styles.guideHintText}>
+                    Align receipt edges & prices clearly inside frame
+                  </Text>
                 </View>
-                <TouchableOpacity style={styles.addItemBtn} onPress={addItem}>
-                  <Ionicons name="add-circle-outline" size={18} color="#7c9ef8" style={{ marginRight: 4 }} />
-                  <Text style={styles.addItemBtnText}>Add Item</Text>
-                </TouchableOpacity>
-              </View>
 
-              {/* Items List */}
-              {items.map((item, idx) => {
-                const assignedCount = item.assignedMemberIds.length;
-                const perPerson = assignedCount > 0 ? (item.price / assignedCount).toFixed(2) : item.price.toFixed(2);
-                const isAllAssigned = assignedCount === groupMembers.length;
+                {/* Bottom Shutter & Gallery Bar */}
+                <View style={styles.cameraBottomBar}>
+                  <TouchableOpacity style={styles.cameraSideBtn} onPress={handlePickImage}>
+                    <Ionicons name="images-outline" size={24} color="#ffffff" />
+                    <Text style={styles.cameraSideBtnLabel}>Photos</Text>
+                  </TouchableOpacity>
 
-                return (
-                  <View key={item.id} style={styles.itemCard}>
-                    {/* Item Top: Name, Price & Delete */}
-                    <View style={styles.itemTopRow}>
-                      <TextInput
-                        style={styles.itemNameInput}
-                        value={item.name}
-                        onChangeText={(txt) => updateItem(item.id, 'name', txt)}
-                        placeholder="Item name"
-                        placeholderTextColor="rgba(255,255,255,0.3)"
-                      />
-
-                      <View style={styles.itemPriceWrapper}>
-                        <Text style={styles.itemPriceSymbol}>{currencySymbol}</Text>
-                        <TextInput
-                          style={styles.itemPriceInput}
-                          value={item.price > 0 ? String(item.price) : ''}
-                          onChangeText={(txt) => updateItem(item.id, 'price', txt)}
-                          placeholder="0.00"
-                          placeholderTextColor="rgba(255,255,255,0.3)"
-                          keyboardType="decimal-pad"
-                        />
-                      </View>
-
-                      <TouchableOpacity style={styles.deleteItemBtn} onPress={() => deleteItem(item.id)}>
-                        <Ionicons name="trash-outline" size={18} color="#FF3B30" />
-                      </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.shutterOuter}
+                    onPress={handleCaptureFromCamera}
+                    disabled={isCapturing}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.shutterInner}>
+                      {isCapturing ? (
+                        <ActivityIndicator color="#0b0c1a" />
+                      ) : (
+                        <Ionicons name="camera" size={28} color="#0b0c1a" />
+                      )}
                     </View>
+                  </TouchableOpacity>
 
-                    {/* Member Assignment Chips */}
-                    <View style={styles.assignmentSection}>
-                      <View style={styles.membersChipsRow}>
-                        {groupMembers.map((member) => {
-                          const isAssigned = item.assignedMemberIds.includes(member.user_id);
-                          return (
-                            <TouchableOpacity
-                              key={`chip-${item.id}-${member.user_id}`}
-                              style={[styles.memberChip, isAssigned && styles.memberChipSelected]}
-                              onPress={() => toggleMemberForItem(item.id, member.user_id)}
-                              activeOpacity={0.7}
-                            >
-                              <View style={[styles.avatarCircle, isAssigned && styles.avatarCircleSelected]}>
-                                <Text style={[styles.avatarLetter, isAssigned && styles.avatarLetterSelected]}>
-                                  {member.full_name.charAt(0).toUpperCase()}
-                                </Text>
-                              </View>
-                              <Text
-                                style={[styles.memberChipName, isAssigned && styles.memberChipNameSelected]}
-                                numberOfLines={1}
-                              >
-                                {member.full_name.split(' ')[0]}
-                              </Text>
-                              {isAssigned && (
-                                <Ionicons name="checkmark-circle" size={14} color="#7c9ef8" style={{ marginLeft: 4 }} />
-                              )}
-                            </TouchableOpacity>
-                          );
-                        })}
+                  <TouchableOpacity
+                    style={styles.cameraSideBtn}
+                    onPress={() => {
+                      setIsCameraActive(false);
+                      setShowTextParserModal(true);
+                    }}
+                  >
+                    <Ionicons name="create-outline" size={24} color="#ffffff" />
+                    <Text style={styles.cameraSideBtnLabel}>Paste Text</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </CameraView>
+          </View>
+        ) : (
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Empty State: Launch Expo Camera / Gallery / Demo */}
+            {!imageUri && !isScanning && items.length === 0 ? (
+              <View style={styles.emptyStateCard}>
+                <View style={styles.emptyIconCircle}>
+                  <Ionicons name="camera-outline" size={48} color="#7c9ef8" />
+                </View>
+                <Text style={styles.emptyTitle}>Snap or Upload a Receipt</Text>
+                <Text style={styles.emptyDesc}>
+                  Use the built-in camera to take a photo of your receipt. We will automatically extract the items and prices so you can tap friends to split each item!
+                </Text>
 
-                        {/* "All" Quick Toggle */}
-                        <TouchableOpacity
-                          style={[styles.allChip, isAllAssigned && styles.allChipSelected]}
-                          onPress={() => assignAllToItem(item.id)}
-                        >
-                          <Text style={[styles.allChipText, isAllAssigned && styles.allChipTextSelected]}>
-                            {isAllAssigned ? 'Clear' : 'All'}
-                          </Text>
+                <View style={styles.pickerButtonsRow}>
+                  <TouchableOpacity style={styles.cameraBtn} onPress={handleOpenCamera} activeOpacity={0.8}>
+                    <Ionicons name="camera" size={22} color="#0b0c1a" style={{ marginRight: 8 }} />
+                    <Text style={styles.cameraBtnText}>Open Camera</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity style={styles.galleryBtn} onPress={handlePickImage} activeOpacity={0.8}>
+                    <Ionicons name="images-outline" size={22} color="#ffffff" style={{ marginRight: 8 }} />
+                    <Text style={styles.galleryBtnText}>Choose Photo</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.secondaryActionsRow}>
+                  <TouchableOpacity
+                    style={styles.sampleReceiptBtn}
+                    onPress={() => applyScannedData(getSampleReceipt())}
+                  >
+                    <Ionicons name="receipt-outline" size={16} color="#7c9ef8" style={{ marginRight: 6 }} />
+                    <Text style={styles.sampleReceiptText}>Load Demo Receipt</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.sampleReceiptBtn}
+                    onPress={() => setShowTextParserModal(true)}
+                  >
+                    <Ionicons name="document-text-outline" size={16} color="#7c9ef8" style={{ marginRight: 6 }} />
+                    <Text style={styles.sampleReceiptText}>Paste Receipt Text</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : null}
+
+            {/* Scanning Progress */}
+            {isScanning && (
+              <View style={styles.scanningCard}>
+                {imageUri && <Image source={{ uri: imageUri }} style={styles.scanningPreviewImage} />}
+                <ActivityIndicator size="large" color="#7c9ef8" style={{ marginBottom: 16 }} />
+                <Text style={styles.scanningTitle}>Reading Receipt...</Text>
+                <Text style={styles.scanningSubtitle}>Detecting line items, prices, tax & total</Text>
+              </View>
+            )}
+
+            {/* Scanned Items Interface */}
+            {items.length > 0 && !isScanning && (
+              <View>
+                {/* Receipt Image Strip & Controls */}
+                <View style={styles.receiptStrip}>
+                  {imageUri ? (
+                    <TouchableOpacity onPress={() => setIsPreviewExpanded((prev) => !prev)}>
+                      <Image source={{ uri: imageUri }} style={styles.receiptThumb} />
+                    </TouchableOpacity>
+                  ) : (
+                    <View
+                      style={[
+                        styles.receiptThumb,
+                        { justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(124,158,248,0.12)' },
+                      ]}
+                    >
+                      <Ionicons name="receipt-outline" size={22} color="#7c9ef8" />
+                    </View>
+                  )}
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={styles.receiptStripTitle} numberOfLines={1}>
+                      {merchant || 'Receipt Items'}
+                    </Text>
+                    <Text style={styles.receiptStripSubtitle}>
+                      {items.length} item(s) • {activeCurrencyCode} ({activeSymbol})
+                      {imageUri ? ' • Tap photo to zoom' : ''}
+                    </Text>
+                  </View>
+                  <TouchableOpacity style={styles.retakeBtn} onPress={handleReset}>
+                    <Ionicons name="camera-reverse-outline" size={16} color="#7c9ef8" />
+                    <Text style={styles.retakeBtnText}>New Scan</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Expandable Receipt Photo Preview */}
+                {imageUri && isPreviewExpanded && (
+                  <View style={styles.expandedPhotoCard}>
+                    <Image source={{ uri: imageUri }} style={styles.expandedPhoto} resizeMode="contain" />
+                    <TouchableOpacity
+                      style={styles.collapsePhotoBtn}
+                      onPress={() => setIsPreviewExpanded(false)}
+                    >
+                      <Text style={styles.collapsePhotoBtnText}>Hide Photo Preview</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {/* Merchant input */}
+                <View style={styles.merchantCard}>
+                  <Text style={styles.label}>Merchant / Restaurant</Text>
+                  <TextInput
+                    style={styles.merchantInput}
+                    value={merchant}
+                    onChangeText={setMerchant}
+                    placeholder="e.g., Sakura Sushi, Target"
+                    placeholderTextColor="rgba(255,255,255,0.3)"
+                  />
+                </View>
+
+                {/* Items Section Header */}
+                <View style={styles.sectionHeaderRow}>
+                  <View>
+                    <Text style={styles.sectionTitle}>Itemized Expenses</Text>
+                    <Text style={styles.sectionSubtitle}>Tap member avatars to assign who pays</Text>
+                  </View>
+                  <TouchableOpacity style={styles.addItemBtn} onPress={addItem}>
+                    <Ionicons name="add-circle-outline" size={18} color="#7c9ef8" style={{ marginRight: 4 }} />
+                    <Text style={styles.addItemBtnText}>Add Item</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Items List */}
+                {items.map((item) => {
+                  const assignedCount = item.assignedMemberIds.length;
+                  const perPerson =
+                    assignedCount > 0
+                      ? (item.price / assignedCount).toFixed(decimalPlaces)
+                      : item.price.toFixed(decimalPlaces);
+                  const isAllAssigned = assignedCount === groupMembers.length;
+
+                  return (
+                    <View key={item.id} style={styles.itemCard}>
+                      {/* Item Top: Name, Price & Delete */}
+                      <View style={styles.itemTopRow}>
+                        <TextInput
+                          style={styles.itemNameInput}
+                          value={item.name}
+                          onChangeText={(txt) => updateItem(item.id, 'name', txt)}
+                          placeholder="Item name"
+                          placeholderTextColor="rgba(255,255,255,0.3)"
+                        />
+
+                        <View style={styles.itemPriceWrapper}>
+                          <Text style={styles.itemPriceSymbol}>{activeSymbol}</Text>
+                          <TextInput
+                            style={styles.itemPriceInput}
+                            value={
+                              item.priceText !== undefined
+                                ? item.priceText
+                                : item.price > 0
+                                ? item.price.toFixed(decimalPlaces)
+                                : ''
+                            }
+                            onChangeText={(txt) => updateItem(item.id, 'price', txt)}
+                            placeholder={decimalPlaces === 0 ? '0' : '0.00'}
+                            placeholderTextColor="rgba(255,255,255,0.3)"
+                            keyboardType="decimal-pad"
+                          />
+                        </View>
+
+                        <TouchableOpacity style={styles.deleteItemBtn} onPress={() => deleteItem(item.id)}>
+                          <Ionicons name="trash-outline" size={18} color="#FF3B30" />
                         </TouchableOpacity>
                       </View>
 
-                      {/* Share Breakdown Text */}
-                      <View style={styles.shareStatusRow}>
-                        {assignedCount === 0 ? (
-                          <Text style={styles.unassignedAlert}>
-                            <Ionicons name="warning-outline" size={13} color="#FF9500" /> Tap friends above to assign
-                          </Text>
-                        ) : assignedCount === 1 ? (
-                          <Text style={styles.singleAssignText}>
-                            100% {groupMembers.find((m) => m.user_id === item.assignedMemberIds[0])?.full_name.split(' ')[0]} ({currencySymbol}{item.price.toFixed(2)})
-                          </Text>
-                        ) : (
-                          <Text style={styles.sharedAssignText}>
-                            Split {assignedCount} ways: {currencySymbol}{perPerson} each
-                          </Text>
-                        )}
-                      </View>
-                    </View>
-                  </View>
-                );
-              })}
+                      {/* Member Assignment Chips */}
+                      <View style={styles.assignmentSection}>
+                        <View style={styles.membersChipsRow}>
+                          {groupMembers.map((member) => {
+                            const isAssigned = item.assignedMemberIds.includes(member.user_id);
+                            return (
+                              <TouchableOpacity
+                                key={`chip-${item.id}-${member.user_id}`}
+                                style={[styles.memberChip, isAssigned && styles.memberChipSelected]}
+                                onPress={() => toggleMemberForItem(item.id, member.user_id)}
+                                activeOpacity={0.7}
+                              >
+                                <View style={[styles.avatarCircle, isAssigned && styles.avatarCircleSelected]}>
+                                  <Text style={[styles.avatarLetter, isAssigned && styles.avatarLetterSelected]}>
+                                    {member.full_name.charAt(0).toUpperCase()}
+                                  </Text>
+                                </View>
+                                <Text
+                                  style={[styles.memberChipName, isAssigned && styles.memberChipNameSelected]}
+                                  numberOfLines={1}
+                                >
+                                  {member.full_name.split(' ')[0]}
+                                </Text>
+                                {isAssigned && (
+                                  <Ionicons name="checkmark-circle" size={14} color="#7c9ef8" style={{ marginLeft: 4 }} />
+                                )}
+                              </TouchableOpacity>
+                            );
+                          })}
 
-              {/* Tax & Tip Card */}
-              <View style={styles.extrasCard}>
-                <Text style={styles.extrasCardTitle}>Tax & Tip Distribution</Text>
-
-                <View style={styles.extrasRow}>
-                  <View style={styles.extraField}>
-                    <Text style={styles.extraLabel}>Tax ({currencySymbol})</Text>
-                    <TextInput
-                      style={styles.extraInput}
-                      value={tax}
-                      onChangeText={setTax}
-                      placeholder="0.00"
-                      placeholderTextColor="rgba(255,255,255,0.3)"
-                      keyboardType="decimal-pad"
-                    />
-                  </View>
-
-                  <View style={styles.extraField}>
-                    <Text style={styles.extraLabel}>Tip ({currencySymbol})</Text>
-                    <TextInput
-                      style={styles.extraInput}
-                      value={tip}
-                      onChangeText={setTip}
-                      placeholder="0.00"
-                      placeholderTextColor="rgba(255,255,255,0.3)"
-                      keyboardType="decimal-pad"
-                    />
-                  </View>
-                </View>
-
-                {/* Distribution selector */}
-                <View style={styles.distributionToggleRow}>
-                  <Text style={styles.distribLabel}>Split Tax & Tip:</Text>
-                  <View style={styles.distribOptions}>
-                    <TouchableOpacity
-                      style={[styles.distribBtn, taxDistribution === 'proportional' && styles.distribBtnActive]}
-                      onPress={() => setTaxDistribution('proportional')}
-                    >
-                      <Text style={[styles.distribBtnText, taxDistribution === 'proportional' && styles.distribBtnTextActive]}>
-                        Proportional (Fair)
-                      </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.distribBtn, taxDistribution === 'equal' && styles.distribBtnActive]}
-                      onPress={() => setTaxDistribution('equal')}
-                    >
-                      <Text style={[styles.distribBtnText, taxDistribution === 'equal' && styles.distribBtnTextActive]}>
-                        Equally
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-
-              {/* Real-time Summary Card */}
-              <View style={styles.summaryCard}>
-                <Text style={styles.summaryTitle}>Live Breakdown by Person</Text>
-                {groupMembers.map((member) => {
-                  const share = memberShares[member.user_id] || 0;
-                  return (
-                    <View key={`sum-${member.user_id}`} style={styles.summaryRow}>
-                      <View style={styles.summaryMemberInfo}>
-                        <View style={styles.summaryAvatar}>
-                          <Text style={styles.summaryAvatarText}>{member.full_name.charAt(0).toUpperCase()}</Text>
+                          {/* "All" Quick Toggle */}
+                          <TouchableOpacity
+                            style={[styles.allChip, isAllAssigned && styles.allChipSelected]}
+                            onPress={() => assignAllToItem(item.id)}
+                          >
+                            <Text style={[styles.allChipText, isAllAssigned && styles.allChipTextSelected]}>
+                              {isAllAssigned ? 'Clear' : 'All'}
+                            </Text>
+                          </TouchableOpacity>
                         </View>
-                        <Text style={styles.summaryMemberName}>{member.full_name}</Text>
+
+                        {/* Share Breakdown Text */}
+                        <View style={styles.shareStatusRow}>
+                          {assignedCount === 0 ? (
+                            <Text style={styles.unassignedAlert}>
+                              <Ionicons name="warning-outline" size={13} color="#FF9500" /> Tap friends above to assign
+                            </Text>
+                          ) : assignedCount === 1 ? (
+                            <Text style={styles.singleAssignText}>
+                              100%{' '}
+                              {groupMembers
+                                .find((m) => m.user_id === item.assignedMemberIds[0])
+                                ?.full_name.split(' ')[0]}{' '}
+                              ({activeSymbol}
+                              {item.price.toFixed(decimalPlaces)})
+                            </Text>
+                          ) : (
+                            <Text style={styles.sharedAssignText}>
+                              Split {assignedCount} ways: {activeSymbol}
+                              {perPerson} each
+                            </Text>
+                          )}
+                        </View>
                       </View>
-                      <Text style={[styles.summaryAmount, share > 0 ? styles.summaryAmountActive : styles.summaryAmountZero]}>
-                        {currencySymbol}{share.toFixed(2)}
-                      </Text>
                     </View>
                   );
                 })}
 
-                <View style={styles.summaryDivider} />
+                {/* Tax & Tip Card */}
+                <View style={styles.extrasCard}>
+                  <Text style={styles.extrasCardTitle}>Tax & Tip Distribution</Text>
 
-                <View style={styles.summaryTotalRow}>
-                  <Text style={styles.summaryTotalLabel}>Grand Total</Text>
-                  <Text style={styles.summaryTotalAmount}>
-                    {currencySymbol}{totalCalculated.toFixed(2)}
-                  </Text>
+                  <View style={styles.extrasRow}>
+                    <View style={styles.extraField}>
+                      <Text style={styles.extraLabel}>Tax ({activeSymbol})</Text>
+                      <TextInput
+                        style={styles.extraInput}
+                        value={tax}
+                        onChangeText={setTax}
+                        placeholder={decimalPlaces === 0 ? '0' : '0.00'}
+                        placeholderTextColor="rgba(255,255,255,0.3)"
+                        keyboardType="decimal-pad"
+                      />
+                    </View>
+
+                    <View style={styles.extraField}>
+                      <Text style={styles.extraLabel}>Tip ({activeSymbol})</Text>
+                      <TextInput
+                        style={styles.extraInput}
+                        value={tip}
+                        onChangeText={setTip}
+                        placeholder={decimalPlaces === 0 ? '0' : '0.00'}
+                        placeholderTextColor="rgba(255,255,255,0.3)"
+                        keyboardType="decimal-pad"
+                      />
+                    </View>
+                  </View>
+
+                  {/* Distribution selector */}
+                  <View style={styles.distributionToggleRow}>
+                    <Text style={styles.distribLabel}>Split Tax & Tip:</Text>
+                    <View style={styles.distribOptions}>
+                      <TouchableOpacity
+                        style={[styles.distribBtn, taxDistribution === 'proportional' && styles.distribBtnActive]}
+                        onPress={() => setTaxDistribution('proportional')}
+                      >
+                        <Text
+                          style={[
+                            styles.distribBtnText,
+                            taxDistribution === 'proportional' && styles.distribBtnTextActive,
+                          ]}
+                        >
+                          Proportional (Fair)
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.distribBtn, taxDistribution === 'equal' && styles.distribBtnActive]}
+                        onPress={() => setTaxDistribution('equal')}
+                      >
+                        <Text
+                          style={[styles.distribBtnText, taxDistribution === 'equal' && styles.distribBtnTextActive]}
+                        >
+                          Equally
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
                 </View>
 
-                {unassignedCount > 0 && (
-                  <View style={styles.warningBanner}>
-                    <Ionicons name="alert-circle" size={16} color="#FF9500" style={{ marginRight: 6 }} />
-                    <Text style={styles.warningBannerText}>
-                      {unassignedCount} item(s) unassigned. Tap friends to assign every item.
+                {/* Live Per-Person Summary Card */}
+                <View style={styles.summaryCard}>
+                  <Text style={styles.summaryTitle}>Per-Person Breakdown</Text>
+
+                  {groupMembers.map((member) => {
+                    const personTotal = memberShares[member.user_id] || 0;
+                    const isAssignedAny = personTotal > 0;
+
+                    return (
+                      <View
+                        key={`summary-${member.user_id}`}
+                        style={[styles.summaryMemberRow, !isAssignedAny && { opacity: 0.4 }]}
+                      >
+                        <View style={styles.summaryMemberLeft}>
+                          <View style={styles.summaryAvatar}>
+                            <Text style={styles.summaryAvatarText}>
+                              {member.full_name.charAt(0).toUpperCase()}
+                            </Text>
+                          </View>
+                          <Text style={styles.summaryMemberName}>{member.full_name}</Text>
+                        </View>
+                        <Text style={styles.summaryMemberAmount}>
+                          {activeSymbol}
+                          {personTotal.toFixed(decimalPlaces)}
+                        </Text>
+                      </View>
+                    );
+                  })}
+
+                  <View style={styles.summaryDivider} />
+
+                  <View style={styles.summaryFooterRow}>
+                    <Text style={styles.summaryFooterLabel}>Assigned Items Subtotal</Text>
+                    <Text style={styles.summaryFooterValue}>
+                      {activeSymbol}
+                      {subtotal.toFixed(decimalPlaces)}
                     </Text>
                   </View>
-                )}
+                  <View style={styles.summaryFooterRow}>
+                    <Text style={styles.summaryFooterLabel}>Tax + Tip</Text>
+                    <Text style={styles.summaryFooterValue}>
+                      {activeSymbol}
+                      {(numericTax + numericTip).toFixed(decimalPlaces)}
+                    </Text>
+                  </View>
+                  <View style={[styles.summaryFooterRow, { marginTop: 6 }]}>
+                    <Text style={styles.summaryGrandTotalLabel}>Total Receipt Split</Text>
+                    <Text style={styles.summaryGrandTotalValue}>
+                      {activeSymbol}
+                      {totalCalculated.toFixed(decimalPlaces)}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Apply Button */}
+                <TouchableOpacity
+                  style={[styles.applyBtn, unassignedCount > 0 && styles.applyBtnWarning]}
+                  onPress={handleApply}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons
+                    name={unassignedCount > 0 ? 'alert-circle-outline' : 'checkmark-done-circle'}
+                    size={22}
+                    color="#0b0c1a"
+                    style={{ marginRight: 8 }}
+                  />
+                  <Text style={styles.applyBtnText}>
+                    {unassignedCount > 0
+                      ? `Assign Remaining ${unassignedCount} Item(s)`
+                      : `Apply Splits to Expense (${activeSymbol}${totalCalculated.toFixed(decimalPlaces)})`}
+                  </Text>
+                </TouchableOpacity>
               </View>
+            )}
+          </ScrollView>
+        )}
 
-              {/* Bottom Apply Button */}
-              <TouchableOpacity
-                style={[styles.applyButton, unassignedCount > 0 && styles.applyButtonDisabled]}
-                onPress={handleApply}
-                activeOpacity={0.8}
-              >
-                <Ionicons name="checkmark-circle" size={20} color="#0b0c1a" style={{ marginRight: 8 }} />
-                <Text style={styles.applyButtonText}>Apply to Expense ({currencySymbol}{totalCalculated.toFixed(2)})</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </ScrollView>
-
-        {/* Gemini API Key Modal */}
-        <Modal visible={showKeyModal} transparent animationType="fade" onRequestClose={() => setShowKeyModal(false)}>
-          <View style={styles.modalBackdrop}>
+        {/* Raw Receipt Text Parser / Editor Modal */}
+        <Modal
+          visible={showTextParserModal}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowTextParserModal(false)}
+        >
+          <View style={styles.keyModalBackdrop}>
             <View style={styles.keyModalCard}>
-              <View style={styles.keyIconWrapper}>
-                <Ionicons name="key" size={28} color="#7c9ef8" />
+              <View style={styles.keyModalHeader}>
+                <Ionicons name="document-text" size={28} color="#7c9ef8" />
+                <Text style={styles.keyModalTitle}>Receipt Text Parser</Text>
               </View>
-              <Text style={styles.keyModalTitle}>Gemini API Key</Text>
               <Text style={styles.keyModalDesc}>
-                Receipt scanning uses Google Gemini Vision to read items and prices. You can get a free API key at{' '}
-                <Text style={{ color: '#7c9ef8' }}>aistudio.google.com</Text>.
+                Paste or edit receipt lines below (one item per line with its price at the end, e.g.{' '}
+                <Text style={{ color: '#7c9ef8' }}>Spicy Tuna Roll 14.50</Text>) to automatically build your itemized list:
               </Text>
 
               <TextInput
-                style={styles.keyInput}
-                value={apiKeyInput}
-                onChangeText={setApiKeyInput}
-                placeholder="AIzaSy..."
+                style={[styles.keyInput, { height: 150, textAlignVertical: 'top' }]}
+                value={rawOcrText}
+                onChangeText={setRawOcrText}
+                placeholder={'Sakura Sushi\nSpicy Tuna Roll 14.50\nChicken Karaage 12.00\nTax 2.35\nTotal 28.85'}
                 placeholderTextColor="rgba(255,255,255,0.3)"
-                autoCapitalize="none"
-                autoCorrect={false}
-                secureTextEntry
+                multiline
               />
 
-              <View style={styles.keyModalActions}>
-                <TouchableOpacity style={styles.keyCancelBtn} onPress={() => setShowKeyModal(false)}>
+              <View style={styles.keyModalButtons}>
+                <TouchableOpacity
+                  style={styles.keyCancelBtn}
+                  onPress={() => setShowTextParserModal(false)}
+                >
                   <Text style={styles.keyCancelText}>Cancel</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.keySaveBtn} onPress={handleSaveApiKey}>
-                  <Text style={styles.keySaveText}>Save Key</Text>
+                <TouchableOpacity style={styles.keySaveBtn} onPress={handleReparseText}>
+                  <Text style={styles.keySaveText}>Extract Items</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -676,96 +949,222 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'ios' ? 18 : 24,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
+    paddingVertical: 16,
     backgroundColor: '#12132a',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.08)',
   },
   closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  keyBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: 'rgba(255,255,255,0.06)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   title: {
-    fontFamily: 'Outfit_600SemiBold',
-    fontSize: 18,
+    fontFamily: 'CormorantGaramond_600SemiBold',
+    fontSize: 24,
     color: '#ffffff',
   },
   subtitle: {
-    fontFamily: 'Outfit_300Light',
+    fontFamily: 'Outfit_400Regular',
     fontSize: 12,
     color: 'rgba(255,255,255,0.45)',
   },
-  keyBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+  // --- Camera Viewfinder Styles ---
+  cameraContainer: {
+    flex: 1,
+    backgroundColor: '#000',
+  },
+  cameraView: {
+    flex: 1,
+  },
+  cameraOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.25)',
+    justifyContent: 'space-between',
+    padding: 20,
+  },
+  cameraTopBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  cameraControlPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(11,12,26,0.75)',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+    gap: 6,
+  },
+  cameraControlPillActive: {
+    backgroundColor: '#7c9ef8',
+    borderColor: '#7c9ef8',
+  },
+  cameraControlText: {
+    fontFamily: 'Outfit_500Medium',
+    fontSize: 13,
+    color: '#ffffff',
+  },
+  receiptGuideBox: {
+    flex: 1,
+    marginVertical: 24,
+    marginHorizontal: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+    borderRadius: 20,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    paddingBottom: 16,
+  },
+  guideCorner: {
+    position: 'absolute',
+    width: 28,
+    height: 28,
+    borderColor: '#7c9ef8',
+  },
+  cornerTL: {
+    top: -2,
+    left: -2,
+    borderTopWidth: 4,
+    borderLeftWidth: 4,
+    borderTopLeftRadius: 16,
+  },
+  cornerTR: {
+    top: -2,
+    right: -2,
+    borderTopWidth: 4,
+    borderRightWidth: 4,
+    borderTopRightRadius: 16,
+  },
+  cornerBL: {
+    bottom: -2,
+    left: -2,
+    borderBottomWidth: 4,
+    borderLeftWidth: 4,
+    borderBottomLeftRadius: 16,
+  },
+  cornerBR: {
+    bottom: -2,
+    right: -2,
+    borderBottomWidth: 4,
+    borderRightWidth: 4,
+    borderBottomRightRadius: 16,
+  },
+  guideHintText: {
+    fontFamily: 'Outfit_400Regular',
+    fontSize: 13,
+    color: '#ffffff',
+    backgroundColor: 'rgba(11,12,26,0.75)',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  cameraBottomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingBottom: 20,
+  },
+  cameraSideBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 72,
+  },
+  cameraSideBtnLabel: {
+    fontFamily: 'Outfit_400Regular',
+    fontSize: 12,
+    color: '#ffffff',
+    marginTop: 4,
+  },
+  shutterOuter: {
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    borderWidth: 4,
+    borderColor: '#ffffff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.15)',
+  },
+  shutterInner: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: '#7c9ef8',
     justifyContent: 'center',
     alignItems: 'center',
   },
   scrollContent: {
-    padding: 18,
+    padding: 20,
     paddingBottom: 50,
   },
-
-  // Empty State
   emptyStateCard: {
     backgroundColor: '#12132a',
     borderRadius: 24,
-    padding: 26,
+    padding: 28,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
-    marginTop: 20,
+    marginTop: 10,
   },
   emptyIconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(124,158,248,0.1)',
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: 'rgba(124,158,248,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(124,158,248,0.3)',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(124,158,248,0.25)',
+    marginBottom: 18,
   },
   emptyTitle: {
     fontFamily: 'CormorantGaramond_600SemiBold',
     fontSize: 26,
     color: '#ffffff',
-    marginBottom: 10,
+    marginBottom: 8,
     textAlign: 'center',
   },
   emptyDesc: {
     fontFamily: 'Outfit_300Light',
     fontSize: 14,
-    color: 'rgba(255,255,255,0.65)',
+    color: 'rgba(255,255,255,0.6)',
     textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 26,
+    lineHeight: 21,
+    marginBottom: 24,
   },
   pickerButtonsRow: {
     flexDirection: 'row',
     gap: 12,
     width: '100%',
-    marginBottom: 16,
   },
   cameraBtn: {
     flex: 1,
     flexDirection: 'row',
     backgroundColor: '#7c9ef8',
-    paddingVertical: 15,
+    paddingVertical: 14,
     borderRadius: 14,
-    alignItems: 'center',
     justifyContent: 'center',
+    alignItems: 'center',
   },
   cameraBtnText: {
     fontFamily: 'Outfit_600SemiBold',
@@ -776,41 +1175,55 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     backgroundColor: 'rgba(255,255,255,0.07)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    paddingVertical: 15,
+    paddingVertical: 14,
     borderRadius: 14,
-    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
     justifyContent: 'center',
+    alignItems: 'center',
   },
   galleryBtnText: {
     fontFamily: 'Outfit_500Medium',
     fontSize: 15,
     color: '#ffffff',
   },
+  secondaryActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 18,
+  },
   sampleReceiptBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: 9,
     paddingHorizontal: 14,
     borderRadius: 20,
     backgroundColor: 'rgba(124,158,248,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(124,158,248,0.2)',
   },
   sampleReceiptText: {
     fontFamily: 'Outfit_500Medium',
     fontSize: 13,
     color: '#7c9ef8',
   },
-
-  // Scanning Card
   scanningCard: {
     backgroundColor: '#12132a',
     borderRadius: 20,
-    padding: 30,
+    padding: 35,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(124,158,248,0.3)',
+    borderColor: 'rgba(255,255,255,0.08)',
     marginTop: 20,
+  },
+  scanningPreviewImage: {
+    width: 110,
+    height: 140,
+    borderRadius: 12,
+    marginBottom: 16,
+    opacity: 0.7,
   },
   scanningTitle: {
     fontFamily: 'Outfit_600SemiBold',
@@ -820,188 +1233,214 @@ const styles = StyleSheet.create({
   },
   scanningSubtitle: {
     fontFamily: 'Outfit_300Light',
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.6)',
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.5)',
     textAlign: 'center',
   },
-
-  // Receipt Strip
   receiptStrip: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#12132a',
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    marginBottom: 14,
+  },
+  receiptThumb: {
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+  },
+  receiptStripTitle: {
+    fontFamily: 'Outfit_600SemiBold',
+    fontSize: 16,
+    color: '#ffffff',
+  },
+  receiptStripSubtitle: {
+    fontFamily: 'Outfit_400Regular',
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.45)',
+    marginTop: 2,
+  },
+  retakeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(124,158,248,0.12)',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(124,158,248,0.25)',
+  },
+  retakeBtnText: {
+    fontFamily: 'Outfit_500Medium',
+    fontSize: 13,
+    color: '#7c9ef8',
+    marginLeft: 4,
+  },
+  expandedPhotoCard: {
     backgroundColor: '#12132a',
     borderRadius: 16,
     padding: 12,
     marginBottom: 14,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
-  },
-  receiptThumb: {
-    width: 48,
-    height: 48,
-    borderRadius: 10,
-    backgroundColor: '#0b0c1a',
-  },
-  receiptStripTitle: {
-    fontFamily: 'Outfit_600SemiBold',
-    fontSize: 15,
-    color: '#ffffff',
-  },
-  receiptStripSubtitle: {
-    fontFamily: 'Outfit_300Light',
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.5)',
-    marginTop: 2,
-  },
-  retakeBtn: {
-    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(124,158,248,0.1)',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(124,158,248,0.2)',
   },
-  retakeBtnText: {
+  expandedPhoto: {
+    width: '100%',
+    height: 280,
+    borderRadius: 10,
+  },
+  collapsePhotoBtn: {
+    marginTop: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  collapsePhotoBtnText: {
     fontFamily: 'Outfit_500Medium',
     fontSize: 12,
     color: '#7c9ef8',
-    marginLeft: 4,
   },
-
-  // Merchant input card
   merchantCard: {
     backgroundColor: '#12132a',
-    borderRadius: 16,
     padding: 14,
-    marginBottom: 16,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'rgba(255,255,255,0.08)',
+    marginBottom: 18,
   },
   label: {
     fontFamily: 'Outfit_500Medium',
-    fontSize: 12,
+    fontSize: 11,
     color: 'rgba(255,255,255,0.4)',
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 1.2,
     marginBottom: 6,
   },
   merchantInput: {
     fontFamily: 'Outfit_500Medium',
     fontSize: 16,
     color: '#ffffff',
-    paddingVertical: 6,
+    paddingVertical: 4,
   },
-
-  // Section Header
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
-    paddingHorizontal: 4,
   },
   sectionTitle: {
     fontFamily: 'Outfit_600SemiBold',
-    fontSize: 16,
+    fontSize: 15,
     color: '#ffffff',
   },
   sectionSubtitle: {
     fontFamily: 'Outfit_300Light',
     fontSize: 12,
     color: 'rgba(255,255,255,0.45)',
+    marginTop: 2,
   },
   addItemBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(124,158,248,0.1)',
-    paddingVertical: 6,
+    backgroundColor: 'rgba(124,158,248,0.12)',
     paddingHorizontal: 12,
-    borderRadius: 14,
+    paddingVertical: 7,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(124,158,248,0.25)',
   },
   addItemBtnText: {
-    fontFamily: 'Outfit_500Medium',
+    fontFamily: 'Outfit_600SemiBold',
     fontSize: 13,
     color: '#7c9ef8',
   },
-
-  // Item Card
   itemCard: {
     backgroundColor: '#12132a',
-    borderRadius: 18,
+    borderRadius: 16,
     padding: 14,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.07)',
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   itemTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     marginBottom: 12,
   },
   itemNameInput: {
     flex: 1,
     fontFamily: 'Outfit_500Medium',
-    fontSize: 16,
+    fontSize: 15,
     color: '#ffffff',
-    paddingVertical: 4,
-    marginRight: 10,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.07)',
   },
   itemPriceWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.04)',
     borderRadius: 10,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 8,
+    width: 95,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
+    marginRight: 8,
   },
   itemPriceSymbol: {
-    fontFamily: 'Outfit_500Medium',
+    fontFamily: 'Outfit_600SemiBold',
     fontSize: 14,
-    color: '#7c9ef8',
-    marginRight: 2,
+    color: 'rgba(255,255,255,0.45)',
+    marginRight: 3,
   },
   itemPriceInput: {
+    flex: 1,
     fontFamily: 'Outfit_600SemiBold',
-    fontSize: 16,
+    fontSize: 15,
     color: '#ffffff',
-    minWidth: 50,
-    textAlign: 'right',
-    paddingVertical: 2,
+    padding: 0,
   },
   deleteItemBtn: {
-    padding: 6,
-    marginLeft: 8,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,59,48,0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-
-  // Assignment Section
   assignmentSection: {
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.05)',
+    borderTopColor: 'rgba(255,255,255,0.06)',
     paddingTop: 10,
   },
   membersChipsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 8,
   },
   memberChip: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.04)',
-    borderRadius: 20,
-    paddingVertical: 5,
+    paddingVertical: 6,
     paddingHorizontal: 10,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
   },
   memberChipSelected: {
-    backgroundColor: 'rgba(124,158,248,0.15)',
+    backgroundColor: 'rgba(124,158,248,0.16)',
     borderColor: '#7c9ef8',
   },
   avatarCircle: {
@@ -1025,38 +1464,39 @@ const styles = StyleSheet.create({
     color: '#0b0c1a',
   },
   memberChipName: {
-    fontFamily: 'Outfit_400Regular',
+    fontFamily: 'Outfit_500Medium',
     fontSize: 13,
-    color: 'rgba(255,255,255,0.65)',
+    color: 'rgba(255,255,255,0.6)',
+    maxWidth: 80,
   },
   memberChipNameSelected: {
     color: '#ffffff',
     fontFamily: 'Outfit_600SemiBold',
   },
   allChip: {
-    paddingVertical: 5,
+    paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    backgroundColor: 'rgba(255,255,255,0.04)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.1)',
     justifyContent: 'center',
+    alignItems: 'center',
   },
   allChipSelected: {
-    backgroundColor: 'rgba(124,158,248,0.2)',
-    borderColor: '#7c9ef8',
+    backgroundColor: 'rgba(52,199,89,0.18)',
+    borderColor: '#34C759',
   },
   allChipText: {
-    fontFamily: 'Outfit_500Medium',
+    fontFamily: 'Outfit_600SemiBold',
     fontSize: 12,
-    color: 'rgba(255,255,255,0.5)',
+    color: 'rgba(255,255,255,0.55)',
   },
   allChipTextSelected: {
-    color: '#7c9ef8',
-    fontFamily: 'Outfit_600SemiBold',
+    color: '#34C759',
   },
   shareStatusRow: {
-    marginTop: 2,
+    marginTop: 8,
   },
   unassignedAlert: {
     fontFamily: 'Outfit_400Regular',
@@ -1066,26 +1506,25 @@ const styles = StyleSheet.create({
   singleAssignText: {
     fontFamily: 'Outfit_400Regular',
     fontSize: 12,
-    color: 'rgba(255,255,255,0.65)',
+    color: '#34C759',
   },
   sharedAssignText: {
-    fontFamily: 'Outfit_500Medium',
+    fontFamily: 'Outfit_400Regular',
     fontSize: 12,
     color: '#7c9ef8',
   },
-
-  // Extras Card (Tax & Tip)
   extrasCard: {
     backgroundColor: '#12132a',
-    borderRadius: 18,
+    borderRadius: 16,
     padding: 16,
+    marginTop: 6,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   extrasCardTitle: {
     fontFamily: 'Outfit_600SemiBold',
-    fontSize: 15,
+    fontSize: 14,
     color: '#ffffff',
     marginBottom: 12,
   },
@@ -1100,96 +1539,91 @@ const styles = StyleSheet.create({
   extraLabel: {
     fontFamily: 'Outfit_400Regular',
     fontSize: 12,
-    color: 'rgba(255,255,255,0.45)',
+    color: 'rgba(255,255,255,0.5)',
     marginBottom: 6,
   },
   extraInput: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
     fontFamily: 'Outfit_600SemiBold',
     fontSize: 16,
     color: '#ffffff',
-  },
-  distributionToggleRow: {
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.05)',
-    paddingTop: 12,
-  },
-  distribLabel: {
-    fontFamily: 'Outfit_400Regular',
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.45)',
-    marginBottom: 8,
-  },
-  distribOptions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  distribBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 10,
     backgroundColor: 'rgba(255,255,255,0.04)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  distributionToggleRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  distribLabel: {
+    fontFamily: 'Outfit_400Regular',
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.6)',
+  },
+  distribOptions: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: 10,
+    padding: 3,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  distribBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
   },
   distribBtnActive: {
-    backgroundColor: 'rgba(124,158,248,0.15)',
-    borderColor: '#7c9ef8',
+    backgroundColor: 'rgba(124,158,248,0.2)',
   },
   distribBtnText: {
-    fontFamily: 'Outfit_400Regular',
+    fontFamily: 'Outfit_500Medium',
     fontSize: 12,
-    color: 'rgba(255,255,255,0.5)',
+    color: 'rgba(255,255,255,0.45)',
   },
   distribBtnTextActive: {
-    fontFamily: 'Outfit_600SemiBold',
     color: '#7c9ef8',
+    fontFamily: 'Outfit_600SemiBold',
   },
-
-  // Summary Card
   summaryCard: {
-    backgroundColor: '#161836',
-    borderRadius: 20,
-    padding: 18,
+    backgroundColor: '#12132a',
+    borderRadius: 16,
+    padding: 16,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: 'rgba(124,158,248,0.25)',
+    borderColor: 'rgba(124,158,248,0.2)',
   },
   summaryTitle: {
     fontFamily: 'Outfit_600SemiBold',
     fontSize: 15,
-    color: '#ffffff',
-    marginBottom: 14,
+    color: '#7c9ef8',
+    marginBottom: 12,
   },
-  summaryRow: {
+  summaryMemberRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    paddingVertical: 8,
   },
-  summaryMemberInfo: {
+  summaryMemberLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
   },
   summaryAvatar: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(124,158,248,0.2)',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(124,158,248,0.15)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
   },
   summaryAvatarText: {
     fontFamily: 'Outfit_600SemiBold',
-    fontSize: 12,
+    fontSize: 13,
     color: '#7c9ef8',
   },
   summaryMemberName: {
@@ -1197,80 +1631,60 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#ffffff',
   },
-  summaryAmount: {
+  summaryMemberAmount: {
     fontFamily: 'Outfit_600SemiBold',
     fontSize: 16,
-  },
-  summaryAmountActive: {
-    color: '#34C759',
-  },
-  summaryAmountZero: {
-    color: 'rgba(255,255,255,0.25)',
+    color: '#ffffff',
   },
   summaryDivider: {
     height: 1,
     backgroundColor: 'rgba(255,255,255,0.08)',
     marginVertical: 12,
   },
-  summaryTotalRow: {
+  summaryFooterRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    marginBottom: 4,
   },
-  summaryTotalLabel: {
+  summaryFooterLabel: {
+    fontFamily: 'Outfit_400Regular',
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.5)',
+  },
+  summaryFooterValue: {
+    fontFamily: 'Outfit_500Medium',
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.75)',
+  },
+  summaryGrandTotalLabel: {
     fontFamily: 'Outfit_600SemiBold',
     fontSize: 16,
     color: '#ffffff',
   },
-  summaryTotalAmount: {
+  summaryGrandTotalValue: {
     fontFamily: 'Outfit_600SemiBold',
-    fontSize: 20,
-    color: '#7c9ef8',
+    fontSize: 18,
+    color: '#34C759',
   },
-  warningBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,149,0,0.1)',
-    borderRadius: 10,
-    padding: 10,
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,149,0,0.25)',
-  },
-  warningBannerText: {
-    fontFamily: 'Outfit_400Regular',
-    fontSize: 12,
-    color: '#FF9500',
-    flex: 1,
-  },
-
-  // Apply Button
-  applyButton: {
+  applyBtn: {
     flexDirection: 'row',
     backgroundColor: '#7c9ef8',
-    borderRadius: 16,
     paddingVertical: 16,
-    alignItems: 'center',
+    borderRadius: 14,
     justifyContent: 'center',
-    shadowColor: '#7c9ef8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    alignItems: 'center',
   },
-  applyButtonDisabled: {
-    opacity: 0.5,
+  applyBtnWarning: {
+    backgroundColor: '#FF9500',
   },
-  applyButtonText: {
+  applyBtnText: {
     fontFamily: 'Outfit_600SemiBold',
     fontSize: 16,
     color: '#0b0c1a',
   },
-
-  // API Key Modal
-  modalBackdrop: {
+  keyModalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
+    backgroundColor: 'rgba(11,12,26,0.85)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -1278,55 +1692,47 @@ const styles = StyleSheet.create({
   keyModalCard: {
     width: '100%',
     backgroundColor: '#12132a',
-    borderRadius: 24,
-    padding: 24,
-    alignItems: 'center',
+    borderRadius: 20,
+    padding: 22,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.1)',
   },
-  keyIconWrapper: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: 'rgba(124,158,248,0.15)',
-    justifyContent: 'center',
+  keyModalHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    gap: 8,
+    marginBottom: 10,
   },
   keyModalTitle: {
-    fontFamily: 'Outfit_600SemiBold',
-    fontSize: 20,
+    fontFamily: 'CormorantGaramond_600SemiBold',
+    fontSize: 24,
     color: '#ffffff',
-    marginBottom: 8,
   },
   keyModalDesc: {
     fontFamily: 'Outfit_300Light',
-    fontSize: 13,
+    fontSize: 14,
     color: 'rgba(255,255,255,0.65)',
-    textAlign: 'center',
     lineHeight: 20,
-    marginBottom: 20,
+    marginBottom: 16,
   },
   keyInput: {
-    width: '100%',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 12,
-    padding: 14,
     fontFamily: 'Outfit_400Regular',
     fontSize: 14,
     color: '#ffffff',
-    marginBottom: 20,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 18,
   },
-  keyModalActions: {
+  keyModalButtons: {
     flexDirection: 'row',
-    gap: 12,
-    width: '100%',
+    gap: 10,
   },
   keyCancelBtn: {
     flex: 1,
-    paddingVertical: 14,
+    paddingVertical: 12,
     borderRadius: 12,
     backgroundColor: 'rgba(255,255,255,0.06)',
     alignItems: 'center',
@@ -1338,7 +1744,7 @@ const styles = StyleSheet.create({
   },
   keySaveBtn: {
     flex: 1,
-    paddingVertical: 14,
+    paddingVertical: 12,
     borderRadius: 12,
     backgroundColor: '#7c9ef8',
     alignItems: 'center',

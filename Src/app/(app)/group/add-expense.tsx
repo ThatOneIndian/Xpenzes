@@ -56,8 +56,14 @@ export default function AddExpenseScreen() {
         splits: Record<string, string>;
         involvedMemberIds: string[];
         receiptImageUri?: string;
+        currency?: string;
     }) => {
-        setAmount(data.total.toFixed(decimalPlaces));
+        const targetCurrency = data.currency || currency;
+        const targetDecimals = targetCurrency === 'JPY' ? 0 : 2;
+        if (data.currency) {
+            setCurrency(data.currency);
+        }
+        setAmount(data.total.toFixed(targetDecimals));
         if (data.description) {
             setDescription(data.description);
         }
@@ -323,7 +329,7 @@ export default function AddExpenseScreen() {
                                 </View>
                                 <View style={{ flex: 1, marginLeft: 12 }}>
                                     <Text style={styles.scanReceiptTitle}>
-                                        {scannedReceiptNotice ? 'Receipt Scanned & Itemized' : 'Scan Receipt with AI'}
+                                        {scannedReceiptNotice ? 'Receipt Scanned & Itemized' : 'Scan Receipt'}
                                     </Text>
                                     <Text style={styles.scanReceiptSub} numberOfLines={1}>
                                         {scannedReceiptNotice || 'Take a photo to auto-detect items and assign people'}
@@ -565,6 +571,7 @@ export default function AddExpenseScreen() {
                     onClose={() => setIsReceiptModalVisible(false)}
                     groupMembers={groupMembers}
                     currencySymbol={activeCurrency.symbol}
+                    currencyCode={currency}
                     onApplyReceipt={handleApplyReceipt}
                 />
             </SafeAreaView>

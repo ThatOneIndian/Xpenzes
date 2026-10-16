@@ -21,7 +21,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   setSession: async (session) => {
     try {
-      set({ session });
+      set({ session, hasProfile: session ? null : false });
 
       if (session) {
         const { data, error } = await supabase

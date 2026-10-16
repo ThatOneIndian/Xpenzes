@@ -87,8 +87,20 @@ export default function NotificationsScreen() {
 
     // --- Actions ---
     const handleAcceptFriend = async (requestId: number, senderId: string) => {
+        if (!session?.user?.id) return;
         await supabase.from('friends').update({ status: 'accepted' }).eq('id', requestId);
-        await supabase.from('friends').insert([{ user_id: session?.user?.id, friend_id: senderId, status: 'accepted' }]);
+        const { data: existingReciprocal } = await supabase
+            .from('friends')
+            .select('id')
+            .eq('user_id', session.user.id)
+            .eq('friend_id', senderId)
+            .maybeSingle();
+
+        if (existingReciprocal) {
+            await supabase.from('friends').update({ status: 'accepted' }).eq('id', existingReciprocal.id);
+        } else {
+            await supabase.from('friends').insert([{ user_id: session.user.id, friend_id: senderId, status: 'accepted' }]);
+        }
         fetchNotifications();
     };
 

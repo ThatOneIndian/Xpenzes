@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert, Modal, TextInput, RefreshControl, Keyboard, TouchableWithoutFeedback, ScrollView } from 'react-native';
 import { useLocalSearchParams, Stack, useFocusEffect, useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
 import { Ionicons } from '@expo/vector-icons';
@@ -57,6 +58,7 @@ export default function GroupDetailsScreen() {
   const [groupOwner, setGroupOwner] = useState<string>(''); 
   const [members, setMembers] = useState<Member[]>([]);
   const [expenses, setExpenses] = useState<any[]>([]);
+  const [allSplits, setAllSplits] = useState<any[]>([]);
   const [simplifiedDebts, setSimplifiedDebts] = useState<DebtRelation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -72,6 +74,8 @@ export default function GroupDetailsScreen() {
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
+  const [selectedExpense, setSelectedExpense] = useState<any | null>(null);
+  const [isDeletingExpense, setIsDeletingExpense] = useState(false);
 
   const onRefresh = useCallback(async () => {
       setIsRefreshing(true);
@@ -192,6 +196,7 @@ export default function GroupDetailsScreen() {
         const expenseIds = expenseData.map((e: any) => e.id);
         
         const { data: splitData } = await supabase.from('expense_splits').select('*').in('expenses_id', expenseIds);
+        setAllSplits(splitData || []);
 
         // Map containing individual currency matrix trackers alongside the master USD translation layer
         const netOwedMatrix: Record<string, Record<string, { totalUSD: number, currencies: CurrencyBreakdown }>> = {};
@@ -289,6 +294,7 @@ export default function GroupDetailsScreen() {
         setSimplifiedDebts(relationships);
     } else {
         setExpenses([]);
+        setAllSplits([]);
         setSimplifiedDebts([]);
     }
     setIsLoading(false);
@@ -325,15 +331,74 @@ export default function GroupDetailsScreen() {
                 text: "Delete", 
                 style: "destructive", 
                 onPress: async () => {
-                    const { error } = await supabase.from('groups').delete().eq('id', groupId);
-                    if (error) {
-                        Alert.alert("Error", "Could not delete the group.");
-                    } else {
-                        router.replace('/(app)/(tabs)/groups'); 
+                    setIsUpdating(true);
+                    try {
+                        const expenseIds = expenses.map((e: any) => e.id);
+                        if (expenseIds.length > 0) {
+                            await supabase.from('expense_splits').delete().in('expenses_id', expenseIds);
+                            await supabase.from('expenses').delete().eq('group_id', groupId);
+                        }
+                        await supabase.from('group_members').delete().eq('group_id', groupId);
+                        const { error } = await supabase.from('groups').delete().eq('id', groupId);
+                        if (error) {
+                            Alert.alert("Error", "Could not delete the group.");
+                            setIsUpdating(false);
+                            return;
+                        }
+
+                        // Clean up local draft and pinned group entry
+                        await AsyncStorage.removeItem(`@expense_draft_${groupId}`);
+                        if (session?.user?.id) {
+                            const pinKey = `@pinned_groups_${session.user.id}`;
+                            const storedPins = await AsyncStorage.getItem(pinKey);
+                            if (storedPins) {
+                                const parsedPins: string[] = JSON.parse(storedPins);
+                                const filteredPins = parsedPins.filter(id => id !== String(groupId));
+                                await AsyncStorage.setItem(pinKey, JSON.stringify(filteredPins));
+                            }
+                        }
+
+                        setIsEditModalVisible(false);
+                        router.replace('/(app)/(tabs)/groups');
+                    } catch (err) {
+                        Alert.alert("Error", "An unexpected error occurred while deleting the group.");
+                    } finally {
+                        setIsUpdating(false);
                     }
                 }
             }
         ]
+    );
+  };
+
+  const handleDeleteExpense = (expense: any) => {
+    Alert.alert(
+      "Delete Expense",
+      `Are you sure you want to delete "${expense.description}"? The group balances will be recalculated.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            setIsDeletingExpense(true);
+            try {
+              await supabase.from('expense_splits').delete().eq('expenses_id', expense.id);
+              const { error } = await supabase.from('expenses').delete().eq('id', expense.id);
+              if (error) {
+                Alert.alert("Error", "Could not delete expense.");
+              } else {
+                setSelectedExpense(null);
+                fetchGroupDetails();
+              }
+            } catch (e) {
+              Alert.alert("Error", "Could not delete expense.");
+            } finally {
+              setIsDeletingExpense(false);
+            }
+          }
+        }
+      ]
     );
   };
 
@@ -526,19 +591,23 @@ export default function GroupDetailsScreen() {
             const isJPY = displayCode === 'JPY';
 
             return (
-              <View style={styles.expenseCard}>
+              <TouchableOpacity
+                style={styles.expenseCard}
+                onPress={() => setSelectedExpense(item)}
+                activeOpacity={0.75}
+              >
                 <View style={styles.expenseIcon}>
                   <Ionicons name="receipt" size={20} color="#7c9ef8" />
                 </View>
                 <View style={styles.expenseDetails}>
                   <Text style={styles.expenseTitle} numberOfLines={1}>{item.description}</Text>
-                  <Text style={styles.expenseSubtext}>{payerName} paid</Text>
+                  <Text style={styles.expenseSubtext}>{payerName} paid • Tap for details</Text>
                 </View>
                 <Text style={styles.expenseAmount}>
                     {displayCode === 'USD' ? '$' : displayCode === 'JPY' ? '¥' : displayCode === 'EUR' ? '€' : '£'}
                     {Number(item.amount).toFixed(isJPY ? 0 : 2)}
                 </Text>
-              </View>
+              </TouchableOpacity>
             );
           }}
         />
@@ -551,6 +620,99 @@ export default function GroupDetailsScreen() {
         <Ionicons name="add" size={24} color="#0b0c1a" />
         <Text style={styles.addExpenseButtonText}>Add Expense</Text>
       </TouchableOpacity>
+
+      {/* --- EXPENSE DETAIL & DELETION MODAL --- */}
+      <Modal visible={!!selectedExpense} animationType="fade" transparent={true} onRequestClose={() => setSelectedExpense(null)}>
+        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setSelectedExpense(null)}>
+          <TouchableWithoutFeedback>
+            <View style={styles.settleCard}>
+              {selectedExpense && (() => {
+                const expCurrency = selectedExpense.currency || 'USD';
+                const expSymbol = expCurrency === 'USD' ? '$' : expCurrency === 'JPY' ? '¥' : expCurrency === 'EUR' ? '€' : '£';
+                const expDecimals = expCurrency === 'JPY' ? 0 : 2;
+                const payer = members.find(m => m.user_id === selectedExpense.paid_by);
+                const payerFullName = payer ? payer.full_name : 'Unknown Member';
+                const expenseSplits = allSplits.filter(s => s.expenses_id === selectedExpense.id && Number(s.amount_owed) > 0);
+                const canDelete = session?.user?.id === selectedExpense.paid_by || session?.user?.id === groupOwner;
+
+                return (
+                  <>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                      <View style={styles.expenseIcon}>
+                        <Ionicons name="receipt" size={20} color="#7c9ef8" />
+                      </View>
+                      <TouchableOpacity onPress={() => setSelectedExpense(null)}>
+                        <Ionicons name="close-circle" size={26} color="rgba(255,255,255,0.4)" />
+                      </TouchableOpacity>
+                    </View>
+
+                    <Text style={[styles.settleTitle, { textAlign: 'left', fontSize: 24, marginBottom: 4 }]}>
+                      {selectedExpense.description}
+                    </Text>
+                    <Text style={{ fontFamily: 'Outfit_400Regular', fontSize: 13, color: 'rgba(255,255,255,0.5)', marginBottom: 16 }}>
+                      Paid by <Text style={{ color: '#fff', fontFamily: 'Outfit_600SemiBold' }}>{payerFullName}</Text>
+                      {selectedExpense.created_at ? ` • ${new Date(selectedExpense.created_at).toLocaleDateString()}` : ''}
+                    </Text>
+
+                    <View style={styles.settleFormulaWrapper}>
+                      <Text style={{ fontFamily: 'Outfit_400Regular', fontSize: 12, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: 1 }}>
+                        Total Amount
+                      </Text>
+                      <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 28, color: '#7c9ef8', marginTop: 4 }}>
+                        {expSymbol}{Number(selectedExpense.amount).toFixed(expDecimals)} {expCurrency}
+                      </Text>
+                    </View>
+
+                    <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 12, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 8 }}>
+                      Split Breakdown
+                    </Text>
+
+                    <ScrollView style={{ maxHeight: 180, marginBottom: 18 }} showsVerticalScrollIndicator={false}>
+                      {expenseSplits.length === 0 ? (
+                        <Text style={{ fontFamily: 'Outfit_300Light', color: 'rgba(255,255,255,0.45)', fontSize: 14 }}>
+                          No split records found.
+                        </Text>
+                      ) : (
+                        expenseSplits.map((split: any) => {
+                          const splitMember = members.find(m => m.user_id === split.user_id);
+                          const memberName = splitMember ? splitMember.full_name : 'Member';
+                          return (
+                            <View key={`exp-split-${split.id || split.user_id}`} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' }}>
+                              <Text style={{ fontFamily: 'Outfit_400Regular', fontSize: 15, color: 'rgba(255,255,255,0.85)' }}>
+                                {memberName}
+                              </Text>
+                              <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 15, color: '#ffffff' }}>
+                                {expSymbol}{Number(split.amount_owed).toFixed(expDecimals)}
+                              </Text>
+                            </View>
+                          );
+                        })
+                      )}
+                    </ScrollView>
+
+                    {canDelete && (
+                      <TouchableOpacity
+                        style={[styles.deleteButton, { marginTop: 0, paddingVertical: 12 }]}
+                        onPress={() => handleDeleteExpense(selectedExpense)}
+                        disabled={isDeletingExpense}
+                      >
+                        {isDeletingExpense ? (
+                          <ActivityIndicator size="small" color="#FF3B30" />
+                        ) : (
+                          <>
+                            <Ionicons name="trash-outline" size={18} color="#FF3B30" />
+                            <Text style={styles.deleteButtonText}>Delete Expense</Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    )}
+                  </>
+                );
+              })()}
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
 
       {/* --- INVITE MODAL SHEET --- */}
       <Modal visible={isInviteModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setInviteModalVisible(false)}>
