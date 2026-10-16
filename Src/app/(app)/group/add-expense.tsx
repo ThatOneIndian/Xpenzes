@@ -7,6 +7,7 @@ import { useAuthStore } from '../../../utils/authStore';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Starfield from '../../../components/Starfield';
 import { Ionicons } from '@expo/vector-icons';
+import ReceiptScannerModal from '../../../components/ReceiptScannerModal';
 
 const CURRENCIES = [
     { code: 'USD', symbol: '$' },
@@ -44,6 +45,29 @@ export default function AddExpenseScreen() {
     // --- TAX SYSTEM STATE ---
     const [isTaxEnabled, setIsTaxEnabled] = useState<boolean>(false);
     const [taxRateInput, setTaxRateInput] = useState<string>(''); // Stores the raw string text percentage (e.g. "8.25")
+
+    // --- RECEIPT SCANNER STATE ---
+    const [isReceiptModalVisible, setIsReceiptModalVisible] = useState(false);
+    const [scannedReceiptNotice, setScannedReceiptNotice] = useState<string | null>(null);
+
+    const handleApplyReceipt = (data: {
+        total: number;
+        description: string;
+        splits: Record<string, string>;
+        involvedMemberIds: string[];
+        receiptImageUri?: string;
+    }) => {
+        setAmount(data.total.toFixed(decimalPlaces));
+        if (data.description) {
+            setDescription(data.description);
+        }
+        setSplitMode('custom');
+        setCustomSplits(data.splits);
+        setInvolvedMembers(data.involvedMemberIds);
+        setIsTaxEnabled(false);
+        setTaxRateInput('');
+        setScannedReceiptNotice(`Itemized from receipt (${data.involvedMemberIds.length} members assigned)`);
+    };
 
     // --- DYNAMIC MATH ENGINE ---
     // Calculate custom splits accurately, accounting for blank inputs and explicit 0 allocations
@@ -288,6 +312,31 @@ export default function AddExpenseScreen() {
                 ) : (
                     <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                         <View style={styles.formCard}>
+                            {/* --- RECEIPT SCANNER ACTION BANNER --- */}
+                            <TouchableOpacity
+                                style={[styles.scanReceiptBanner, scannedReceiptNotice && styles.scanReceiptBannerActive]}
+                                onPress={() => setIsReceiptModalVisible(true)}
+                                activeOpacity={0.8}
+                            >
+                                <View style={[styles.scanReceiptIconCircle, scannedReceiptNotice && styles.scanReceiptIconCircleActive]}>
+                                    <Ionicons name={scannedReceiptNotice ? "receipt" : "camera"} size={20} color="#0b0c1a" />
+                                </View>
+                                <View style={{ flex: 1, marginLeft: 12 }}>
+                                    <Text style={styles.scanReceiptTitle}>
+                                        {scannedReceiptNotice ? 'Receipt Scanned & Itemized' : 'Scan Receipt with AI'}
+                                    </Text>
+                                    <Text style={styles.scanReceiptSub} numberOfLines={1}>
+                                        {scannedReceiptNotice || 'Take a photo to auto-detect items and assign people'}
+                                    </Text>
+                                </View>
+                                <View style={styles.scanReceiptAction}>
+                                    <Text style={styles.scanReceiptActionText}>
+                                        {scannedReceiptNotice ? 'Review' : 'Scan'}
+                                    </Text>
+                                    <Ionicons name="chevron-forward" size={16} color="#7c9ef8" />
+                                </View>
+                            </TouchableOpacity>
+
                             <Text style={styles.label}>What was this for?</Text>
                             <TextInput 
                                 style={styles.input}
@@ -509,6 +558,15 @@ export default function AddExpenseScreen() {
                         </TouchableOpacity>
                     </ScrollView>
                 )}
+
+                {/* --- RECEIPT SCANNER & ITEM ASSIGNMENT MODAL --- */}
+                <ReceiptScannerModal
+                    visible={isReceiptModalVisible}
+                    onClose={() => setIsReceiptModalVisible(false)}
+                    groupMembers={groupMembers}
+                    currencySymbol={activeCurrency.symbol}
+                    onApplyReceipt={handleApplyReceipt}
+                />
             </SafeAreaView>
         </TouchableWithoutFeedback>
     );
@@ -665,5 +723,56 @@ equalAmountConvertedText: {
     fontSize: 12,
     color: 'rgba(124,158,248,0.7)',
     marginTop: 2,
+},
+scanReceiptBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(124,158,248,0.08)',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(124,158,248,0.25)',
+},
+scanReceiptBannerActive: {
+    backgroundColor: 'rgba(52,199,89,0.08)',
+    borderColor: 'rgba(52,199,89,0.3)',
+},
+scanReceiptIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#7c9ef8',
+    justifyContent: 'center',
+    alignItems: 'center',
+},
+scanReceiptIconCircleActive: {
+    backgroundColor: '#34C759',
+},
+scanReceiptTitle: {
+    fontFamily: 'Outfit_600SemiBold',
+    fontSize: 15,
+    color: '#ffffff',
+},
+scanReceiptSub: {
+    fontFamily: 'Outfit_300Light',
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.6)',
+    marginTop: 2,
+},
+scanReceiptAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(124,158,248,0.12)',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    marginLeft: 8,
+},
+scanReceiptActionText: {
+    fontFamily: 'Outfit_600SemiBold',
+    fontSize: 12,
+    color: '#7c9ef8',
+    marginRight: 2,
 },
 });
