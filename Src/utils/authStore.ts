@@ -44,18 +44,25 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ isInitialized: true });
     }
   },
-signOut: async () => {
-  // 1. Nuke the UI state
-  set({ session: null, hasProfile: false });
+  signOut: async () => {
+    // 1. Reset UI state
+    set({ session: null, hasProfile: false });
 
-  // 2. Nuke the physical storage so the Ghost Session can't revive
-  await AsyncStorage.clear(); 
+    // 2. Clear Supabase auth session from storage safely without nuking user drafts/preferences
+    try {
+      await supabase.auth.signOut();
+    } catch (error) {
+      console.log("Supabase signOut error:", error);
+    }
 
-  // 3. Tell Supabase (won't matter if it fails now)
-  try {
-    await supabase.auth.signOut();
-  } catch (error) {
-    console.log("Network failed, but storage is wiped.");
-  }
-},
+    try {
+      const allKeys = await AsyncStorage.getAllKeys();
+      const authKeys = allKeys.filter(k => k.startsWith('sb-') || k.includes('auth-token') || k.includes('supabase'));
+      if (authKeys.length > 0) {
+        await AsyncStorage.multiRemove(authKeys);
+      }
+    } catch (err) {
+      console.log("Error clearing auth keys from storage:", err);
+    }
+  },
 }));

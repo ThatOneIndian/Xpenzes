@@ -16,13 +16,14 @@ export default function AddFriendScreen() {
 
   const handleSearch = useCallback(async (text: string) => {
     setQuery(text);
-    if (text.length < 2) { setResults([]); return; }
+    const cleanText = text.trim().replace(/^@/, '');
+    if (cleanText.length < 2) { setResults([]); return; }
     
     setIsSearching(true);
     const { data } = await supabase
       .from('profiles')
       .select('id, full_name, username')
-      .or(`username.ilike.%${text}%,full_name.ilike.%${text}%`)
+      .or(`username.ilike.%${cleanText}%,full_name.ilike.%${cleanText}%`)
       .neq('id', session?.user?.id)
       .limit(10);
 
@@ -32,12 +33,25 @@ export default function AddFriendScreen() {
 
   const addFriend = async (friendId: string) => {
     if (!session?.user) return;
+
+    // Check if a relationship already exists
+    const { data: existing } = await supabase
+      .from('friends')
+      .select('id, status')
+      .or(`and(user_id.eq.${session.user.id},friend_id.eq.${friendId}),and(user_id.eq.${friendId},friend_id.eq.${session.user.id})`);
+
+    if (existing && existing.length > 0) {
+      const isAccepted = existing.some(e => e.status === 'accepted');
+      Alert.alert("Notice", isAccepted ? "You are already friends with this user." : "A friend request is already pending.");
+      return;
+    }
+
     const { error } = await supabase.from('friends').insert([{
         user_id: session.user.id,
         friend_id: friendId,
         status: 'pending'
     }]);
-    if (error) Alert.alert("Error", "Could not send request.");
+    if (error) Alert.alert("Error", error.message || "Could not send request.");
     else Alert.alert("Success", "Friend request sent!");
   };
 
@@ -98,7 +112,7 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20 },
   headerTitle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 28, color: '#fff' },
   backBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
-  content: { paddingHorizontal: 20 },
+  content: { flex: 1, paddingHorizontal: 20 },
   searchContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#12132a', borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', height: 50 },
   searchInput: { flex: 1, color: '#fff', paddingHorizontal: 12, fontSize: 16, fontFamily: 'Outfit_400Regular' },
   userCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#12132a', padding: 16, borderRadius: 16, marginTop: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },

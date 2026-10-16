@@ -90,40 +90,44 @@ export default function Groups() {
   }
 
   // 2. Map totals using saved rates instead of real-time assumptions
-  const formattedGroups: Group[] = memberData.map((item: any) => {
-    const targetGroupId = item.groups.id;
-    let netBalanceUSD = 0;
+  const formattedGroups: Group[] = memberData
+    .filter((item: any) => item.groups || item.group_id)
+    .map((item: any) => {
+      const groupObj = Array.isArray(item.groups) ? item.groups[0] : item.groups;
+      const targetGroupId = groupObj?.id || item.group_id;
+      const targetGroupName = groupObj?.name || 'Unnamed Group';
+      let netBalanceUSD = 0;
 
-    const groupExpenses = expensesData?.filter(e => e.group_id === targetGroupId) || [];
-    
-    groupExpenses.forEach(expense => {
-      // Read individual rates saved on the expense row (fallback to 1 if null)
-      const rate = getExpenseRate(expense);
+      const groupExpenses = expensesData?.filter(e => e.group_id === targetGroupId) || [];
       
-      if (expense.paid_by === session.user.id) {
-        netBalanceUSD += Number(expense.amount) * rate; // <-- PROPORTIONAL HISTORICAL USD VAL
-      }
-    });
-
-    const groupExpenseIds = groupExpenses.map(e => e.id);
-    const groupSplits = splitsData.filter(s => groupExpenseIds.includes(s.expenses_id));
-    
-    groupSplits.forEach(split => {
-      if (split.user_id === session.user.id) {
-        const parentExpense = groupExpenses.find(e => e.id === split.expenses_id);
-        const rate = getExpenseRate(parentExpense);
+      groupExpenses.forEach(expense => {
+        // Read individual rates saved on the expense row (fallback to 1 if null)
+        const rate = getExpenseRate(expense);
         
-        netBalanceUSD -= Number(split.amount_owed) * rate; // <-- PROPORTIONAL HISTORICAL USD DEBT
-      }
-    });
+        if (expense.paid_by === session.user.id) {
+          netBalanceUSD += Number(expense.amount) * rate; // <-- PROPORTIONAL HISTORICAL USD VAL
+        }
+      });
 
-    return {
-      id: targetGroupId,
-      name: item.groups.name,
-      amountOwed: netBalanceUSD > 0 ? Number(netBalanceUSD.toFixed(2)) : 0,
-      amountToPay: netBalanceUSD < 0 ? Number(Math.abs(netBalanceUSD).toFixed(2)) : 0
-    };
-  });
+      const groupExpenseIds = groupExpenses.map(e => e.id);
+      const groupSplits = splitsData.filter(s => groupExpenseIds.includes(s.expenses_id));
+      
+      groupSplits.forEach(split => {
+        if (split.user_id === session.user.id) {
+          const parentExpense = groupExpenses.find(e => e.id === split.expenses_id);
+          const rate = getExpenseRate(parentExpense);
+          
+          netBalanceUSD -= Number(split.amount_owed) * rate; // <-- PROPORTIONAL HISTORICAL USD DEBT
+        }
+      });
+
+      return {
+        id: targetGroupId,
+        name: targetGroupName,
+        amountOwed: netBalanceUSD > 0 ? Number(netBalanceUSD.toFixed(2)) : 0,
+        amountToPay: netBalanceUSD < 0 ? Number(Math.abs(netBalanceUSD).toFixed(2)) : 0
+      };
+    });
 
       // 4. SORT ENGINE: Pin favorite groups to the top of the grid
       const sortedGroups = formattedGroups.sort((a, b) => {
@@ -221,26 +225,28 @@ export default function Groups() {
         </View>
 
         <View style={styles.FlatList}>
-          {groups.length === 0 && !isRefreshing ? (
-             <Text style={styles.emptyText}>You aren't in any groups yet. Create one!</Text>
-          ) : (
-            <FlatList
-              data={groups}
-              renderItem={renderGroupCard}
-              keyExtractor={(item) => item.id}
-              numColumns={2}
-              columnWrapperStyle={{ justifyContent: 'space-between' }}
-              refreshControl={
-                <RefreshControl
-                  refreshing={isRefreshing}
-                  onRefresh={onRefresh}
-                  tintColor="#7c9ef8" 
-                  colors={['#7c9ef8']} 
-                  progressBackgroundColor="#12132a" 
-                />
-              }
-            />
-          )}
+          <FlatList
+            data={groups}
+            renderItem={renderGroupCard}
+            keyExtractor={(item) => item.id}
+            numColumns={2}
+            columnWrapperStyle={groups.length > 0 ? { justifyContent: 'space-between' } : undefined}
+            contentContainerStyle={groups.length === 0 ? { flexGrow: 1, justifyContent: 'center' } : undefined}
+            ListEmptyComponent={
+              !isRefreshing ? (
+                <Text style={styles.emptyText}>You aren't in any groups yet. Create one!</Text>
+              ) : null
+            }
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefreshing}
+                onRefresh={onRefresh}
+                tintColor="#7c9ef8" 
+                colors={['#7c9ef8']} 
+                progressBackgroundColor="#12132a" 
+              />
+            }
+          />
         </View>
 
         <TouchableOpacity style={styles.fab} onPress={goToCreateGroup}>

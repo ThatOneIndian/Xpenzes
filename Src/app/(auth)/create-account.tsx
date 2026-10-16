@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, TextInput, Button, StyleSheet, Image } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, ActivityIndicator } from 'react-native';
 import { supabase } from '../../utils/supabase';
 import { useAuthStore } from '../../utils/authStore';
 import Starfield from '../../components/Starfield';
@@ -12,52 +12,60 @@ export default function CreateAccountScreen() {
 
   const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState(googleName);
-  
-  // NEW: State to hold our error message
+  const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState(''); 
 
   const handleCreateProfile = async () => {
     if (!session?.user) return;
     
-    // Clear any previous errors
     setErrorMessage('');
+    const cleanUsername = username.trim().toLowerCase();
 
     // 1. Check if the username is empty
-    if (!username.trim()) {
+    if (!cleanUsername) {
       setErrorMessage("Please enter a username.");
       return;
     }
 
-    // 2. Query the database to see if the username already exists
-    const { data: existingUser, error: searchError } = await supabase
-      .from('profiles')
-      .select('username')
-      .eq('username', username.trim())
-      .single();
+    setLoading(true);
 
-    // If 'existingUser' comes back with data, the username is taken!
-    if (existingUser) {
-      setErrorMessage("This username has already been taken.");
-      return;
-    }
+    try {
+      // 2. Query the database to see if the username already exists (using normalized lowercase)
+      const { data: existingUser } = await supabase
+        .from('profiles')
+        .select('username')
+        .eq('username', cleanUsername)
+        .maybeSingle();
 
-    // 3. If the username is free, proceed with the insert
-    const { error: insertError } = await supabase
-      .from('profiles')
-      .insert([
-        {
-          id: session.user.id, 
-          username: username.trim().toLowerCase(), // Good practice to force lowercase usernames
-          full_name: fullName,
-          profile_pic_url: googleAvatar, 
-        }
-      ]);
+      if (existingUser) {
+        setErrorMessage("This username has already been taken.");
+        setLoading(false);
+        return;
+      }
 
-    if (insertError) {
-      console.error("Error creating profile:", insertError);
-      setErrorMessage("Something went wrong saving your profile.");
-    } else {
-      setHasProfile(true); 
+      // 3. If the username is free, proceed with the insert
+      const { error: insertError } = await supabase
+        .from('profiles')
+        .insert([
+          {
+            id: session.user.id, 
+            username: cleanUsername,
+            full_name: fullName.trim() || cleanUsername,
+            profile_pic_url: googleAvatar, 
+          }
+        ]);
+
+      if (insertError) {
+        console.error("Error creating profile:", insertError);
+        setErrorMessage(insertError.message || "Something went wrong saving your profile.");
+      } else {
+        setHasProfile(true); 
+      }
+    } catch (err: any) {
+      console.error("Exception creating profile:", err);
+      setErrorMessage("Network error saving profile.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -77,6 +85,7 @@ export default function CreateAccountScreen() {
         value={username}
         onChangeText={setUsername}
         autoCapitalize="none"
+        autoCorrect={false}
       />
       
       <TextInput
@@ -87,12 +96,21 @@ export default function CreateAccountScreen() {
         onChangeText={setFullName}
       />
 
-      {/* NEW: Display the error message in red if it exists */}
       {errorMessage ? (
         <Text style={styles.errorText}>{errorMessage}</Text>
       ) : null}
       
-      <Button title="Save Profile" onPress={handleCreateProfile} />
+      <TouchableOpacity 
+        style={[styles.primaryButton, loading && { opacity: 0.6 }]} 
+        onPress={handleCreateProfile}
+        disabled={loading}
+      >
+        {loading ? (
+          <ActivityIndicator color="#0b0c1a" />
+        ) : (
+          <Text style={styles.primaryButtonText}>Save Profile</Text>
+        )}
+      </TouchableOpacity>
     </View>
   );
 }
@@ -141,5 +159,19 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     textAlign: 'center',
     zIndex: 1
+  },
+  primaryButton: {
+    backgroundColor: '#7c9ef8',
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    width: '100%',
+    zIndex: 1,
+    marginTop: 10,
+  },
+  primaryButtonText: {
+    fontFamily: 'Outfit_600SemiBold',
+    color: '#0b0c1a',
+    fontSize: 16,
   }
 });

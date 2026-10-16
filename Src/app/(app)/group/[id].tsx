@@ -47,7 +47,8 @@ const getExpenseRate = (expense?: any): number => {
 
 export default function GroupDetailsScreen() {
   const router = useRouter();
-  const { id: groupId, name } = useLocalSearchParams<{ id: string; name: string }>(); 
+  const { id: rawGroupId, name } = useLocalSearchParams<{ id: string; name: string }>(); 
+  const groupId = Array.isArray(rawGroupId) ? rawGroupId[0] : rawGroupId;
   const { session } = useAuthStore();
   
   // --- CORE SYSTEM STATE ---
@@ -170,11 +171,14 @@ export default function GroupDetailsScreen() {
     }
 
     const { data: memberData } = await supabase.from('group_members').select(`id, user_id, profiles (full_name)`).eq('group_id', groupId).eq('status', 'accepted'); 
-    const formattedMembers = memberData?.map((item: any) => ({
-      id: item.id,
-      user_id: item.user_id,
-      full_name: item.profiles?.full_name || 'Unknown User',
-    })) || [];
+    const formattedMembers = memberData?.map((item: any) => {
+      const profObj = Array.isArray(item.profiles) ? item.profiles[0] : item.profiles;
+      return {
+        id: item.id,
+        user_id: item.user_id,
+        full_name: profObj?.full_name || 'Unknown User',
+      };
+    }) || [];
     setMembers(formattedMembers);
 
     const { data: expenseData } = await supabase

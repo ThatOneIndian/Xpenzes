@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../../utils/supabase';
 import { useAuthStore } from '../../utils/authStore';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack } from 'expo-router';
+import { Stack, useFocusEffect } from 'expo-router';
 import Starfield from '../../components/Starfield';
 
 type Friend = { id: string; friendshipId: number; full_name: string; username: string; };
@@ -57,8 +57,11 @@ export default function FriendsScreen() {
     setIsRefreshing(false);
   }, [session]);
 
-  // Handle initialization on focus
-  useState(() => { fetchFriends(); });
+  useFocusEffect(
+    useCallback(() => {
+      fetchFriends();
+    }, [session])
+  );
 
   const handleRemoveFriend = (friend: Friend) => {
     Alert.alert(

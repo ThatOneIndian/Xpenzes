@@ -27,9 +27,8 @@ export default function ProfileScreen() {
         .single();
         
       if (data && !error) {
-        setUsername(data.username || '');
-        // Only set fullName if the state hasn't already been primed by user metadata
-        if (!fullName) setFullName(data.full_name || '');
+        if (data.username) setUsername(data.username);
+        if (data.full_name) setFullName(data.full_name);
       }
     }
     loadProfile();
@@ -41,24 +40,48 @@ export default function ProfileScreen() {
       return;
     }
 
+    if (!session?.user) return;
+
     setIsUpdating(true);
     try {
+      const cleanUsername = username.trim().toLowerCase();
+
+      // Check if username is taken by someone else
+      const { data: existingUser } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('username', cleanUsername)
+        .neq('id', session.user.id)
+        .maybeSingle();
+
+      if (existingUser) {
+        Alert.alert("Username Taken", "This username is already taken by another user.");
+        setIsUpdating(false);
+        return;
+      }
+
       // 1. Update the Public Profile Table row 
       const { error: profileError } = await supabase
         .from('profiles')
         .update({
           full_name: fullName.trim(),
-          username: username.trim().toLowerCase()
+          username: cleanUsername
         })
-        .eq('id', session?.user?.id);
+        .eq('id', session.user.id);
 
       if (profileError) throw profileError;
 
       // 2. Build our Authentication instance update manifest payload
       const updateData: any = {
-        email: email.trim(),
         options: { data: { full_name: fullName.trim() } }
       };
+
+      // Only include email if user actually changed it
+      const currentEmail = (session.user.email || '').trim().toLowerCase();
+      const newEmail = email.trim().toLowerCase();
+      if (newEmail !== currentEmail) {
+        updateData.email = newEmail;
+      }
 
       if (password.trim().length > 0) {
         if (password.length < 6) {

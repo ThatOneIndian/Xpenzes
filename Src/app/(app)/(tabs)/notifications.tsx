@@ -52,10 +52,13 @@ export default function NotificationsScreen() {
             .eq('status', 'pending');
             
         if (pendingGroups) {
-            const formattedGroups = pendingGroups.map((req: any) => ({
-                id: req.id,
-                group_name: req.groups?.name || 'Unknown Group'
-            }));
+            const formattedGroups = pendingGroups.map((req: any) => {
+                const groupObj = Array.isArray(req.groups) ? req.groups[0] : req.groups;
+                return {
+                    id: req.id,
+                    group_name: groupObj?.name || 'Unknown Group'
+                };
+            });
             setGroupInvites(formattedGroups);
         }
 

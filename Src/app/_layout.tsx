@@ -88,7 +88,7 @@ export default function RootLayout() {
     const inAuthGroup = segments[0] === '(auth)';
     const isOnCreateAccount = segments.includes('create-account');
     
-    if (!session && inAppGroup) {
+    if (!session && !inAuthGroup) {
       router.replace('/(auth)/sign-in');
     } else if (session && !hasProfile && (!inAuthGroup || !isOnCreateAccount)) {
       router.replace('/(auth)/create-account');

@@ -24,53 +24,60 @@ export const supabase = createClient(
   }
 );
 
-// Helper to extract session from URL
+// Helper to extract session from URL (supports both hash fragment and query params)
 export const createSessionFromUrl = async (url: string) => {
-  console.log("Parsing URL for tokens:", url);
-  
-  const fragment = url.split('#')[1];
-  
-  if (!fragment) {
-    console.log("No hash fragment found in the URL.");
-    return;
-  }
+  try {
+    console.log("Parsing URL for tokens:", url);
+    
+    // Check for tokens in hash fragment (#) or query params (?)
+    let params: URLSearchParams | null = null;
+    if (url.includes('#')) {
+      params = new URLSearchParams(url.split('#')[1]);
+    } else if (url.includes('?')) {
+      params = new URLSearchParams(url.split('?')[1]);
+    }
 
-  const params = new URLSearchParams(fragment);
-  const access_token = params.get('access_token');
-  const refresh_token = params.get('refresh_token');
+    if (!params) {
+      console.log("No params found in URL:", url);
+      return;
+    }
 
-  //Check for BOTH tokens so TypeScript knows they are strictly strings
-  if (!access_token || !refresh_token) {
-    console.log("Missing access or refresh token in the fragment.");
-    return;
-  }
+    const access_token = params.get('access_token');
+    const refresh_token = params.get('refresh_token');
+    const code = params.get('code');
 
-  const { error } = await supabase.auth.setSession({
-    access_token,
-    refresh_token,
-  });
-
-  if (error) {
-    console.error("Error setting session in Supabase:", error);
-  } else {
-    console.log("Session set successfully!");
+    if (access_token && refresh_token) {
+      const { error } = await supabase.auth.setSession({
+        access_token,
+        refresh_token,
+      });
+      if (error) {
+        console.error("Error setting session in Supabase:", error);
+      } else {
+        console.log("Session set successfully via tokens!");
+      }
+    } else if (code) {
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      if (error) {
+        console.error("Error exchanging code for session:", error);
+      } else {
+        console.log("Session set successfully via auth code!");
+      }
+    } else {
+      console.log("No valid auth tokens or code found in URL.");
+    }
+  } catch (err) {
+    console.error("Exception in createSessionFromUrl:", err);
   }
 };
 
-//Listen for the Deep Link
-Linking.addEventListener('url', ({ url }) => {
-  if (url) createSessionFromUrl(url);
-});
-// 1. Keep your existing createSessionFromUrl function exactly as it is.
-
-// 2. Add this helper to handle the "Catch"
 const handleUrl = (url: string | null) => {
   if (!url) return;
   createSessionFromUrl(url);
 };
 
-// 3. Listen for links while the app is ALREADY open
+// Listen for deep links when the app is already open
 Linking.addEventListener('url', ({ url }) => handleUrl(url));
 
-// 4. THE FIX: Check for the link that OPENED the app (Cold Start)
+// Check for deep link that opened the app from cold start
 Linking.getInitialURL().then((url) => handleUrl(url));

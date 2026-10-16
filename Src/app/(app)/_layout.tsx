@@ -64,6 +64,14 @@ export default function AppLayout() {
           headerShown: true,
         }} 
       />
+
+      <Stack.Screen 
+        name="group/add-expense" 
+        options={{ 
+          title: 'Add Expense',
+          headerShown: true,
+        }} 
+      />
     </Stack>
   );
 }

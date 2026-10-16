@@ -44,8 +44,16 @@ export default function HomeScreen() {
   const fetchGlobalFinancials = async () => {
     if (!session?.user) return;
     
-    const fullName = session.user.user_metadata?.full_name || "there";
-    setFirstName(fullName.split(" ")[0].toLowerCase());
+    let userDisplayName = session.user.user_metadata?.full_name;
+    if (!userDisplayName) {
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('full_name, username')
+        .eq('id', session.user.id)
+        .single();
+      userDisplayName = prof?.full_name || prof?.username || "there";
+    }
+    setFirstName(userDisplayName.split(" ")[0].toLowerCase());
 
     // 1. Fetch group mappings
     const { data: memberData } = await supabase

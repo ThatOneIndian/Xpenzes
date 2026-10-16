@@ -36,7 +36,14 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-asset",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "The app accesses your photos to let you select receipts to scan.",
+          "cameraPermission": "The app accesses your camera to let you take photos of receipts to scan."
+        }
+      ]
     ],
     "extra": {
       "router": {},

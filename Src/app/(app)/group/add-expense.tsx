@@ -18,7 +18,8 @@ const CURRENCIES = [
 export default function AddExpenseScreen() {
     const router = useRouter();
     const { session } = useAuthStore();
-    const { groupId } = useLocalSearchParams(); 
+    const { groupId: rawGroupId } = useLocalSearchParams(); 
+    const groupId = Array.isArray(rawGroupId) ? rawGroupId[0] : (rawGroupId as string); 
 
     // --- FORM STATE ---
     const [description, setDescription] = useState('');
@@ -108,10 +109,13 @@ export default function AddExpenseScreen() {
                 .eq('status', 'accepted');
 
             if (data) {
-                const formatted = data.map((m: any) => ({
-                    user_id: m.user_id,
-                    full_name: m.profiles.full_name
-                }));
+                const formatted = data.map((m: any) => {
+                    const profObj = Array.isArray(m.profiles) ? m.profiles[0] : m.profiles;
+                    return {
+                        user_id: m.user_id,
+                        full_name: profObj?.full_name || 'Unknown User'
+                    };
+                });
                 setGroupMembers(formatted);
                 setInvolvedMembers(formatted.map(m => m.user_id));
             }
@@ -183,6 +187,25 @@ export default function AddExpenseScreen() {
             return;
         }
 
+        const parsedAmount = parseFloat(amount);
+        if (isNaN(parsedAmount) || parsedAmount <= 0) {
+            Alert.alert("Invalid Amount", "Please enter a valid positive number for the expense amount.");
+            return;
+        }
+
+        if (involvedMembers.length === 0) {
+            Alert.alert("No Members Selected", "At least one group member must be included to split the bill.");
+            return;
+        }
+
+        if (splitMode === 'custom' && Math.abs(remainingBalance) > 0.01) {
+            Alert.alert(
+                "Unbalanced Split", 
+                `The custom allocations do not match the total expense. Remaining: ${activeCurrency.symbol}${remainingBalance.toFixed(decimalPlaces)}`
+            );
+            return;
+        }
+
         setIsSubmitting(true);
 
         // Capture verified historical rate established at time of expense addition
@@ -191,59 +214,67 @@ export default function AddExpenseScreen() {
             currentRateToUSD = FALLBACK_RATES[currency] || 1.0;
         }
 
-    const totalAmount = parseFloat(amount);
-    const finalGroupTotal = Number((totalAmount * taxMultiplier).toFixed(decimalPlaces));
+        const finalGroupTotal = Number((parsedAmount * taxMultiplier).toFixed(decimalPlaces));
 
-    // 2. Insert master expense with the captured historical rate entry
-    const { data: newExpense, error: expenseError } = await supabase
-        .from('expenses')
-        .insert([{
-            group_id: groupId,
-            paid_by: paidBy,
-            description: description.trim(),
-            amount: finalGroupTotal,
-            currency: currency,
-            exchange_rate_to_usd: currentRateToUSD // <-- PRESERVE HISTORICAL RATE
-        }])
-        .select()
-        .single();
+        try {
+            // 2. Insert master expense with the captured historical rate entry
+            const { data: newExpense, error: expenseError } = await supabase
+                .from('expenses')
+                .insert([{
+                    group_id: groupId,
+                    paid_by: paidBy,
+                    description: description.trim(),
+                    amount: finalGroupTotal,
+                    currency: currency,
+                    exchange_rate_to_usd: currentRateToUSD
+                }])
+                .select()
+                .single();
 
-    if (expenseError || !newExpense) {
-        setIsSubmitting(false);
-        return;
-    }
-
-    // 3. Map individual splits (the remainder calculations stay the same)
-    const splitsToInsert = groupMembers.map((member) => {
-        let finalAmountOwed = 0;
-        const isInvolved = involvedMembers.includes(member.user_id);
-
-        if (isInvolved) {
-            if (splitMode === 'equal') {
-                const involvedIndex = involvedMembers.indexOf(member.user_id);
-                let cents = baseShareCents;
-                if (involvedIndex < remainderCents) cents += 1;
-                finalAmountOwed = cents / factor;
-            } else {
-                const customValue = customSplits[member.user_id];
-                const basePersonAmount = parseFloat(customValue || "0");
-                const taxedPersonAmount = basePersonAmount * taxMultiplier;
-                finalAmountOwed = Number(taxedPersonAmount.toFixed(decimalPlaces));
+            if (expenseError || !newExpense) {
+                throw new Error(expenseError?.message || "Failed to save expense.");
             }
+
+            // 3. Map individual splits
+            const splitsToInsert = groupMembers.map((member) => {
+                let finalAmountOwed = 0;
+                const isInvolved = involvedMembers.includes(member.user_id);
+
+                if (isInvolved) {
+                    if (splitMode === 'equal') {
+                        const involvedIndex = involvedMembers.indexOf(member.user_id);
+                        let cents = baseShareCents;
+                        if (involvedIndex < remainderCents) cents += 1;
+                        finalAmountOwed = cents / factor;
+                    } else {
+                        const customValue = customSplits[member.user_id];
+                        const basePersonAmount = parseFloat(customValue || "0");
+                        const taxedPersonAmount = basePersonAmount * taxMultiplier;
+                        finalAmountOwed = Number(taxedPersonAmount.toFixed(decimalPlaces));
+                    }
+                }
+
+                return {
+                    expenses_id: newExpense.id,
+                    user_id: member.user_id,
+                    amount_owed: finalAmountOwed
+                };
+            });
+
+            const { error: splitError } = await supabase.from('expense_splits').insert(splitsToInsert);
+            if (splitError) {
+                throw new Error(splitError.message || "Failed to save expense splits.");
+            }
+
+            await AsyncStorage.removeItem(`@expense_draft_${groupId}`);
+            router.back(); 
+        } catch (err: any) {
+            console.error("Expense creation failure:", err);
+            Alert.alert("Submission Error", err?.message || "Could not record expense.");
+        } finally {
+            setIsSubmitting(false);
         }
-
-        return {
-            expenses_id: newExpense.id,
-            user_id: member.user_id,
-            amount_owed: finalAmountOwed
-        };
-    });
-
-    await supabase.from('expense_splits').insert(splitsToInsert);
-    await AsyncStorage.removeItem(`@expense_draft_${groupId}`);
-    setIsSubmitting(false);
-    router.back(); 
-};
+    };
     
 
     return (

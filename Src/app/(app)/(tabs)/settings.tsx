@@ -1,16 +1,37 @@
+import { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthStore } from '../../../utils/authStore';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { supabase } from '../../../utils/supabase';
 import Starfield from '../../../components/Starfield';
 
 export default function SettingsScreen() {
   const { session, signOut } = useAuthStore();
   const router = useRouter();
+  const [profileName, setProfileName] = useState<string>('');
+
+  useFocusEffect(
+    useCallback(() => {
+      async function loadProfile() {
+        if (!session?.user) return;
+        const { data } = await supabase
+          .from('profiles')
+          .select('full_name, username')
+          .eq('id', session.user.id)
+          .single();
+        if (data?.full_name || data?.username) {
+          setProfileName(data.full_name || `@${data.username}`);
+        }
+      }
+      loadProfile();
+    }, [session])
+  );
 
   // Safely grab the user's name or fallback to the start of their email
-  const displayName = session?.user?.user_metadata?.full_name 
+  const displayName = profileName
+    || session?.user?.user_metadata?.full_name 
     || session?.user?.email?.split('@')[0] 
     || 'User';
     
@@ -18,7 +39,7 @@ export default function SettingsScreen() {
 
   const handleSignOut = async () => {
     await signOut();
-    router.replace('/'); 
+    router.replace('/(auth)/sign-in'); 
   };
 
   return (

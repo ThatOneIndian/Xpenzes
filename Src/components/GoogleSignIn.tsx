@@ -1,28 +1,24 @@
-import { Button } from "react-native";
+import { useState } from "react";
+import { TouchableOpacity, Text, StyleSheet, ActivityIndicator, View } from "react-native";
 import { supabase } from "../utils/supabase";
 import * as WebBrowser from "expo-web-browser";
 import { makeRedirectUri } from "expo-auth-session";
 import { createSessionFromUrl } from "../utils/supabase";
+import { Ionicons } from "@expo/vector-icons";
 
 WebBrowser.maybeCompleteAuthSession();
 
 export default function GoogleSignIn() {
+  const [loading, setLoading] = useState(false);
   
   const handleLogin = async () => {
-    console.log("--- STARTING LOGIN FLOW ---");
-    
-    // CHECKPOINT 1: Are the keys loaded?
-    console.log("1. Supabase URL loaded:", process.env.EXPO_PUBLIC_SUPABASE_URL ? "YES" : "NO");
-
-    const redirectUrl = makeRedirectUri({
-      scheme: 'hoshizora-xpenzes',
-      path: 'auth/callback',
-    });
-    console.log("2. App expects redirect to:", redirectUrl); 
-
+    setLoading(true);
     try {
-      // CHECKPOINT 2: Can we reach the database?
-      console.log("3. Contacting Supabase servers...");
+      const redirectUrl = makeRedirectUri({
+        scheme: 'hoshizora-xpenzes',
+        path: 'auth/callback',
+      });
+
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -32,29 +28,65 @@ export default function GoogleSignIn() {
       });
 
       if (error) {
-        console.error("❌ 4. SUPABASE API ERROR:", error.message);
+        console.error("Supabase OAuth Error:", error.message);
+        setLoading(false);
         return;
       }
 
-      console.log("✅ 4. Supabase responded! Opening browser...");
-
       if (data?.url) {
         const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
-        
-        // CHECKPOINT 3: What did the browser send back?
-        console.log("5. Browser returned result:", result.type);
-        if (result.type === 'success') {
-          console.log("6. Returned URL:", result.url);
-        }
-        
         if (result.type === 'success' && result.url) {
           await createSessionFromUrl(result.url);
         }
       }
     } catch (err) {
-      console.error("🚨 CRITICAL NETWORK ERROR:", err);
+      console.error("Critical OAuth Error:", err);
+    } finally {
+      setLoading(false);
     }
   };
 
-  return <Button title="Sign in with Google" onPress={handleLogin} />;
+  return (
+    <TouchableOpacity 
+      style={[styles.button, loading && { opacity: 0.7 }]} 
+      onPress={handleLogin}
+      disabled={loading}
+      activeOpacity={0.8}
+    >
+      {loading ? (
+        <ActivityIndicator color="#ffffff" size="small" />
+      ) : (
+        <View style={styles.content}>
+          <Ionicons name="logo-google" size={18} color="#ffffff" style={styles.icon} />
+          <Text style={styles.buttonText}>Continue with Google</Text>
+        </View>
+      )}
+    </TouchableOpacity>
+  );
 }
+
+const styles = StyleSheet.create({
+  button: {
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+    paddingVertical: 15,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+  },
+  content: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  icon: {
+    marginRight: 10,
+  },
+  buttonText: {
+    fontFamily: 'Outfit_500Medium',
+    color: '#ffffff',
+    fontSize: 16,
+  },
+});
