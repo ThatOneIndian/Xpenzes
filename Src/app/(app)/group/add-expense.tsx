@@ -9,7 +9,8 @@ import Starfield from '../../../components/Starfield';
 import { Ionicons } from '@expo/vector-icons';
 import ReceiptScannerModal from '../../../components/ReceiptScannerModal';
 import { splitUnitsByWeight } from '../../../utils/splitMath';
-import { CURRENCIES, FALLBACK_RATES, fetchRateToUSD, currencyDecimals } from '../../../utils/currency';
+import { CURRENCIES, FALLBACK_RATES, currencyDecimals } from '../../../utils/currency';
+import { getRateToUSD } from '../../../utils/fx';
 import { CATEGORIES, guessCategory } from '../../../utils/categories';
 import { uploadReceiptPhoto, removeReceiptPhotos } from '../../../utils/receiptStorage';
 
@@ -129,7 +130,7 @@ export default function AddExpenseScreen() {
 
         let isMounted = true;
         setIsFetchingRate(true);
-        fetchRateToUSD(currency).then((rate) => {
+        getRateToUSD(currency).then((rate) => {
             if (!isMounted) return;
             setExchangeRate(rate);
             setIsFetchingRate(false);

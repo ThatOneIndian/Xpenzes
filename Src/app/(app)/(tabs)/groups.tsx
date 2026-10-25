@@ -7,7 +7,8 @@ import { supabase } from "../../../utils/supabase";
 import { useAuthStore } from "../../../utils/authStore";
 import Starfield from '../../../components/Starfield';
 import { Ionicons } from "@expo/vector-icons"; // <-- NEW IMPORT
-import { formatMoney, getExpenseRate } from "../../../utils/currency";
+import { formatMoney } from "../../../utils/currency";
+import { computePairDebts, summarizeForUser } from "../../../utils/balances";
 import { usePrefsStore } from "../../../utils/prefsStore";
 
 type Group = {
@@ -25,7 +26,7 @@ export default function Groups() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [pinnedGroupIds, setPinnedGroupIds] = useState<string[]>([]); // <-- NEW STATE TRACKER
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const { homeCurrency, fromUSD } = usePrefsStore();
+  const { homeCurrency } = usePrefsStore();
 
   const goToCreateGroup = () => { router.push('/create-group') };
 
@@ -95,7 +96,13 @@ export default function Groups() {
     if (fetchedSplits) splitsData = fetchedSplits;
   }
 
-  // 2. Map totals using saved rates instead of real-time assumptions
+  // 2. Who owes whom, then this user's net per group in their home currency
+  const { netByGroup } = summarizeForUser(
+    computePairDebts(expensesData || [], splitsData),
+    session.user.id,
+    usePrefsStore.getState().toHome
+  );
+
   const formattedGroups: Group[] = memberData
     .filter((item: any) => item.groups || item.group_id)
     .map((item: any) => {
@@ -105,36 +112,14 @@ export default function Groups() {
       const targetGroupName = isDirectGroup
         ? (directNames[targetGroupId] || 'Direct')
         : (groupObj?.name || 'Unnamed Group');
-      let netBalanceUSD = 0;
-
-      const groupExpenses = expensesData?.filter(e => e.group_id === targetGroupId) || [];
-      
-      groupExpenses.forEach(expense => {
-        // Read individual rates saved on the expense row (fallback to 1 if null)
-        const rate = getExpenseRate(expense);
-        
-        if (expense.paid_by === session.user.id) {
-          netBalanceUSD += Number(expense.amount) * rate; // <-- PROPORTIONAL HISTORICAL USD VAL
-        }
-      });
-
-      const groupExpenseIds = groupExpenses.map(e => e.id);
-      const groupSplits = splitsData.filter(s => groupExpenseIds.includes(s.expenses_id));
-      
-      groupSplits.forEach(split => {
-        if (split.user_id === session.user.id) {
-          const parentExpense = groupExpenses.find(e => e.id === split.expenses_id);
-          const rate = getExpenseRate(parentExpense);
-          
-          netBalanceUSD -= Number(split.amount_owed) * rate; // <-- PROPORTIONAL HISTORICAL USD DEBT
-        }
-      });
+      // Net in the home currency (+ = you're owed); single-currency debts aren't converted until now
+      const net = netByGroup[targetGroupId] || 0;
 
       return {
         id: targetGroupId,
         name: targetGroupName,
-        amountOwed: netBalanceUSD > 0 ? Number(netBalanceUSD.toFixed(2)) : 0,
-        amountToPay: netBalanceUSD < 0 ? Number(Math.abs(netBalanceUSD).toFixed(2)) : 0,
+        amountOwed: net > 0 ? net : 0,
+        amountToPay: net < 0 ? -net : 0,
         isDirect: isDirectGroup
       };
     });
@@ -209,8 +194,8 @@ export default function Groups() {
             {item.isDirect && <Ionicons name="person" size={14} color="#7c9ef8" />}
             <Text style={[styles.groupName, { flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">{item.name}</Text>
           </View>
-          <Text style={styles.cardSubText}>Owed: {formatMoney(fromUSD(item.amountOwed), homeCurrency)}</Text>
-          <Text style={styles.cardSubText}>To Pay: {formatMoney(fromUSD(item.amountToPay), homeCurrency)}</Text>
+          <Text style={styles.cardSubText}>Owed: {formatMoney(item.amountOwed, homeCurrency)}</Text>
+          <Text style={styles.cardSubText}>To Pay: {formatMoney(item.amountToPay, homeCurrency)}</Text>
         </TouchableOpacity>
 
         {/* PIN ACTION LINK BUTTON */}

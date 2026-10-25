@@ -36,18 +36,3 @@ export const getExpenseRate = (expense?: { exchange_rate_to_usd?: any; currency?
   if (saved > 0) return saved;
   return FALLBACK_RATES[(expense.currency || 'USD').toUpperCase()] || 1.0;
 };
-
-/** Live "1 unit = X USD" rate, falling back to a fixed estimate when offline. */
-export const fetchRateToUSD = async (code: string): Promise<number> => {
-  if (code === 'USD') return 1.0;
-  try {
-    const response = await fetch(`https://open.er-api.com/v6/latest/${code}`);
-    const data = await response.json();
-    const rate = Number(data?.rates?.USD);
-    if (rate > 0) return rate;
-    throw new Error('USD rate missing from payload');
-  } catch (error) {
-    console.warn(`Using fallback ${code}/USD rate:`, error);
-    return FALLBACK_RATES[code] || 1.0;
-  }
-};
