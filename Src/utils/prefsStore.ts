@@ -25,8 +25,13 @@ export const usePrefsStore = create<PrefsState>((set, get) => ({
   setHomeCurrency: async (userId, code) => {
     const previous = get().homeCurrency;
     set({ homeCurrency: code, homeRateToUSD: await fetchRateToUSD(code) });
-    const { error } = await supabase.from('profiles').update({ home_currency: code }).eq('id', userId);
-    if (error) {
+    // .select() makes a blocked update (0 rows changed) show up as an error instead of silently "succeeding"
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ home_currency: code })
+      .eq('id', userId)
+      .select('home_currency');
+    if (error || !data || data.length === 0) {
       set({ homeCurrency: previous, homeRateToUSD: await fetchRateToUSD(previous) });
       throw error;
     }
