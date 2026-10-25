@@ -18,7 +18,7 @@ export default function Starfield() {
 
   return (
     // pointerEvents="none" ensures the stars don't block you from tapping buttons!
-    <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {stars.map((star) => (
         <View
           key={star.id}

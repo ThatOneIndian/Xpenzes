@@ -11,6 +11,12 @@ type FriendRequest = { id: number; user_id: string; full_name: string; username:
 type GroupInvite = { id: number; group_name: string; };
 type AppNotification = { id: number; message: string; type: string; created_at: string; };
 
+const NOTIF_STYLES: Record<string, { title: string; icon: 'cash' | 'receipt' | 'notifications'; color: string }> = {
+    settlement: { title: 'Payment Received', icon: 'cash', color: '#34C759' },
+    expense: { title: 'New Expense', icon: 'receipt', color: '#7c9ef8' },
+    reminder: { title: 'Payment Reminder', icon: 'notifications', color: '#FF9F0A' },
+};
+
 export default function NotificationsScreen() {
     const { session } = useAuthStore();
     const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
@@ -52,10 +58,13 @@ export default function NotificationsScreen() {
             .eq('status', 'pending');
             
         if (pendingGroups) {
-            const formattedGroups = pendingGroups.map((req: any) => ({
-                id: req.id,
-                group_name: req.groups?.name || 'Unknown Group'
-            }));
+            const formattedGroups = pendingGroups.map((req: any) => {
+                const groupObj = Array.isArray(req.groups) ? req.groups[0] : req.groups;
+                return {
+                    id: req.id,
+                    group_name: groupObj?.name || 'Unknown Group'
+                };
+            });
             setGroupInvites(formattedGroups);
         }
 
@@ -84,8 +93,20 @@ export default function NotificationsScreen() {
 
     // --- Actions ---
     const handleAcceptFriend = async (requestId: number, senderId: string) => {
+        if (!session?.user?.id) return;
         await supabase.from('friends').update({ status: 'accepted' }).eq('id', requestId);
-        await supabase.from('friends').insert([{ user_id: session?.user?.id, friend_id: senderId, status: 'accepted' }]);
+        const { data: existingReciprocal } = await supabase
+            .from('friends')
+            .select('id')
+            .eq('user_id', session.user.id)
+            .eq('friend_id', senderId)
+            .maybeSingle();
+
+        if (existingReciprocal) {
+            await supabase.from('friends').update({ status: 'accepted' }).eq('id', existingReciprocal.id);
+        } else {
+            await supabase.from('friends').insert([{ user_id: session.user.id, friend_id: senderId, status: 'accepted' }]);
+        }
         fetchNotifications();
     };
 
@@ -189,12 +210,12 @@ export default function NotificationsScreen() {
                             generalNotifs.map((item) => (
                                 <View key={`notif-${item.id}`} style={styles.innerCard}>
                                     <View style={styles.infoRow}>
-                                        <View style={[styles.avatar, { backgroundColor: '#34C759' }]}>
-                                            <Ionicons name="cash" size={20} color="#fff" />
+                                        <View style={[styles.avatar, { backgroundColor: NOTIF_STYLES[item.type]?.color || '#7c9ef8' }]}>
+                                            <Ionicons name={NOTIF_STYLES[item.type]?.icon || 'information'} size={20} color="#fff" />
                                         </View>
                                         <View style={{ flex: 1, paddingRight: 10 }}>
                                             <Text style={styles.nameText}>
-                                                {item.type === 'settlement' ? 'Payment Received' : 'Update'}
+                                                {NOTIF_STYLES[item.type]?.title || 'Update'}
                                             </Text>
                                             <Text style={styles.subText}>{item.message}</Text>
                                         </View>

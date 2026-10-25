@@ -36,7 +36,29 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-asset",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera to scan receipts."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "The app accesses your photos to let you select receipts to scan.",
+          "cameraPermission": "The app accesses your camera to let you take photos of receipts to scan."
+        }
+      ],
+      "expo-splash-screen",
+      "expo-status-bar",
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "color": "#7c9ef8"
+        }
+      ]
     ],
     "extra": {
       "router": {},

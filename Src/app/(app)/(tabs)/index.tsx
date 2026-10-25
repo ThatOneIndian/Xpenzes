@@ -6,21 +6,11 @@ import { supabase } from "../../../utils/supabase";
 import { useAuthStore } from "../../../utils/authStore";
 import Starfield from "../../../components/Starfield";
 import { Ionicons } from '@expo/vector-icons';
+import { CURRENCIES, formatMoney, getExpenseRate } from "../../../utils/currency";
+import { getCategory } from "../../../utils/categories";
+import { usePrefsStore } from "../../../utils/prefsStore";
 
-const CURRENCIES = [
-  { code: 'USD', symbol: '$' },
-  { code: 'JPY', symbol: '¥' },
-  { code: 'EUR', symbol: '€' },
-  { code: 'GBP', symbol: '£' },
-];
-
-const convertToUSD = (amount: number, currencyCode: string) => {
-  const code = currencyCode?.toUpperCase() || 'USD';
-  if (code === 'JPY') return amount / 155.0; 
-  if (code === 'EUR') return amount * 1.08;
-  if (code === 'GBP') return amount * 1.25;
-  return amount;
-};
+type CategorySpend = { id: string; usd: number };
 
 export default function HomeScreen() {
   const { session } = useAuthStore();
@@ -32,12 +22,22 @@ export default function HomeScreen() {
   const [currencyBreakdown, setCurrencyBreakdown] = useState<{code: string, symbol: string, net: number}[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [monthSpending, setMonthSpending] = useState<CategorySpend[]>([]);
+  const { homeCurrency, fromUSD } = usePrefsStore();
 
   const fetchGlobalFinancials = async () => {
     if (!session?.user) return;
     
-    const fullName = session.user.user_metadata?.full_name || "there";
-    setFirstName(fullName.split(" ")[0].toLowerCase());
+    let userDisplayName = session.user.user_metadata?.full_name;
+    if (!userDisplayName) {
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('full_name, username')
+        .eq('id', session.user.id)
+        .single();
+      userDisplayName = prof?.full_name || prof?.username || "there";
+    }
+    setFirstName(userDisplayName.split(" ")[0].toLowerCase());
 
     // 1. Fetch group mappings
     const { data: memberData } = await supabase
@@ -51,16 +51,17 @@ export default function HomeScreen() {
       setTotalYouOwe(0);
       setTotalLifetimePaid(0);
       setCurrencyBreakdown([]);
+      setMonthSpending([]);
       setIsLoading(false);
       return;
     }
 
     const groupIds = memberData.map(m => m.group_id);
 
-    // 2. Fetch expenses
+    // 2. Fetch expenses including historical exchange rate captured at time of expense addition
     const { data: expensesData } = await supabase
       .from('expenses')
-      .select('id, group_id, paid_by, amount, currency')
+      .select('id, group_id, paid_by, amount, currency, exchange_rate_to_usd, category, description, created_at')
       .in('group_id', groupIds);
 
     let splitsData: any[] = [];
@@ -73,7 +74,7 @@ export default function HomeScreen() {
       if (fetchedSplits) splitsData = fetchedSplits;
     }
 
-    // 3. Process safe-currency structures
+    // 3. Process accurate normalized currency structures using rates from time of expense addition
     let aggregateOwedUSD = 0;
     let aggregateOweUSD = 0;
     let rawLifetimePaidUSD = 0;
@@ -86,13 +87,16 @@ export default function HomeScreen() {
       const targetExpenseIds = targetExpenses.map(e => e.id);
       const targetSplits = splitsData.filter(s => targetExpenseIds.includes(s.expenses_id));
 
-      // Separate loops to safely evaluate currency fields on parent records
+      let groupNetUSD = 0;
+
       targetExpenses.forEach(exp => {
         const curr = exp.currency || 'USD';
-        const val = Number(exp.amount);
+        const val = Number(exp.amount) || 0;
+        const rate = getExpenseRate(exp);
         
         if (exp.paid_by === session.user.id) {
-          rawLifetimePaidUSD += convertToUSD(val, curr);
+          rawLifetimePaidUSD += val * rate;
+          groupNetUSD += val * rate;
           if (nativeNetMap[curr] !== undefined) nativeNetMap[curr] += val;
         }
       });
@@ -101,18 +105,19 @@ export default function HomeScreen() {
         if (split.user_id === session.user.id) {
           const parentExpense = expensesData?.find((e: any) => e.id === split.expenses_id);
           const curr = parentExpense?.currency || 'USD';
-          const oweVal = Number(split.amount_owed);
+          const oweVal = Number(split.amount_owed) || 0;
+          const rate = getExpenseRate(parentExpense);
           
+          groupNetUSD -= oweVal * rate;
           if (nativeNetMap[curr] !== undefined) nativeNetMap[curr] -= oweVal;
         }
       });
-    });
 
-    // Translate localized aggregated indices into base summary metric cards safely
-    CURRENCIES.forEach(curr => {
-      const balance = nativeNetMap[curr.code];
-      if (balance > 0) aggregateOwedUSD += convertToUSD(balance, curr.code);
-      if (balance < 0) aggregateOweUSD += convertToUSD(Math.abs(balance), curr.code);
+      if (groupNetUSD > 0.005) {
+        aggregateOwedUSD += groupNetUSD;
+      } else if (groupNetUSD < -0.005) {
+        aggregateOweUSD += Math.abs(groupNetUSD);
+      }
     });
 
     // Format active breakdowns for rendering UI sub-rows
@@ -121,6 +126,27 @@ export default function HomeScreen() {
       symbol: curr.symbol,
       net: nativeNetMap[curr.code]
     })).filter(item => Math.abs(item.net) >= 0.01);
+
+    // This month's spending = your share of expenses created this month, by category (settlements excluded)
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
+    const spendByCategory: Record<string, number> = {};
+    splitsData.forEach(split => {
+      if (split.user_id !== session.user.id) return;
+      const parent: any = expensesData?.find((e: any) => e.id === split.expenses_id);
+      if (!parent || !parent.created_at || new Date(parent.created_at) < monthStart) return;
+      const isSettlement = parent.category === 'settlement' || String(parent.description || '').startsWith('💸');
+      if (isSettlement) return;
+      const cat = parent.category || 'general';
+      spendByCategory[cat] = (spendByCategory[cat] || 0) + (Number(split.amount_owed) || 0) * getExpenseRate(parent);
+    });
+    setMonthSpending(
+      Object.entries(spendByCategory)
+        .map(([id, usd]) => ({ id, usd }))
+        .filter(item => item.usd > 0.005)
+        .sort((a, b) => b.usd - a.usd)
+    );
 
     setTotalOwedToYou(aggregateOwedUSD);
     setTotalYouOwe(aggregateOweUSD);
@@ -185,9 +211,9 @@ export default function HomeScreen() {
                     <View style={styles.metricColumn}>
                       <Text style={styles.metricLabel}>Total Owed To You</Text>
                       <Text style={[styles.metricValue, styles.positiveGreen]}>
-                        ${totalOwedToYou.toFixed(2)}
+                        {formatMoney(fromUSD(totalOwedToYou), homeCurrency)}
                       </Text>
-                      <Text style={styles.conversionLabel}>Normalized USD</Text>
+                      <Text style={styles.conversionLabel}>Converted to {homeCurrency}</Text>
                     </View>
                     
                     <View style={styles.dividerVertical} />
@@ -195,9 +221,9 @@ export default function HomeScreen() {
                     <View style={styles.metricColumn}>
                       <Text style={styles.metricLabel}>Total You Owe</Text>
                       <Text style={[styles.metricValue, styles.negativeRed]}>
-                        ${totalYouOwe.toFixed(2)}
+                        {formatMoney(fromUSD(totalYouOwe), homeCurrency)}
                       </Text>
-                      <Text style={styles.conversionLabel}>Normalized USD</Text>
+                      <Text style={styles.conversionLabel}>Converted to {homeCurrency}</Text>
                     </View>
                   </View>
 
@@ -218,9 +244,39 @@ export default function HomeScreen() {
                   </View>
                   <View style={{flex: 1}}>
                      <Text style={styles.statSubLabel}>Total Fronted Capital</Text>
-                     <Text style={styles.statMainValue}>${totalLifetimePaid.toFixed(2)}</Text>
+                     <Text style={styles.statMainValue}>{formatMoney(fromUSD(totalLifetimePaid), homeCurrency)}</Text>
                   </View>
                </View>
+            </View>
+
+            {/* THIS MONTH'S SPENDING BY CATEGORY */}
+            <View style={styles.statsCard}>
+              <View style={styles.spendHeaderRow}>
+                <Text style={[styles.cardHeaderTitle, { marginBottom: 0 }]}>This Month's Spending</Text>
+                <Text style={styles.spendTotal}>
+                  {formatMoney(fromUSD(monthSpending.reduce((sum, item) => sum + item.usd, 0)), homeCurrency)}
+                </Text>
+              </View>
+              {monthSpending.length === 0 ? (
+                <Text style={styles.secondaryCardText}>Your share of this month's expenses will show up here.</Text>
+              ) : (
+                monthSpending.map((item) => {
+                  const cat = getCategory(item.id);
+                  const maxUsd = monthSpending[0].usd || 1;
+                  return (
+                    <View key={`spend-${item.id}`} style={styles.spendRow}>
+                      <View style={styles.spendLabelRow}>
+                        <Ionicons name={cat.icon} size={14} color={cat.color} />
+                        <Text style={styles.spendLabel}>{cat.label}</Text>
+                        <Text style={styles.spendAmount}>{formatMoney(fromUSD(item.usd), homeCurrency)}</Text>
+                      </View>
+                      <View style={styles.spendTrack}>
+                        <View style={[styles.spendFill, { width: `${Math.max(4, (item.usd / maxUsd) * 100)}%`, backgroundColor: cat.color }]} />
+                      </View>
+                    </View>
+                  );
+                })
+              )}
             </View>
 
             {/* DETAILED NATIVE CURRENCY ITEMIZATION TRACKER */}
@@ -280,5 +336,15 @@ const styles = StyleSheet.create({
   
   currencyBreakdownRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)' },
   currencyCodeText: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff' },
-  currencyAmtText: { fontFamily: 'Outfit_600SemiBold', fontSize: 16 }
+  currencyAmtText: { fontFamily: 'Outfit_600SemiBold', fontSize: 16 },
+
+  // Monthly spending chart
+  spendHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  spendTotal: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, color: '#ffffff' },
+  spendRow: { marginBottom: 12 },
+  spendLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
+  spendLabel: { fontFamily: 'Outfit_400Regular', fontSize: 14, color: 'rgba(255,255,255,0.8)', flex: 1 },
+  spendAmount: { fontFamily: 'Outfit_600SemiBold', fontSize: 14, color: '#ffffff' },
+  spendTrack: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.06)', overflow: 'hidden' },
+  spendFill: { height: '100%', borderRadius: 3 }
 });

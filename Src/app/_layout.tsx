@@ -4,6 +4,10 @@ import { StatusBar } from "expo-status-bar";
 import { useAuthStore } from "../utils/authStore";
 import { supabase } from "../utils/supabase";
 import * as SplashScreen from 'expo-splash-screen';
+import * as Linking from 'expo-linking';
+import { usePrefsStore } from "../utils/prefsStore";
+import { registerForPushNotifications, onNotificationTapped } from "../utils/push";
+import { parseInviteCode, savePendingInvite, takePendingInvite } from "../utils/invite";
 
 // --- FONT IMPORTS ---
 import { useFonts } from 'expo-font';
@@ -87,16 +91,41 @@ export default function RootLayout() {
     const inAppGroup = segments[0] === '(app)';
     const inAuthGroup = segments[0] === '(auth)';
     const isOnCreateAccount = segments.includes('create-account');
-    
-    if (!session && inAppGroup) {
+
+    if (!session && !inAuthGroup) {
       router.replace('/(auth)/sign-in');
     } else if (session && !hasProfile && (!inAuthGroup || !isOnCreateAccount)) {
       router.replace('/(auth)/create-account');
     } else if (session && hasProfile && !inAppGroup) {
       router.replace('/(app)/(tabs)');
     }
-    
+
   }, [session, appIsReady, hasProfile, segments]);
+
+  // 4. Remember invite links opened while signed out, so they can be used after sign-in
+  const openedUrl = Linking.useLinkingURL();
+  useEffect(() => {
+    const code = parseInviteCode(openedUrl);
+    if (code && !session) savePendingInvite(code);
+  }, [openedUrl, session]);
+
+  // 5. Once fully signed in: load preferences, enable push, and finish any saved invite
+  const userId = session?.user?.id;
+  useEffect(() => {
+    if (!appIsReady || !userId || !hasProfile) return;
+
+    usePrefsStore.getState().load(userId).catch((err) => console.warn('Could not load preferences:', err));
+    registerForPushNotifications();
+
+    takePendingInvite().then((code) => {
+      if (code) router.push({ pathname: '/join/[code]', params: { code } });
+    });
+  }, [appIsReady, userId, hasProfile]);
+
+  // 6. Tapping a push notification opens the notifications tab
+  useEffect(() => onNotificationTapped(() => {
+    router.push('/(app)/(tabs)/notifications');
+  }), []);
 
   if (!appIsReady) {
     return null;

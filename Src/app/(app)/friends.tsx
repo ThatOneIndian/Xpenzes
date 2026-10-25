@@ -4,13 +4,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../../utils/supabase';
 import { useAuthStore } from '../../utils/authStore';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import Starfield from '../../components/Starfield';
 
 type Friend = { id: string; friendshipId: number; full_name: string; username: string; };
 
 export default function FriendsScreen() {
   const { session } = useAuthStore();
+  const router = useRouter();
+  const [openingFriendId, setOpeningFriendId] = useState<string | null>(null);
   const [friends, setFriends] = useState<Friend[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -57,8 +59,23 @@ export default function FriendsScreen() {
     setIsRefreshing(false);
   }, [session]);
 
-  // Handle initialization on focus
-  useState(() => { fetchFriends(); });
+  useFocusEffect(
+    useCallback(() => {
+      fetchFriends();
+    }, [session])
+  );
+
+  // Opens a 1-on-1 expense with this friend (uses a hidden two-person group)
+  const handleAddDirectExpense = async (friend: Friend) => {
+    setOpeningFriendId(friend.id);
+    const { data: groupId, error } = await supabase.rpc('get_or_create_direct_group', { p_friend: friend.id });
+    setOpeningFriendId(null);
+    if (error || !groupId) {
+      Alert.alert("Error", error?.message || "Could not start an expense with this friend.");
+      return;
+    }
+    router.push({ pathname: '/group/add-expense', params: { groupId: groupId as string } });
+  };
 
   const handleRemoveFriend = (friend: Friend) => {
     Alert.alert(
@@ -109,9 +126,21 @@ export default function FriendsScreen() {
                   <Text style={styles.usernameText}>@{item.username}</Text>
                 </View>
               </View>
-              <TouchableOpacity style={styles.removeBtn} onPress={() => handleRemoveFriend(item)}>
-                <Ionicons name="person-remove-outline" size={20} color="#FF3B30" />
-              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity
+                  style={styles.expenseBtn}
+                  onPress={() => handleAddDirectExpense(item)}
+                  disabled={openingFriendId === item.id}
+                  accessibilityLabel={`Add an expense with ${item.full_name}`}
+                >
+                  {openingFriendId === item.id
+                    ? <ActivityIndicator size="small" color="#7c9ef8" />
+                    : <Ionicons name="cash-outline" size={20} color="#7c9ef8" />}
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.removeBtn} onPress={() => handleRemoveFriend(item)}>
+                  <Ionicons name="person-remove-outline" size={20} color="#FF3B30" />
+                </TouchableOpacity>
+              </View>
             </View>
           )}
         />
@@ -149,6 +178,16 @@ const styles = StyleSheet.create({
   avatarText: { fontFamily: 'Outfit_600SemiBold', color: '#7c9ef8', fontSize: 18 },
   nameText: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff' },
   usernameText: { fontFamily: 'Outfit_300Light', fontSize: 13, color: 'rgba(255,255,255,0.45)', marginTop: 1 },
+  expenseBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(124,158,248,0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(124,158,248,0.25)',
+  },
   removeBtn: {
     width: 40,
     height: 40,
