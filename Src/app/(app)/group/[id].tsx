@@ -10,6 +10,7 @@ import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
 import { usePrefsStore } from '../../../utils/prefsStore';
 import { currencySymbol, currencyDecimals, formatMoney, getExpenseRate } from '../../../utils/currency';
+import { computePairDebts } from '../../../utils/balances';
 import { CATEGORIES, getCategory } from '../../../utils/categories';
 import { getReceiptPhotoUrl, removeReceiptPhotos } from '../../../utils/receiptStorage';
 import { buildInviteUrl } from '../../../utils/invite';
@@ -30,8 +31,11 @@ type DebtRelation = {
   debtorName: string;
   creditorId: string;
   creditorName: string;
+  /** The debt's currency, or null when several currencies are mixed (then amount is USD) */
+  currency: string | null;
+  amount: number;
   amountUSD: number;
-  breakdown: CurrencyBreakdown; // <-- Tracks distinct original currency totals
+  breakdown: CurrencyBreakdown; // net owed per original currency
 };
 
 export default function GroupDetailsScreen() {
@@ -39,8 +43,11 @@ export default function GroupDetailsScreen() {
   const { id: rawGroupId, name } = useLocalSearchParams<{ id: string; name: string }>();
   const groupId = Array.isArray(rawGroupId) ? rawGroupId[0] : rawGroupId;
   const { session } = useAuthStore();
-  const { homeCurrency, homeRateToUSD } = usePrefsStore();
-  const toHome = (usd: number) => usd / (homeRateToUSD || 1);
+  const { homeCurrency, toHome, rateFor } = usePrefsStore();
+
+  // Single-currency debts stay in their own currency; mixed ones are settled in the home currency
+  const debtCurrency = (d: DebtRelation) => d.currency ?? homeCurrency;
+  const debtAmount = (d: DebtRelation) => (d.currency ? d.amount : toHome(d.amount, null));
 
   // --- CORE SYSTEM STATE ---
   const [currentGroupName, setCurrentGroupName] = useState(name || '');
@@ -93,16 +100,16 @@ export default function GroupDetailsScreen() {
     }
 
     setSettleData(debt);
-    // Settle in the user's home currency
-    setSettleInputValue(toHome(debt.amountUSD).toFixed(currencyDecimals(homeCurrency)));
+    setSettleInputValue(debtAmount(debt).toFixed(currencyDecimals(debtCurrency(debt))));
     setIsSettleModalVisible(true);
   };
 
   const handleConfirmSettle = async () => {
     if (!settleData || !session?.user) return;
 
-    const homeDecimals = currencyDecimals(homeCurrency);
-    const finalAmount = parseFloat(parseFloat(settleInputValue).toFixed(homeDecimals));
+    const settleCurrency = debtCurrency(settleData);
+    const decimals = currencyDecimals(settleCurrency);
+    const finalAmount = parseFloat(parseFloat(settleInputValue).toFixed(decimals));
 
     if (isNaN(finalAmount) || finalAmount <= 0) {
         Alert.alert("Invalid Amount", "Please enter a valid numeric value.");
@@ -110,8 +117,7 @@ export default function GroupDetailsScreen() {
     }
 
     // Allow one unit of rounding (one cent, or one yen) over the debt
-    const roundingToleranceUSD = Math.max(0.01, homeRateToUSD / Math.pow(10, homeDecimals));
-    if (finalAmount * homeRateToUSD > settleData.amountUSD + roundingToleranceUSD) {
+    if (finalAmount > debtAmount(settleData) + 1 / Math.pow(10, decimals)) {
         Alert.alert("Overpayment Error", "You cannot settle more than the current verified debt line.");
         return;
     }
@@ -125,8 +131,8 @@ export default function GroupDetailsScreen() {
             paid_by: settleData.debtorId,
             description: `💸 Settle: ${settleData.debtorName} ➔ ${settleData.creditorName}`,
             amount: finalAmount,
-            currency: homeCurrency,
-            exchange_rate_to_usd: homeRateToUSD,
+            currency: settleCurrency,
+            exchange_rate_to_usd: rateFor(settleCurrency),
             category: 'settlement'
         },
         p_splits: [{ user_id: settleData.creditorId, amount_owed: finalAmount }]
@@ -147,7 +153,7 @@ export default function GroupDetailsScreen() {
         user_id: receiverId,
         sender_id: session.user.id,
         type: 'settlement',
-        message: `Just posted a settlement payment of ${formatMoney(finalAmount, homeCurrency)} with you in ${displayGroupName}.`
+        message: `Just posted a settlement payment of ${formatMoney(finalAmount, settleCurrency)} with you in ${displayGroupName}.`
     }]);
     if (notifError) {
         console.warn("Settlement saved, but notification failed:", notifError);
@@ -166,7 +172,7 @@ export default function GroupDetailsScreen() {
       user_id: debt.debtorId,
       sender_id: session.user.id,
       type: 'reminder',
-      message: `${myName} sent a friendly reminder: you owe ${formatMoney(toHome(debt.amountUSD), homeCurrency)} in ${displayGroupName}.`
+      message: `${myName} sent a friendly reminder: you owe ${formatMoney(debtAmount(debt), debtCurrency(debt))} in ${displayGroupName}.`
     }]);
     if (error) {
       Alert.alert("Couldn't Send", "The reminder could not be sent. Please try again.");
@@ -234,99 +240,22 @@ export default function GroupDetailsScreen() {
         const { data: splitData } = await supabase.from('expense_splits').select('*').in('expenses_id', expenseIds);
         setAllSplits(splitData || []);
 
-        // Map containing individual currency matrix trackers alongside the master USD translation layer
-        const netOwedMatrix: Record<string, Record<string, { totalUSD: number, currencies: CurrencyBreakdown }>> = {};
-        
-        formattedMembers.forEach(m1 => {
-            netOwedMatrix[m1.user_id] = {};
-            formattedMembers.forEach(m2 => {
-              netOwedMatrix[m1.user_id][m2.user_id] = { totalUSD: 0, currencies: {} };
-            });
-        });
-
-        if (splitData) {
-            splitData.forEach((split: any) => {
-                const parentExpense = expenseData.find((e: any) => e.id === split.expenses_id);
-                if (!parentExpense) return;
-
-                const debtor = split.user_id;
-                const creditor = parentExpense.paid_by;
-                const origCurrency = parentExpense.currency || 'USD';
-                const rate = getExpenseRate(parentExpense);
-                
-                const splitAmountOrig = Number(split.amount_owed);
-                const amountUSD = splitAmountOrig * rate;
-
-                if (debtor !== creditor && netOwedMatrix[debtor]?.[creditor]) {
-                    netOwedMatrix[debtor][creditor].totalUSD += amountUSD;
-                    if (!netOwedMatrix[debtor][creditor].currencies[origCurrency]) {
-                      netOwedMatrix[debtor][creditor].currencies[origCurrency] = 0;
-                    }
-                    netOwedMatrix[debtor][creditor].currencies[origCurrency] += splitAmountOrig;
-                }
-            });
-        }
-
-        const relationships: DebtRelation[] = [];
+        // Who owes whom (shared logic: single-currency debts stay in their own currency)
         const memberIds = formattedMembers.map(m => m.user_id);
-
-        for (let i = 0; i < memberIds.length; i++) {
-          for (let j = i + 1; j < memberIds.length; j++) {
-            const p1 = memberIds[i];
-            const p2 = memberIds[j];
-
-            const p1OwesP2USD = netOwedMatrix[p1]?.[p2]?.totalUSD || 0;
-            const p2OwesP1USD = netOwedMatrix[p2]?.[p1]?.totalUSD || 0;
-
-            const p1Name = formattedMembers.find(m => m.user_id === p1)?.full_name || 'Someone';
-            const p2Name = formattedMembers.find(m => m.user_id === p2)?.full_name || 'Someone';
-
-            if (p1OwesP2USD > p2OwesP1USD) {
-              const finalDiffUSD = p1OwesP2USD - p2OwesP1USD;
-              if (finalDiffUSD > 0.01) {
-                // Compile combined multi-currency net ledger breakdown values
-                const combinedBreakdown: CurrencyBreakdown = {};
-                Object.entries(netOwedMatrix[p1][p2].currencies).forEach(([c, val]) => {
-                  combinedBreakdown[c] = (combinedBreakdown[c] || 0) + val;
-                });
-                Object.entries(netOwedMatrix[p2][p1].currencies).forEach(([c, val]) => {
-                  combinedBreakdown[c] = (combinedBreakdown[c] || 0) - val;
-                });
-
-                relationships.push({
-                  id: `${p1}-${p2}`,
-                  debtorId: p1,
-                  debtorName: p1Name,
-                  creditorId: p2,
-                  creditorName: p2Name,
-                  amountUSD: Number(finalDiffUSD.toFixed(2)),
-                  breakdown: combinedBreakdown
-                });
-              }
-            } else if (p2OwesP1USD > p1OwesP2USD) {
-              const finalDiffUSD = p2OwesP1USD - p1OwesP2USD;
-              if (finalDiffUSD > 0.01) {
-                const combinedBreakdown: CurrencyBreakdown = {};
-                Object.entries(netOwedMatrix[p2][p1].currencies).forEach(([c, val]) => {
-                  combinedBreakdown[c] = (combinedBreakdown[c] || 0) + val;
-                });
-                Object.entries(netOwedMatrix[p1][p2].currencies).forEach(([c, val]) => {
-                  combinedBreakdown[c] = (combinedBreakdown[c] || 0) - val;
-                });
-
-                relationships.push({
-                  id: `${p2}-${p1}`,
-                  debtorId: p2,
-                  debtorName: p2Name,
-                  creditorId: p1,
-                  creditorName: p1Name,
-                  amountUSD: Number(finalDiffUSD.toFixed(2)),
-                  breakdown: combinedBreakdown
-                });
-              }
-            }
-          }
-        }
+        const nameOf = (id: string) => formattedMembers.find(m => m.user_id === id)?.full_name || 'Someone';
+        const relationships: DebtRelation[] = computePairDebts(expenseData, splitData || [])
+          .filter(d => memberIds.includes(d.debtorId) && memberIds.includes(d.creditorId))
+          .map(d => ({
+            id: `${d.debtorId}-${d.creditorId}`,
+            debtorId: d.debtorId,
+            debtorName: nameOf(d.debtorId),
+            creditorId: d.creditorId,
+            creditorName: nameOf(d.creditorId),
+            currency: d.currency,
+            amount: d.amount,
+            amountUSD: d.amountUSD,
+            breakdown: d.breakdown,
+          }));
         setSimplifiedDebts(relationships);
     } else {
         setExpenses([]);
@@ -696,7 +625,12 @@ export default function GroupDetailsScreen() {
             simplifiedDebts.map((item) => {
                 const currentUserId = session?.user?.id;
                 const isUserInvolved = currentUserId === item.debtorId || currentUserId === item.creditorId;
-                const formulaStr = compileFormulaString(item.breakdown);
+                // Mixed: show what it's made of. Foreign single currency: show roughly what it is at home.
+                const formulaStr = item.currency === null
+                  ? compileFormulaString(item.breakdown)
+                  : item.currency !== homeCurrency
+                    ? `≈ ${formatMoney(toHome(item.amount, item.currency), homeCurrency)} ${homeCurrency}`
+                    : '';
 
                 return (
                     <TouchableOpacity 
@@ -725,7 +659,7 @@ export default function GroupDetailsScreen() {
                         
                         <View style={styles.balanceAmountContainer}>
                             <Text style={[styles.balanceAmount, { color: currentUserId === item.creditorId ? '#34C759' : '#FF3B30' }]}>
-                                {formatMoney(toHome(item.amountUSD), homeCurrency)}
+                                {formatMoney(debtAmount(item), debtCurrency(item))}
                             </Text>
                             {!isUserInvolved && <Text style={styles.readOnlySubBadge}>Locked</Text>}
                             {currentUserId === item.creditorId && (
@@ -1103,19 +1037,19 @@ export default function GroupDetailsScreen() {
                       </Text>
 
                       {/* NEW: Explicit dynamic translation math formula text blocks */}
-                      {settleData?.breakdown ? (
+                      {settleData && settleData.currency === null ? (
                         <View style={styles.settleFormulaWrapper}>
                           <Text style={styles.settleFormulaText}>
                             {compileFormulaString(settleData.breakdown)}
                           </Text>
                           <Text style={styles.settleFormulaEquals}>
-                            = {formatMoney(toHome(settleData.amountUSD), homeCurrency)} {homeCurrency} Total
+                            = {formatMoney(debtAmount(settleData), homeCurrency)} {homeCurrency} Total
                           </Text>
                         </View>
                       ) : null}
 
                       <View style={styles.settleInputContainer}>
-                          <Text style={styles.settleCurrency}>{currencySymbol(homeCurrency)}</Text>
+                          <Text style={styles.settleCurrency}>{currencySymbol(settleData ? debtCurrency(settleData) : homeCurrency)}</Text>
                           <TextInput 
                               style={styles.settleAmountInput}
                               value={settleInputValue}

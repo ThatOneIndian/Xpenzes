@@ -1,5 +1,5 @@
 import { Stack, useRouter, useSegments } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { useAuthStore } from "../utils/authStore";
 import { supabase } from "../utils/supabase";
@@ -103,11 +103,17 @@ export default function RootLayout() {
   }, [session, appIsReady, hasProfile, segments]);
 
   // 4. Remember invite links opened while signed out, so they can be used after sign-in
+  // Each opened link is handled once; otherwise a link opened by one user would be
+  // re-used for whoever signs in next on this device.
   const openedUrl = Linking.useLinkingURL();
+  const handledUrlRef = useRef<string | null>(null);
   useEffect(() => {
+    if (!openedUrl || openedUrl === handledUrlRef.current) return;
+    handledUrlRef.current = openedUrl;
     const code = parseInviteCode(openedUrl);
+    // Signed in: expo-router opens /join/<code> directly. Signed out: remember it for after sign-in.
     if (code && !session) savePendingInvite(code);
-  }, [openedUrl, session]);
+  }, [openedUrl]);
 
   // 5. Once fully signed in: load preferences, enable push, and finish any saved invite
   const userId = session?.user?.id;

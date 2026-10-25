@@ -4,9 +4,12 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useState, useCallback, useEffect } from 'react';
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function TabsLayout() {
   const { session } = useAuthStore();
+  // Space for the phone's gesture bar / home indicator so it doesn't cover the tab labels
+  const insets = useSafeAreaInsets();
   const [unreadCount, setUnreadCount] = useState<number>(0);
 
   // Fetch count of unread notifications from Supabase
@@ -56,8 +59,8 @@ export default function TabsLayout() {
           backgroundColor: '#0b0c1a',
           borderTopWidth: 1,
           borderTopColor: 'rgba(255, 255, 255, 0.06)',
-          height: 60,
-          paddingBottom: 8,
+          height: 60 + insets.bottom,
+          paddingBottom: 8 + insets.bottom,
           paddingTop: 8,
         },
         tabBarLabelStyle: {

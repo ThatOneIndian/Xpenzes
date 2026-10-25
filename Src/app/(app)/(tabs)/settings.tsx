@@ -8,6 +8,7 @@ import { supabase } from '../../../utils/supabase';
 import Starfield from '../../../components/Starfield';
 import { usePrefsStore } from '../../../utils/prefsStore';
 import { CURRENCIES } from '../../../utils/currency';
+import { hasPasswordLogin } from '../../../utils/account';
 
 export default function SettingsScreen() {
   const { session, signOut } = useAuthStore();
@@ -118,6 +119,31 @@ export default function SettingsScreen() {
               );
             })}
           </View>
+        </View>
+
+        {/* --- SECURITY CARD --- */}
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Security</Text>
+
+          <TouchableOpacity style={styles.actionRow} onPress={() => router.push('/change-password')}>
+            <View style={styles.iconContainerBlue}>
+              <Ionicons name="key-outline" size={20} color="#7c9ef8" />
+            </View>
+            <Text style={styles.actionText}>{hasPasswordLogin(session?.user) ? 'Change Password' : 'Set Password'}</Text>
+            <View style={styles.chevronContainer}>
+              <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.2)" />
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={[styles.actionRow, { marginTop: 8 }]} onPress={() => router.push('/delete-account')}>
+            <View style={styles.iconContainerRed}>
+              <Ionicons name="trash-outline" size={20} color="#FF3B30" />
+            </View>
+            <Text style={[styles.actionText, { color: '#FF3B30' }]}>Delete Account</Text>
+            <View style={styles.chevronContainer}>
+              <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.2)" />
+            </View>
+          </TouchableOpacity>
         </View>
 
         {/* --- ACTIONS CARD --- */}

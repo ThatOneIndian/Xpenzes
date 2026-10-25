@@ -73,6 +73,16 @@ export default function AppLayout() {
         }}
       />
 
+      <Stack.Screen 
+        name="change-password" 
+        options={{ title: 'Change Password', headerShown: true }} 
+      />
+
+      <Stack.Screen 
+        name="delete-account" 
+        options={{ title: 'Delete Account', headerShown: true }} 
+      />
+
       {/* Opened from invite links (hoshizora-xpenzes://join/<code>) */}
       <Stack.Screen
         name="join/[code]"

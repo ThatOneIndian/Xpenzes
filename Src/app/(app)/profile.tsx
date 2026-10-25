@@ -13,7 +13,6 @@ export default function ProfileScreen() {
   const [fullName, setFullName] = useState(session?.user?.user_metadata?.full_name || '');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState(session?.user?.email || '');
-  const [password, setPassword] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
 
   // FIXED: Changed from useState to a proper useEffect profile data hook
@@ -83,14 +82,6 @@ export default function ProfileScreen() {
         updateData.email = newEmail;
       }
 
-      if (password.trim().length > 0) {
-        if (password.length < 6) {
-          Alert.alert("Weak Password", "Passwords must contain at least 6 characters.");
-          setIsUpdating(false);
-          return;
-        }
-        updateData.password = password.trim();
-      }
 
       const { error: authError } = await supabase.auth.updateUser(updateData);
       if (authError) throw authError;
@@ -104,7 +95,6 @@ export default function ProfileScreen() {
           onPress: () => router.back() // Returns them to settings with updated state displaying instantly
         }
       ]);
-      setPassword(''); 
     } catch (err: any) {
       console.error(err);
       Alert.alert("Update Error", err.message || "An unexpected error occurred saving configurations.");
@@ -129,9 +119,6 @@ export default function ProfileScreen() {
 
             <Text style={styles.label}>Email Address</Text>
             <TextInput style={styles.input} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
-
-            <Text style={styles.label}>New Password (Leave blank to keep current)</Text>
-            <TextInput style={styles.input} value={password} onChangeText={setPassword} secureTextEntry={true} autoCapitalize="none" placeholder="••••••••" placeholderTextColor="rgba(255,255,255,0.2)" />
 
             <TouchableOpacity style={styles.saveBtn} onPress={handleSaveProfile} disabled={isUpdating}>
               {isUpdating ? <ActivityIndicator color="#0b0c1a" /> : <Text style={styles.saveBtnText}>Save Account Changes</Text>}
