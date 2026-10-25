@@ -5,9 +5,8 @@ import { useAuthStore } from "../utils/authStore";
 import { supabase } from "../utils/supabase";
 import * as SplashScreen from 'expo-splash-screen';
 import * as Linking from 'expo-linking';
-import * as Notifications from 'expo-notifications';
 import { usePrefsStore } from "../utils/prefsStore";
-import { registerForPushNotifications } from "../utils/push";
+import { registerForPushNotifications, onNotificationTapped } from "../utils/push";
 import { parseInviteCode, savePendingInvite, takePendingInvite } from "../utils/invite";
 
 // --- FONT IMPORTS ---
@@ -124,12 +123,9 @@ export default function RootLayout() {
   }, [appIsReady, userId, hasProfile]);
 
   // 6. Tapping a push notification opens the notifications tab
-  useEffect(() => {
-    const subscription = Notifications.addNotificationResponseReceivedListener(() => {
-      router.push('/(app)/(tabs)/notifications');
-    });
-    return () => subscription.remove();
-  }, []);
+  useEffect(() => onNotificationTapped(() => {
+    router.push('/(app)/(tabs)/notifications');
+  }), []);
 
   if (!appIsReady) {
     return null;
