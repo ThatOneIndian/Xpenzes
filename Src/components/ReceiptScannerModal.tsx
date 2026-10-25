@@ -14,10 +14,11 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
+import { prepareReceiptImage } from '../utils/receiptImage';
+import { scanReceiptImage } from '../utils/receiptOcr';
 import {
   ReceiptItem,
   ScannedReceipt,
-  scanReceiptImage,
   parseReceiptText,
   calculateMemberSplits,
   getSampleReceipt,
@@ -133,20 +134,12 @@ export default function ReceiptScannerModal({
     if (!cameraRef.current || isCapturing) return;
     setIsCapturing(true);
     try {
-      const photo = await cameraRef.current.takePictureAsync({
-        quality: 0.7,
-        base64: true,
-      });
+      const photo = await cameraRef.current.takePictureAsync({ quality: 0.9 });
 
       if (photo && photo.uri) {
         setIsCameraActive(false);
         setEnableTorch(false);
-        setImageUri(photo.uri);
-        if (photo.base64) {
-          await processReceiptImage(photo.base64);
-        } else {
-          startManualEntryWithPhoto();
-        }
+        await handleReceiptPhoto(photo.uri, photo.width);
       }
     } catch (err: any) {
       console.error('Capture error:', err);
@@ -168,24 +161,30 @@ export default function ReceiptScannerModal({
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: false,
-        quality: 0.7,
-        base64: true,
+        quality: 1,
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
         setIsCameraActive(false);
-        setImageUri(asset.uri);
-        if (asset.base64) {
-          await processReceiptImage(asset.base64);
-        } else {
-          startManualEntryWithPhoto();
-        }
+        await handleReceiptPhoto(asset.uri, asset.width);
       }
     } catch (err: any) {
       console.error('Gallery error:', err);
       Alert.alert('Gallery Error', err.message || 'Could not open photo library.');
     }
+  };
+
+  // Shrinks the photo (faster to read, smaller to store), then reads it on the device
+  const handleReceiptPhoto = async (uri: string, width?: number) => {
+    let photoUri = uri;
+    try {
+      photoUri = await prepareReceiptImage(uri, width);
+    } catch (err) {
+      console.warn('Could not shrink receipt photo, using the original:', err);
+    }
+    setImageUri(photoUri);
+    await processReceiptImage(photoUri);
   };
 
   const startManualEntryWithPhoto = () => {
@@ -200,11 +199,11 @@ export default function ReceiptScannerModal({
     ]);
   };
 
-  // Process image with zero-config OCR & heuristic line-item parser
-  const processReceiptImage = async (base64: string) => {
+  // Read the photo with on-device OCR, then the line-item parser
+  const processReceiptImage = async (photoUri: string) => {
     setIsScanning(true);
     try {
-      const scanned = await scanReceiptImage(base64);
+      const scanned = await scanReceiptImage(photoUri);
       if (scanned.rawText) {
         setRawOcrText(scanned.rawText);
       }

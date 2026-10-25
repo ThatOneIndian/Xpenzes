@@ -1,5 +1,3 @@
-import { supabase } from './supabase';
-
 export interface ReceiptItem {
   id: string;
   name: string;
@@ -195,30 +193,45 @@ export const parseReceiptText = (rawText: string): ScannedReceipt => {
   };
 };
 
+export type OcrLine = {
+  text: string;
+  frame?: { left: number; top: number; width: number; height: number };
+};
+
 /**
- * Extracts text from a receipt image via the `scan-receipt` Supabase Edge Function
- * (which holds the OCR API key), then parses line items, tax, tip, and total.
+ * Rebuilds receipt rows from OCR lines using their positions on the photo.
+ * OCR often reads a receipt as columns (all item names, then all prices), so lines whose
+ * vertical centers line up are joined left-to-right: "Burger" + "12.99" → "Burger   12.99".
  */
-export const scanReceiptImage = async (base64Image: string): Promise<ScannedReceipt> => {
-  const { data, error } = await supabase.functions.invoke<{ text?: string; error?: string }>(
-    'scan-receipt',
-    { body: { base64Image } }
-  );
+export const rowsFromOcrLines = (lines: OcrLine[]): string => {
+  const placed = lines
+    .filter((l) => l.text.trim() && l.frame && l.frame.height > 0)
+    .map((l) => ({ text: l.text.trim(), left: l.frame!.left, centerY: l.frame!.top + l.frame!.height / 2, height: l.frame!.height }));
+  const unplaced = lines.filter((l) => l.text.trim() && !(l.frame && l.frame.height > 0)).map((l) => l.text.trim());
+  if (placed.length === 0) return unplaced.join('\n');
 
-  if (error) {
-    throw new Error(error.message || 'Receipt scanning is unavailable right now.');
-  }
-  if (data?.error) {
-    throw new Error(data.error);
-  }
+  const heights = placed.map((l) => l.height).sort((a, b) => a - b);
+  const tolerance = heights[Math.floor(heights.length / 2)] * 0.6; // ~ half a text line
 
-  const extractedText = (data?.text || '').trim();
+  const rows: { centerY: number; parts: { text: string; left: number }[] }[] = [];
+  [...placed]
+    .sort((a, b) => a.centerY - b.centerY)
+    .forEach((line) => {
+      const row = rows.find((r) => Math.abs(r.centerY - line.centerY) <= tolerance);
+      if (row) {
+        row.centerY = (row.centerY * row.parts.length + line.centerY) / (row.parts.length + 1);
+        row.parts.push({ text: line.text, left: line.left });
+      } else {
+        rows.push({ centerY: line.centerY, parts: [{ text: line.text, left: line.left }] });
+      }
+    });
 
-  if (!extractedText) {
-    throw new Error('Could not detect any readable text on the receipt. Try taking a clearer photo with good lighting.');
-  }
-
-  return parseReceiptText(extractedText);
+  return [
+    ...rows
+      .sort((a, b) => a.centerY - b.centerY)
+      .map((r) => r.parts.sort((a, b) => a.left - b.left).map((p) => p.text).join('   ')),
+    ...unplaced,
+  ].join('\n');
 };
 
 /**

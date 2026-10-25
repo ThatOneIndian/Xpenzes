@@ -1,7 +1,4 @@
-import { calculateMemberSplits, parseReceiptText, ReceiptItem } from '../receiptScanner';
-
-// Keep tests offline: the real client sets up deep-link listeners and network auth
-jest.mock('../supabase', () => ({ supabase: { functions: { invoke: jest.fn() } } }));
+import { calculateMemberSplits, parseReceiptText, rowsFromOcrLines, ReceiptItem, OcrLine } from '../receiptScanner';
 
 const item = (id: string, price: number, assignedMemberIds: string[]): ReceiptItem => ({
   id,
@@ -97,5 +94,59 @@ describe('calculateMemberSplits', () => {
     const { memberShares } = calculateMemberSplits([item('x', 1000, ['a', 'b', 'c'])], 0, 0, 'proportional', 0);
     expect(sum(memberShares)).toBe(1000);
     expect(Object.values(memberShares).every(Number.isInteger)).toBe(true);
+  });
+});
+
+describe('rowsFromOcrLines', () => {
+  const line = (text: string, left: number, top: number, height = 20): OcrLine => ({
+    text,
+    frame: { left, top, width: text.length * 10, height },
+  });
+
+  it('joins item names and prices that OCR read as separate columns', () => {
+    // OCR returned the name column first, then the price column
+    const rows = rowsFromOcrLines([
+      line('Burger', 10, 100),
+      line('Fries', 10, 130),
+      line('Total', 10, 160),
+      line('12.99', 300, 101),
+      line('4.50', 300, 131),
+      line('17.49', 300, 159),
+    ]);
+    expect(rows).toBe('Burger   12.99\nFries   4.50\nTotal   17.49');
+  });
+
+  it('tolerates a slightly tilted photo', () => {
+    const rows = rowsFromOcrLines([line('Coffee', 10, 100), line('3.50', 300, 109)]);
+    expect(rows).toBe('Coffee   3.50');
+  });
+
+  it('keeps separate rows apart', () => {
+    const rows = rowsFromOcrLines([line('A', 10, 100), line('B', 10, 125)]);
+    expect(rows).toBe('A\nB');
+  });
+
+  it('feeds straight into the parser', () => {
+    const parsed = parseReceiptText(
+      rowsFromOcrLines([
+        line('CAFE LUNA', 10, 20),
+        line('Latte', 10, 100),
+        line('Bagel', 10, 130),
+        line('Tax', 10, 160),
+        line('Total', 10, 190),
+        line('4.75', 300, 100),
+        line('3.25', 300, 130),
+        line('0.64', 300, 160),
+        line('8.64', 300, 190),
+      ])
+    );
+    expect(parsed.merchant).toBe('CAFE LUNA');
+    expect(parsed.items.map((i) => [i.name, i.price])).toEqual([['Latte', 4.75], ['Bagel', 3.25]]);
+    expect(parsed.tax).toBe(0.64);
+    expect(parsed.total).toBe(8.64);
+  });
+
+  it('keeps lines without position info at the end', () => {
+    expect(rowsFromOcrLines([{ text: 'loose' }, line('Row', 10, 10)])).toBe('Row\nloose');
   });
 });

@@ -29,11 +29,12 @@ A React Native mobile app for tracking shared expenses, managing groups, and spl
 
 * **Framework**: React Native 0.86 with [Expo SDK 57](https://expo.dev/) and a development build (`expo-dev-client`)
 * **Routing**: Expo Router (file-based, under `Src/app/`)
-* **Backend**: [Supabase](https://supabase.com/): PostgreSQL, Auth, RLS, Realtime, Storage, Edge Functions, pg_cron, pg_net
+* **Backend**: [Supabase](https://supabase.com/): PostgreSQL, Auth, RLS, Realtime, Storage, pg_cron, pg_net
 * **Push**: `expo-notifications` via Expo's push service
 * **State**: [Zustand](https://github.com/pmndrs/zustand)
 * **Testing**: Jest (`jest-expo`)
-* **External services**: [OCR.space](https://ocr.space/ocrapi) for receipt text (called from a Supabase Edge Function) and [open.er-api.com](https://www.exchangerate-api.com/docs/free) for live exchange rates
+* **Receipt scanning**: on-device OCR with Google ML Kit (`@react-native-ml-kit/text-recognition`). Photos are read on the phone and never sent to an OCR service.
+* **External services**: [open.er-api.com](https://www.exchangerate-api.com/docs/free) for live exchange rates
 
 ## Project Structure
 
@@ -43,10 +44,7 @@ Src/
 │   ├── (auth)/          # Sign-in and account creation
 │   └── (app)/           # Tabs, groups, expenses, friends, profile
 ├── components/          # Shared UI (Google sign-in, receipt scanner, starfield)
-├── utils/               # Supabase client, auth store, split math, receipt parser
-└── supabase/
-    ├── migrations/      # SQL to apply to your Supabase project
-    └── functions/       # Edge Functions (scan-receipt)
+└── utils/               # Supabase client, auth store, balances, split math, receipt OCR + parser
 ```
 
 ## Getting Started
@@ -81,15 +79,9 @@ The app expects these tables in your Supabase project, with RLS enabled:
 
 1. **Run the SQL setup.** Open Supabase → SQL Editor, paste in `Src/supabase/migrations/20261025000000_app_features.sql`, and click Run. It only adds things (columns, tables, functions, a `receipts` storage bucket, realtime, and a daily job for recurring expenses) and is safe to run again.
 
-2. **Deploy the receipt scanner** and set its OCR key. Get a free key at [ocr.space](https://ocr.space/ocrapi/freekey):
-   ```bash
-   npx supabase functions deploy scan-receipt
-   npx supabase secrets set OCR_SPACE_API_KEY=your_key
-   ```
+2. **Configure Google sign-in**: enable the Google provider under Auth → Providers, and add `hoshizora-xpenzes://auth/callback` to Auth → URL Configuration → Redirect URLs.
 
-3. **Configure Google sign-in**: enable the Google provider under Auth → Providers, and add `hoshizora-xpenzes://auth/callback` to Auth → URL Configuration → Redirect URLs.
-
-4. **Push notifications** only work on real devices (not simulators) and need credentials:
+3. **Push notifications** only work on real devices (not simulators) and need credentials:
    * **iOS**: run `eas credentials` and let EAS create a push key (needs an Apple Developer account).
    * **Android**: add Firebase Cloud Messaging: put `google-services.json` in `Src/`, set `"android.googleServicesFile": "./google-services.json"` in `app.json`, and upload the FCM key with `eas credentials`.
 
