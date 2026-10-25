@@ -9,19 +9,34 @@ import Starfield from '../../../components/Starfield';
 import { Ionicons } from '@expo/vector-icons';
 import ReceiptScannerModal from '../../../components/ReceiptScannerModal';
 import { splitUnitsByWeight } from '../../../utils/splitMath';
+import { CURRENCIES, FALLBACK_RATES, fetchRateToUSD, currencyDecimals } from '../../../utils/currency';
+import { CATEGORIES, guessCategory } from '../../../utils/categories';
+import { uploadReceiptPhoto, removeReceiptPhotos } from '../../../utils/receiptStorage';
 
-const CURRENCIES = [
-    { code: 'USD', symbol: '$' },
-    { code: 'JPY', symbol: '¥' },
-    { code: 'EUR', symbol: '€' },
-    { code: 'GBP', symbol: '£' },
+type Frequency = 'none' | 'weekly' | 'monthly';
+const FREQUENCIES: { id: Frequency; label: string }[] = [
+    { id: 'none', label: 'Once' },
+    { id: 'weekly', label: 'Weekly' },
+    { id: 'monthly', label: 'Monthly' },
 ];
 
 export default function AddExpenseScreen() {
     const router = useRouter();
     const { session } = useAuthStore();
-    const { groupId: rawGroupId } = useLocalSearchParams(); 
-    const groupId = Array.isArray(rawGroupId) ? rawGroupId[0] : (rawGroupId as string); 
+    const { groupId: rawGroupId, expenseId: rawExpenseId } = useLocalSearchParams();
+    const groupId = Array.isArray(rawGroupId) ? rawGroupId[0] : (rawGroupId as string);
+    // When set, this screen edits an existing expense instead of adding a new one
+    const expenseId = Array.isArray(rawExpenseId) ? rawExpenseId[0] : (rawExpenseId as string | undefined);
+    const isEditing = !!expenseId;
+
+    // --- CATEGORY / REPEAT / RECEIPT PHOTO STATE ---
+    const [category, setCategory] = useState<string>('general');
+    const [isCategoryPicked, setIsCategoryPicked] = useState(false); // stop auto-guessing once the user picks
+    const [frequency, setFrequency] = useState<Frequency>('none');
+    const [receiptImageUri, setReceiptImageUri] = useState<string | null>(null);
+    const [existingReceiptPath, setExistingReceiptPath] = useState<string | null>(null);
+    // Keeps an edited expense's original exchange rate instead of refetching today's
+    const [rateLockedFor, setRateLockedFor] = useState<string | null>(null);
 
     // --- FORM STATE ---
     const [description, setDescription] = useState('');
@@ -67,6 +82,11 @@ export default function AddExpenseScreen() {
         setAmount(data.total.toFixed(targetDecimals));
         if (data.description) {
             setDescription(data.description);
+            const guessed = guessCategory(data.description);
+            if (guessed && !isCategoryPicked) setCategory(guessed);
+        }
+        if (data.receiptImageUri) {
+            setReceiptImageUri(data.receiptImageUri);
         }
         setSplitMode('custom');
         setCustomSplits(data.splits);
@@ -83,7 +103,7 @@ export default function AddExpenseScreen() {
     const remainingBalance = totalAmount - allocatedAmount;
 
     const activeSharersCount = involvedMembers.length;
-    const decimalPlaces = currency === 'JPY' ? 0 : 2;
+    const decimalPlaces = currencyDecimals(currency);
     const factor = Math.pow(10, decimalPlaces);
 
     // --- GLOBAL TAX CALCULATION ENGINE ---
@@ -96,10 +116,11 @@ export default function AddExpenseScreen() {
     const baseShareCents = activeSharersCount > 0 ? Math.floor(totalCents / activeSharersCount) : 0;
     const remainderCents = activeSharersCount > 0 ? totalCents % activeSharersCount : 0;
 
-    const FALLBACK_RATES: Record<string, number> = { USD: 1.0, JPY: 1 / 155, EUR: 1.08, GBP: 1.25 };
-
     // --- REAL-TIME EXCHANGE RATE CONVERSION ---
     useEffect(() => {
+        // Editing: keep the rate saved with the expense unless the currency is changed
+        if (rateLockedFor === currency) return;
+
         if (currency === 'USD') {
             setExchangeRate(1.0);
             setIsFetchingRate(false);
@@ -107,30 +128,23 @@ export default function AddExpenseScreen() {
         }
 
         let isMounted = true;
-        const fetchRate = async () => {
-            setIsFetchingRate(true);
-            try {
-                const response = await fetch(`https://open.er-api.com/v6/latest/${currency}`);
-                const rateData = await response.json();
-                
-                if (rateData && rateData.rates && rateData.rates.USD) {
-                    if (isMounted) setExchangeRate(Number(rateData.rates.USD));
-                } else {
-                    throw new Error("USD rate missing from payload");
-                }
-            } catch (error) {
-                console.error("Failed to fetch live exchange rate:", error);
-                if (isMounted) setExchangeRate(FALLBACK_RATES[currency] || 1.0);
-            } finally {
-                if (isMounted) setIsFetchingRate(false);
-            }
-        };
-
-        fetchRate();
+        setIsFetchingRate(true);
+        fetchRateToUSD(currency).then((rate) => {
+            if (!isMounted) return;
+            setExchangeRate(rate);
+            setIsFetchingRate(false);
+        });
         return () => { isMounted = false; };
-    }, [currency]);
+    }, [currency, rateLockedFor]);
 
-    // 1. Fetch Group Members
+    // Auto-pick a category from the description until the user picks one themselves
+    useEffect(() => {
+        if (isCategoryPicked || isEditing) return;
+        const guessed = guessCategory(description);
+        if (guessed) setCategory(guessed);
+    }, [description, isCategoryPicked, isEditing]);
+
+    // 1. Fetch Group Members (and, when editing, the expense being edited)
     useEffect(() => {
         const fetchMembers = async () => {
             const { data } = await supabase
@@ -139,24 +153,73 @@ export default function AddExpenseScreen() {
                 .eq('group_id', groupId)
                 .eq('status', 'accepted');
 
-            if (data) {
-                const formatted = data.map((m: any) => {
-                    const profObj = Array.isArray(m.profiles) ? m.profiles[0] : m.profiles;
-                    return {
-                        user_id: m.user_id,
-                        full_name: profObj?.full_name || 'Unknown User'
-                    };
-                });
-                setGroupMembers(formatted);
+            const formatted = (data || []).map((m: any) => {
+                const profObj = Array.isArray(m.profiles) ? m.profiles[0] : m.profiles;
+                return {
+                    user_id: m.user_id as string,
+                    full_name: (profObj?.full_name as string) || 'Unknown User'
+                };
+            });
+            setGroupMembers(formatted);
+
+            if (isEditing) {
+                await loadExpenseForEditing(formatted.map(m => m.user_id));
+            } else {
                 setInvolvedMembers(formatted.map(m => m.user_id));
             }
             setIsLoading(false);
         };
         fetchMembers();
-    }, [groupId]);
+    }, [groupId, expenseId]);
 
-    // 2. Load Draft on Mount
+    const loadExpenseForEditing = async (memberIds: string[]) => {
+        const [{ data: expense, error }, { data: splits }] = await Promise.all([
+            supabase.from('expenses').select('*').eq('id', expenseId).single(),
+            supabase.from('expense_splits').select('user_id, amount_owed').eq('expenses_id', expenseId),
+        ]);
+
+        if (error || !expense) {
+            Alert.alert("Not Found", "This expense could not be loaded.", [{ text: "OK", onPress: () => router.back() }]);
+            return;
+        }
+
+        const code = expense.currency || 'USD';
+        const units = Math.pow(10, currencyDecimals(code));
+        const shares = (splits || [])
+            .filter((s: any) => Number(s.amount_owed) > 0 && memberIds.includes(s.user_id))
+            .map((s: any) => ({ id: s.user_id as string, units: Math.round(Number(s.amount_owed) * units) }));
+
+        setDescription(expense.description || '');
+        setAmount((Number(expense.amount) || 0).toFixed(currencyDecimals(code)));
+        setRateLockedFor(code);
+        setCurrency(code);
+        setExchangeRate(Number(expense.exchange_rate_to_usd) || FALLBACK_RATES[code] || 1.0);
+        setPaidBy(expense.paid_by);
+        setCategory(expense.category || 'general');
+        setIsCategoryPicked(true);
+        setExistingReceiptPath(expense.receipt_path || null);
+        setIsTaxEnabled(false);
+        setTaxRateInput('');
+        setInvolvedMembers(shares.length > 0 ? shares.map(s => s.id) : memberIds);
+
+        // Shares within one cent of each other were an equal split
+        const unitValues = shares.map(s => s.units);
+        const isEqual = unitValues.length > 0 && Math.max(...unitValues) - Math.min(...unitValues) <= 1;
+        if (isEqual) {
+            setSplitMode('equal');
+            setCustomSplits({});
+        } else {
+            setSplitMode('custom');
+            setCustomSplits(Object.fromEntries(shares.map(s => [s.id, (s.units / units).toFixed(currencyDecimals(code))])));
+        }
+    };
+
+    // 2. Load Draft on Mount (new expenses only)
     useEffect(() => {
+        if (isEditing) {
+            setIsDraftLoaded(true);
+            return;
+        }
         const loadDraft = async () => {
             try {
                 const draftStr = await AsyncStorage.getItem(`@expense_draft_${groupId}`);
@@ -170,6 +233,9 @@ export default function AddExpenseScreen() {
                     if (draft.splitMode) setSplitMode(draft.splitMode);
                     if (draft.customSplits) setCustomSplits(draft.customSplits);
                     if (draft.involvedMembers) setInvolvedMembers(draft.involvedMembers);
+                    if (draft.category) setCategory(draft.category);
+                    if (draft.isCategoryPicked) setIsCategoryPicked(true);
+                    if (draft.frequency) setFrequency(draft.frequency);
                 }
             } catch (e) {
                 console.error("Could not load expense draft", e);
@@ -182,18 +248,18 @@ export default function AddExpenseScreen() {
 
     // 3. Auto-Save Draft
     useEffect(() => {
-        if (!isDraftLoaded) return; 
+        if (!isDraftLoaded || isEditing) return;
 
         const saveDraft = async () => {
             try {
-                const draft = { description, amount, currency, exchangeRate, paidBy, splitMode, customSplits, involvedMembers };
+                const draft = { description, amount, currency, exchangeRate, paidBy, splitMode, customSplits, involvedMembers, category, isCategoryPicked, frequency };
                 await AsyncStorage.setItem(`@expense_draft_${groupId}`, JSON.stringify(draft));
             } catch (e) {
                 // Ignore silent save errors
             }
         };
         saveDraft();
-    }, [description, amount, currency, exchangeRate, paidBy, splitMode, customSplits, involvedMembers, isDraftLoaded, groupId]);
+    }, [description, amount, currency, exchangeRate, paidBy, splitMode, customSplits, involvedMembers, category, isCategoryPicked, frequency, isDraftLoaded, isEditing, groupId]);
 
     const toggleMemberInvolvement = (userId: string) => {
         setInvolvedMembers(prev => {
@@ -279,24 +345,57 @@ export default function AddExpenseScreen() {
                 };
             });
 
+            // Upload a newly scanned receipt photo first. If that fails, still save the expense.
+            let newReceiptPath: string | null = null;
+            let receiptUploadFailed = false;
+            if (receiptImageUri) {
+                try {
+                    newReceiptPath = await uploadReceiptPhoto(groupId, receiptImageUri);
+                } catch (uploadErr) {
+                    console.warn("Receipt photo upload failed:", uploadErr);
+                    receiptUploadFailed = true;
+                }
+            }
+
+            const expensePayload = {
+                group_id: groupId,
+                paid_by: paidBy,
+                description: description.trim(),
+                amount: finalGroupTotal,
+                currency: currency,
+                exchange_rate_to_usd: currentRateToUSD,
+                category,
+                receipt_path: newReceiptPath ?? existingReceiptPath,
+            };
+
             // Save the expense and its splits in one transaction (all or nothing)
-            const { error: saveError } = await supabase.rpc('create_expense_with_splits', {
-                p_expense: {
-                    group_id: groupId,
-                    paid_by: paidBy,
-                    description: description.trim(),
-                    amount: finalGroupTotal,
-                    currency: currency,
-                    exchange_rate_to_usd: currentRateToUSD
-                },
-                p_splits: splitsToInsert
-            });
+            const { error: saveError } = isEditing
+                ? await supabase.rpc('update_expense_with_splits', {
+                    p_expense_id: Number(expenseId),
+                    p_expense: expensePayload,
+                    p_splits: splitsToInsert
+                })
+                : await supabase.rpc('create_expense_with_splits', {
+                    p_expense: expensePayload,
+                    p_splits: splitsToInsert,
+                    p_frequency: frequency === 'none' ? null : frequency
+                });
             if (saveError) {
+                // Don't leave an orphaned photo behind
+                if (newReceiptPath) removeReceiptPhotos([newReceiptPath]);
                 throw new Error(saveError.message || "Failed to save expense.");
             }
 
-            await AsyncStorage.removeItem(`@expense_draft_${groupId}`);
-            router.back(); 
+            // A replaced receipt photo is no longer needed
+            if (isEditing && newReceiptPath && existingReceiptPath) {
+                removeReceiptPhotos([existingReceiptPath]);
+            }
+
+            if (!isEditing) await AsyncStorage.removeItem(`@expense_draft_${groupId}`);
+            if (receiptUploadFailed) {
+                Alert.alert("Saved", "The expense was saved, but the receipt photo couldn't be uploaded.");
+            }
+            router.back();
         } catch (err: any) {
             console.error("Expense creation failure:", err);
             Alert.alert("Submission Error", err?.message || "Could not record expense.");
@@ -310,7 +409,7 @@ export default function AddExpenseScreen() {
         <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
             <SafeAreaView style={styles.container}>
                 <Starfield />
-                <Stack.Screen options={{ title: 'Add Expense', headerStyle: { backgroundColor: '#0b0c1a' }, headerTintColor: '#fff', headerTitleStyle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 24 } }} />
+                <Stack.Screen options={{ title: isEditing ? 'Edit Expense' : 'Add Expense', headerStyle: { backgroundColor: '#0b0c1a' }, headerTintColor: '#fff', headerTitleStyle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 24 } }} />
                 
                 {isLoading || !isDraftLoaded ? (
                     <ActivityIndicator size="large" color="#7c9ef8" style={{ marginTop: 40 }} />
@@ -351,6 +450,23 @@ export default function AddExpenseScreen() {
                                 onChangeText={setDescription}
                             />
 
+                            <Text style={styles.label}>Category</Text>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 10 }}>
+                                {CATEGORIES.map((item) => {
+                                    const isActive = category === item.id;
+                                    return (
+                                        <TouchableOpacity
+                                            key={`cat-${item.id}`}
+                                            style={[styles.categoryChip, isActive && { borderColor: item.color, backgroundColor: `${item.color}22` }]}
+                                            onPress={() => { setCategory(item.id); setIsCategoryPicked(true); }}
+                                        >
+                                            <Ionicons name={item.icon} size={14} color={isActive ? item.color : 'rgba(255,255,255,0.45)'} />
+                                            <Text style={[styles.categoryChipText, isActive && { color: item.color }]}>{item.label}</Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </ScrollView>
+
                             <Text style={styles.label}>Select Currency</Text>
                             <View style={styles.currencyRow}>
                                 {CURRENCIES.map((item) => {
@@ -360,8 +476,10 @@ export default function AddExpenseScreen() {
                                             key={item.code}
                                             style={[styles.currencyChip, isActive && styles.currencyChipActive]}
                                             onPress={() => {
+                                                if (item.code === currency) return;
+                                                setRateLockedFor(null); // a new currency needs today's rate
                                                 setCurrency(item.code);
-                                                setCustomSplits({}); 
+                                                setCustomSplits({});
                                             }}
                                         >
                                             <Text style={[styles.currencyText, isActive && styles.currencyTextActive]}>
@@ -552,14 +670,49 @@ export default function AddExpenseScreen() {
                                     </Text>
                                 </View>
                             )}
+
+                            {/* --- REPEAT (new expenses only) --- */}
+                            {!isEditing && (
+                                <>
+                                    <View style={styles.divider} />
+                                    <View style={styles.splitHeader}>
+                                        <Text style={[styles.label, { marginTop: 0, marginBottom: 0 }]}>Repeat</Text>
+                                        <View style={styles.toggleContainer}>
+                                            {FREQUENCIES.map((f) => (
+                                                <TouchableOpacity
+                                                    key={`freq-${f.id}`}
+                                                    style={[styles.toggleBtn, frequency === f.id && styles.toggleBtnActive]}
+                                                    onPress={() => setFrequency(f.id)}
+                                                >
+                                                    <Text style={[styles.toggleText, frequency === f.id && styles.toggleTextActive]}>{f.label}</Text>
+                                                </TouchableOpacity>
+                                            ))}
+                                        </View>
+                                    </View>
+                                    {frequency !== 'none' && (
+                                        <Text style={styles.repeatHint}>
+                                            Added now, then automatically every {frequency === 'weekly' ? 'week' : 'month'} with the same split. Stop it anytime from the group page.
+                                        </Text>
+                                    )}
+                                </>
+                            )}
+
+                            {(receiptImageUri || existingReceiptPath) && (
+                                <View style={styles.receiptAttachedRow}>
+                                    <Ionicons name="image-outline" size={16} color="#34C759" />
+                                    <Text style={styles.receiptAttachedText}>
+                                        {receiptImageUri ? 'Receipt photo will be saved with this expense' : 'Receipt photo attached'}
+                                    </Text>
+                                </View>
+                            )}
                         </View>
 
-                        <TouchableOpacity 
-                            style={[styles.submitButton, isSubmitting && { backgroundColor: 'rgba(124,158,248,0.5)' }]} 
+                        <TouchableOpacity
+                            style={[styles.submitButton, isSubmitting && { backgroundColor: 'rgba(124,158,248,0.5)' }]}
                             onPress={handleSubmitExpense}
                             disabled={isSubmitting}
                         >
-                            {isSubmitting ? <ActivityIndicator color="#0b0c1a" /> : <Text style={styles.submitButtonText}>Split Bill</Text>}
+                            {isSubmitting ? <ActivityIndicator color="#0b0c1a" /> : <Text style={styles.submitButtonText}>{isEditing ? 'Save Changes' : 'Split Bill'}</Text>}
                         </TouchableOpacity>
                     </ScrollView>
                 )}
@@ -594,6 +747,11 @@ const styles = StyleSheet.create({
     memberTabText: { fontFamily: 'Outfit_500Medium', color: 'rgba(255,255,255,0.65)' },
     memberTabTextSelected: { color: '#7c9ef8', fontFamily: 'Outfit_600SemiBold' },
     divider: { height: 1, backgroundColor: 'rgba(255,255,255,0.07)', marginVertical: 20 },
+    categoryChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', backgroundColor: 'rgba(255,255,255,0.04)' },
+    categoryChipText: { fontFamily: 'Outfit_500Medium', fontSize: 13, color: 'rgba(255,255,255,0.55)' },
+    repeatHint: { fontFamily: 'Outfit_400Regular', fontSize: 13, color: '#7c9ef8', marginTop: -4, lineHeight: 19 },
+    receiptAttachedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16, padding: 10, borderRadius: 10, backgroundColor: 'rgba(52,199,89,0.08)', borderWidth: 1, borderColor: 'rgba(52,199,89,0.2)' },
+    receiptAttachedText: { fontFamily: 'Outfit_500Medium', fontSize: 13, color: '#34C759', flex: 1 },
     splitHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
     toggleContainer: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 8, padding: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
     toggleBtn: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 6 },

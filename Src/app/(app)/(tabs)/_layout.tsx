@@ -1,7 +1,7 @@
 import { Tabs, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { View, Text, StyleSheet } from 'react-native';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
 
@@ -34,6 +34,17 @@ export default function TabsLayout() {
       fetchUnreadCount();
     }, [session])
   );
+
+  // Live badge: recount whenever this user's notifications change
+  const userId = session?.user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    const channel = supabase
+      .channel(`notifications-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, () => fetchUnreadCount())
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [userId]);
 
   return (
     <Tabs

@@ -7,28 +7,15 @@ import { supabase } from "../../../utils/supabase";
 import { useAuthStore } from "../../../utils/authStore";
 import Starfield from '../../../components/Starfield';
 import { Ionicons } from "@expo/vector-icons"; // <-- NEW IMPORT
+import { formatMoney, getExpenseRate } from "../../../utils/currency";
+import { usePrefsStore } from "../../../utils/prefsStore";
 
 type Group = {
   id: string;
   name: string;
   amountOwed: number;
   amountToPay: number;
-};
-
-const FALLBACK_RATES: Record<string, number> = {
-  USD: 1.0,
-  JPY: 1 / 155.0,
-  EUR: 1.08,
-  GBP: 1.25,
-};
-
-const getExpenseRate = (expense?: any): number => {
-  if (!expense) return 1.0;
-  if (expense.exchange_rate_to_usd && Number(expense.exchange_rate_to_usd) > 0) {
-    return Number(expense.exchange_rate_to_usd);
-  }
-  const code = expense.currency?.toUpperCase() || 'USD';
-  return FALLBACK_RATES[code] || 1.0;
+  isDirect: boolean;
 };
 
 export default function Groups() {
@@ -38,6 +25,7 @@ export default function Groups() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [pinnedGroupIds, setPinnedGroupIds] = useState<string[]>([]); // <-- NEW STATE TRACKER
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const { homeCurrency, fromUSD } = usePrefsStore();
 
   const goToCreateGroup = () => { router.push('/create-group') };
 
@@ -58,7 +46,8 @@ export default function Groups() {
           group_id,
           groups (
             id,
-            name
+            name,
+            is_direct
           )
         `)
         .eq('user_id', session.user.id)
@@ -72,6 +61,23 @@ export default function Groups() {
       }
 
       const groupIds = memberData.map((item: any) => item.group_id);
+
+      // Direct (1-on-1) groups are shown as "You & <friend>"
+      const directGroupIds = memberData
+        .filter((item: any) => (Array.isArray(item.groups) ? item.groups[0] : item.groups)?.is_direct)
+        .map((item: any) => item.group_id);
+      const directNames: Record<string, string> = {};
+      if (directGroupIds.length > 0) {
+        const { data: directMembers } = await supabase
+          .from('group_members')
+          .select('group_id, user_id, profiles (full_name)')
+          .in('group_id', directGroupIds)
+          .neq('user_id', session.user.id);
+        (directMembers || []).forEach((m: any) => {
+          const prof = Array.isArray(m.profiles) ? m.profiles[0] : m.profiles;
+          directNames[m.group_id] = `You & ${(prof?.full_name || 'Friend').split(' ')[0]}`;
+        });
+      }
 
       // 1. Fetch your ledger data lines, including the new exchange_rate_to_usd column
   const { data: expensesData } = await supabase
@@ -95,7 +101,10 @@ export default function Groups() {
     .map((item: any) => {
       const groupObj = Array.isArray(item.groups) ? item.groups[0] : item.groups;
       const targetGroupId = groupObj?.id || item.group_id;
-      const targetGroupName = groupObj?.name || 'Unnamed Group';
+      const isDirectGroup = !!groupObj?.is_direct;
+      const targetGroupName = isDirectGroup
+        ? (directNames[targetGroupId] || 'Direct')
+        : (groupObj?.name || 'Unnamed Group');
       let netBalanceUSD = 0;
 
       const groupExpenses = expensesData?.filter(e => e.group_id === targetGroupId) || [];
@@ -125,7 +134,8 @@ export default function Groups() {
         id: targetGroupId,
         name: targetGroupName,
         amountOwed: netBalanceUSD > 0 ? Number(netBalanceUSD.toFixed(2)) : 0,
-        amountToPay: netBalanceUSD < 0 ? Number(Math.abs(netBalanceUSD).toFixed(2)) : 0
+        amountToPay: netBalanceUSD < 0 ? Number(Math.abs(netBalanceUSD).toFixed(2)) : 0,
+        isDirect: isDirectGroup
       };
     });
 
@@ -195,9 +205,12 @@ export default function Groups() {
             params: { name: item.name }
           })}
         >
-          <Text style={styles.groupName} numberOfLines={1} ellipsizeMode="tail">{item.name}</Text>
-          <Text style={styles.cardSubText}>Owed: ${item.amountOwed}</Text>
-          <Text style={styles.cardSubText}>To Pay: ${item.amountToPay}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {item.isDirect && <Ionicons name="person" size={14} color="#7c9ef8" />}
+            <Text style={[styles.groupName, { flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">{item.name}</Text>
+          </View>
+          <Text style={styles.cardSubText}>Owed: {formatMoney(fromUSD(item.amountOwed), homeCurrency)}</Text>
+          <Text style={styles.cardSubText}>To Pay: {formatMoney(fromUSD(item.amountToPay), homeCurrency)}</Text>
         </TouchableOpacity>
 
         {/* PIN ACTION LINK BUTTON */}

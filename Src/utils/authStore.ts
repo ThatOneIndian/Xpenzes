@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { unregisterPushNotifications } from './push';
 
 interface AuthState {
   session: Session | null;
@@ -45,6 +46,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
   signOut: async () => {
+    // Stop pushes to this device while we still have a session to do it with
+    await unregisterPushNotifications();
+
     // 1. Reset UI state
     set({ session: null, hasProfile: false });
 

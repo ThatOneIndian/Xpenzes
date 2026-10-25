@@ -10,21 +10,27 @@ A React Native mobile app for tracking shared expenses, managing groups, and spl
   * Session tokens stored in the device keychain/keystore (`expo-secure-store`).
 * **Friends**
   * Search users by username and send friend requests.
-  * Notification center to accept or decline requests.
+  * Add a one-on-one expense with any friend, no group needed.
 * **Groups & Expenses**
-  * Create groups, invite friends, and view a per-group activity ledger.
+  * Create groups and invite friends, or share an **invite link / QR code** anyone can use to join.
   * Split bills equally or by custom amounts, with optional tax. Shares always add up to the exact total, with leftover cents assigned deterministically.
+  * **Edit or delete** any expense (payer or group owner). Saves and deletes are all-or-nothing.
+  * **Categories** (food, groceries, travel, rent…), auto-picked from the description or receipt.
+  * **Recurring expenses**: repeat weekly or monthly; stop anytime from the group page.
   * **Multi-currency**: USD, EUR, GBP, and JPY. Each expense stores the exchange rate from when it was added, so balances stay consistent over time.
-  * **Receipt scanning**: snap or pick a receipt photo, then assign line items to members. Tax and tip are spread proportionally or equally.
+  * **Receipt scanning**: snap or pick a receipt photo, then assign line items to members. The photo is saved with the expense.
+  * **Search, filter by category, and export to CSV.**
   * Draft autosave, so a half-entered expense survives leaving the screen.
-* **Balances & Settling Up**: a "Group Balances" view with a "Settle Up" flow for recording payments between members.
-* **Notifications**: alerts for friend requests, group invites, and settlements.
+* **Balances & Settling Up**: balances shown in your **home currency**, a "Settle Up" flow, and a **Remind** button for people who owe you.
+* **Home dashboard**: what you owe and are owed, plus this month's spending by category.
+* **Notifications**: push notifications for new expenses, reminders and settlements; live updates without pull-to-refresh.
 
 ## Tech Stack
 
 * **Framework**: React Native 0.86 with [Expo SDK 57](https://expo.dev/) and a development build (`expo-dev-client`)
 * **Routing**: Expo Router (file-based, under `Src/app/`)
-* **Backend**: [Supabase](https://supabase.com/): PostgreSQL, Auth, RLS, Edge Functions
+* **Backend**: [Supabase](https://supabase.com/): PostgreSQL, Auth, RLS, Realtime, Storage, Edge Functions, pg_cron, pg_net
+* **Push**: `expo-notifications` via Expo's push service
 * **State**: [Zustand](https://github.com/pmndrs/zustand)
 * **Testing**: Jest (`jest-expo`)
 * **External services**: [OCR.space](https://ocr.space/ocrapi) for receipt text (called from a Supabase Edge Function) and [open.er-api.com](https://www.exchangerate-api.com/docs/free) for live exchange rates
@@ -73,10 +79,7 @@ All commands run from the `Src/` folder.
 The app expects these tables in your Supabase project, with RLS enabled:
 `profiles`, `groups`, `group_members`, `expenses`, `expense_splits`, `notifications`.
 
-1. **Apply the migrations** in `Src/supabase/migrations/`. They add `create_expense_with_splits`, which saves an expense and its splits in one transaction. Paste them into the SQL editor or run:
-   ```bash
-   npx supabase db push
-   ```
+1. **Run the SQL setup.** Open Supabase → SQL Editor, paste in `Src/supabase/migrations/20261025000000_app_features.sql`, and click Run. It only adds things (columns, tables, functions, a `receipts` storage bucket, realtime, and a daily job for recurring expenses) and is safe to run again.
 
 2. **Deploy the receipt scanner** and set its OCR key. Get a free key at [ocr.space](https://ocr.space/ocrapi/freekey):
    ```bash
@@ -86,6 +89,10 @@ The app expects these tables in your Supabase project, with RLS enabled:
 
 3. **Configure Google sign-in**: enable the Google provider under Auth → Providers, and add `hoshizora-xpenzes://auth/callback` to Auth → URL Configuration → Redirect URLs.
 
+4. **Push notifications** only work on real devices (not simulators) and need credentials:
+   * **iOS**: run `eas credentials` and let EAS create a push key (needs an Apple Developer account).
+   * **Android**: add Firebase Cloud Messaging: put `google-services.json` in `Src/`, set `"android.googleServicesFile": "./google-services.json"` in `app.json`, and upload the FCM key with `eas credentials`.
+
 ## Testing
 
 ```bash
@@ -93,7 +100,7 @@ cd Src
 npm test
 ```
 
-Tests cover the split math and receipt parsing in `Src/utils/__tests__/`.
+Tests cover split math, receipt parsing, CSV export, categories, currency formatting and invite links in `Src/utils/__tests__/`.
 
 ## Building & Releasing
 

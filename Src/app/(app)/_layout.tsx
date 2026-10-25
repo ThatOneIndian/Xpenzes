@@ -65,12 +65,18 @@ export default function AppLayout() {
         }} 
       />
 
-      <Stack.Screen 
-        name="group/add-expense" 
-        options={{ 
+      <Stack.Screen
+        name="group/add-expense"
+        options={{
           title: 'Add Expense',
           headerShown: true,
-        }} 
+        }}
+      />
+
+      {/* Opened from invite links (hoshizora-xpenzes://join/<code>) */}
+      <Stack.Screen
+        name="join/[code]"
+        options={{ headerShown: false }}
       />
     </Stack>
   );

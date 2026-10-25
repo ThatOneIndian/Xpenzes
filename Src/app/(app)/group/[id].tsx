@@ -1,15 +1,26 @@
-import { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert, Modal, TextInput, RefreshControl, Keyboard, TouchableWithoutFeedback, ScrollView } from 'react-native';
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert, Modal, TextInput, RefreshControl, Keyboard, TouchableWithoutFeedback, ScrollView, Image, Share } from 'react-native';
 import { useLocalSearchParams, Stack, useFocusEffect, useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import * as Clipboard from 'expo-clipboard';
+import QRCode from 'react-native-qrcode-svg';
 import { supabase } from '../../../utils/supabase';
 import { useAuthStore } from '../../../utils/authStore';
+import { usePrefsStore } from '../../../utils/prefsStore';
+import { currencySymbol, currencyDecimals, formatMoney, getExpenseRate } from '../../../utils/currency';
+import { CATEGORIES, getCategory } from '../../../utils/categories';
+import { getReceiptPhotoUrl, removeReceiptPhotos } from '../../../utils/receiptStorage';
+import { buildInviteUrl } from '../../../utils/invite';
+import { toCsv } from '../../../utils/csv';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Starfield from '../../../components/Starfield';
 
 type Member = { id: number; user_id: string; full_name: string; };
 type Friend = { id: string; full_name: string; username: string; };
+type RecurringExpense = { id: number; description: string; amount: number; currency: string; frequency: 'weekly' | 'monthly'; next_run: string; paid_by: string; };
 
 type CurrencyBreakdown = Record<string, number>;
 
@@ -23,39 +34,29 @@ type DebtRelation = {
   breakdown: CurrencyBreakdown; // <-- Tracks distinct original currency totals
 };
 
-const CURRENCIES = [
-  { code: 'USD', symbol: '$' },
-  { code: 'JPY', symbol: '¥' },
-  { code: 'EUR', symbol: '€' },
-  { code: 'GBP', symbol: '£' },
-];
-
-const FALLBACK_RATES: Record<string, number> = {
-  USD: 1.0,
-  JPY: 1 / 155.0,
-  EUR: 1.08,
-  GBP: 1.25,
-};
-
-const getExpenseRate = (expense?: any): number => {
-  if (!expense) return 1.0;
-  if (expense.exchange_rate_to_usd && Number(expense.exchange_rate_to_usd) > 0) {
-    return Number(expense.exchange_rate_to_usd);
-  }
-  const code = expense.currency?.toUpperCase() || 'USD';
-  return FALLBACK_RATES[code] || 1.0;
-};
-
 export default function GroupDetailsScreen() {
   const router = useRouter();
-  const { id: rawGroupId, name } = useLocalSearchParams<{ id: string; name: string }>(); 
+  const { id: rawGroupId, name } = useLocalSearchParams<{ id: string; name: string }>();
   const groupId = Array.isArray(rawGroupId) ? rawGroupId[0] : rawGroupId;
   const { session } = useAuthStore();
-  
+  const { homeCurrency, homeRateToUSD } = usePrefsStore();
+  const toHome = (usd: number) => usd / (homeRateToUSD || 1);
+
   // --- CORE SYSTEM STATE ---
   const [currentGroupName, setCurrentGroupName] = useState(name || '');
   const [groupDescription, setGroupDescription] = useState<string | null>(null);
-  const [groupOwner, setGroupOwner] = useState<string>(''); 
+  const [groupOwner, setGroupOwner] = useState<string>('');
+  const [isDirect, setIsDirect] = useState(false);
+  const [inviteCode, setInviteCode] = useState<string | null>(null);
+  const [recurring, setRecurring] = useState<RecurringExpense[]>([]);
+
+  // --- SEARCH / FILTER / EXTRAS ---
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const [remindedDebtIds, setRemindedDebtIds] = useState<string[]>([]);
+  const [receiptPhotoUrl, setReceiptPhotoUrl] = useState<string | null>(null);
+  const [isLoadingReceipt, setIsLoadingReceipt] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
   const [expenses, setExpenses] = useState<any[]>([]);
   const [allSplits, setAllSplits] = useState<any[]>([]);
@@ -92,21 +93,25 @@ export default function GroupDetailsScreen() {
     }
 
     setSettleData(debt);
-    setSettleInputValue(debt.amountUSD.toFixed(2)); 
+    // Settle in the user's home currency
+    setSettleInputValue(toHome(debt.amountUSD).toFixed(currencyDecimals(homeCurrency)));
     setIsSettleModalVisible(true);
   };
 
   const handleConfirmSettle = async () => {
     if (!settleData || !session?.user) return;
-    
-    const finalAmount = parseFloat(parseFloat(settleInputValue).toFixed(2));
-    
+
+    const homeDecimals = currencyDecimals(homeCurrency);
+    const finalAmount = parseFloat(parseFloat(settleInputValue).toFixed(homeDecimals));
+
     if (isNaN(finalAmount) || finalAmount <= 0) {
         Alert.alert("Invalid Amount", "Please enter a valid numeric value.");
         return;
     }
-    
-    if (finalAmount > settleData.amountUSD + 0.01) {
+
+    // Allow one unit of rounding (one cent, or one yen) over the debt
+    const roundingToleranceUSD = Math.max(0.01, homeRateToUSD / Math.pow(10, homeDecimals));
+    if (finalAmount * homeRateToUSD > settleData.amountUSD + roundingToleranceUSD) {
         Alert.alert("Overpayment Error", "You cannot settle more than the current verified debt line.");
         return;
     }
@@ -120,8 +125,9 @@ export default function GroupDetailsScreen() {
             paid_by: settleData.debtorId,
             description: `💸 Settle: ${settleData.debtorName} ➔ ${settleData.creditorName}`,
             amount: finalAmount,
-            currency: 'USD',
-            exchange_rate_to_usd: 1.0
+            currency: homeCurrency,
+            exchange_rate_to_usd: homeRateToUSD,
+            category: 'settlement'
         },
         p_splits: [{ user_id: settleData.creditorId, amount_owed: finalAmount }]
     });
@@ -141,7 +147,7 @@ export default function GroupDetailsScreen() {
         user_id: receiverId,
         sender_id: session.user.id,
         type: 'settlement',
-        message: `Just posted a settlement payment of $${finalAmount.toFixed(2)} with you in ${currentGroupName}.`
+        message: `Just posted a settlement payment of ${formatMoney(finalAmount, homeCurrency)} with you in ${displayGroupName}.`
     }]);
     if (notifError) {
         console.warn("Settlement saved, but notification failed:", notifError);
@@ -152,30 +158,57 @@ export default function GroupDetailsScreen() {
     fetchGroupDetails();
   };
 
+  // Sends the person who owes you a nudge (push + notification)
+  const handleRemind = async (debt: DebtRelation) => {
+    if (!session?.user) return;
+    const myName = members.find(m => m.user_id === session.user.id)?.full_name.split(' ')[0] || 'A friend';
+    const { error } = await supabase.from('notifications').insert([{
+      user_id: debt.debtorId,
+      sender_id: session.user.id,
+      type: 'reminder',
+      message: `${myName} sent a friendly reminder: you owe ${formatMoney(toHome(debt.amountUSD), homeCurrency)} in ${displayGroupName}.`
+    }]);
+    if (error) {
+      Alert.alert("Couldn't Send", "The reminder could not be sent. Please try again.");
+      return;
+    }
+    setRemindedDebtIds(prev => [...prev, debt.id]);
+    Alert.alert("Reminder Sent", `${debt.debtorName.split(' ')[0]} has been reminded.`);
+  };
+
   // Maps an active currency breakdown map row into a cleanly joined text line item helper string
   const compileFormulaString = (breakdown: CurrencyBreakdown) => {
     const segments = Object.entries(breakdown)
-      .filter(([_, amt]) => Math.abs(amt) >= 0.01)
-      .map(([currCode, amt]) => {
-        const sym = CURRENCIES.find(c => c.code === currCode)?.symbol || '$';
-        const decimals = currCode === 'JPY' ? 0 : 2;
-        return `${sym}${amt.toFixed(decimals)} ${currCode}`;
-      });
+      .filter(([currCode, amt]) => Math.abs(amt) >= (currCode === 'JPY' ? 1 : 0.01))
+      .map(([currCode, amt]) => `${formatMoney(amt, currCode)} ${currCode}`);
     return segments.join(' + ');
   };
 
-  const fetchGroupDetails = async () => {
-    if (!isRefreshing) setIsLoading(true);
+  // Direct (1-on-1) groups are named after the other person
+  const otherMember = members.find(m => m.user_id !== session?.user?.id);
+  const displayGroupName = isDirect ? `You & ${otherMember?.full_name.split(' ')[0] || 'Friend'}` : currentGroupName;
+
+  const fetchGroupDetails = async (silent = false) => {
     if (!session?.user || !groupId) return;
-    
-    const { data: groupData } = await supabase.from('groups').select('name, created_by, description').eq('id', groupId).single();
+    if (!silent && !isRefreshing) setIsLoading(true);
+
+    const { data: groupData } = await supabase.from('groups').select('name, created_by, description, is_direct, invite_code').eq('id', groupId).single();
     if (groupData) {
         setCurrentGroupName(groupData.name);
         setGroupOwner(groupData.created_by);
         setGroupDescription(groupData.description);
+        setIsDirect(!!groupData.is_direct);
+        setInviteCode(groupData.invite_code || null);
         setEditName(groupData.name);
         setEditDescription(groupData.description || '');
     }
+
+    const { data: recurringData } = await supabase
+      .from('recurring_expenses')
+      .select('id, description, amount, currency, frequency, next_run, paid_by')
+      .eq('group_id', groupId)
+      .order('next_run', { ascending: true });
+    setRecurring((recurringData as RecurringExpense[]) || []);
 
     const { data: memberData } = await supabase.from('group_members').select(`id, user_id, profiles (full_name)`).eq('group_id', groupId).eq('status', 'accepted'); 
     const formattedMembers = memberData?.map((item: any) => {
@@ -305,6 +338,38 @@ export default function GroupDetailsScreen() {
 
   useFocusEffect(useCallback(() => { fetchGroupDetails(); }, [groupId]));
 
+  // --- LIVE UPDATES: refresh quietly when anyone changes this group's expenses or members ---
+  const fetchRef = useRef(fetchGroupDetails);
+  fetchRef.current = fetchGroupDetails;
+  const expenseIdsRef = useRef<number[]>([]);
+  expenseIdsRef.current = expenses.map((e: any) => e.id);
+
+  useEffect(() => {
+    if (!groupId) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    // Several rows change at once (expense + splits), so batch them into one refresh
+    const refreshSoon = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => fetchRef.current(true), 400);
+    };
+
+    const channel = supabase
+      .channel(`group-${groupId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'expenses', filter: `group_id=eq.${groupId}` }, refreshSoon)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'expenses', filter: `group_id=eq.${groupId}` }, refreshSoon)
+      // Deletes can't be filtered by group, so check whether the row was one of ours
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'expenses' }, (payload: any) => {
+        if (expenseIdsRef.current.includes(payload.old?.id)) refreshSoon();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'group_members', filter: `group_id=eq.${groupId}` }, refreshSoon)
+      .subscribe();
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [groupId]);
+
   const handleUpdateGroup = async () => {
     if (!editName.trim()) return Alert.alert("Error", "Group name cannot be empty.");
     setIsUpdating(true);
@@ -336,18 +401,14 @@ export default function GroupDetailsScreen() {
                 onPress: async () => {
                     setIsUpdating(true);
                     try {
-                        const expenseIds = expenses.map((e: any) => e.id);
-                        if (expenseIds.length > 0) {
-                            await supabase.from('expense_splits').delete().in('expenses_id', expenseIds);
-                            await supabase.from('expenses').delete().eq('group_id', groupId);
-                        }
-                        await supabase.from('group_members').delete().eq('group_id', groupId);
-                        const { error } = await supabase.from('groups').delete().eq('id', groupId);
+                        // Deletes the group and everything in it in one transaction (all or nothing)
+                        const { data: receiptPaths, error } = await supabase.rpc('delete_group', { p_group_id: groupId });
                         if (error) {
-                            Alert.alert("Error", "Could not delete the group.");
+                            Alert.alert("Error", error.message || "Could not delete the group.");
                             setIsUpdating(false);
                             return;
                         }
+                        removeReceiptPhotos((receiptPaths as string[]) || []);
 
                         // Clean up local draft and pinned group entry
                         await AsyncStorage.removeItem(`@expense_draft_${groupId}`);
@@ -386,12 +447,13 @@ export default function GroupDetailsScreen() {
           onPress: async () => {
             setIsDeletingExpense(true);
             try {
-              await supabase.from('expense_splits').delete().eq('expenses_id', expense.id);
-              const { error } = await supabase.from('expenses').delete().eq('id', expense.id);
+              // Deletes the expense and its splits in one transaction (all or nothing)
+              const { data: receiptPath, error } = await supabase.rpc('delete_expense', { p_expense_id: expense.id });
               if (error) {
-                Alert.alert("Error", "Could not delete expense.");
+                Alert.alert("Error", error.message || "Could not delete expense.");
               } else {
-                setSelectedExpense(null);
+                removeReceiptPhotos([receiptPath as string | null]);
+                closeExpenseDetails();
                 fetchGroupDetails();
               }
             } catch (e) {
@@ -404,6 +466,128 @@ export default function GroupDetailsScreen() {
       ]
     );
   };
+
+  const closeExpenseDetails = () => {
+    setSelectedExpense(null);
+    setReceiptPhotoUrl(null);
+  };
+
+  const handleEditExpense = (expense: any) => {
+    closeExpenseDetails();
+    router.push({ pathname: '/group/add-expense', params: { groupId, expenseId: String(expense.id) } });
+  };
+
+  const handleViewReceipt = async (path: string) => {
+    setIsLoadingReceipt(true);
+    try {
+      setReceiptPhotoUrl(await getReceiptPhotoUrl(path));
+    } catch {
+      Alert.alert("Error", "Could not load the receipt photo.");
+    } finally {
+      setIsLoadingReceipt(false);
+    }
+  };
+
+  const handleStopRecurring = (item: RecurringExpense) => {
+    Alert.alert("Stop Repeating", `Stop adding "${item.description}" every ${item.frequency === 'weekly' ? 'week' : 'month'}? Past expenses stay.`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Stop", style: "destructive", onPress: async () => {
+          const { error } = await supabase.from('recurring_expenses').delete().eq('id', item.id);
+          if (error) Alert.alert("Error", "Could not stop this recurring expense.");
+          fetchGroupDetails(true);
+      }}
+    ]);
+  };
+
+  // --- INVITE LINK ---
+  const inviteUrl = inviteCode ? buildInviteUrl(inviteCode) : null;
+
+  const handleShareInvite = async () => {
+    if (!inviteUrl) return;
+    await Share.share({ message: `Join "${currentGroupName}" on Xpenzes: ${inviteUrl}` });
+  };
+
+  const handleCopyInvite = async () => {
+    if (!inviteUrl) return;
+    await Clipboard.setStringAsync(inviteUrl);
+    Alert.alert("Copied", "Invite link copied to clipboard.");
+  };
+
+  const handleResetInvite = () => {
+    Alert.alert("Reset Invite Link", "The current link and QR code will stop working.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Reset", style: "destructive", onPress: async () => {
+          const { data, error } = await supabase.rpc('reset_group_invite', { p_group_id: groupId });
+          if (error) Alert.alert("Error", error.message || "Could not reset the link.");
+          else setInviteCode(data as string);
+      }}
+    ]);
+  };
+
+  // --- CSV EXPORT ---
+  const handleExportCsv = async () => {
+    if (expenses.length === 0) {
+      Alert.alert("Nothing to Export", "This group has no expenses yet.");
+      return;
+    }
+    setIsExporting(true);
+    try {
+      const nameOf = (userId: string) => members.find(m => m.user_id === userId)?.full_name || 'Former member';
+      const header = ['Date', 'Description', 'Category', 'Paid by', 'Amount', 'Currency', 'Rate to USD', 'Amount (USD)', ...members.map(m => `${m.full_name} owes`)];
+      const rows = expenses.map((e: any) => {
+        const rate = getExpenseRate(e);
+        const shares = members.map(m => {
+          const split = allSplits.find(s => s.expenses_id === e.id && s.user_id === m.user_id);
+          return split ? Number(split.amount_owed).toFixed(currencyDecimals(e.currency)) : '';
+        });
+        return [
+          e.created_at ? new Date(e.created_at).toISOString().slice(0, 10) : '',
+          e.description,
+          getCategory(e.category).label,
+          nameOf(e.paid_by),
+          Number(e.amount).toFixed(currencyDecimals(e.currency)),
+          e.currency || 'USD',
+          rate,
+          (Number(e.amount) * rate).toFixed(2),
+          ...shares,
+        ];
+      });
+
+      const safeName = (displayGroupName || 'group').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+      const file = new File(Paths.cache, `xpenzes-${safeName}-${new Date().toISOString().slice(0, 10)}.csv`);
+      if (file.exists) file.delete();
+      file.create();
+      file.write(toCsv([header, ...rows]));
+
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text', dialogTitle: 'Export expenses' });
+      } else {
+        Alert.alert("Sharing Unavailable", "This device can't share files.");
+      }
+    } catch (err) {
+      console.error("CSV export failed:", err);
+      Alert.alert("Export Failed", "Could not create the CSV file.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // --- SEARCH & FILTER ---
+  const filteredExpenses = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return expenses.filter((e: any) => {
+      if (categoryFilter && (e.category || 'general') !== categoryFilter) return false;
+      if (!q) return true;
+      const payer = members.find(m => m.user_id === e.paid_by)?.full_name || '';
+      return `${e.description} ${payer} ${getCategory(e.category).label}`.toLowerCase().includes(q);
+    });
+  }, [expenses, members, searchQuery, categoryFilter]);
+
+  // Only show filter chips for categories this group actually uses
+  const usedCategories = useMemo(() => {
+    const used = new Set(expenses.map((e: any) => e.category || 'general'));
+    return [...CATEGORIES, getCategory('settlement')].filter(c => used.has(c.id));
+  }, [expenses]);
 
   const handleRemoveMember = async (linkId: number, memberName: string) => {
     Alert.alert("Remove Member", `Are you sure you want to kick ${memberName} out of the group?`, [
@@ -473,7 +657,7 @@ export default function GroupDetailsScreen() {
 
   const renderHeader = () => (
     <>
-      {groupDescription ? (
+      {groupDescription && !isDirect ? (
         <View style={styles.descriptionContainer}>
             <Text style={styles.descriptionText}>{groupDescription}</Text>
         </View>
@@ -481,10 +665,12 @@ export default function GroupDetailsScreen() {
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Members</Text>
-        <TouchableOpacity style={styles.inviteButton} onPress={handleOpenInviteModal}>
-          <Ionicons name="person-add" size={18} color="#7c9ef8" />
-          <Text style={styles.inviteText}>Invite</Text>
-        </TouchableOpacity>
+        {!isDirect && (
+          <TouchableOpacity style={styles.inviteButton} onPress={handleOpenInviteModal}>
+            <Ionicons name="person-add" size={18} color="#7c9ef8" />
+            <Text style={styles.inviteText}>Invite</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {isLoading && !isRefreshing ? ( <ActivityIndicator size="large" color="#7c9ef8" style={{ marginTop: 20 }} /> ) : (
@@ -539,16 +725,83 @@ export default function GroupDetailsScreen() {
                         
                         <View style={styles.balanceAmountContainer}>
                             <Text style={[styles.balanceAmount, { color: currentUserId === item.creditorId ? '#34C759' : '#FF3B30' }]}>
-                                ${item.amountUSD.toFixed(2)}
+                                {formatMoney(toHome(item.amountUSD), homeCurrency)}
                             </Text>
                             {!isUserInvolved && <Text style={styles.readOnlySubBadge}>Locked</Text>}
+                            {currentUserId === item.creditorId && (
+                              remindedDebtIds.includes(item.id) ? (
+                                <Text style={styles.remindedText}>Reminded ✓</Text>
+                              ) : (
+                                <TouchableOpacity style={styles.remindButton} onPress={() => handleRemind(item)}>
+                                  <Ionicons name="notifications-outline" size={12} color="#7c9ef8" />
+                                  <Text style={styles.remindButtonText}>Remind</Text>
+                                </TouchableOpacity>
+                              )
+                            )}
                         </View>
                     </TouchableOpacity>
                 );
             })
         )}
       </View>
+
+      {/* --- RECURRING EXPENSES --- */}
+      {recurring.length > 0 && (
+        <View style={styles.balancesContainer}>
+          <Text style={styles.sectionTitle}>Repeating</Text>
+          {recurring.map((item) => (
+            <View key={`recurring-${item.id}`} style={styles.recurringRow}>
+              <Ionicons name="repeat" size={18} color="#7c9ef8" style={{ marginRight: 10 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.recurringTitle} numberOfLines={1}>{item.description}</Text>
+                <Text style={styles.recurringSub}>
+                  {formatMoney(Number(item.amount), item.currency)} {item.frequency === 'weekly' ? 'weekly' : 'monthly'} • next {new Date(`${item.next_run}T00:00:00`).toLocaleDateString()}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => handleStopRecurring(item)} hitSlop={10}>
+                <Ionicons name="stop-circle-outline" size={22} color="rgba(255,59,48,0.8)" />
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+      )}
+
       <Text style={[styles.sectionTitle, {marginLeft: 20, marginTop: 25, marginBottom: 10}]}>Recent Expenses</Text>
+
+      {/* --- SEARCH & CATEGORY FILTERS --- */}
+      {expenses.length > 0 && (
+        <View style={{ paddingHorizontal: 0, marginBottom: 12 }}>
+          <View style={styles.searchBar}>
+            <Ionicons name="search" size={16} color="rgba(255,255,255,0.4)" />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search expenses or people"
+              placeholderTextColor="rgba(255,255,255,0.35)"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+              clearButtonMode="while-editing"
+            />
+          </View>
+          {usedCategories.length > 1 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 10 }} keyboardShouldPersistTaps="handled">
+              <TouchableOpacity style={[styles.filterChip, !categoryFilter && styles.filterChipActive]} onPress={() => setCategoryFilter(null)}>
+                <Text style={[styles.filterChipText, !categoryFilter && styles.filterChipTextActive]}>All</Text>
+              </TouchableOpacity>
+              {usedCategories.map((c) => (
+                <TouchableOpacity
+                  key={`filter-${c.id}`}
+                  style={[styles.filterChip, categoryFilter === c.id && styles.filterChipActive]}
+                  onPress={() => setCategoryFilter(categoryFilter === c.id ? null : c.id)}
+                >
+                  <Ionicons name={c.icon} size={12} color={categoryFilter === c.id ? '#7c9ef8' : 'rgba(255,255,255,0.45)'} />
+                  <Text style={[styles.filterChipText, categoryFilter === c.id && styles.filterChipTextActive]}>{c.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      )}
     </>
   );
 
@@ -557,31 +810,47 @@ export default function GroupDetailsScreen() {
       <Starfield />
       <Stack.Screen 
         options={{ 
-            title: currentGroupName,
+            title: displayGroupName,
             headerStyle: { backgroundColor: '#0b0c1a' },
             headerTintColor: '#ffffff',
             headerTitleStyle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 24 },
-            headerRight: () => session?.user?.id === groupOwner ? (
-                <TouchableOpacity onPress={() => setIsEditModalVisible(true)}>
-                    <Text style={styles.headerEditText}>Edit</Text>
-                </TouchableOpacity>
-            ) : null
-        }} 
+            headerRight: () => (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+                    <TouchableOpacity onPress={handleExportCsv} disabled={isExporting} hitSlop={8}>
+                        {isExporting ? <ActivityIndicator size="small" color="#7c9ef8" /> : <Ionicons name="share-outline" size={22} color="#7c9ef8" />}
+                    </TouchableOpacity>
+                    {session?.user?.id === groupOwner && !isDirect && (
+                        <TouchableOpacity onPress={() => setIsEditModalVisible(true)}>
+                            <Text style={styles.headerEditText}>Edit</Text>
+                        </TouchableOpacity>
+                    )}
+                </View>
+            )
+        }}
       />
 
       <View style={[styles.ledgerSection, { marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0, borderWidth: 0 }]}>
         <FlatList
-          data={expenses}
+          data={filteredExpenses}
           keyExtractor={(item) => item.id.toString()}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: 110 }}
-          ListHeaderComponent={renderHeader}
+          // An element (not a component function) so the search box keeps focus while typing
+          ListHeaderComponent={renderHeader()}
           ListEmptyComponent={
-            <View style={styles.emptyLedger}>
-              <Ionicons name="receipt-outline" size={48} color="rgba(255,255,255,0.2)" />
-              <Text style={styles.emptyLedgerText}>No expenses yet.</Text>
-              <Text style={styles.emptyLedgerSubtext}>Add an expense to get started!</Text>
-            </View>
+            expenses.length > 0 ? (
+              <View style={styles.emptyLedger}>
+                <Ionicons name="search-outline" size={40} color="rgba(255,255,255,0.2)" />
+                <Text style={styles.emptyLedgerSubtext}>No expenses match your search.</Text>
+              </View>
+            ) : (
+              <View style={styles.emptyLedger}>
+                <Ionicons name="receipt-outline" size={48} color="rgba(255,255,255,0.2)" />
+                <Text style={styles.emptyLedgerText}>No expenses yet.</Text>
+                <Text style={styles.emptyLedgerSubtext}>Add an expense to get started!</Text>
+              </View>
+            )
           }
           refreshControl={
               <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor="#7c9ef8" colors={['#7c9ef8']} progressBackgroundColor="#12132a" />
@@ -590,8 +859,8 @@ export default function GroupDetailsScreen() {
             const payer = members.find(m => m.user_id === item.paid_by);
             const payerName = payer ? payer.full_name.split(' ')[0] : 'Someone';
             
-            const displayCode = item.currency || 'USD';
-            const isJPY = displayCode === 'JPY';
+            const cat = getCategory(item.category);
+            const dateLabel = item.created_at ? new Date(item.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
 
             return (
               <TouchableOpacity
@@ -599,16 +868,17 @@ export default function GroupDetailsScreen() {
                 onPress={() => setSelectedExpense(item)}
                 activeOpacity={0.75}
               >
-                <View style={styles.expenseIcon}>
-                  <Ionicons name="receipt" size={20} color="#7c9ef8" />
+                <View style={[styles.expenseIcon, { backgroundColor: `${cat.color}1A` }]}>
+                  <Ionicons name={cat.icon} size={20} color={cat.color} />
                 </View>
                 <View style={styles.expenseDetails}>
                   <Text style={styles.expenseTitle} numberOfLines={1}>{item.description}</Text>
-                  <Text style={styles.expenseSubtext}>{payerName} paid • Tap for details</Text>
+                  <Text style={styles.expenseSubtext}>
+                    {payerName} paid{dateLabel ? ` • ${dateLabel}` : ''}{item.receipt_path ? ' • 🧾' : ''}
+                  </Text>
                 </View>
                 <Text style={styles.expenseAmount}>
-                    {displayCode === 'USD' ? '$' : displayCode === 'JPY' ? '¥' : displayCode === 'EUR' ? '€' : '£'}
-                    {Number(item.amount).toFixed(isJPY ? 0 : 2)}
+                    {formatMoney(Number(item.amount), item.currency || 'USD')}
                 </Text>
               </TouchableOpacity>
             );
@@ -625,26 +895,31 @@ export default function GroupDetailsScreen() {
       </TouchableOpacity>
 
       {/* --- EXPENSE DETAIL & DELETION MODAL --- */}
-      <Modal visible={!!selectedExpense} animationType="fade" transparent={true} onRequestClose={() => setSelectedExpense(null)}>
-        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setSelectedExpense(null)}>
+      <Modal visible={!!selectedExpense} animationType="fade" transparent={true} onRequestClose={closeExpenseDetails}>
+        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={closeExpenseDetails}>
           <TouchableWithoutFeedback>
             <View style={styles.settleCard}>
               {selectedExpense && (() => {
                 const expCurrency = selectedExpense.currency || 'USD';
-                const expSymbol = expCurrency === 'USD' ? '$' : expCurrency === 'JPY' ? '¥' : expCurrency === 'EUR' ? '€' : '£';
-                const expDecimals = expCurrency === 'JPY' ? 0 : 2;
+                const expSymbol = currencySymbol(expCurrency);
+                const expDecimals = currencyDecimals(expCurrency);
                 const payer = members.find(m => m.user_id === selectedExpense.paid_by);
                 const payerFullName = payer ? payer.full_name : 'Unknown Member';
                 const expenseSplits = allSplits.filter(s => s.expenses_id === selectedExpense.id && Number(s.amount_owed) > 0);
                 const canDelete = session?.user?.id === selectedExpense.paid_by || session?.user?.id === groupOwner;
+                const isSettlement = selectedExpense.category === 'settlement' || String(selectedExpense.description || '').startsWith('💸');
+                const cat = getCategory(selectedExpense.category);
 
                 return (
                   <>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                      <View style={styles.expenseIcon}>
-                        <Ionicons name="receipt" size={20} color="#7c9ef8" />
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <View style={[styles.expenseIcon, { backgroundColor: `${cat.color}1A`, marginRight: 10 }]}>
+                          <Ionicons name={cat.icon} size={20} color={cat.color} />
+                        </View>
+                        <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 13, color: cat.color }}>{cat.label}</Text>
                       </View>
-                      <TouchableOpacity onPress={() => setSelectedExpense(null)}>
+                      <TouchableOpacity onPress={closeExpenseDetails}>
                         <Ionicons name="close-circle" size={26} color="rgba(255,255,255,0.4)" />
                       </TouchableOpacity>
                     </View>
@@ -656,6 +931,22 @@ export default function GroupDetailsScreen() {
                       Paid by <Text style={{ color: '#fff', fontFamily: 'Outfit_600SemiBold' }}>{payerFullName}</Text>
                       {selectedExpense.created_at ? ` • ${new Date(selectedExpense.created_at).toLocaleDateString()}` : ''}
                     </Text>
+
+                    {/* --- RECEIPT PHOTO --- */}
+                    {selectedExpense.receipt_path && (
+                      receiptPhotoUrl ? (
+                        <Image source={{ uri: receiptPhotoUrl }} style={styles.receiptPhoto} resizeMode="contain" />
+                      ) : (
+                        <TouchableOpacity style={styles.viewReceiptButton} onPress={() => handleViewReceipt(selectedExpense.receipt_path)} disabled={isLoadingReceipt}>
+                          {isLoadingReceipt ? <ActivityIndicator size="small" color="#7c9ef8" /> : (
+                            <>
+                              <Ionicons name="image-outline" size={18} color="#7c9ef8" />
+                              <Text style={styles.viewReceiptText}>View Receipt Photo</Text>
+                            </>
+                          )}
+                        </TouchableOpacity>
+                      )
+                    )}
 
                     <View style={styles.settleFormulaWrapper}>
                       <Text style={{ fontFamily: 'Outfit_400Regular', fontSize: 12, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: 1 }}>
@@ -693,6 +984,16 @@ export default function GroupDetailsScreen() {
                       )}
                     </ScrollView>
 
+                    {canDelete && !isSettlement && (
+                      <TouchableOpacity
+                        style={styles.editExpenseButton}
+                        onPress={() => handleEditExpense(selectedExpense)}
+                      >
+                        <Ionicons name="create-outline" size={18} color="#7c9ef8" />
+                        <Text style={styles.editExpenseButtonText}>Edit Expense</Text>
+                      </TouchableOpacity>
+                    )}
+
                     {canDelete && (
                       <TouchableOpacity
                         style={[styles.deleteButton, { marginTop: 0, paddingVertical: 12 }]}
@@ -725,7 +1026,38 @@ export default function GroupDetailsScreen() {
             <TouchableOpacity onPress={() => setInviteModalVisible(false)}><Ionicons name="close-circle" size={28} color="#888" /></TouchableOpacity>
           </View>
           {isFetchingFriends ? ( <ActivityIndicator size="large" color="#7c9ef8" style={{ marginTop: 40 }} /> ) : (
-            <FlatList data={availableFriends} renderItem={renderFriend} keyExtractor={(item) => item.id} contentContainerStyle={{ padding: 20 }} ListEmptyComponent={<Text style={styles.emptyFriendsText}>No friends available to invite.</Text>} />
+            <FlatList
+              data={availableFriends}
+              renderItem={renderFriend}
+              keyExtractor={(item) => item.id}
+              contentContainerStyle={{ padding: 20 }}
+              ListHeaderComponent={inviteUrl ? (
+                <View style={styles.inviteLinkCard}>
+                  <Text style={styles.inviteLinkTitle}>Invite with a link</Text>
+                  <Text style={styles.inviteLinkSub}>Anyone with the Xpenzes app can scan this or open the link to join.</Text>
+                  <View style={styles.qrWrapper}>
+                    <QRCode value={inviteUrl} size={170} backgroundColor="#ffffff" color="#0b0c1a" />
+                  </View>
+                  <View style={styles.inviteLinkButtons}>
+                    <TouchableOpacity style={styles.inviteLinkButton} onPress={handleShareInvite}>
+                      <Ionicons name="share-social-outline" size={18} color="#0b0c1a" />
+                      <Text style={styles.inviteLinkButtonText}>Share Link</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.inviteLinkButton, styles.inviteLinkButtonSecondary]} onPress={handleCopyInvite}>
+                      <Ionicons name="copy-outline" size={18} color="#7c9ef8" />
+                      <Text style={[styles.inviteLinkButtonText, { color: '#7c9ef8' }]}>Copy</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {session?.user?.id === groupOwner && (
+                    <TouchableOpacity onPress={handleResetInvite} style={{ marginTop: 12 }}>
+                      <Text style={styles.resetLinkText}>Reset link</Text>
+                    </TouchableOpacity>
+                  )}
+                  <Text style={[styles.sectionTitle, { marginTop: 24, alignSelf: 'flex-start' }]}>Or invite a friend</Text>
+                </View>
+              ) : null}
+              ListEmptyComponent={<Text style={styles.emptyFriendsText}>No friends available to invite.</Text>}
+            />
           )}
         </View>
       </Modal>
@@ -777,13 +1109,13 @@ export default function GroupDetailsScreen() {
                             {compileFormulaString(settleData.breakdown)}
                           </Text>
                           <Text style={styles.settleFormulaEquals}>
-                            = ${settleData.amountUSD.toFixed(2)} USD Total
+                            = {formatMoney(toHome(settleData.amountUSD), homeCurrency)} {homeCurrency} Total
                           </Text>
                         </View>
                       ) : null}
 
                       <View style={styles.settleInputContainer}>
-                          <Text style={styles.settleCurrency}>$</Text>
+                          <Text style={styles.settleCurrency}>{currencySymbol(homeCurrency)}</Text>
                           <TextInput 
                               style={styles.settleAmountInput}
                               value={settleInputValue}
@@ -878,6 +1210,32 @@ const styles = StyleSheet.create({
   settleFormulaText: { fontFamily: 'Outfit_500Medium', fontSize: 14, color: '#7c9ef8', textAlign: 'center', lineHeight: 20 },
   settleFormulaEquals: { fontFamily: 'Outfit_400Regular', fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 4, textTransform: 'uppercase' },
 
+  remindButton: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 10, backgroundColor: 'rgba(124,158,248,0.12)', borderWidth: 1, borderColor: 'rgba(124,158,248,0.25)' },
+  remindButtonText: { fontFamily: 'Outfit_600SemiBold', fontSize: 11, color: '#7c9ef8' },
+  remindedText: { fontFamily: 'Outfit_500Medium', fontSize: 11, color: 'rgba(52,199,89,0.8)', marginTop: 6 },
+  recurringRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.05)' },
+  recurringTitle: { fontFamily: 'Outfit_500Medium', fontSize: 15, color: '#ffffff' },
+  recurringSub: { fontFamily: 'Outfit_300Light', fontSize: 12, color: 'rgba(255,255,255,0.55)', marginTop: 2 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.04)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', borderRadius: 12, paddingHorizontal: 12 },
+  searchInput: { flex: 1, fontFamily: 'Outfit_400Regular', fontSize: 15, color: '#ffffff', paddingVertical: 10 },
+  filterChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.04)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  filterChipActive: { backgroundColor: 'rgba(124,158,248,0.15)', borderColor: '#7c9ef8' },
+  filterChipText: { fontFamily: 'Outfit_500Medium', fontSize: 12, color: 'rgba(255,255,255,0.55)' },
+  filterChipTextActive: { color: '#7c9ef8' },
+  receiptPhoto: { width: '100%', height: 260, borderRadius: 12, marginBottom: 16, backgroundColor: 'rgba(255,255,255,0.03)' },
+  viewReceiptButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, borderRadius: 12, marginBottom: 16, backgroundColor: 'rgba(124,158,248,0.08)', borderWidth: 1, borderColor: 'rgba(124,158,248,0.2)' },
+  viewReceiptText: { fontFamily: 'Outfit_600SemiBold', fontSize: 14, color: '#7c9ef8' },
+  editExpenseButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 12, marginBottom: 10, backgroundColor: 'rgba(124,158,248,0.12)', borderWidth: 1, borderColor: 'rgba(124,158,248,0.3)' },
+  editExpenseButtonText: { fontFamily: 'Outfit_600SemiBold', fontSize: 16, color: '#7c9ef8' },
+  inviteLinkCard: { alignItems: 'center', backgroundColor: '#12132a', borderRadius: 20, padding: 20, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
+  inviteLinkTitle: { fontFamily: 'Outfit_600SemiBold', fontSize: 18, color: '#ffffff' },
+  inviteLinkSub: { fontFamily: 'Outfit_300Light', fontSize: 14, color: 'rgba(255,255,255,0.6)', textAlign: 'center', marginTop: 6, marginBottom: 16 },
+  qrWrapper: { padding: 12, backgroundColor: '#ffffff', borderRadius: 16 },
+  inviteLinkButtons: { flexDirection: 'row', gap: 10, marginTop: 16, alignSelf: 'stretch' },
+  inviteLinkButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, borderRadius: 12, backgroundColor: '#7c9ef8' },
+  inviteLinkButtonSecondary: { backgroundColor: 'rgba(124,158,248,0.12)', borderWidth: 1, borderColor: 'rgba(124,158,248,0.3)' },
+  inviteLinkButtonText: { fontFamily: 'Outfit_600SemiBold', fontSize: 15, color: '#0b0c1a' },
+  resetLinkText: { fontFamily: 'Outfit_500Medium', fontSize: 13, color: 'rgba(255,59,48,0.8)' },
   settleButtons: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
   settleCancelBtn: { flex: 1, paddingVertical: 14, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
   settleCancelText: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff' },

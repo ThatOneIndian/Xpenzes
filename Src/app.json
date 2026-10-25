@@ -51,7 +51,14 @@
         }
       ],
       "expo-splash-screen",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "color": "#7c9ef8"
+        }
+      ]
     ],
     "extra": {
       "router": {},

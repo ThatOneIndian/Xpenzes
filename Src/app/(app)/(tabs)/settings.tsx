@@ -1,16 +1,28 @@
 import { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthStore } from '../../../utils/authStore';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../../utils/supabase';
 import Starfield from '../../../components/Starfield';
+import { usePrefsStore } from '../../../utils/prefsStore';
+import { CURRENCIES } from '../../../utils/currency';
 
 export default function SettingsScreen() {
   const { session, signOut } = useAuthStore();
   const router = useRouter();
   const [profileName, setProfileName] = useState<string>('');
+  const { homeCurrency, setHomeCurrency } = usePrefsStore();
+
+  const handlePickCurrency = async (code: string) => {
+    if (!session?.user || code === homeCurrency) return;
+    try {
+      await setHomeCurrency(session.user.id, code);
+    } catch {
+      Alert.alert("Error", "Could not save your home currency. Please try again.");
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -84,6 +96,28 @@ export default function SettingsScreen() {
               <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.2)" />
             </View>
           </TouchableOpacity>
+
+          <View style={[styles.actionRow, { marginTop: 8 }]}>
+            <View style={styles.iconContainerBlue}>
+              <Ionicons name="cash-outline" size={20} color="#7c9ef8" />
+            </View>
+            <Text style={styles.actionText}>Home Currency</Text>
+          </View>
+          <Text style={styles.currencyHint}>Totals and balances are shown in this currency.</Text>
+          <View style={styles.currencyRow}>
+            {CURRENCIES.map((c) => {
+              const isActive = homeCurrency === c.code;
+              return (
+                <TouchableOpacity
+                  key={`home-${c.code}`}
+                  style={[styles.currencyChip, isActive && styles.currencyChipActive]}
+                  onPress={() => handlePickCurrency(c.code)}
+                >
+                  <Text style={[styles.currencyChipText, isActive && styles.currencyChipTextActive]}>{c.symbol} {c.code}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
 
         {/* --- ACTIONS CARD --- */}
@@ -171,4 +205,10 @@ const styles = StyleSheet.create({
   },
   actionText: { fontFamily: 'Outfit_500Medium', fontSize: 16, color: '#ffffff', flex: 1 },
   chevronContainer: { justifyContent: 'center', alignItems: 'center' },
+  currencyHint: { fontFamily: 'Outfit_300Light', fontSize: 13, color: 'rgba(255,255,255,0.5)', marginTop: 2, marginBottom: 10 },
+  currencyRow: { flexDirection: 'row', gap: 8 },
+  currencyChip: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.04)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  currencyChipActive: { backgroundColor: 'rgba(124,158,248,0.15)', borderColor: '#7c9ef8' },
+  currencyChipText: { fontFamily: 'Outfit_500Medium', fontSize: 14, color: 'rgba(255,255,255,0.5)' },
+  currencyChipTextActive: { fontFamily: 'Outfit_600SemiBold', color: '#7c9ef8' },
 });
