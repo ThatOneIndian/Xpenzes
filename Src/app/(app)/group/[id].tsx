@@ -111,42 +111,45 @@ export default function GroupDetailsScreen() {
         return;
     }
 
-    setIsUpdating(true); 
+    setIsUpdating(true);
 
-    const { data: newExpense, error: expenseError } = await supabase
-        .from('expenses')
-        .insert([{
+    // Save the settlement expense and its split in one transaction (all or nothing)
+    const { error: saveError } = await supabase.rpc('create_expense_with_splits', {
+        p_expense: {
             group_id: groupId,
-            paid_by: settleData.debtorId, 
+            paid_by: settleData.debtorId,
             description: `💸 Settle: ${settleData.debtorName} ➔ ${settleData.creditorName}`,
             amount: finalAmount,
             currency: 'USD',
             exchange_rate_to_usd: 1.0
-        }])
-        .select().single();
+        },
+        p_splits: [{ user_id: settleData.creditorId, amount_owed: finalAmount }]
+    });
 
-    if (!expenseError && newExpense) {
-        await supabase
-            .from('expense_splits')
-            .insert([{
-                expenses_id: newExpense.id,
-                user_id: settleData.creditorId,
-                amount_owed: finalAmount
-            }]);
+    if (saveError) {
+        console.error("Settlement failure:", saveError);
+        setIsUpdating(false);
+        // Keep the modal open so the user can retry
+        Alert.alert("Settlement Failed", saveError.message || "Could not record the payment. Please try again.");
+        return;
+    }
 
-        const receiverId = settleData.debtorId === session.user.id ? settleData.creditorId : settleData.debtorId;
-        
-        await supabase.from('notifications').insert([{
-            user_id: receiverId,           
-            sender_id: session.user.id,    
-            type: 'settlement',            
-            message: `Just posted a settlement payment of $${finalAmount.toFixed(2)} with you in ${currentGroupName}.`
-        }]);
+    const receiverId = settleData.debtorId === session.user.id ? settleData.creditorId : settleData.debtorId;
+
+    // The payment is already saved; a failed notification shouldn't undo it
+    const { error: notifError } = await supabase.from('notifications').insert([{
+        user_id: receiverId,
+        sender_id: session.user.id,
+        type: 'settlement',
+        message: `Just posted a settlement payment of $${finalAmount.toFixed(2)} with you in ${currentGroupName}.`
+    }]);
+    if (notifError) {
+        console.warn("Settlement saved, but notification failed:", notifError);
     }
 
     setIsSettleModalVisible(false);
     setIsUpdating(false);
-    fetchGroupDetails(); 
+    fetchGroupDetails();
   };
 
   // Maps an active currency breakdown map row into a cleanly joined text line item helper string

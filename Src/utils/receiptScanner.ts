@@ -1,3 +1,5 @@
+import { supabase } from './supabase';
+
 export interface ReceiptItem {
   id: string;
   name: string;
@@ -194,52 +196,23 @@ export const parseReceiptText = (rawText: string): ScannedReceipt => {
 };
 
 /**
- * Extracts text from a receipt image using a zero-config OCR pipeline
- * (no Google AI or user API key required) and parses line items, tax, tip, and total.
+ * Extracts text from a receipt image via the `scan-receipt` Supabase Edge Function
+ * (which holds the OCR API key), then parses line items, tax, tip, and total.
  */
 export const scanReceiptImage = async (base64Image: string): Promise<ScannedReceipt> => {
-  // Clean base64 prefix if present
-  const cleanBase64 = base64Image.replace(/^data:image\/\w+;base64,/, '');
-  const dataUri = `data:image/jpeg;base64,${cleanBase64}`;
+  const { data, error } = await supabase.functions.invoke<{ text?: string; error?: string }>(
+    'scan-receipt',
+    { body: { base64Image } }
+  );
 
-  const runOcrEngine = async (engine: '1' | '2'): Promise<string> => {
-    const formData = new FormData();
-    formData.append('apikey', 'helloworld');
-    formData.append('base64Image', dataUri);
-    formData.append('language', 'eng');
-    formData.append('isTable', 'true');
-    formData.append('scale', 'true');
-    formData.append('OCREngine', engine);
-
-    const response = await fetch('https://api.ocr.space/parse/image', {
-      method: 'POST',
-      body: formData,
-    });
-
-    if (!response.ok) {
-      throw new Error(`OCR service returned status ${response.status}`);
-    }
-
-    const result = await response.json();
-    if (result?.IsErroredOnProcessing) {
-      const errMsg = Array.isArray(result.ErrorMessage)
-        ? result.ErrorMessage.join(', ')
-        : String(result.ErrorMessage || 'OCR processing error');
-      throw new Error(errMsg);
-    }
-
-    const parsedText = result?.ParsedResults?.[0]?.ParsedText || '';
-    return parsedText.trim();
-  };
-
-  let extractedText = '';
-  try {
-    // Engine 2 is specialized for receipts, numbers, and special characters
-    extractedText = await runOcrEngine('2');
-  } catch {
-    // Fallback to Engine 1 if Engine 2 is busy or fails
-    extractedText = await runOcrEngine('1');
+  if (error) {
+    throw new Error(error.message || 'Receipt scanning is unavailable right now.');
   }
+  if (data?.error) {
+    throw new Error(data.error);
+  }
+
+  const extractedText = (data?.text || '').trim();
 
   if (!extractedText) {
     throw new Error('Could not detect any readable text on the receipt. Try taking a clearer photo with good lighting.');

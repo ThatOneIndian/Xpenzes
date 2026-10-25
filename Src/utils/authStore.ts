@@ -50,9 +50,12 @@ export const useAuthStore = create<AuthState>((set) => ({
 
     // 2. Clear Supabase auth session from storage safely without nuking user drafts/preferences
     try {
-      await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
     } catch (error) {
       console.log("Supabase signOut error:", error);
+      // Server sign-out failed (e.g. offline); still clear the session on this device
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
     }
 
     try {

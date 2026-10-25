@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Starfield from '../../../components/Starfield';
 import { Ionicons } from '@expo/vector-icons';
 import ReceiptScannerModal from '../../../components/ReceiptScannerModal';
+import { splitUnitsByWeight } from '../../../utils/splitMath';
 
 const CURRENCIES = [
     { code: 'USD', symbol: '$' },
@@ -244,28 +245,19 @@ export default function AddExpenseScreen() {
             currentRateToUSD = FALLBACK_RATES[currency] || 1.0;
         }
 
-        const finalGroupTotal = Number((parsedAmount * taxMultiplier).toFixed(decimalPlaces));
+        // Use the same rounded total as the split math so shares always add up exactly
+        const finalGroupTotal = totalCents / factor;
+
+        // Custom mode: split the exact (taxed) total in proportion to each person's entered amount
+        const customShareUnits = splitMode === 'custom'
+            ? splitUnitsByWeight(
+                totalCents,
+                involvedMembers.map((id) => ({ id, weight: parseFloat(customSplits[id] || "0") || 0 }))
+              )
+            : {};
 
         try {
-            // 2. Insert master expense with the captured historical rate entry
-            const { data: newExpense, error: expenseError } = await supabase
-                .from('expenses')
-                .insert([{
-                    group_id: groupId,
-                    paid_by: paidBy,
-                    description: description.trim(),
-                    amount: finalGroupTotal,
-                    currency: currency,
-                    exchange_rate_to_usd: currentRateToUSD
-                }])
-                .select()
-                .single();
-
-            if (expenseError || !newExpense) {
-                throw new Error(expenseError?.message || "Failed to save expense.");
-            }
-
-            // 3. Map individual splits
+            // Map individual splits
             const splitsToInsert = groupMembers.map((member) => {
                 let finalAmountOwed = 0;
                 const isInvolved = involvedMembers.includes(member.user_id);
@@ -277,23 +269,30 @@ export default function AddExpenseScreen() {
                         if (involvedIndex < remainderCents) cents += 1;
                         finalAmountOwed = cents / factor;
                     } else {
-                        const customValue = customSplits[member.user_id];
-                        const basePersonAmount = parseFloat(customValue || "0");
-                        const taxedPersonAmount = basePersonAmount * taxMultiplier;
-                        finalAmountOwed = Number(taxedPersonAmount.toFixed(decimalPlaces));
+                        finalAmountOwed = (customShareUnits[member.user_id] || 0) / factor;
                     }
                 }
 
                 return {
-                    expenses_id: newExpense.id,
                     user_id: member.user_id,
                     amount_owed: finalAmountOwed
                 };
             });
 
-            const { error: splitError } = await supabase.from('expense_splits').insert(splitsToInsert);
-            if (splitError) {
-                throw new Error(splitError.message || "Failed to save expense splits.");
+            // Save the expense and its splits in one transaction (all or nothing)
+            const { error: saveError } = await supabase.rpc('create_expense_with_splits', {
+                p_expense: {
+                    group_id: groupId,
+                    paid_by: paidBy,
+                    description: description.trim(),
+                    amount: finalGroupTotal,
+                    currency: currency,
+                    exchange_rate_to_usd: currentRateToUSD
+                },
+                p_splits: splitsToInsert
+            });
+            if (saveError) {
+                throw new Error(saveError.message || "Failed to save expense.");
             }
 
             await AsyncStorage.removeItem(`@expense_draft_${groupId}`);

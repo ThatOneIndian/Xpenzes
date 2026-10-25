@@ -1,5 +1,5 @@
 import 'react-native-url-polyfill/auto';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { authStorage } from './secureStorage';
 import { createClient } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 
@@ -16,7 +16,7 @@ export const supabase = createClient(
   supabaseKey || '', 
   {
     auth: {
-      storage: AsyncStorage,
+      storage: authStorage,
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
@@ -27,8 +27,6 @@ export const supabase = createClient(
 // Helper to extract session from URL (supports both hash fragment and query params)
 export const createSessionFromUrl = async (url: string) => {
   try {
-    console.log("Parsing URL for tokens:", url);
-    
     // Check for tokens in hash fragment (#) or query params (?)
     let params: URLSearchParams | null = null;
     if (url.includes('#')) {
@@ -37,10 +35,7 @@ export const createSessionFromUrl = async (url: string) => {
       params = new URLSearchParams(url.split('?')[1]);
     }
 
-    if (!params) {
-      console.log("No params found in URL:", url);
-      return;
-    }
+    if (!params) return;
 
     const access_token = params.get('access_token');
     const refresh_token = params.get('refresh_token');
@@ -53,18 +48,12 @@ export const createSessionFromUrl = async (url: string) => {
       });
       if (error) {
         console.error("Error setting session in Supabase:", error);
-      } else {
-        console.log("Session set successfully via tokens!");
       }
     } else if (code) {
       const { error } = await supabase.auth.exchangeCodeForSession(code);
       if (error) {
         console.error("Error exchanging code for session:", error);
-      } else {
-        console.log("Session set successfully via auth code!");
       }
-    } else {
-      console.log("No valid auth tokens or code found in URL.");
     }
   } catch (err) {
     console.error("Exception in createSessionFromUrl:", err);
