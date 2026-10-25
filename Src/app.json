@@ -25,7 +25,8 @@
       "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "monochromeImage": "./assets/adaptive-icon-monochrome.png",
+        "backgroundColor": "#0b0c1a"
       }
     },
     "web": {
@@ -50,13 +51,21 @@
           "cameraPermission": "The app accesses your camera to let you take photos of receipts to scan."
         }
       ],
-      "expo-splash-screen",
       "expo-status-bar",
       "expo-sharing",
       [
         "expo-notifications",
         {
           "color": "#7c9ef8"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0b0c1a"
         }
       ]
     ],
