@@ -1,6 +1,6 @@
 # Recurring expenses and CSV export
 
-Status: DRAFT
+Status: REVIEWED
 Legacy reference: `app/(app)/group/[id].tsx`, `utils/csv.ts`; server:
 `process_recurring_expenses`, cron `process-recurring-expenses`
 
@@ -16,8 +16,13 @@ Legacy reference: `app/(app)/group/[id].tsx`, `utils/csv.ts`; server:
 **CSV export**
 4. Export the group's expenses as CSV and open the system share sheet.
    No expenses → "Nothing to Export".
-5. Cell rules are in `csv.json` (quoting, formula-injection guard, CRLF rows). Take the
-   column list and order from the legacy export code when building this.
+5. Cell rules are in `csv.json` (quoting, formula-injection guard, CRLF rows). Columns, in
+   order (from legacy): Date (UTC, YYYY-MM-DD), Description, Category (label), Paid by (full
+   name, "Former member" if gone), Amount (currency precision), Currency, Rate to USD,
+   Amount (USD) (2 decimals), then "<full name> owes" per current member (blank if no split).
+   File name `xpenzes-<group-slug>-<date>.csv`.
+6. The group screen shows a "Repeating" section: description, "<amount> weekly|monthly •
+   next <date>", and Stop.
 
 ## Accessibility IDs
 `recurring_list`, `recurring_row_<id>`, `recurring_stop_button_<id>`, `export_csv_button`
@@ -31,4 +36,7 @@ Legacy reference: `app/(app)/group/[id].tsx`, `utils/csv.ts`; server:
 `shared/fixtures/csv.json`
 
 ## Parity checklist
-- [ ] iOS  - [ ] Android  - [ ] Screenshots  - [ ] Spec updated
+- [x] iOS: csv.json + full-row export tests pass
+- [x] Android: same tests pass; FileProvider for sharing the file
+- [ ] Acceptance flow with a real group
+- [x] Spec updated

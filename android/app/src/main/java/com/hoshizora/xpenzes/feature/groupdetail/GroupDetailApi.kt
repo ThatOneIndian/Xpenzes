@@ -57,6 +57,7 @@ data class GroupExpense(
     val category: String?,
     val receiptPath: String?,
     val createdAt: Instant,
+    val rateToUsd: BigDecimal? = null,
 ) {
     val isSettlement: Boolean get() = HomeStats.isSettlement(category, description)
 }
@@ -84,6 +85,7 @@ object GroupDetailApi {
         val id: Long, @SerialName("paid_by") val paidBy: String? = null, val description: String? = null,
         val amount: String? = null, val currency: String? = null, val category: String? = null,
         @SerialName("receipt_path") val receiptPath: String? = null, @SerialName("created_at") val createdAt: String,
+        @SerialName("exchange_rate_to_usd") val rate: String? = null,
     )
     @Serializable private data class ShareRow(@SerialName("expenses_id") val expenseId: Long, @SerialName("user_id") val userId: String,
                                               @SerialName("amount_owed") val amountOwed: String? = null)
@@ -107,7 +109,7 @@ object GroupDetailApi {
         }
         val expenses = async {
             client.from("expenses")
-                .select(Columns.raw("id, paid_by, description, amount::text, currency, category, receipt_path, created_at")) {
+                .select(Columns.raw("id, paid_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text")) {
                     filter { eq("group_id", groupId) }
                     order("created_at", Order.DESCENDING)
                 }.decodeList<ExpenseRow>()
@@ -119,7 +121,7 @@ object GroupDetailApi {
         val expenseList = expenses.await().mapNotNull { r ->
             Money.parse(r.amount)?.let {
                 GroupExpense(r.id, r.paidBy, r.description ?: "", it, Currency.of(r.currency), r.category, r.receiptPath,
-                    OffsetDateTime.parse(r.createdAt).toInstant())
+                    OffsetDateTime.parse(r.createdAt).toInstant(), Money.parse(r.rate))
             }
         }
         val memberIds = memberList.map { it.userId }.toSet()

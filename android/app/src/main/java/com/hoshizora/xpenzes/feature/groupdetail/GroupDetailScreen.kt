@@ -119,6 +119,15 @@ fun GroupDetailScreen(
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = XpenzesColors.text)
                 }
                 Spacer(Modifier.weight(1f))
+                if (data != null) {
+                    val ctx = LocalContext.current
+                    TextButton(onClick = {
+                        // Rule 4: nothing to export, or the CSV in the share sheet.
+                        if (data.expenses.isEmpty()) vm.showError("This group has no expenses yet.")
+                        else runCatching { GroupCsv.share(ctx, GroupCsv.build(data.expenses, data.members, data.shares), GroupCsv.fileName(title)) }
+                            .onFailure { vm.showError("Could not create the CSV file.") }
+                    }, modifier = Modifier.testTag("export_csv_button")) { Text("Export", color = XpenzesColors.accent) }
+                }
                 if (data != null && !isDirect) {
                     TextButton(onClick = { showInviteLink = true }, modifier = Modifier.testTag("invite_link_button")) {
                         Text("Invite link", color = XpenzesColors.accent)
@@ -155,6 +164,7 @@ fun GroupDetailScreen(
                             if (d.debtorId == me || d.creditorId == me) settling = d else notInvolved = true
                         }
                     }
+                    item { RecurringSection(groupId, data.expenses.size) }
                     item { ExpenseFilters(state, vm) }
                     if (data.expenses.isEmpty()) item { Text("No expenses yet. Add the first one!", color = XpenzesColors.textMuted) }
                     else if (state.visibleExpenses.isEmpty()) item { Text("No expenses match.", color = XpenzesColors.textMuted) }
