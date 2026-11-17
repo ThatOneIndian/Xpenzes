@@ -82,10 +82,18 @@ private val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).w
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GroupDetailScreen(groupId: String, initialName: String?, userId: String?, prefs: Prefs, onBack: () -> Unit, onDeleted: () -> Unit) {
+fun GroupDetailScreen(
+    groupId: String, initialName: String?, userId: String?, prefs: Prefs, onBack: () -> Unit, onDeleted: () -> Unit,
+    onAddExpense: (groupId: String, expenseId: Long?) -> Unit,
+) {
     val app = LocalContext.current.applicationContext as Application
     val vm: GroupDetailViewModel = viewModel(key = "group-$groupId") { GroupDetailViewModel(app, groupId) }
     val state by vm.state.collectAsStateWithLifecycle()
+    // Coming back from add/edit: show the change right away (realtime also catches it).
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        if (vm.state.value.phase == GroupDetailUiState.Phase.Loaded) vm.load()
+        onPauseOrDispose { }
+    }
     val data = state.data
     val me = userId
     val isOwner = data?.info?.createdBy != null && data.info.createdBy == me
@@ -148,8 +156,7 @@ fun GroupDetailScreen(groupId: String, initialName: String?, userId: String?, pr
             }
         }
         ExtendedFloatingActionButton(
-            // Opens the add-expense screen once that slice lands.
-            onClick = { vm.showError("Adding expenses is coming in the next update.") },
+            onClick = { onAddExpense(groupId, null) },
             containerColor = XpenzesColors.accent, contentColor = XpenzesColors.background,
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
             text = { Text("Add expense", fontWeight = FontWeight.SemiBold) },
@@ -158,7 +165,7 @@ fun GroupDetailScreen(groupId: String, initialName: String?, userId: String?, pr
     }
 
     selected?.let { e ->
-        ExpenseSheet(e, data, me, onDismiss = { selected = null }, onEdit = { selected = null; vm.showError("Editing expenses is coming in the next update.") },
+        ExpenseSheet(e, data, me, onDismiss = { selected = null }, onEdit = { selected = null; onAddExpense(groupId, e.id) },
             onDelete = { vm.deleteExpense(e); selected = null })
     }
     if (showInviteFriends && userId != null) InviteFriendsSheet(userId, groupId, vm) { showInviteFriends = false }

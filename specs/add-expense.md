@@ -1,7 +1,6 @@
 # Add / edit expense
 
-Status: DRAFT — 942 lines in the legacy app. Build in sub-slices: (a) equal split,
-(b) custom split + tax, (c) currency, (d) drafts, (e) edit mode, (f) recurring, (g) receipt hook.
+Status: REVIEWED. Sub-slices (a)-(f) built; (g) the receipt hook ships with `receipt-scan.md`.
 Legacy reference: `app/(app)/group/add-expense.tsx`, `utils/splitMath.ts`, `utils/categories.ts`
 
 ## Purpose
@@ -15,10 +14,13 @@ Description, amount, currency, payer (default: me), category, who is involved, s
 1. Validation, in order, each with its own message:
    description and amount present → amount is a positive number → at least one member
    involved → in custom mode, entered amounts match the total (within 0.01).
-2. Work in integer minor units: `factor` = 100 (or 1 for JPY). Total = amount plus tax,
-   rounded to minor units. Verify the exact tax formula in the legacy file when reviewing.
-3. **Equal**: base share = floor(total / n); the first `remainder` involved members (in list
-   order) get one extra unit. Same result as `splitUnitsByWeight` with equal weights.
+2. Work in integer minor units: `factor` = 100 (or 1 for JPY). The entered amount is the
+   subtotal before tax: total units = round((amount × (1 + tax% / 100)) × factor), half away
+   from zero (verified in legacy). Custom amounts are entered pre-tax and checked against the
+   subtotal.
+3. **Equal**: base share = floor(total / n); the first `remainder` involved members, in group
+   member order, get one extra unit. (Legacy used the order members were toggled in; member
+   order is deterministic and what this spec always said.)
 4. **Custom**: `splitUnitsByWeight(totalUnits, entered amounts as weights)`, so shares scale
    with tax and always sum exactly.
 5. Send a split row for **every** group member; members not involved get 0.
@@ -45,7 +47,9 @@ RPCs `create_expense_with_splits`, `update_expense_with_splits`.
 `expense_description_field`, `expense_amount_field`, `currency_picker`, `payer_picker`,
 `category_picker`, `member_toggle_<userId>`, `split_mode_equal`, `split_mode_custom`,
 `custom_amount_field_<userId>`, `tax_field`, `repeat_picker`, `scan_receipt_button`,
-`save_expense_button`, `remaining_balance_text`
+`save_expense_button`, `remaining_balance_text`, `category_<categoryId>`,
+`repeat_<none|weekly|monthly>` (Android chips; iOS uses one segmented `repeat_picker`),
+screen `add_expense_screen`
 
 ## Acceptance flow
 1. In a 3-person USD group add "Pizza" 10.00, equal → shares 3.34 / 3.33 / 3.33, first
@@ -58,5 +62,13 @@ RPCs `create_expense_with_splits`, `update_expense_with_splits`.
 ## Fixtures
 `shared/fixtures/splitMath.json`, `shared/fixtures/categories.json`
 
+## Notes from the build
+- Money is sent to the RPCs as text ("3.34"), which Postgres parses into numeric exactly.
+- Receipt photos (rule 9) are wired with the receipt-scan slice; edits keep the existing photo
+  because `update_expense_with_splits` coalesces `receipt_path`.
+
 ## Parity checklist
-- [ ] iOS  - [ ] Android  - [ ] Screenshots  - [ ] Spec updated
+- [x] iOS: splitMath.json + acceptance numbers 1/2/3/5 + validation order + drafts tested
+- [x] Android: the same tests pass
+- [ ] Acceptance flow on devices with a real group (needs accounts)
+- [x] Spec updated

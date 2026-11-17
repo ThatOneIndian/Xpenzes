@@ -45,6 +45,7 @@ import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
 import com.hoshizora.xpenzes.feature.home.HomeScreen
 import com.hoshizora.xpenzes.feature.groups.CreateGroupScreen
 import com.hoshizora.xpenzes.feature.groupdetail.GroupDetailScreen
+import com.hoshizora.xpenzes.feature.addexpense.AddExpenseScreen
 import com.hoshizora.xpenzes.feature.groups.GroupsScreen
 import com.hoshizora.xpenzes.feature.groups.InviteViewModel
 import com.hoshizora.xpenzes.feature.groups.JoinGroupScreen
@@ -173,6 +174,18 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                         })
                 }
                 composable(
+                    "groups/addExpense/{groupId}?expenseId={expenseId}",
+                    arguments = listOf(navArgument("expenseId") { defaultValue = "" }),
+                ) { entry ->
+                    AddExpenseScreen(
+                        groupId = entry.arguments?.getString("groupId").orEmpty(),
+                        expenseId = entry.arguments?.getString("expenseId")?.toLongOrNull(),
+                        userId = userId,
+                        prefs = prefs,
+                        onDone = { navController.popBackStack() },
+                    )
+                }
+                composable(
                     "groups/group/{id}?name={name}",
                     arguments = listOf(navArgument("name") { defaultValue = "" }),
                 ) { entry ->
@@ -183,6 +196,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                         prefs = prefs,
                         onBack = { navController.popBackStack() },
                         onDeleted = { navController.navigate("groups/list") { popUpTo("groups/list") { inclusive = true } } },
+                        onAddExpense = { gid, eid -> navController.navigate("groups/addExpense/$gid" + (eid?.let { "?expenseId=$it" } ?: "")) },
                     )
                 }
             }

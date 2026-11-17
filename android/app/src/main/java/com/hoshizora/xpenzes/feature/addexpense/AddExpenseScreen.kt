@@ -1,0 +1,217 @@
+package com.hoshizora.xpenzes.feature.addexpense
+
+import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.hoshizora.xpenzes.core.money.Currency
+import com.hoshizora.xpenzes.core.money.ExpenseCategory
+import com.hoshizora.xpenzes.core.money.Money
+import com.hoshizora.xpenzes.feature.addexpense.ExpenseMath.SplitMode
+import com.hoshizora.xpenzes.feature.balances.Prefs
+import com.hoshizora.xpenzes.ui.components.PrimaryButton
+import com.hoshizora.xpenzes.ui.components.XTextField
+import com.hoshizora.xpenzes.ui.theme.DisplayFont
+import com.hoshizora.xpenzes.ui.theme.FontSizes
+import com.hoshizora.xpenzes.ui.theme.Radii
+import com.hoshizora.xpenzes.ui.theme.XpenzesColors
+import java.math.BigDecimal
+
+@Composable
+fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: Prefs, onDone: () -> Unit) {
+    val app = LocalContext.current.applicationContext as Application
+    val vm: AddExpenseViewModel = viewModel(key = "add-$groupId-$expenseId") { AddExpenseViewModel(app, groupId, expenseId) }
+    val s by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.load(userId) }
+    LaunchedEffect(s.saved) { if (s.saved) onDone() }
+
+    Column(Modifier.fillMaxSize().imePadding().testTag("add_expense_screen")) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
+            IconButton(onClick = onDone, modifier = Modifier.testTag("back_button")) { Icon(Icons.Filled.ArrowBack, "Back", tint = XpenzesColors.text) }
+            Text(if (vm.isEditing) "Edit Expense" else "Add Expense", fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, color = XpenzesColors.text)
+        }
+        if (s.loading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = XpenzesColors.accent) }
+            return@Column
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+            XTextField(s.description, vm::onDescription, "What was it for?", "expense_description_field")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                CurrencyPicker(s.currency, vm::onCurrency)
+                XTextField(s.amount, vm::onAmount, if (s.currency.decimals == 0) "0" else "0.00", "expense_amount_field",
+                    keyboardType = if (s.currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal)
+            }
+            if (s.currency != prefs.homeCurrency && s.total.signum() > 0) {
+                Text("≈ ${Money.format(prefs.rates.convert(s.total, s.currency, prefs.homeCurrency), prefs.homeCurrency)}",
+                    color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+            }
+
+            // Rule 2: the entered amount is the subtotal before tax.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Add tax", color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                Switch(s.taxEnabled, vm::onTaxEnabled, colors = SwitchDefaults.colors(checkedTrackColor = XpenzesColors.accent))
+            }
+            if (s.taxEnabled) {
+                XTextField(s.tax, vm::onTax, "Tax %", "tax_field", keyboardType = KeyboardType.Decimal)
+                Text("Total with tax: ${Money.format(s.total, s.currency)}", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+            }
+
+            PayerPicker(s, userId, vm::onPayer)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("category_picker")) {
+                ExpenseCategory.ALL.forEach { c ->
+                    val on = s.category == c.id
+                    Text("${c.emoji} ${c.label}", color = if (on) XpenzesColors.background else c.color, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.background(if (on) c.color else c.color.copy(alpha = 0.12f), CircleShape)
+                            .clickable { vm.onCategory(c.id) }.padding(horizontal = 12.dp, vertical = 8.dp).testTag("category_${c.id}"))
+                }
+            }
+
+            SplitSection(s, userId, vm)
+
+            if (!vm.isEditing) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("repeat_picker")) {
+                    ExpenseFrequency.entries.forEach { f ->
+                        val on = s.frequency == f
+                        Text(f.label, color = if (on) XpenzesColors.background else XpenzesColors.text, style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.background(if (on) XpenzesColors.accent else XpenzesColors.fill, CircleShape)
+                                .clickable { vm.onFrequency(f) }.padding(horizontal = 12.dp, vertical = 8.dp).testTag("repeat_${f.name.lowercase()}"))
+                    }
+                }
+            }
+            PrimaryButton(if (vm.isEditing) "Save changes" else "Add expense", "save_expense_button", { vm.save(prefs.rates) }, isLoading = s.saving)
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    s.alert?.let { (title, message) ->
+        AlertDialog(onDismissRequest = vm::dismissAlert, title = { Text(title) }, text = { Text(message) },
+            confirmButton = { TextButton(onClick = vm::dismissAlert) { Text("OK") } })
+    }
+    if (s.notFound) AlertDialog(onDismissRequest = onDone, title = { Text("Not Found") }, text = { Text("This expense could not be loaded.") },
+        confirmButton = { TextButton(onClick = onDone) { Text("OK") } })
+}
+
+@Composable
+private fun CurrencyPicker(current: Currency, onPick: (Currency) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Text("${current.symbol} ${current.code}", color = XpenzesColors.text, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.background(XpenzesColors.fill, RoundedCornerShape(Radii.md)).clickable { open = true }
+                .padding(horizontal = 14.dp, vertical = 16.dp).testTag("currency_picker"))
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Currency.entries.forEach { c -> DropdownMenuItem(text = { Text("${c.symbol} ${c.code}") }, onClick = { onPick(c); open = false }) }
+        }
+    }
+}
+
+@Composable
+private fun PayerPicker(s: AddExpenseUiState, me: String?, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    fun name(id: String?) = if (id == me) "You" else s.members.firstOrNull { it.id == id }?.fullName ?: "Choose"
+    Box {
+        Row(Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).clickable { open = true }
+            .padding(14.dp).testTag("payer_picker")) {
+            Text("Paid by", color = XpenzesColors.textMuted, modifier = Modifier.weight(1f))
+            Text(name(s.paidBy), color = XpenzesColors.text)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            s.members.forEach { m -> DropdownMenuItem(text = { Text(name(m.id)) }, onClick = { onPick(m.id); open = false }) }
+        }
+    }
+}
+
+@Composable
+private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewModel) {
+    val preview = s.preview
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Split", color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            listOf(SplitMode.EQUAL to "Equal", SplitMode.CUSTOM to "Custom").forEach { (mode, label) ->
+                val on = s.mode == mode
+                Text(label, color = if (on) XpenzesColors.background else XpenzesColors.text, fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = 4.dp).background(if (on) XpenzesColors.accent else XpenzesColors.fill, CircleShape)
+                        .clickable { vm.onMode(mode) }.padding(horizontal = 14.dp, vertical = 8.dp).testTag("split_mode_${mode.name.lowercase()}"))
+            }
+        }
+        s.members.forEach { m ->
+            val on = m.id in s.involved
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).padding(12.dp)) {
+                IconButton(onClick = { vm.toggle(m.id) }, modifier = Modifier.testTag("member_toggle_${m.id}")) {
+                    Icon(Icons.Filled.CheckCircle, if (on) "Included" else "Not included", tint = if (on) XpenzesColors.accent else XpenzesColors.border)
+                }
+                Text(if (m.id == me) "You" else m.fullName, color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                if (s.mode == SplitMode.CUSTOM && on) {
+                    BasicTextField(
+                        value = s.custom[m.id] ?: "", onValueChange = { vm.onCustom(m.id, it) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = if (s.currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal),
+                        textStyle = TextStyle(color = XpenzesColors.text, textAlign = TextAlign.End),
+                        cursorBrush = SolidColor(XpenzesColors.accent),
+                        decorationBox = { inner -> Box(contentAlignment = Alignment.CenterEnd) { if ((s.custom[m.id] ?: "").isEmpty()) Text("0", color = XpenzesColors.textMuted); inner() } },
+                        modifier = Modifier.width(90.dp).background(XpenzesColors.fill, RoundedCornerShape(Radii.sm)).padding(8.dp).testTag("custom_amount_field_${m.id}"),
+                    )
+                } else {
+                    Text(Money.format(preview[m.id] ?: BigDecimal.ZERO, s.currency), color = if (on) XpenzesColors.text else XpenzesColors.textMuted)
+                }
+            }
+        }
+        if (s.mode == SplitMode.CUSTOM) {
+            val left = s.remaining
+            Text(if (left.signum() == 0) "All allocated ✓" else "Remaining: ${Money.format(left, s.currency)}",
+                color = if (left.signum() == 0) XpenzesColors.success else XpenzesColors.warning, fontWeight = FontWeight.Medium,
+                modifier = Modifier.testTag("remaining_balance_text"))
+            if (s.taxEnabled) Text("Shares scale with tax so they add up to the total.", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
