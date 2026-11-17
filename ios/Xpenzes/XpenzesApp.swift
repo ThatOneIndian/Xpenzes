@@ -3,11 +3,13 @@ import SwiftUI
 @main
 struct XpenzesApp: App {
     @State private var session = SessionStore()
+    @State private var prefs = PrefsStore()
 
     var body: some Scene {
         WindowGroup {
             AppRootView()
                 .environment(session)
+                .environment(prefs)
                 .preferredColorScheme(.dark)
                 .tint(Theme.Colors.accent)
                 .task { await session.start() }
@@ -23,6 +25,7 @@ struct XpenzesApp: App {
 /// The routing gate from specs/auth.md rule 2.
 struct AppRootView: View {
     @Environment(SessionStore.self) private var session
+    @Environment(PrefsStore.self) private var prefs
 
     var body: some View {
         Group {
@@ -38,5 +41,11 @@ struct AppRootView: View {
             }
         }
         .animation(.default, value: session.route)
+        // Rule 8: once fully signed in, load the home currency and today's rates.
+        .task(id: session.route == .main ? session.userID : nil) {
+            if session.route == .main, let id = session.userID, prefs.loadedFor != id {
+                await prefs.load(userID: id)
+            }
+        }
     }
 }

@@ -74,5 +74,6 @@ private struct PlaceholderScreen: View {
 #Preview {
     RootView()
         .environment(SessionStore())
+        .environment(PrefsStore())
         .preferredColorScheme(.dark)
 }
