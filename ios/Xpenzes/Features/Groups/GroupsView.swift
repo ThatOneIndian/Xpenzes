@@ -45,7 +45,7 @@ struct GroupsView: View {
                 .navigationTitle("Groups")
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        NavigationLink { FriendsPlaceholderView() } label: { Label("Add friend", systemImage: "person.badge.plus") }
+                        NavigationLink { AddFriendView() } label: { Label("Add friend", systemImage: "person.badge.plus") }
                             .accessibilityIdentifier("add_friend_button")
                     }
                 }

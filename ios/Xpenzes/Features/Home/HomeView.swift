@@ -35,7 +35,7 @@ struct HomeView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
-                        FriendsPlaceholderView()
+                        FriendsView()
                     } label: {
                         Image(systemName: "person.2")
                     }
@@ -210,15 +210,5 @@ private struct CategorySpendRow: View {
             }
             .frame(height: 6)
         }
-    }
-}
-
-/// Temporary destination until the friends slice.
-struct FriendsPlaceholderView: View {
-    var body: some View {
-        Text("Friends are coming next.")
-            .font(Theme.body()).foregroundStyle(Theme.Colors.textMuted)
-            .screenBackground()
-            .navigationTitle("Friends")
     }
 }
