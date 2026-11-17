@@ -28,10 +28,11 @@ enum AppTab: String, CaseIterable, Identifiable {
 }
 
 struct RootView: View {
-    @State private var selection: AppTab = .home
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
-        TabView(selection: $selection) {
+        @Bindable var router = router
+        TabView(selection: $router.selectedTab) {
             ForEach(AppTab.allCases) { tab in
                 Tab(tab.title, systemImage: tab.systemImage, value: tab) {
                     screen(for: tab)
@@ -47,6 +48,7 @@ extension RootView {
     @ViewBuilder func screen(for tab: AppTab) -> some View {
         switch tab {
         case .home: HomeView()
+        case .groups: GroupsView()
         default: PlaceholderScreen(tab: tab)
         }
     }
@@ -84,5 +86,6 @@ private struct PlaceholderScreen: View {
     RootView()
         .environment(SessionStore())
         .environment(PrefsStore())
+        .environment(AppRouter())
         .preferredColorScheme(.dark)
 }

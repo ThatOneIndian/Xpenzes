@@ -4,19 +4,25 @@ import SwiftUI
 struct XpenzesApp: App {
     @State private var session = SessionStore()
     @State private var prefs = PrefsStore()
+    @State private var router = AppRouter()
 
     var body: some Scene {
         WindowGroup {
             AppRootView()
                 .environment(session)
                 .environment(prefs)
+                .environment(router)
                 .preferredColorScheme(.dark)
                 .tint(Theme.Colors.accent)
                 .task { await session.start() }
                 .onOpenURL { url in
-                    // Auth links (auth/reset, auth/callback) are handled here. Invites
-                    // (join/<code>) are routed by the groups slice.
-                    Task { await session.handle(url: url) }
+                    if let code = Invite.code(from: url.absoluteString) {
+                        // Signed in: open Join now. Otherwise remember it for after sign-in (auth rule 7).
+                        router.handleInvite(code: code, signedIn: session.route == .main)
+                    } else {
+                        // Auth links: auth/reset, auth/callback.
+                        Task { await session.handle(url: url) }
+                    }
                 }
         }
     }
@@ -26,6 +32,7 @@ struct XpenzesApp: App {
 struct AppRootView: View {
     @Environment(SessionStore.self) private var session
     @Environment(PrefsStore.self) private var prefs
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
         Group {
@@ -43,9 +50,9 @@ struct AppRootView: View {
         .animation(.default, value: session.route)
         // Rule 8: once fully signed in, load the home currency and today's rates.
         .task(id: session.route == .main ? session.userID : nil) {
-            if session.route == .main, let id = session.userID, prefs.loadedFor != id {
-                await prefs.load(userID: id)
-            }
+            guard session.route == .main, let id = session.userID else { return }
+            router.openPendingInviteIfAny()
+            if prefs.loadedFor != id { await prefs.load(userID: id) }
         }
     }
 }
