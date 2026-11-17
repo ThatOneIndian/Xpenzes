@@ -3,8 +3,7 @@
 -- catalog queries, not from pg_dump. For a runnable baseline migration run `supabase db pull`.
 -- Keep this file updated whenever a migration changes the schema.
 --
--- Includes migrations/20261117090000_tighten_rls.sql, which is NOT YET APPLIED to production
--- (see README.md). Until it is, the live database still has the old wide-open policies.
+-- Includes migrations/20261117090000_tighten_rls.sql (applied to production 2026-11-17).
 
 -- Extensions in use: pgcrypto, uuid-ossp, pg_net (extensions schema), pg_cron, supabase_vault.
 

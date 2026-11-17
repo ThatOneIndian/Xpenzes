@@ -37,7 +37,7 @@ supabase db pull          # writes a baseline migration from the live schema
    group, membership and friendship, insert expenses/splits/members into any group, update or
    delete anyone's `group_members` and `friends` rows, and insert a notification addressed to
    anyone.
-   **Fix written, NOT YET APPLIED:** `migrations/20261117090000_tighten_rls.sql` limits each
+   **Fixed 2026-11-17** (applied to production, verified): `migrations/20261117090000_tighten_rls.sql` limits each
    table to the people involved (see the header of that file), keeps every direct table call the
    shipped Expo app makes working, and adds the indexes the policies use.
 2. **`create_expense_with_splits` doesn't check membership.** Same migration: it is now
