@@ -7,6 +7,17 @@ import Supabase
 final class SessionStore {
     private(set) var userID: UUID?
     private(set) var email: String?
+    private(set) var user: User?
+    /// A message to show after the screen that caused it is gone (e.g. "Account Deleted").
+    var notice: (title: String, message: String)?
+
+    /// True when the account can sign in with email + password (not Google-only); legacy hasPasswordLogin.
+    var hasPasswordLogin: Bool {
+        guard let user else { return false }
+        let providers = (user.appMetadata["providers"]?.arrayValue?.compactMap(\.stringValue))
+            ?? [user.appMetadata["provider"]?.stringValue].compactMap { $0 }
+        return providers.contains("email") || (user.identities ?? []).contains { $0.provider == "email" }
+    }
     private(set) var profile: ProfileState = .unknown
     private(set) var recovery: RecoveryState = .none
     private(set) var initialized = false
@@ -49,6 +60,7 @@ final class SessionStore {
         let userChanged = newUserID != userID
         userID = newUserID
         email = session?.user.email
+        user = session?.user
         if event == .initialSession { initialized = true }
 
         guard let newUserID else {
@@ -74,6 +86,13 @@ final class SessionStore {
             guard userID == id else { return }
             profile = .failed(AuthAPIError.from(error).userMessage)
         }
+    }
+
+    /// After the account is deleted on the server: clear the local session only.
+    func signOutLocally() async {
+        try? await client.auth.signOut(scope: .local)
+        defaults.removeObject(forKey: Self.recoveryPendingKey)
+        recovery = .none
     }
 
     func profileCreated() {

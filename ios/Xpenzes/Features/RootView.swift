@@ -52,36 +52,8 @@ extension RootView {
         case .home: HomeView()
         case .groups: GroupsView()
         case .notifications: NotificationsView()
-        default: PlaceholderScreen(tab: tab)
+        case .settings: SettingsView()
         }
-    }
-}
-
-/// Stand-in until each tab's feature slice lands.
-private struct PlaceholderScreen: View {
-    @Environment(SessionStore.self) private var session
-    let tab: AppTab
-
-    var body: some View {
-        ZStack {
-            Theme.Colors.background.ignoresSafeArea()
-            VStack(spacing: 8) {
-                Text(tab.title)
-                    .font(Theme.display(Theme.FontSize.display, .semibold))
-                    .foregroundStyle(Theme.Colors.text)
-                Text("Coming soon")
-                    .font(Theme.body(Theme.FontSize.body))
-                    .foregroundStyle(Theme.Colors.textMuted)
-                if tab == .settings {
-                    // Temporary until the account slice builds Settings.
-                    LinkButton(title: "Sign out", id: "sign_out_button") {
-                        Task { await session.signOut() }
-                    }
-                    .padding(.top, 24)
-                }
-            }
-        }
-        .screenIdentifier("\(tab.rawValue)_screen")
     }
 }
 

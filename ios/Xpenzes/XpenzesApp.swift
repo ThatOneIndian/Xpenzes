@@ -51,6 +51,9 @@ struct AppRootView: View {
             }
         }
         .animation(.default, value: session.route)
+        .alert(session.notice?.title ?? "", isPresented: .constant(session.notice != nil)) {
+            Button("OK") { session.notice = nil }
+        } message: { Text(session.notice?.message ?? "") }
         // Rule 8: once fully signed in, load the home currency and today's rates.
         .task(id: session.route == .main ? session.userID : nil) {
             guard session.route == .main, let id = session.userID else {
