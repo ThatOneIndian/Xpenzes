@@ -30,7 +30,9 @@ RPC `create_expense_with_splits`; table `notifications` (insert).
 3. A taps Remind on a debt → B receives a notification and a push.
 
 ## Open questions
-- Rate-limit reminders? The legacy app allows unlimited taps.
+- Rate-limit reminders: **once per day** (decided 2026-11-17). One reminder per sender, per
+  recipient, per group, per 24 hours, enforced in the database. The button shows when the next
+  reminder is allowed.
 
 ## Parity checklist
 - [ ] iOS  - [ ] Android  - [ ] Screenshots  - [ ] Spec updated

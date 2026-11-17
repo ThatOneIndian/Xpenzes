@@ -95,7 +95,9 @@ allow `hoshizora-xpenzes://auth/callback` and `hoshizora-xpenzes://auth/reset`. 
   submission: App Store rules require it when third-party sign-in (Google) is offered.
   The legacy app has none.
 - Password reset: **yes** (decided 2026-11-17). See rule 9.
-- Google OAuth client IDs for native sign-in need to be created (iOS + Android + web client).
+- Google sign-in: **later** (decided 2026-11-17). This slice ships email/password + forgot
+  password. The Google button is hidden until OAuth client IDs (iOS, Android, web) exist in
+  Google Cloud Console; then it's wired up as rule 4 describes.
 
 ## Parity checklist
 - [ ] iOS  - [ ] Android  - [ ] Screenshots  - [ ] Spec updated

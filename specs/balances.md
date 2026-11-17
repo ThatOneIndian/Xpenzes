@@ -39,7 +39,8 @@ exists, each platform ports the logic and must pass `balances.json`.
 `shared/fixtures/balances.json`, `shared/fixtures/currency.json`
 
 ## Open questions
-- Do the RPC now (recommended, before porting twice) or port client-side first?
+- RPC vs client-side: **RPC now** (decided 2026-11-17). One Postgres function, tested against
+  `shared/fixtures/balances.json`; both apps call it instead of computing balances on the device.
 
 ## Parity checklist
 - [ ] Backend RPC (if chosen) + pgTAP or SQL test using the fixture cases
