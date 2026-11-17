@@ -34,11 +34,20 @@ struct RootView: View {
         TabView(selection: $selection) {
             ForEach(AppTab.allCases) { tab in
                 Tab(tab.title, systemImage: tab.systemImage, value: tab) {
-                    PlaceholderScreen(tab: tab)
+                    screen(for: tab)
                         // Inside a tab so it can find the UITabBarController above it.
                         .background(TabBarAccessibilityIDs(ids: AppTab.allCases.map(\.accessibilityID)))
                 }
             }
+        }
+    }
+}
+
+extension RootView {
+    @ViewBuilder func screen(for tab: AppTab) -> some View {
+        switch tab {
+        case .home: HomeView()
+        default: PlaceholderScreen(tab: tab)
         }
     }
 }
