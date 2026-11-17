@@ -16,7 +16,7 @@ fun secret(name: String): String = localProperties.getProperty(name, "").trim()
 
 android {
     namespace = "com.hoshizora.xpenzes"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.hoshizora.xpenzes"
