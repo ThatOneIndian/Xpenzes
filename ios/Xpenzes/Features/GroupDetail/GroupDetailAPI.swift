@@ -1,0 +1,200 @@
+import Foundation
+import Supabase
+
+struct GroupInfo: Equatable, Sendable {
+    let id: UUID
+    var name: String
+    var description: String?
+    let createdBy: UUID?
+    let isDirect: Bool
+    var inviteCode: String?
+}
+
+struct GroupMember: Identifiable, Equatable, Sendable {
+    /// group_members row id (used to remove the member).
+    let id: Int
+    let userID: UUID
+    let fullName: String
+    var firstName: String { String(fullName.split(separator: " ").first ?? "Someone") }
+}
+
+struct GroupExpense: Identifiable, Equatable, Sendable {
+    let id: Int
+    let paidBy: UUID?
+    let description: String
+    let amount: Decimal
+    let currency: Currency
+    let category: String?
+    let receiptPath: String?
+    let createdAt: Date
+
+    var isSettlement: Bool { HomeStats.isSettlement(category: category, description: description) }
+}
+
+struct ExpenseShare: Equatable, Sendable {
+    let expenseID: Int
+    let userID: UUID
+    let amount: Decimal
+}
+
+struct GroupDetailData: Equatable, Sendable {
+    var info: GroupInfo
+    var members: [GroupMember] = []
+    var expenses: [GroupExpense] = []
+    var shares: [ExpenseShare] = []
+    var debts: [PairDebt] = []
+}
+
+enum GroupDetailAPI {
+    static func load(groupID: UUID) async throws -> GroupDetailData {
+        struct InfoRow: Decodable {
+            let name: String?
+            let description: String?
+            let created_by: UUID?
+            let is_direct: Bool
+            let invite_code: String?
+        }
+        struct MemberRow: Decodable {
+            struct Profile: Decodable { let full_name: String? }
+            let id: Int
+            let user_id: UUID
+            let profiles: Profile?
+        }
+        struct ExpenseRow: Decodable {
+            let id: Int
+            let paid_by: UUID?
+            let description: String?
+            let amount: String?
+            let currency: String?
+            let category: String?
+            let receipt_path: String?
+            let created_at: Date
+        }
+        let client = Backend.client
+        async let info: InfoRow = client.from("groups")
+            .select("name, description, created_by, is_direct, invite_code").eq("id", value: groupID).single()
+            .execute().value
+        async let members: [MemberRow] = client.from("group_members")
+            .select("id, user_id, profiles(full_name)").eq("group_id", value: groupID).eq("status", value: "accepted")
+            .execute().value
+        async let expenses: [ExpenseRow] = client.from("expenses")
+            .select("id, paid_by, description, amount::text, currency, category, receipt_path, created_at")
+            .eq("group_id", value: groupID).order("created_at", ascending: false)
+            .execute().value
+        async let debts = BalancesAPI.pairDebts(groupIDs: [groupID])
+
+        let infoRow = try await info
+        var data = GroupDetailData(info: GroupInfo(
+            id: groupID, name: infoRow.name?.nilIfBlank ?? "Unnamed Group", description: infoRow.description?.nilIfBlank,
+            createdBy: infoRow.created_by, isDirect: infoRow.is_direct, inviteCode: infoRow.invite_code))
+        data.members = try await members.map {
+            GroupMember(id: $0.id, userID: $0.user_id, fullName: $0.profiles?.full_name?.nilIfBlank ?? "Unknown User")
+        }
+        data.expenses = try await expenses.compactMap { row in
+            guard let amount = Money.parse(row.amount) else { return nil }
+            return GroupExpense(id: row.id, paidBy: row.paid_by, description: row.description ?? "", amount: amount,
+                                currency: Currency(code: row.currency), category: row.category,
+                                receiptPath: row.receipt_path, createdAt: row.created_at)
+        }
+        // Only debts between current members (legacy behavior).
+        let memberIDs = Set(data.members.map(\.userID))
+        data.debts = try await debts.filter { memberIDs.contains($0.debtorID) && memberIDs.contains($0.creditorID) }
+
+        if !data.expenses.isEmpty {
+            struct ShareRow: Decodable { let expenses_id: Int; let user_id: UUID; let amount_owed: String? }
+            let rows: [ShareRow] = try await client.from("expense_splits")
+                .select("expenses_id, user_id, amount_owed::text").in("expenses_id", values: data.expenses.map(\.id))
+                .execute().value
+            data.shares = rows.compactMap { row in
+                Money.parse(row.amount_owed).map { ExpenseShare(expenseID: row.expenses_id, userID: row.user_id, amount: $0) }
+            }
+        }
+        return data
+    }
+
+    // MARK: Actions
+
+    /// Rule 2: delete_expense returns the receipt path; removing the photo is best effort.
+    static func deleteExpense(id: Int) async throws {
+        let path: String? = try await Backend.client.rpc("delete_expense", params: ["p_expense_id": id]).execute().value
+        if let path, !path.isEmpty { _ = try? await Backend.client.storage.from("receipts").remove(paths: [path]) }
+    }
+
+    /// Rule 3: owner only; removes the returned receipt photos (best effort).
+    static func deleteGroup(id: UUID) async throws {
+        let paths: [String] = try await Backend.client.rpc("delete_group", params: ["p_group_id": id]).execute().value
+        if !paths.isEmpty { _ = try? await Backend.client.storage.from("receipts").remove(paths: paths) }
+    }
+
+    static func update(groupID: UUID, name: String, description: String?) async throws {
+        struct Update: Encodable { let name: String; let description: String? }
+        try await Backend.client.from("groups").update(Update(name: name, description: description))
+            .eq("id", value: groupID).execute()
+    }
+
+    static func resetInvite(groupID: UUID) async throws -> String {
+        try await Backend.client.rpc("reset_group_invite", params: ["p_group_id": groupID]).execute().value
+    }
+
+    static func removeMember(rowID: Int) async throws {
+        try await Backend.client.from("group_members").delete().eq("id", value: rowID).execute()
+    }
+
+    static func invite(friend: UUID, to groupID: UUID) async throws {
+        struct Member: Encodable { let group_id: UUID; let user_id: UUID; let status: String }
+        try await Backend.client.from("group_members")
+            .insert(Member(group_id: groupID, user_id: friend, status: "pending")).execute()
+    }
+
+    /// Accepted friends who have no membership row in this group yet.
+    static func friendsToInvite(userID: UUID, groupID: UUID) async throws -> [FriendProfile] {
+        struct Row: Decodable { let user_id: UUID }
+        async let friends = GroupsAPI.friends(userID: userID)
+        async let existing: [Row] = Backend.client.from("group_members").select("user_id").eq("group_id", value: groupID)
+            .execute().value
+        let taken = Set(try await existing.map(\.user_id))
+        return try await friends.filter { !taken.contains($0.id) }
+    }
+
+    /// Rule 5: a 1-hour signed URL from the private `receipts` bucket.
+    static func receiptURL(path: String) async throws -> URL {
+        try await Backend.client.storage.from("receipts").createSignedURL(path: path, expiresIn: 3600)
+    }
+}
+
+/// Pure helpers for the group screen.
+enum GroupDetailLogic {
+    /// Search matches description, payer name or category label; the chip narrows by category.
+    static func filter(_ expenses: [GroupExpense], members: [GroupMember], query: String, category: String?) -> [GroupExpense] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return expenses.filter { expense in
+            if let category, (expense.category ?? "general") != category { return false }
+            guard !q.isEmpty else { return true }
+            let payer = members.first { $0.userID == expense.paidBy }?.fullName ?? ""
+            return "\(expense.description) \(payer) \(ExpenseCategory.of(expense.category).label)".lowercased().contains(q)
+        }
+    }
+
+    /// Filter chips: only categories this group uses, in the standard order, settlement last.
+    static func usedCategories(_ expenses: [GroupExpense]) -> [ExpenseCategory] {
+        let used = Set(expenses.map { $0.category ?? "general" })
+        return (ExpenseCategory.all + [.settlement]).filter { used.contains($0.id) }
+    }
+
+    /// Mixed-currency debt: "€20.00 EUR + $10.00 USD" (legacy compileFormulaString).
+    static func formula(_ breakdown: [Currency: Decimal]) -> String {
+        Currency.allCases.compactMap { currency in
+            guard let amount = breakdown[currency] else { return nil }
+            let minUnit: Decimal = currency == .jpy ? 1 : Decimal(string: "0.01")!
+            guard abs(amount) >= minUnit else { return nil }
+            return "\(Money.format(amount, currency)) \(currency.code)"
+        }
+        .joined(separator: " + ")
+    }
+
+    /// Rule 1: payer or group owner.
+    static func canManage(_ expense: GroupExpense, me: UUID?, owner: UUID?) -> Bool {
+        guard let me else { return false }
+        return expense.paidBy == me || owner == me
+    }
+}

@@ -1,0 +1,154 @@
+import Foundation
+import Observation
+import Supabase
+
+@Observable @MainActor
+final class GroupDetailModel {
+    enum Phase: Equatable { case loading, loaded, failed(String) }
+
+    let groupID: UUID
+    private(set) var phase: Phase = .loading
+    private(set) var data: GroupDetailData?
+    var query = ""
+    var categoryFilter: String?
+    /// Shown as an alert.
+    var actionError: String?
+
+    private var refreshTask: Task<Void, Never>?
+    private var channel: RealtimeChannelV2?
+    private var listeners: [Task<Void, Never>] = []
+
+    init(groupID: UUID) {
+        self.groupID = groupID
+    }
+
+    var visibleExpenses: [GroupExpense] {
+        GroupDetailLogic.filter(data?.expenses ?? [], members: data?.members ?? [], query: query, category: categoryFilter)
+    }
+
+    func load() async {
+        do {
+            data = try await GroupDetailAPI.load(groupID: groupID)
+            phase = .loaded
+        } catch is CancellationError {
+            return
+        } catch {
+            if phase != .loaded { phase = .failed(AuthAPIError.from(error).userMessage) }
+        }
+    }
+
+    // MARK: Live updates (rule 6)
+
+    /// Several rows change at once (an expense and its splits), so batch into one refresh.
+    private func refreshSoon() {
+        refreshTask?.cancel()
+        refreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            await self?.load()
+        }
+    }
+
+    func startLive() async {
+        guard channel == nil else { return }
+        let channel = Backend.client.channel("group-\(groupID.uuidString.lowercased())")
+        let expenses = channel.postgresChange(AnyAction.self, table: "expenses",
+                                              filter: .eq("group_id", value: groupID.uuidString.lowercased()))
+        // Deletes can't be filtered by group; check whether the row was one of ours.
+        let deletes = channel.postgresChange(DeleteAction.self, table: "expenses")
+        let members = channel.postgresChange(AnyAction.self, table: "group_members",
+                                             filter: .eq("group_id", value: groupID.uuidString.lowercased()))
+        self.channel = channel
+        listeners = [
+            Task { [weak self] in for await _ in expenses { self?.refreshSoon() } },
+            Task { [weak self] in
+                for await action in deletes {
+                    guard let self else { return }
+                    let id = action.oldRecord["id"]?.intValue
+                    if let id, self.data?.expenses.contains(where: { $0.id == id }) == true { self.refreshSoon() }
+                }
+            },
+            Task { [weak self] in for await _ in members { self?.refreshSoon() } },
+        ]
+        try? await channel.subscribeWithError()
+    }
+
+    func stopLive() async {
+        listeners.forEach { $0.cancel() }
+        listeners = []
+        refreshTask?.cancel()
+        if let channel { await Backend.client.removeChannel(channel) }
+        channel = nil
+    }
+
+    // MARK: Actions
+
+    private func perform(_ action: () async throws -> Void) async -> Bool {
+        do {
+            try await action()
+            return true
+        } catch {
+            actionError = AuthAPIError.from(error).userMessage
+            return false
+        }
+    }
+
+    func deleteExpense(_ expense: GroupExpense) async {
+        if await perform({ try await GroupDetailAPI.deleteExpense(id: expense.id) }) { await load() }
+    }
+
+    func removeMember(_ member: GroupMember) async {
+        if await perform({ try await GroupDetailAPI.removeMember(rowID: member.id) }) { await load() }
+    }
+
+    func invite(_ friend: FriendProfile) async -> Bool {
+        await perform { try await GroupDetailAPI.invite(friend: friend.id, to: groupID) }
+    }
+
+    func resetInvite() async {
+        var code: String?
+        if await perform({ code = try await GroupDetailAPI.resetInvite(groupID: groupID) }), let code {
+            data?.info.inviteCode = code
+        }
+    }
+
+    /// Rule 4: name can't be empty.
+    func update(name: String, description: String) async -> Bool {
+        guard let name = name.nilIfBlank else {
+            actionError = "Group name cannot be empty."
+            return false
+        }
+        let ok = await perform {
+            try await GroupDetailAPI.update(groupID: groupID, name: name, description: description.nilIfBlank)
+        }
+        if ok {
+            data?.info.name = name
+            data?.info.description = description.nilIfBlank
+        }
+        return ok
+    }
+
+    /// Rule 3: also clears this group's pin and local expense draft.
+    func deleteGroup(userID: UUID?) async -> Bool {
+        let ok = await perform { try await GroupDetailAPI.deleteGroup(id: groupID) }
+        if ok {
+            if let userID {
+                let pins = GroupPins(userID: userID)
+                if pins.ids.contains(groupID) { pins.toggle(groupID) }
+            }
+            UserDefaults.standard.removeObject(forKey: "@expense_draft_\(groupID.uuidString.lowercased())")
+        }
+        return ok
+    }
+}
+
+private extension AnyJSON {
+    var intValue: Int? {
+        switch self {
+        case .integer(let value): value
+        case .double(let value): Int(exactly: value)
+        case .string(let value): Int(value)
+        default: nil
+        }
+    }
+}

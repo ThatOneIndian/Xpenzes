@@ -1,0 +1,55 @@
+import Foundation
+import Testing
+@testable import Xpenzes
+
+@Suite("Group detail logic")
+struct GroupDetailLogicTests {
+    let alex = GroupMember(id: 1, userID: UUID(), fullName: "Alex Kim")
+    let sam = GroupMember(id: 2, userID: UUID(), fullName: "Sam Lee")
+
+    func expense(_ id: Int, _ description: String, paidBy: UUID?, category: String?) -> GroupExpense {
+        GroupExpense(id: id, paidBy: paidBy, description: description, amount: 10, currency: .usd,
+                     category: category, receiptPath: nil, createdAt: .now)
+    }
+
+    var expenses: [GroupExpense] {
+        [expense(1, "Ramen night", paidBy: alex.userID, category: "food"),
+         expense(2, "Taxi", paidBy: sam.userID, category: "transport"),
+         expense(3, "Snacks", paidBy: sam.userID, category: nil)]
+    }
+
+    @Test func searchMatchesDescriptionPayerAndCategory() {
+        let f = { GroupDetailLogic.filter(expenses, members: [alex, sam], query: $0, category: nil).map(\.id) }
+        #expect(f("ramen") == [1])
+        #expect(f("SAM") == [2, 3])           // payer name, case-insensitive
+        #expect(f("transport") == [2])        // category label
+        #expect(f("  ") == [1, 2, 3])
+    }
+
+    @Test func categoryChipNarrowsAndMissingIsGeneral() {
+        #expect(GroupDetailLogic.filter(expenses, members: [], query: "", category: "food").map(\.id) == [1])
+        #expect(GroupDetailLogic.filter(expenses, members: [], query: "", category: "general").map(\.id) == [3])
+    }
+
+    @Test func usedCategoriesInStandardOrder() {
+        let withSettlement = expenses + [expense(4, "💸 Settled", paidBy: nil, category: "settlement")]
+        #expect(GroupDetailLogic.usedCategories(withSettlement).map(\.id) == ["general", "food", "transport", "settlement"])
+    }
+
+    @Test func formulaSkipsDustAndKeepsSign() {
+        let text = GroupDetailLogic.formula([.eur: 20, .usd: Decimal(string: "-3.5")!, .jpy: Decimal(string: "0.4")!])
+        #expect(text == "-$3.50 USD + €20.00 EUR")
+    }
+
+    @Test func onlyPayerOrOwnerManages() {
+        let e = expense(1, "x", paidBy: alex.userID, category: nil)
+        #expect(GroupDetailLogic.canManage(e, me: alex.userID, owner: sam.userID))
+        #expect(GroupDetailLogic.canManage(e, me: sam.userID, owner: sam.userID))
+        #expect(!GroupDetailLogic.canManage(e, me: UUID(), owner: sam.userID))
+        #expect(!GroupDetailLogic.canManage(e, me: nil, owner: sam.userID))
+    }
+
+    @Test func qrCodeRenders() {
+        #expect(QRCode.image(for: Invite.url(code: "abc123")) != nil)
+    }
+}

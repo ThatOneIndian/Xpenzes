@@ -51,7 +51,7 @@ struct GroupsView: View {
                 }
                 .navigationDestination(for: GroupsRoute.self) { route in
                     switch route {
-                    case .group(let id, let name): GroupDetailPlaceholder(groupID: id, name: name)
+                    case .group(let id, let name): GroupDetailView(groupID: id, name: name)
                     case .createGroup: CreateGroupView()
                     case .join(let code): JoinGroupView(code: code)
                     }
@@ -288,19 +288,5 @@ struct JoinGroupView: View {
                 self.error = AuthAPIError.from(error).userMessage
             }
         }
-    }
-}
-
-/// Temporary until the group-detail slice.
-struct GroupDetailPlaceholder: View {
-    let groupID: UUID
-    let name: String?
-
-    var body: some View {
-        Text("Group details are coming next.")
-            .font(Theme.body()).foregroundStyle(Theme.Colors.textMuted)
-            .screenBackground()
-            .navigationTitle(name ?? "Group")
-            .screenIdentifier("group_detail_screen")
     }
 }
