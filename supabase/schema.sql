@@ -2,6 +2,9 @@
 -- REFERENCE ONLY: this file documents the live schema for the native apps. It was assembled from
 -- catalog queries, not from pg_dump. For a runnable baseline migration run `supabase db pull`.
 -- Keep this file updated whenever a migration changes the schema.
+--
+-- Includes migrations/20261117090000_tighten_rls.sql, which is NOT YET APPLIED to production
+-- (see README.md). Until it is, the live database still has the old wide-open policies.
 
 -- Extensions in use: pgcrypto, uuid-ossp, pg_net (extensions schema), pg_cron, supabase_vault.
 
@@ -16,6 +19,12 @@ create table public.profiles (
   updated_at timestamptz default (now() at time zone 'utc')
 );
 create index idx_profiles_search on public.profiles (username, full_name);
+create index idx_group_members_user on public.group_members (user_id, status);
+create index idx_expenses_group on public.expenses (group_id);
+create index idx_expense_splits_expense on public.expense_splits (expenses_id);
+create index idx_friends_friend on public.friends (friend_id);
+create index idx_recurring_expenses_group on public.recurring_expenses (group_id);
+create index idx_notifications_user on public.notifications (user_id);
 
 create table public.groups (
   id uuid primary key default gen_random_uuid(),
@@ -115,50 +124,78 @@ create table public.account_deletion_attempts (
 );
 
 -- ───────────────────────────── RLS ─────────────────────────────
--- RLS is enabled on every table. Policies as they exist today (see README.md: several are
--- wide open and need tightening before the native apps ship).
+-- RLS is enabled on every table. Policy helpers are SECURITY DEFINER (no RLS recursion) and are
+-- executable by `authenticated` only; definitions are under Functions.
 
--- profiles
+-- profiles (readable by every signed-in user: needed for friend search)
 create policy "Allow users to read profiles" on public.profiles for select to authenticated using (true);
 create policy "Users update own profile" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
 create policy "userauth" on public.profiles for insert to public with check (auth.uid() = id);
 
--- groups
-create policy "Allow authenticated users to select groups" on public.groups for select to authenticated using (true);
-create policy "Enable insert for authenticated users only" on public.groups for insert to authenticated with check (true);
-create policy "Allow creator to update group" on public.groups for update to authenticated using (auth.uid() = created_by);
-create policy "Allow creator to delete group" on public.groups for delete to authenticated using (auth.uid() = created_by);
+-- groups: creator or anyone with a membership row (pending invitees see the name)
+create policy "Members and invitees read groups" on public.groups for select to authenticated
+  using (created_by = (select auth.uid()) or public._has_group_membership(id));
+create policy "Users create their own groups" on public.groups for insert to authenticated
+  with check (created_by = (select auth.uid()) and is_direct = false);
+create policy "Owner updates group" on public.groups for update to authenticated
+  using (created_by = (select auth.uid())) with check (created_by = (select auth.uid()));
+create policy "Owner deletes group" on public.groups for delete to authenticated
+  using (created_by = (select auth.uid()));
+-- column grant: authenticated may UPDATE only (name, description, invite_code)
 
--- group_members (all four are `true`)
-create policy "Allow authenticated users to select group members" on public.group_members for select to authenticated using (true);
-create policy "Allow authenticated users to insert members" on public.group_members for insert to authenticated with check (true);
-create policy "Allow users to update group_members" on public.group_members for update to authenticated using (true);
-create policy "Allow users to delete group_members" on public.group_members for delete to authenticated using (true);
+-- group_members
+create policy "Read own memberships and fellow members" on public.group_members for select to authenticated
+  using (user_id = (select auth.uid()) or public._is_group_member(group_id, (select auth.uid())));
+create policy "Creator joins, members invite friends" on public.group_members for insert to authenticated
+  with check (
+    (user_id = (select auth.uid()) and status = 'accepted' and public._is_group_owner(group_id))
+    or (status = 'pending' and user_id <> (select auth.uid()) and not public._is_direct_group(group_id)
+        and (public._is_group_owner(group_id) or public._is_group_member(group_id, (select auth.uid())))
+        and public._friend_status((select auth.uid()), user_id) = 'accepted'));
+create policy "Users update their own membership" on public.group_members for update to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()) and status in ('pending', 'accepted'));
+create policy "Leave, decline, or owner removes" on public.group_members for delete to authenticated
+  using (user_id = (select auth.uid()) or public._is_group_owner(group_id));
+-- column grant: authenticated may UPDATE only (status, nickname)
 
--- expenses / expense_splits (select + insert are `true`; no update/delete policy, RPCs handle those)
-create policy "Allow users to read expenses" on public.expenses for select to authenticated using (true);
-create policy "Allow users to insert expenses" on public.expenses for insert to authenticated with check (true);
-create policy "Allow users to read expense splits" on public.expense_splits for select to authenticated using (true);
-create policy "Allow users to insert expense splits" on public.expense_splits for insert to authenticated with check (true);
+-- expenses / expense_splits: read for accepted members; no write policies (RPCs only)
+create policy "Group members read expenses" on public.expenses for select to authenticated
+  using (public._is_group_member(group_id, (select auth.uid())));
+create policy "Group members read expense splits" on public.expense_splits for select to authenticated
+  using (public._can_view_expense(expenses_id));
 
--- friends (all four are `true`)
-create policy "Allow users to select friends" on public.friends for select to authenticated using (true);
-create policy "Allow users to insert friends" on public.friends for insert to authenticated with check (true);
-create policy "Allow users to update friends" on public.friends for update to authenticated using (true);
-create policy "Allow users to delete friends" on public.friends for delete to authenticated using (true);
+-- friends
+create policy "Users read their own friendships" on public.friends for select to authenticated
+  using (user_id = (select auth.uid()) or friend_id = (select auth.uid()));
+create policy "Users send requests and reciprocate" on public.friends for insert to authenticated
+  with check (user_id = (select auth.uid()) and friend_id <> (select auth.uid())
+    and (status = 'pending' or (status = 'accepted' and public._friend_status(friend_id, (select auth.uid())) = 'accepted')));
+create policy "Recipient accepts" on public.friends for update to authenticated
+  using (user_id = (select auth.uid()) or friend_id = (select auth.uid()))
+  with check (status = 'accepted' and (friend_id = (select auth.uid())
+    or (user_id = (select auth.uid()) and public._friend_status(friend_id, (select auth.uid())) = 'accepted')));
+create policy "Either side removes a friendship" on public.friends for delete to authenticated
+  using (user_id = (select auth.uid()) or friend_id = (select auth.uid()));
+-- column grant: authenticated may UPDATE only (status)
 
 -- notifications
 create policy "Users can read own notifications" on public.notifications for select to authenticated using (auth.uid() = user_id);
-create policy "Users can insert notifications" on public.notifications for insert to authenticated with check (true);
+create policy "Users notify people they share a group with" on public.notifications for insert to authenticated
+  with check (sender_id = (select auth.uid()) and user_id <> (select auth.uid())
+    and type in ('settlement', 'reminder') and char_length(message) <= 500
+    and public._shares_group_with(user_id));
 create policy "Users update own notifications" on public.notifications for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "Users can delete own notifications" on public.notifications for delete to authenticated using (auth.uid() = user_id);
 
--- push_tokens, fx_rates, recurring_expenses
+-- push_tokens, fx_rates
 create policy "Users manage their own push tokens" on public.push_tokens for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "Signed-in users read exchange rates" on public.fx_rates for select to authenticated using (true);
-create policy "Group members manage recurring expenses" on public.recurring_expenses for all to authenticated
-  using (exists (select 1 from group_members gm where gm.group_id = recurring_expenses.group_id and gm.user_id = auth.uid() and gm.status = 'accepted'))
-  with check (exists (select 1 from group_members gm where gm.group_id = recurring_expenses.group_id and gm.user_id = auth.uid() and gm.status = 'accepted'));
+
+-- recurring_expenses: members read and stop them; created only by create_expense_with_splits
+create policy "Group members read recurring expenses" on public.recurring_expenses for select to authenticated
+  using (public._is_group_member(group_id, (select auth.uid())));
+create policy "Group members stop recurring expenses" on public.recurring_expenses for delete to authenticated
+  using (public._is_group_member(group_id, (select auth.uid())));
 
 -- fx_rate_requests, account_deletion_attempts: RLS on, no policies (only SECURITY DEFINER functions touch them).
 
@@ -203,23 +240,92 @@ as $function$
   );
 $function$;
 
--- NOTE: not SECURITY DEFINER, so it runs under the caller's RLS.
+-- Caller has a membership row in the group, in any status (pending invite or accepted).
+create or replace function public._has_group_membership(p_group uuid)
+returns boolean language sql stable security definer set search_path to 'public'
+as $$
+  select exists (
+    select 1 from public.group_members
+    where group_id = p_group and user_id = auth.uid()
+  );
+$$;
+
+create or replace function public._is_group_owner(p_group uuid)
+returns boolean language sql stable security definer set search_path to 'public'
+as $$
+  select exists (select 1 from public.groups where id = p_group and created_by = auth.uid());
+$$;
+
+create or replace function public._is_direct_group(p_group uuid)
+returns boolean language sql stable security definer set search_path to 'public'
+as $$
+  select coalesce((select is_direct from public.groups where id = p_group), false);
+$$;
+
+-- Status of the friends row p_from -> p_to, or null if there is none.
+create or replace function public._friend_status(p_from uuid, p_to uuid)
+returns text language sql stable security definer set search_path to 'public'
+as $$
+  select status from public.friends where user_id = p_from and friend_id = p_to;
+$$;
+
+-- Caller and p_other are both accepted members of at least one group.
+create or replace function public._shares_group_with(p_other uuid)
+returns boolean language sql stable security definer set search_path to 'public'
+as $$
+  select exists (
+    select 1
+    from public.group_members mine
+    join public.group_members theirs on theirs.group_id = mine.group_id
+    where mine.user_id = auth.uid() and mine.status = 'accepted'
+      and theirs.user_id = p_other and theirs.status = 'accepted'
+  );
+$$;
+
+create or replace function public._can_view_expense(p_expense_id bigint)
+returns boolean language sql stable security definer set search_path to 'public'
+as $$
+  select exists (
+    select 1 from public.expenses e
+    where e.id = p_expense_id and public._is_group_member(e.group_id, auth.uid())
+  );
+$$;
+
+-- SECURITY DEFINER; checks caller, payer and split members are accepted group members.
 create or replace function public.create_expense_with_splits(p_expense jsonb, p_splits jsonb, p_frequency text default null::text)
- returns jsonb language plpgsql set search_path to 'public'
+ returns jsonb language plpgsql security definer set search_path to 'public'
 as $function$
 declare
+  v_new public.expenses;
   v_expense public.expenses;
   v_split_total numeric;
   v_sender_name text;
 begin
+  if auth.uid() is null then
+    raise exception 'You need to be signed in';
+  end if;
   if p_splits is null or jsonb_typeof(p_splits) <> 'array' or jsonb_array_length(p_splits) = 0 then
     raise exception 'An expense needs at least one split';
   end if;
 
+  select * into v_new from jsonb_populate_record(null::public.expenses, p_expense);
+
+  if not public._is_group_member(v_new.group_id, auth.uid()) then
+    raise exception 'You can only add expenses to groups you belong to';
+  end if;
+  if not public._is_group_member(v_new.group_id, v_new.paid_by) then
+    raise exception 'The payer must be a member of this group';
+  end if;
+  if exists (
+    select 1 from jsonb_populate_recordset(null::public.expense_splits, p_splits) s
+    where not public._is_group_member(v_new.group_id, s.user_id)
+  ) then
+    raise exception 'Everyone in the split must be a member of this group';
+  end if;
+
   insert into public.expenses (group_id, paid_by, description, amount, currency, exchange_rate_to_usd, category, receipt_path)
-  select e.group_id, e.paid_by, e.description, e.amount, e.currency, e.exchange_rate_to_usd,
-         coalesce(e.category, 'general'), e.receipt_path
-  from jsonb_populate_record(null::public.expenses, p_expense) e
+  values (v_new.group_id, v_new.paid_by, v_new.description, v_new.amount, v_new.currency,
+          v_new.exchange_rate_to_usd, coalesce(v_new.category, 'general'), v_new.receipt_path)
   returning * into v_expense;
 
   insert into public.expense_splits (expenses_id, user_id, amount_owed)
@@ -235,9 +341,9 @@ begin
 
   if p_frequency in ('weekly', 'monthly') then
     insert into public.recurring_expenses
-      (group_id, paid_by, description, amount, currency, exchange_rate_to_usd, category, splits, frequency, next_run)
+      (group_id, created_by, paid_by, description, amount, currency, exchange_rate_to_usd, category, splits, frequency, next_run)
     values
-      (v_expense.group_id, v_expense.paid_by, v_expense.description, v_expense.amount, v_expense.currency,
+      (v_expense.group_id, auth.uid(), v_expense.paid_by, v_expense.description, v_expense.amount, v_expense.currency,
        v_expense.exchange_rate_to_usd, v_expense.category, p_splits, p_frequency,
        case p_frequency when 'weekly' then current_date + 7 else (current_date + interval '1 month')::date end);
   end if;

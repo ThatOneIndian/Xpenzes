@@ -36,11 +36,23 @@ supabase db pull          # writes a baseline migration from the live schema
 1. **RLS is wide open on core tables.** Any signed-in user can read every expense, split,
    group, membership and friendship, insert expenses/splits/members into any group, update or
    delete anyone's `group_members` and `friends` rows, and insert a notification addressed to
-   anyone. The policies are `using (true)`. The native apps will ship the same publishable key,
-   so tighten these to "accepted member of the group" (and "own rows" for friends) before
-   release. Do it as a migration and test with two accounts.
-2. **`create_expense_with_splits` doesn't check membership.** Unlike the update RPC, it never
-   verifies the payer and split users belong to the group.
+   anyone.
+   **Fix written, NOT YET APPLIED:** `migrations/20261117090000_tighten_rls.sql` limits each
+   table to the people involved (see the header of that file), keeps every direct table call the
+   shipped Expo app makes working, and adds the indexes the policies use.
+2. **`create_expense_with_splits` doesn't check membership.** Same migration: it is now
+   `SECURITY DEFINER` and rejects a caller, payer or split member who isn't an accepted member
+   of the group, like `update_expense_with_splits`.
+
+   **Before applying** run `tests/rls_tighten_test.sql`. It applies the migration, runs ~70
+   allow/deny checks as five test users, and rolls everything back:
+   ```bash
+   sed '/-- >>> MIGRATION <<</r supabase/migrations/20261117090000_tighten_rls.sql' \
+     supabase/tests/rls_tighten_test.sql | psql "$DATABASE_URL" -v ON_ERROR_STOP=1
+   ```
+   It prints `ALL RLS TESTS PASSED`, or stops at the first `RLS TEST FAILED: <what>`.
+   Then apply the migration, run `get_advisors` (security + performance), and smoke-test the
+   Expo app with two accounts (create group, invite, accept, add expense, settle, remind).
 3. **Push is Expo-only.** `send_push_for_notification` posts to `exp.host`. Native apps get raw
    APNs/FCM tokens, so add a `platform` column to `push_tokens` and an edge function that sends
    through APNs and FCM. Keep the Expo path until old installs are gone.
