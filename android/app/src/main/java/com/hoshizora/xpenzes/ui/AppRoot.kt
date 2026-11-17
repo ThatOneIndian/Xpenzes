@@ -1,0 +1,99 @@
+package com.hoshizora.xpenzes.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+
+enum class AppTab(val route: String, val title: String, val icon: ImageVector) {
+    Home("home", "Home", Icons.Filled.Home),
+    Groups("groups", "Groups", Icons.Filled.Person),
+    Notifications("notifications", "Notifications", Icons.Filled.Notifications),
+    Settings("settings", "Settings", Icons.Filled.Settings);
+
+    /** Same identifiers on iOS (`.accessibilityIdentifier`). */
+    val testTag: String get() = "tab_$route"
+}
+
+@Composable
+fun AppRoot() {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = backStackEntry?.destination
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            NavigationBar {
+                AppTab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        modifier = Modifier.testTag(tab.testTag),
+                        selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true,
+                        onClick = {
+                            navController.navigate(tab.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(tab.icon, contentDescription = null) },
+                        label = { Text(tab.title, style = MaterialTheme.typography.labelSmall) },
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = AppTab.Home.route,
+            modifier = Modifier.padding(innerPadding),
+        ) {
+            AppTab.entries.forEach { tab ->
+                composable(tab.route) { PlaceholderScreen(tab) }
+            }
+        }
+    }
+}
+
+/** Stand-in until each tab's feature slice lands. */
+@Composable
+private fun PlaceholderScreen(tab: AppTab) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("${tab.route}_screen"),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(tab.title, style = MaterialTheme.typography.displayMedium)
+        Text(
+            "Coming soon",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
