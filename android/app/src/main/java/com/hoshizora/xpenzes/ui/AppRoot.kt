@@ -43,6 +43,13 @@ import com.hoshizora.xpenzes.feature.auth.SetNewPasswordScreen
 import com.hoshizora.xpenzes.feature.auth.SignInFlow
 import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
 import com.hoshizora.xpenzes.feature.home.HomeScreen
+import com.hoshizora.xpenzes.feature.groups.CreateGroupScreen
+import com.hoshizora.xpenzes.feature.groups.GroupDetailPlaceholder
+import com.hoshizora.xpenzes.feature.groups.GroupsScreen
+import com.hoshizora.xpenzes.feature.groups.InviteViewModel
+import com.hoshizora.xpenzes.feature.groups.JoinGroupScreen
+import androidx.navigation.compose.navigation
+import androidx.navigation.navArgument
 import androidx.compose.runtime.LaunchedEffect
 import com.hoshizora.xpenzes.ui.components.LinkButton
 
@@ -61,7 +68,7 @@ private const val FRIENDS_ROUTE = "friends"
 /** The routing gate from specs/auth.md rule 2. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, forceSignedIn: Boolean = false) {
+fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteViewModel, forceSignedIn: Boolean = false) {
     val route by session.route.collectAsStateWithLifecycle()
     val userId by session.userId.collectAsStateWithLifecycle()
 
@@ -81,16 +88,35 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, forceSignedIn: Boo
             AppRoute.SetNewPassword -> SetNewPasswordScreen(session)
             AppRoute.ResetLinkInvalid -> ResetLinkInvalidScreen(session)
             is AppRoute.ProfileError -> ProfileErrorScreen(session, r.message)
-            AppRoute.Main -> MainTabs(session, prefs)
+            AppRoute.Main -> MainTabs(session, prefs, invites)
         }
     }
 }
 
 @Composable
-private fun MainTabs(session: SessionViewModel, prefs: PrefsViewModel) {
+private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites: InviteViewModel) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+    val userId by session.userId.collectAsStateWithLifecycle()
+    val prefs by prefsVm.prefs.collectAsStateWithLifecycle()
+    val pendingInvite by invites.pending.collectAsStateWithLifecycle()
+
+    // Invite links (stored first, opened here once the tabs show): Groups tab -> Join.
+    LaunchedEffect(pendingInvite) {
+        val code = invites.take() ?: return@LaunchedEffect
+        navController.navigate("groups/join/$code") {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+        }
+    }
+
+    fun openGroup(id: String, name: String?, replacing: String? = null) {
+        val encoded = java.net.URLEncoder.encode(name ?: "", "UTF-8")
+        navController.navigate("groups/group/$id?name=$encoded") {
+            if (replacing != null) popUpTo(replacing) { inclusive = true }
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -120,9 +146,40 @@ private fun MainTabs(session: SessionViewModel, prefs: PrefsViewModel) {
             modifier = Modifier.padding(innerPadding),
         ) {
             composable(AppTab.Home.route) {
-                HomeScreen(session, prefs, onFriends = { navController.navigate(FRIENDS_ROUTE) })
+                HomeScreen(session, prefsVm, onFriends = { navController.navigate(FRIENDS_ROUTE) })
             }
-            AppTab.entries.filter { it != AppTab.Home }.forEach { tab ->
+            // Groups tab: nested graph so pushed screens keep the tab selected.
+            navigation(startDestination = "groups/list", route = AppTab.Groups.route) {
+                composable("groups/list") {
+                    GroupsScreen(
+                        userId = userId,
+                        prefs = prefs,
+                        onOpenGroup = { openGroup(it.id, it.name) },
+                        onCreateGroup = { navController.navigate("groups/create") },
+                        onAddFriend = { navController.navigate(FRIENDS_ROUTE) },
+                    )
+                }
+                composable("groups/create") {
+                    CreateGroupScreen(userId, onBack = { navController.popBackStack() },
+                        onCreated = { id, name -> openGroup(id, name, replacing = "groups/create") })
+                }
+                composable("groups/join/{code}") { entry ->
+                    val code = entry.arguments?.getString("code").orEmpty()
+                    JoinGroupScreen(code,
+                        onJoined = { id -> openGroup(id, null, replacing = "groups/join/{code}") },
+                        // Join was opened directly, so the list isn't on the back stack: go to it.
+                        onBackToGroups = {
+                            navController.navigate("groups/list") { popUpTo("groups/join/{code}") { inclusive = true } }
+                        })
+                }
+                composable(
+                    "groups/group/{id}?name={name}",
+                    arguments = listOf(navArgument("name") { defaultValue = "" }),
+                ) { entry ->
+                    GroupDetailPlaceholder(entry.arguments?.getString("name")?.ifEmpty { null }, onBack = { navController.popBackStack() })
+                }
+            }
+            AppTab.entries.filter { it != AppTab.Home && it != AppTab.Groups }.forEach { tab ->
                 composable(tab.route) { PlaceholderScreen(tab, session) }
             }
             composable(FRIENDS_ROUTE) {

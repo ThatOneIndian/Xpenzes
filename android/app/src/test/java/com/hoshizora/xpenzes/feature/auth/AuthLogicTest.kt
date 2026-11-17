@@ -66,3 +66,13 @@ class AuthValidationTest {
         assertEquals(0, ResendCooldown.secondsRemaining(1_000, 1_000 + 60_000))
     }
 }
+
+class AuthApiErrorTest {
+    @Test fun postgrestErrorsShowTheServerTextNotTheDebugDump() {
+        val e = io.github.jan.supabase.postgrest.exception.PostgrestRestException(
+            message = "You need to be signed in to join a group", hint = null, details = null, code = "P0001",
+            response = io.mockk.mockk(relaxed = true),
+        )
+        assertEquals("You need to be signed in to join a group", AuthApiError.from(e).userMessage)
+    }
+}

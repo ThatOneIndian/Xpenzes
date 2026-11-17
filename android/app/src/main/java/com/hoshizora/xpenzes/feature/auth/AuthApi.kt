@@ -45,8 +45,10 @@ sealed class AuthApiError(val userMessage: String) : Exception(userMessage) {
                     e.statusCode == 429 -> RateLimited
                 else -> Server(e.errorDescription)
             }
-            is PostgrestRestException -> if (e.code == "23505") UsernameTaken else Server(e.message ?: "Something went wrong.")
-            is RestException -> Server(e.description ?: e.error)
+            // `message` on supabase-kt exceptions is a debug dump (URL, headers); `error` is the
+            // server's own text, which is what users should see.
+            is PostgrestRestException -> if (e.code == "23505") UsernameTaken else Server(e.error)
+            is RestException -> Server(e.description?.takeIf { it.isNotBlank() } ?: e.error)
             is HttpRequestException, is IOException -> Network
             else -> Server(e.message ?: "Something went wrong.")
         }
