@@ -1,6 +1,6 @@
 # Notifications tab, realtime and push
 
-Status: DRAFT
+Status: REVIEWED for the in-app part (rules 1-5, built). Push (rule 6) is blocked on accounts; see below.
 Legacy reference: `app/(app)/(tabs)/notifications.tsx`, `app/(app)/(tabs)/_layout.tsx`,
 `utils/push.ts`
 
@@ -11,8 +11,9 @@ Legacy reference: `app/(app)/(tabs)/notifications.tsx`, `app/(app)/(tabs)/_layou
    - my `notifications` rows, newest first.
 2. Friend request: accept (see `friends.md` rule 3) or decline (delete the row).
 3. Group invite: accept (status → `accepted`) or decline (delete the row).
-4. Notification rows can be dismissed (deleted). Opening the tab marks them read. Verify
-   the exact read behavior in the legacy file.
+4. Notification rows can be dismissed (deleted, optimistically). Loading the list marks all
+   of my unread rows read and clears the badge (verified in legacy). Titles follow legacy:
+   "New Expense", "Payment Received" (settlement), "Payment Reminder", otherwise "Update".
 5. Tab badge = unread count, kept live with a realtime subscription on my `notifications`
    rows (legacy channel `notifications-<userId>`).
 6. **Push**: ask permission once after full sign-in; save the device token with
@@ -28,6 +29,15 @@ The current trigger sends only through Expo's push service. Before this slice:
    `platform = 'expo'` until old installs are gone.
 3. Store APNs/FCM credentials as edge-function secrets, never in git.
 
+## Push: what's blocking it (2026-11-17)
+- **iOS (APNs):** needs an Apple Developer account for the Push Notifications capability and
+  an APNs .p8 key. Not available yet (same blocker as Sign in with Apple).
+- **Android (FCM):** needs a Firebase project with the app `com.hoshizora.xpenzes` (and
+  `.dev` for debug builds), its `google-services.json` (git-ignored), and a service account
+  key for the HTTP v1 API stored as an edge-function secret.
+- Until then the in-app list and live badge work; the server keeps sending Expo pushes to old
+  installs. Build the "Backend work required" steps above once the credentials exist.
+
 ## Accessibility IDs
 `notifications_list`, `friend_request_accept_<id>`, `friend_request_decline_<id>`,
 `group_invite_accept_<id>`, `group_invite_decline_<id>`, `notification_row_<id>`,
@@ -40,5 +50,9 @@ The current trigger sends only through Expo's push service. Before this slice:
 3. On real devices: A receives a push; tapping it opens Notifications.
 
 ## Parity checklist
-- [ ] Backend push migration + edge function
-- [ ] iOS  - [ ] Android  - [ ] Screenshots  - [ ] Spec updated
+- [ ] Backend push migration + edge function (blocked: credentials)
+- [x] iOS in-app list, accept/decline/dismiss, mark read, live badge
+- [x] Android the same; tab checked on the emulator (`android/screenshots/notifications-empty.png`)
+- [ ] Native push on devices (blocked: credentials)
+- [ ] Acceptance flow 1-2 with two real accounts
+- [x] Spec updated

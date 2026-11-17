@@ -48,6 +48,10 @@ import com.hoshizora.xpenzes.feature.groupdetail.GroupDetailScreen
 import com.hoshizora.xpenzes.feature.addexpense.AddExpenseScreen
 import com.hoshizora.xpenzes.feature.friends.AddFriendScreen
 import com.hoshizora.xpenzes.feature.friends.FriendsScreen
+import com.hoshizora.xpenzes.feature.notifications.NotificationBadgeViewModel
+import com.hoshizora.xpenzes.feature.notifications.NotificationsScreen
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import com.hoshizora.xpenzes.feature.groups.GroupsScreen
 import com.hoshizora.xpenzes.feature.groups.InviteViewModel
 import com.hoshizora.xpenzes.feature.groups.JoinGroupScreen
@@ -72,7 +76,7 @@ private const val ADD_FRIEND_ROUTE = "friends/add"
 /** The routing gate from specs/auth.md rule 2. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteViewModel, forceSignedIn: Boolean = false) {
+fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteViewModel, badge: NotificationBadgeViewModel, forceSignedIn: Boolean = false) {
     val route by session.route.collectAsStateWithLifecycle()
     val userId by session.userId.collectAsStateWithLifecycle()
 
@@ -80,6 +84,8 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
     LaunchedEffect(route == AppRoute.Main, userId) {
         val id = userId
         if (route == AppRoute.Main && id != null && prefs.prefs.value.loadedFor != id) prefs.load(id)
+        // Live unread badge while fully signed in; stopped on sign-out.
+        if (route == AppRoute.Main) badge.start(id) else badge.stop()
     }
 
     // Expose testTags as resource-ids so UiAutomator / mobile-mcp find the same snake_case IDs
@@ -92,19 +98,20 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
             AppRoute.SetNewPassword -> SetNewPasswordScreen(session)
             AppRoute.ResetLinkInvalid -> ResetLinkInvalidScreen(session)
             is AppRoute.ProfileError -> ProfileErrorScreen(session, r.message)
-            AppRoute.Main -> MainTabs(session, prefs, invites)
+            AppRoute.Main -> MainTabs(session, prefs, invites, badge)
         }
     }
 }
 
 @Composable
-private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites: InviteViewModel) {
+private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites: InviteViewModel, badge: NotificationBadgeViewModel) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val userId by session.userId.collectAsStateWithLifecycle()
     val prefs by prefsVm.prefs.collectAsStateWithLifecycle()
     val pendingInvite by invites.pending.collectAsStateWithLifecycle()
+    val unread by badge.unread.collectAsStateWithLifecycle()
 
     // Invite links (stored first, opened here once the tabs show): Groups tab -> Join.
     LaunchedEffect(pendingInvite) {
@@ -137,7 +144,11 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(tab.icon, contentDescription = null) },
+                        icon = {
+                            if (tab == AppTab.Notifications && unread > 0) {
+                                BadgedBox(badge = { Badge { Text(if (unread > 99) "99+" else "$unread") } }) { Icon(tab.icon, contentDescription = null) }
+                            } else Icon(tab.icon, contentDescription = null)
+                        },
                         label = { Text(tab.title, style = MaterialTheme.typography.labelSmall) },
                     )
                 }
@@ -203,7 +214,8 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                     )
                 }
             }
-            AppTab.entries.filter { it != AppTab.Home && it != AppTab.Groups }.forEach { tab ->
+            composable(AppTab.Notifications.route) { NotificationsScreen(userId, badge) }
+            AppTab.entries.filter { it != AppTab.Home && it != AppTab.Groups && it != AppTab.Notifications }.forEach { tab ->
                 composable(tab.route) { PlaceholderScreen(tab, session) }
             }
             composable(FRIENDS_ROUTE) {
