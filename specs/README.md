@@ -16,7 +16,7 @@ Build order (each is one vertical slice, iOS then Android):
 | 4 | [groups](groups.md) | `(tabs)/groups.tsx`, `create-group.tsx`, `join/[code].tsx` | ☑ | ☑ |
 | 5 | [group-detail](group-detail.md) | `group/[id].tsx` | ☑ | ☑ |
 | 6 | [add-expense](add-expense.md) | `group/add-expense.tsx`, `utils/splitMath.ts` | ☑ | ☑ |
-| 7 | [friends](friends.md) | `friends.tsx`, `add-friend.tsx` | ☐ | ☐ |
+| 7 | [friends](friends.md) | `friends.tsx`, `add-friend.tsx` | ☑ | ☑ |
 | 8 | [settle-up](settle-up.md) | `group/[id].tsx` (settle + remind) | ☐ | ☐ |
 | 9 | [notifications](notifications.md) | `(tabs)/notifications.tsx`, `(tabs)/_layout.tsx`, `utils/push.ts` | ☐ | ☐ |
 | 10 | [receipt-scan](receipt-scan.md) | `components/ReceiptScannerModal.tsx`, `utils/receipt*.ts` | ☐ | ☐ |

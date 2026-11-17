@@ -46,6 +46,8 @@ import com.hoshizora.xpenzes.feature.home.HomeScreen
 import com.hoshizora.xpenzes.feature.groups.CreateGroupScreen
 import com.hoshizora.xpenzes.feature.groupdetail.GroupDetailScreen
 import com.hoshizora.xpenzes.feature.addexpense.AddExpenseScreen
+import com.hoshizora.xpenzes.feature.friends.AddFriendScreen
+import com.hoshizora.xpenzes.feature.friends.FriendsScreen
 import com.hoshizora.xpenzes.feature.groups.GroupsScreen
 import com.hoshizora.xpenzes.feature.groups.InviteViewModel
 import com.hoshizora.xpenzes.feature.groups.JoinGroupScreen
@@ -65,6 +67,7 @@ enum class AppTab(val route: String, val title: String, val icon: ImageVector) {
 }
 
 private const val FRIENDS_ROUTE = "friends"
+private const val ADD_FRIEND_ROUTE = "friends/add"
 
 /** The routing gate from specs/auth.md rule 2. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -157,7 +160,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                         prefs = prefs,
                         onOpenGroup = { openGroup(it.id, it.name) },
                         onCreateGroup = { navController.navigate("groups/create") },
-                        onAddFriend = { navController.navigate(FRIENDS_ROUTE) },
+                        onAddFriend = { navController.navigate(ADD_FRIEND_ROUTE) },
                     )
                 }
                 composable("groups/create") {
@@ -204,11 +207,14 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                 composable(tab.route) { PlaceholderScreen(tab, session) }
             }
             composable(FRIENDS_ROUTE) {
-                // Temporary until the friends slice.
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Friends are coming next.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                FriendsScreen(
+                    userId = userId,
+                    onBack = { navController.popBackStack() },
+                    onAddFriend = { navController.navigate(ADD_FRIEND_ROUTE) },
+                    onDirectExpense = { gid -> navController.navigate("groups/addExpense/$gid") },
+                )
             }
+            composable(ADD_FRIEND_ROUTE) { AddFriendScreen(userId, onBack = { navController.popBackStack() }) }
         }
     }
 }
