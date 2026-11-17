@@ -35,8 +35,9 @@ struct RootView: View {
             ForEach(AppTab.allCases) { tab in
                 Tab(tab.title, systemImage: tab.systemImage, value: tab) {
                     PlaceholderScreen(tab: tab)
+                        // Inside a tab so it can find the UITabBarController above it.
+                        .background(TabBarAccessibilityIDs(ids: AppTab.allCases.map(\.accessibilityID)))
                 }
-                .accessibilityIdentifier(tab.accessibilityID)
             }
         }
     }

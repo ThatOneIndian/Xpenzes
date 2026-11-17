@@ -39,6 +39,17 @@
                ReferencedContainer = "container:Xpenzes.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "A50000000000000000000003"
+               BuildableName = "XpenzesUITests.xctest"
+               BlueprintName = "XpenzesUITests"
+               ReferencedContainer = "container:Xpenzes.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction
