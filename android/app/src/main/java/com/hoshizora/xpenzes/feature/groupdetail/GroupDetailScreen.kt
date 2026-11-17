@@ -109,6 +109,8 @@ fun GroupDetailScreen(
     var showInviteLink by rememberSaveable { mutableStateOf(false) }
     var showEdit by rememberSaveable { mutableStateOf(false) }
     var memberToRemove by remember { mutableStateOf<GroupMember?>(null) }
+    var settling by remember { mutableStateOf<com.hoshizora.xpenzes.feature.balances.PairDebt?>(null) }
+    var notInvolved by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().testTag("group_detail_screen")) {
         Column(Modifier.fillMaxSize()) {
@@ -147,7 +149,12 @@ fun GroupDetailScreen(
                         }
                     }
                     item { Members(data, me, isOwner, isDirect, onInvite = { showInviteFriends = true }, onRemove = { memberToRemove = it }) }
-                    item { Balances(data, me, prefs) }
+                    item {
+                        Balances(data, me, prefs) { d ->
+                            // Rule 2: only the two people in the debt.
+                            if (d.debtorId == me || d.creditorId == me) settling = d else notInvolved = true
+                        }
+                    }
                     item { ExpenseFilters(state, vm) }
                     if (data.expenses.isEmpty()) item { Text("No expenses yet. Add the first one!", color = XpenzesColors.textMuted) }
                     else if (state.visibleExpenses.isEmpty()) item { Text("No expenses match.", color = XpenzesColors.textMuted) }
@@ -171,6 +178,13 @@ fun GroupDetailScreen(
     if (showInviteFriends && userId != null) InviteFriendsSheet(userId, groupId, vm) { showInviteFriends = false }
     if (showInviteLink && data != null) InviteLinkSheet(data, isOwner, vm) { showInviteLink = false }
     if (showEdit && data != null) EditGroupSheet(data, vm, userId, onDismiss = { showEdit = false }, onDeleted = { showEdit = false; onDeleted() })
+    settling?.let { d ->
+        if (data != null) SettleUpSheet(d, groupId, title, data, me, prefs.rates,
+            onSaved = { settling = null; vm.load() }, onDismiss = { settling = null })
+    }
+    if (notInvolved) AlertDialog(onDismissRequest = { notInvolved = false }, title = { Text("Permission Denied") },
+        text = { Text("Only the two people in this debt can settle it.") },
+        confirmButton = { TextButton(onClick = { notInvolved = false }) { Text("OK") } })
     memberToRemove?.let { m ->
         AlertDialog(
             onDismissRequest = { memberToRemove = null },
@@ -218,7 +232,7 @@ private fun Members(data: GroupDetailData, me: String?, isOwner: Boolean, isDire
 }
 
 @Composable
-private fun Balances(data: GroupDetailData, me: String?, prefs: Prefs) {
+private fun Balances(data: GroupDetailData, me: String?, prefs: Prefs, onTap: (com.hoshizora.xpenzes.feature.balances.PairDebt) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Balances")
         if (data.debts.isEmpty()) Text("Everyone is square! No open debts. ✓", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
@@ -236,6 +250,7 @@ private fun Balances(data: GroupDetailData, me: String?, prefs: Prefs) {
                 modifier = Modifier.fillMaxWidth()
                     .background(XpenzesColors.surface, RoundedCornerShape(Radii.md))
                     .border(1.dp, if (involved) XpenzesColors.accent.copy(alpha = 0.4f) else XpenzesColors.border, RoundedCornerShape(Radii.md))
+                    .clickable { onTap(d) }
                     .padding(14.dp)
                     .testTag("debt_row_${d.debtorId}_${d.creditorId}"),
             ) {
