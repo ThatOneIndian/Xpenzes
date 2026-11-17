@@ -35,7 +35,9 @@ class FixtureHarnessTest {
 
     @Test
     fun identityMatchesTheShippedApp() {
-        assertEquals("com.hoshizora.xpenzes", BuildConfig.APPLICATION_ID)
+        // Debug builds add ".dev" so they install beside the store app; release must be exact.
+        val expected = if (BuildConfig.BUILD_TYPE == "release") "com.hoshizora.xpenzes" else "com.hoshizora.xpenzes.dev"
+        assertEquals(expected, BuildConfig.APPLICATION_ID)
         assertTrue(BuildConfig.VERSION_CODE > 3)
     }
 }

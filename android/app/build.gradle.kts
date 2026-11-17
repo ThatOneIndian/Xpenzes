@@ -31,8 +31,15 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Installs beside the store app (com.hoshizora.xpenzes, signed with the upload key)
+            // instead of failing on a signature mismatch. Release keeps the real identity.
+            applicationIdSuffix = ".dev"
+            resValue("string", "app_name", "Xpenzes Dev")
+        }
         release {
             isMinifyEnabled = false
+            resValue("string", "app_name", "Xpenzes")
         }
     }
 
@@ -44,6 +51,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
 
     testOptions {

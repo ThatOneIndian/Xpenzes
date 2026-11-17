@@ -30,7 +30,7 @@ cd android
 ADB=~/Library/Android/sdk/platform-tools/adb
 ~/Library/Android/sdk/emulator/emulator -avd Pixel_6a -port 5556 &
 $ADB -s emulator-5556 install -r app/build/outputs/apk/debug/app-debug.apk
-$ADB -s emulator-5556 shell am start -n com.hoshizora.xpenzes/.MainActivity
+$ADB -s emulator-5556 shell am start -n com.hoshizora.xpenzes.dev/com.hoshizora.xpenzes.MainActivity
 $ADB -s emulator-5556 shell am start -a android.intent.action.VIEW -d "hoshizora-xpenzes://join/test"
 $ADB -s emulator-5556 exec-out screencap -p > screenshots/<name>.png
 $ADB -s emulator-5556 shell uiautomator dump /sdcard/ui.xml && $ADB -s emulator-5556 exec-out cat /sdcard/ui.xml
@@ -53,9 +53,11 @@ $ADB -s emulator-5556 shell uiautomator dump /sdcard/ui.xml && $ADB -s emulator-
 
 ## Gotchas
 
-- **Use the `Pixel_6a` AVD.** `Medium_Phone_API_36.0` has the Expo release (versionCode 3,
-  different signing key) installed, so the debug APK can't install there. Don't uninstall it
-  without asking.
+- **Debug builds are `com.hoshizora.xpenzes.dev` ("Xpenzes Dev")** so they install beside the
+  store app (the Expo release, signed with the upload key) on emulators and real phones. Release
+  builds are `com.hoshizora.xpenzes`. Launch with
+  `am start -n com.hoshizora.xpenzes.dev/com.hoshizora.xpenzes.MainActivity`. Both apps claim the
+  `hoshizora-xpenzes://` scheme, so Android may ask which one opens a link.
 - `testTagsAsResourceId` is enabled on the root `Scaffold`. Without it, test tags are invisible
   to UiAutomator / mobile-mcp. Content in a new `Dialog` or `Popup` needs it set again.
 - A freshly booted emulator can go to sleep and give all-black screenshots. Run
