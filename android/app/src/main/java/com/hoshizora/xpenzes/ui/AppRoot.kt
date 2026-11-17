@@ -48,6 +48,10 @@ import com.hoshizora.xpenzes.feature.groupdetail.GroupDetailScreen
 import com.hoshizora.xpenzes.feature.addexpense.AddExpenseScreen
 import com.hoshizora.xpenzes.feature.friends.AddFriendScreen
 import com.hoshizora.xpenzes.feature.friends.FriendsScreen
+import com.hoshizora.xpenzes.feature.account.ChangePasswordScreen
+import com.hoshizora.xpenzes.feature.account.DeleteAccountScreen
+import com.hoshizora.xpenzes.feature.account.ProfileScreen
+import com.hoshizora.xpenzes.feature.account.SettingsScreen
 import com.hoshizora.xpenzes.feature.notifications.NotificationBadgeViewModel
 import com.hoshizora.xpenzes.feature.notifications.NotificationsScreen
 import androidx.compose.material3.Badge
@@ -86,6 +90,12 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
         if (route == AppRoute.Main && id != null && prefs.prefs.value.loadedFor != id) prefs.load(id)
         // Live unread badge while fully signed in; stopped on sign-out.
         if (route == AppRoute.Main) badge.start(id) else badge.stop()
+    }
+
+    val notice by session.notice.collectAsStateWithLifecycle()
+    notice?.let { (title, message) ->
+        androidx.compose.material3.AlertDialog(onDismissRequest = { session.notice.value = null }, title = { Text(title) }, text = { Text(message) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { session.notice.value = null }) { Text("OK") } })
     }
 
     // Expose testTags as resource-ids so UiAutomator / mobile-mcp find the same snake_case IDs
@@ -215,8 +225,16 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                 }
             }
             composable(AppTab.Notifications.route) { NotificationsScreen(userId, badge) }
-            AppTab.entries.filter { it != AppTab.Home && it != AppTab.Groups && it != AppTab.Notifications }.forEach { tab ->
-                composable(tab.route) { PlaceholderScreen(tab, session) }
+            navigation(startDestination = "settings/main", route = AppTab.Settings.route) {
+                composable("settings/main") {
+                    SettingsScreen(session, prefsVm,
+                        onProfile = { navController.navigate("settings/profile") },
+                        onChangePassword = { navController.navigate("settings/password") },
+                        onDelete = { navController.navigate("settings/delete") })
+                }
+                composable("settings/profile") { ProfileScreen(session, onBack = { navController.popBackStack() }) }
+                composable("settings/password") { ChangePasswordScreen(session, onBack = { navController.popBackStack() }) }
+                composable("settings/delete") { DeleteAccountScreen(session, onBack = { navController.popBackStack() }) }
             }
             composable(FRIENDS_ROUTE) {
                 FriendsScreen(
@@ -227,29 +245,6 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                 )
             }
             composable(ADD_FRIEND_ROUTE) { AddFriendScreen(userId, onBack = { navController.popBackStack() }) }
-        }
-    }
-}
-
-/** Stand-in until each tab's feature slice lands. */
-@Composable
-private fun PlaceholderScreen(tab: AppTab, session: SessionViewModel) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("${tab.route}_screen"),
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(tab.title, style = MaterialTheme.typography.displayMedium)
-        Text(
-            "Coming soon",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (tab == AppTab.Settings) {
-            // Temporary until the account slice builds Settings.
-            LinkButton("Sign out", "sign_out_button", session::signOut, Modifier.padding(top = 24.dp))
         }
     }
 }

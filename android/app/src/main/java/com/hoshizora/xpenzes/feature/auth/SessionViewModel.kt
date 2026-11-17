@@ -35,6 +35,19 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private val _email = MutableStateFlow<String?>(null)
     val email: StateFlow<String?> = _email.asStateFlow()
 
+    /** A message shown after the screen that caused it is gone (e.g. "Account Deleted"). */
+    val notice = MutableStateFlow<Pair<String, String>?>(null)
+
+    /** The server deleted the account: clear the local session only and say so on Sign in. */
+    fun accountDeleted() {
+        notice.value = "Account Deleted" to "Your account has been deleted. Sorry to see you go!"
+        viewModelScope.launch {
+            runCatching { client.auth.signOut(SignOutScope.LOCAL) }
+            prefs.edit { remove(RECOVERY_PENDING) }
+            recovery.value = RecoveryState.NONE
+        }
+    }
+
     /** Set by "Send a new link"; the sign-in screen opens Forgot password and clears it. */
     val wantsForgotPassword = MutableStateFlow(false)
 

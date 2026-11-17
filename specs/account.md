@@ -1,6 +1,6 @@
 # Settings, profile, password, delete account
 
-Status: DRAFT
+Status: REVIEWED
 Legacy reference: `app/(app)/(tabs)/settings.tsx`, `app/(app)/profile.tsx`,
 `app/(app)/change-password.tsx`, `app/(app)/delete-account.tsx`, `utils/account.ts`
 
@@ -15,7 +15,7 @@ Delete Account, and Sign Out.
    ("This username is already taken by another user.").
 
 **Change password** (only for accounts with an email/password login; hide for Google-only)
-3. Checks in order: current password entered → new password meets the minimum length →
+3. Checks in order (minimum length 8, as in legacy): current password entered → new password meets the minimum length →
    confirmation matches → new differs from current → current password is correct
    (re-authenticate). Then update and go back.
 
@@ -43,5 +43,14 @@ Delete Account, and Sign Out.
 3. Delete a throwaway account with the wrong password → error; with the right one →
    Sign in screen, and signing in again fails.
 
+## Notes from the build
+- "Has a password login" follows legacy `hasPasswordLogin`: `email` in the user's
+  `app_metadata.providers` (or `provider`) or among their identities.
+- After `deleted`, both apps sign out locally and show "Account Deleted" on the sign-in screen.
+- Changing the email sends Supabase's confirmation email; the app says so.
+
 ## Parity checklist
-- [ ] iOS  - [ ] Android  - [ ] Screenshots  - [ ] Spec updated
+- [x] iOS: password-check order and delete outcomes tested
+- [x] Android: same tests (+ password-login detection); Settings / Profile / Delete navigation checked on the emulator
+- [ ] Acceptance flow 1-3 with a real throwaway account
+- [x] Spec updated
