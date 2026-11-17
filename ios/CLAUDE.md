@@ -1,20 +1,65 @@
 # Xpenzes iOS
 
-Swift + SwiftUI. Not created yet: follow `specs/00-bootstrap.md` first.
+Swift + SwiftUI. Created by `specs/00-bootstrap.md`.
+
+## Layout
+
+- `Xpenzes.xcodeproj` — targets `Xpenzes`, `XpenzesTests` (Swift Testing), `XpenzesUITests`
+  (XCTest UI). Folders are file-system-synchronized: new files in `Xpenzes/`, `XpenzesTests/`
+  or `XpenzesUITests/` join their target automatically, no project edits needed.
+- `Xpenzes/Core/` — `AppConfig` (Info.plist values), `Supabase.swift` (shared client),
+  `Theme.swift`, `TabBarAccessibility.swift`.
+- `Xpenzes/Features/` — one folder per feature slice.
+- `Config/Info.plist` + `Config/Base.xcconfig` (includes the git-ignored `Secrets.xcconfig`).
+- `screenshots/` — acceptance-flow screenshots.
+
+## Commands
+
+```bash
+cd ios
+# Secrets (once): copy Secrets.example.xcconfig to Secrets.xcconfig and fill it in.
+DEST='platform=iOS Simulator,name=iPhone 17 Pro,OS=26.4'
+xcodebuild test -project Xpenzes.xcodeproj -scheme Xpenzes -destination "$DEST" -derivedDataPath build
+xcodebuild test ... -only-testing:XpenzesTests      # unit tests only (fast)
+xcodebuild test ... -only-testing:XpenzesUITests    # acceptance flows only
+xcodebuild build -project Xpenzes.xcodeproj -scheme Xpenzes -destination "$DEST" -derivedDataPath build
+
+# Run + screenshot without XcodeBuildMCP
+SIM=0F22A31E-2BEE-459C-ABC2-F62645EAD1E4   # iPhone 17 Pro, iOS 26.4 (xcrun simctl list devices)
+xcrun simctl boot $SIM; xcrun simctl install $SIM build/Build/Products/Debug-iphonesimulator/Xpenzes.app
+xcrun simctl launch $SIM com.hoshizora.xpenzes
+xcrun simctl io $SIM screenshot screenshots/<name>.png
+xcrun simctl openurl $SIM "hoshizora-xpenzes://join/test"
+```
+
+Pipe `xcodebuild` output to a log and grep it; it is very long. Gate commits on its exit code.
 
 ## Conventions
 
 - Architecture: `@Observable` view models, one per screen. Views stay dumb.
 - Navigation: `NavigationStack` + `TabView` (Home, Groups, Notifications, Settings).
-- Backend: `supabase-swift`. One shared client in `Core/Supabase.swift`.
+- Backend: `supabase-swift` (SPM, up to next major from 2.55.7). One shared client:
+  `Backend.client` in `Core/Supabase.swift`. PKCE, redirect `hoshizora-xpenzes://auth/callback`.
 - Session storage: Keychain (supabase-swift default).
-- Tests: Swift Testing. Fixture tests load `../shared/fixtures/*.json` and must all pass.
+- Tests: Swift Testing for logic. `Fixtures` (in `XpenzesTests/`) loads `shared/fixtures/*.json`,
+  which is bundled as a folder reference. Decode money fields as `String`, then `Decimal`.
+- Acceptance flows: XCUITest in `XpenzesUITests/`, driven by accessibility IDs.
 - Money: `Decimal` or `Int` minor units only.
-- Design: read colors/fonts from `../shared/design/tokens.json` values (mirrored in `Theme.swift`).
-  Dark mode only, like the legacy app.
+- Design: `Theme.swift` mirrors `../shared/design/tokens.json`. Fonts: `Theme.body(size, weight)`
+  (Outfit) and `Theme.display(size, weight)` (Cormorant Garamond). Dark mode only.
 - Every tappable element gets an `.accessibilityIdentifier` from the feature spec.
+
+## Gotchas
+
+- **Tab-bar IDs:** `.accessibilityIdentifier` on a SwiftUI `Tab` (or its `Label`) does not
+  reliably reach the tab-bar button. `TabBarAccessibilityIDs` sets them on the `UITabBarItem`s;
+  keep it when changing `RootView`. `TabNavigationUITests` catches regressions.
+- xcconfig treats `//` as a comment, so URLs in `Secrets.xcconfig` are written `https:/$()/...`.
+- The simulator shows a one-time "Open in Xpenzes?" prompt for `simctl openurl`; that's iOS,
+  not the app.
 
 ## Verify before saying "done"
 
-Build, run unit tests, launch on the simulator with XcodeBuildMCP, walk the spec's acceptance
-flow, and capture a screenshot.
+Build, run unit tests, launch on the simulator (XcodeBuildMCP if it connects, otherwise the
+`simctl` commands above), walk the spec's acceptance flow (ideally as a UI test), and capture
+a screenshot.

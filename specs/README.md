@@ -9,7 +9,7 @@ Build order (each is one vertical slice, iOS then Android):
 
 | # | Spec | Legacy reference | iOS | Android |
 | - | --- | --- | --- | --- |
-| 0 | [00-bootstrap](00-bootstrap.md) | `app.json`, `eas.json` | ☐ | ☐ |
+| 0 | [00-bootstrap](00-bootstrap.md) | `app.json`, `eas.json` | ☑ | ☑ |
 | 1 | [auth](auth.md) | `app/_layout.tsx`, `app/(auth)/*`, `components/GoogleSignIn.tsx` | ☐ | ☐ |
 | 2 | [balances](balances.md) (backend + logic) | `utils/balances*.ts`, `utils/currency.ts`, `utils/fx.ts` | ☐ | ☐ |
 | 3 | [home](home.md) | `app/(app)/(tabs)/index.tsx` | ☐ | ☐ |

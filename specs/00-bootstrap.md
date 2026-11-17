@@ -1,6 +1,6 @@
 # Bootstrap: create the two native projects
 
-Status: DRAFT
+Status: DONE (2026-11-17)
 Run this in Claude Code **on the Mac** (needs Xcode, Android Studio/SDK, a booted iOS
 simulator and an Android emulator). This is the first task after the repo restructure.
 
@@ -54,7 +54,18 @@ GitHub Actions: iOS build + tests on a macOS runner, Android `test` + `lint` on 
 legacy `npm test` on Ubuntu. Run on every PR.
 
 ## Parity checklist
-- [ ] iOS builds, tests pass, launches with four tabs
-- [ ] Android builds, tests pass, launches with four tabs
-- [ ] Opening `hoshizora-xpenzes://join/test` brings each app to the foreground
-- [ ] `ios/CLAUDE.md` and `android/CLAUDE.md` updated with the real build/test commands
+- [x] iOS builds, tests pass, launches with four tabs
+- [x] Android builds, tests pass, launches with four tabs
+- [x] Opening `hoshizora-xpenzes://join/test` brings each app to the foreground
+- [x] `ios/CLAUDE.md` and `android/CLAUDE.md` updated with the real build/test commands
+
+Tab accessibility IDs (shared): `tab_home`, `tab_groups`, `tab_notifications`, `tab_settings`.
+Placeholder screens: `home_screen`, `groups_screen`, `notifications_screen`, `settings_screen`.
+
+## Notes from the build
+- Android needs `compileSdk 37`: current AndroidX (Compose BOM 2026.09) requires it.
+  `targetSdk` stays 36.
+- iOS build number / Android `versionCode` are both set to 4. iOS was not checked against
+  App Store Connect / `eas build:list` (no Apple developer account, and `eas` isn't installed).
+  Re-check before the first App Store upload.
+- CI (`.github/workflows/ci.yml`) is written but has not run on GitHub yet.
