@@ -41,6 +41,8 @@ import com.hoshizora.xpenzes.feature.auth.ResetLinkInvalidScreen
 import com.hoshizora.xpenzes.feature.auth.SessionViewModel
 import com.hoshizora.xpenzes.feature.auth.SetNewPasswordScreen
 import com.hoshizora.xpenzes.feature.auth.SignInFlow
+import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
+import androidx.compose.runtime.LaunchedEffect
 import com.hoshizora.xpenzes.ui.components.LinkButton
 
 enum class AppTab(val route: String, val title: String, val icon: ImageVector) {
@@ -56,9 +58,15 @@ enum class AppTab(val route: String, val title: String, val icon: ImageVector) {
 /** The routing gate from specs/auth.md rule 2. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun AppRoot(session: SessionViewModel, forceSignedIn: Boolean = false) {
+fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, forceSignedIn: Boolean = false) {
     val route by session.route.collectAsStateWithLifecycle()
     val userId by session.userId.collectAsStateWithLifecycle()
+
+    // Auth rule 8: once fully signed in, load the home currency and today's rates.
+    LaunchedEffect(route == AppRoute.Main, userId) {
+        val id = userId
+        if (route == AppRoute.Main && id != null && prefs.prefs.value.loadedFor != id) prefs.load(id)
+    }
 
     // Expose testTags as resource-ids so UiAutomator / mobile-mcp find the same snake_case IDs
     // iOS uses, on every screen.

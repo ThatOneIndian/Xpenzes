@@ -10,8 +10,8 @@ Build order (each is one vertical slice, iOS then Android):
 | # | Spec | Legacy reference | iOS | Android |
 | - | --- | --- | --- | --- |
 | 0 | [00-bootstrap](00-bootstrap.md) | `app.json`, `eas.json` | ☑ | ☑ |
-| 1 | [auth](auth.md) | `app/_layout.tsx`, `app/(auth)/*`, `components/GoogleSignIn.tsx` | ☐ | ☐ |
-| 2 | [balances](balances.md) (backend + logic) | `utils/balances*.ts`, `utils/currency.ts`, `utils/fx.ts` | ☐ | ☐ |
+| 1 | [auth](auth.md) | `app/_layout.tsx`, `app/(auth)/*`, `components/GoogleSignIn.tsx` | ☑ | ☑ |
+| 2 | [balances](balances.md) (backend + logic) | `utils/balances*.ts`, `utils/currency.ts`, `utils/fx.ts` | ☑ | ☑ |
 | 3 | [home](home.md) | `app/(app)/(tabs)/index.tsx` | ☐ | ☐ |
 | 4 | [groups](groups.md) | `(tabs)/groups.tsx`, `create-group.tsx`, `join/[code].tsx` | ☐ | ☐ |
 | 5 | [group-detail](group-detail.md) | `group/[id].tsx` | ☐ | ☐ |

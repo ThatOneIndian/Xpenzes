@@ -1,6 +1,6 @@
 # Balances, currency and FX
 
-Status: DRAFT
+Status: REVIEWED (open question decided 2026-11-17)
 Legacy reference: `utils/balances.ts`, `utils/balancesApi.ts`, `utils/currency.ts`,
 `utils/fx.ts`, `utils/prefsStore.ts`
 
@@ -42,6 +42,14 @@ exists, each platform ports the logic and must pass `balances.json`.
 - RPC vs client-side: **RPC now** (decided 2026-11-17). One Postgres function, tested against
   `shared/fixtures/balances.json`; both apps call it instead of computing balances on the device.
 
+## Notes from the build
+- `get_pair_debts` returns money as text (`amount`, `amount_usd`, breakdown values) so clients
+  parse straight into `Decimal` / `BigDecimal`.
+- `balances.json`'s summarize case now lists its input `debts`, since clients no longer compute
+  pair debts. `computePairDebts` cases run in SQL: `supabase/tests/get_pair_debts_test.sql`.
+- Prefs (home currency + rates) load after full sign-in on both platforms (auth rule 8).
+
 ## Parity checklist
-- [ ] Backend RPC (if chosen) + pgTAP or SQL test using the fixture cases
-- [ ] iOS fixtures pass  - [ ] Android fixtures pass  - [ ] Spec updated
+- [x] Backend RPC + SQL test using the fixture cases (passes locally; applying to production
+      is pending: paste `migrations/20261117140000_get_pair_debts.sql` in the SQL editor)
+- [x] iOS fixtures pass  - [x] Android fixtures pass  - [x] Spec updated

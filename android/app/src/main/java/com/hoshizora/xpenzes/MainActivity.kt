@@ -10,11 +10,13 @@ import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.hoshizora.xpenzes.feature.auth.AppRoute
 import com.hoshizora.xpenzes.feature.auth.SessionViewModel
+import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
 import com.hoshizora.xpenzes.ui.AppRoot
 import com.hoshizora.xpenzes.ui.theme.XpenzesTheme
 
 class MainActivity : ComponentActivity() {
     private val session: SessionViewModel by viewModels()
+    private val prefs: PrefsViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Keep the splash up until the session check has decided where to go.
@@ -29,7 +31,7 @@ class MainActivity : ComponentActivity() {
         val forceSignedIn = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_UI_TEST_SIGNED_IN, false)
         setContent {
             XpenzesTheme {
-                AppRoot(session, forceSignedIn)
+                AppRoot(session, prefs, forceSignedIn)
             }
         }
     }
