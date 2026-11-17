@@ -1,6 +1,6 @@
 # Groups list, create group, join by invite
 
-Status: DRAFT
+Status: REVIEWED
 Legacy reference: `app/(app)/(tabs)/groups.tsx`, `app/(app)/create-group.tsx`,
 `app/(app)/join/[code].tsx`, `utils/invite.ts`
 
@@ -8,14 +8,17 @@ Legacy reference: `app/(app)/(tabs)/groups.tsx`, `app/(app)/create-group.tsx`,
 See your groups with your balance in each, create a group, and join one from a link or QR.
 
 ## Screens & states
-- **Groups tab**: list of accepted, non-direct groups, each with the user's net balance.
+- **Groups tab**: list of accepted groups (direct ones as "You & <name>"), each with the user's
+  net balance.
   Pinned groups first. Buttons: create group, add friend. Empty state.
 - **Create group**: name (required), description, pick friends to invite.
 - **Join**: shown when opening `hoshizora-xpenzes://join/<code>`. Joining → success opens the
   group; failure shows the error with a button back to Groups.
 
 ## Behavior
-1. Hide `is_direct` groups from the list (they belong to Friends).
+1. Direct (`is_direct`) groups are listed too, named "You & <friend's first name>" with a person
+   icon (what the legacy app does; nothing else shows their balance). Corrected 2026-11-17: an
+   earlier draft said to hide them.
 2. Pins are stored on the device only, per user (legacy key `@pinned_groups_<userId>`).
    Toggle pin from the row.
 3. Create: insert `groups` (creator = me), add me as `accepted` member, add each chosen
@@ -32,7 +35,8 @@ RPC `join_group_by_invite`.
 ## Accessibility IDs
 `groups_list`, `group_row_<groupId>`, `group_pin_button_<groupId>`, `create_group_button`,
 `add_friend_button`, `group_name_field`, `group_description_field`, `create_group_submit`,
-`join_status_text`, `join_back_button`
+`join_status_text`, `join_back_button`, `groups_empty`, `invite_friend_<userId>`, screens
+`groups_screen`, `create_group_screen`, `join_screen`
 
 ## Acceptance flow
 1. User A creates group "Tokyo trip" inviting friend B → A sees it in Groups.
@@ -43,5 +47,15 @@ RPC `join_group_by_invite`.
 ## Fixtures
 `shared/fixtures/invite.json`
 
+## Notes from the build
+- Both platforms store an invite link and open Join once the main tabs show, so links opened
+  while signed out work after sign-in (auth rule 7).
+- Group detail is a placeholder until its slice; create and join land on it.
+
 ## Parity checklist
-- [ ] iOS  - [ ] Android  - [ ] Screenshots  - [ ] Spec updated
+- [x] iOS: unit tests (invite fixture, pins, routing) and UI tests (invite -> error -> back,
+      create validation) pass
+- [x] Android: unit tests pass; the same flows checked on the emulator
+- [x] Screenshots (`android/screenshots/groups-*`)
+- [x] Spec updated
+- [ ] Acceptance steps 1-4 with real accounts (need the test account and a second user)

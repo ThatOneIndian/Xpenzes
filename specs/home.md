@@ -1,6 +1,6 @@
 # Home dashboard
 
-Status: DRAFT
+Status: REVIEWED
 Legacy reference: `app/(app)/(tabs)/index.tsx`
 
 ## Purpose
@@ -29,5 +29,15 @@ Show at a glance what the user owes, is owed, and this month's spending by categ
    in A's home currency; "You owe" shows zero.
 2. Change home currency in Settings → totals re-render in the new currency.
 
+## Notes from the build
+- Rule 3 verified against legacy: "this month" is the device's calendar month (local time),
+  using `expenses.created_at`; settlements are `category = 'settlement'` or a description
+  starting with "💸" (older rows).
+- Also built, as in legacy: "Total you've paid" and "Balance by currency" (paid minus owed per
+  original currency, rows under a cent hidden). IDs: `home_lifetime_paid`, `home_empty`.
+
 ## Parity checklist
-- [ ] iOS  - [ ] Android  - [ ] Screenshots  - [ ] Spec updated
+- [x] iOS: HomeStats + categories fixture tests pass
+- [x] Android: same tests pass
+- [ ] Screenshots with real data and acceptance steps (need `get_pair_debts` applied + account)
+- [x] Spec updated

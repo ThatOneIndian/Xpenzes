@@ -30,7 +30,8 @@ Legacy reference: `app/(app)/friends.tsx`, `app/(app)/add-friend.tsx`
    visible to both.
 
 ## Open questions
-- Where do direct-group balances show (Friends list? Home only?). Verify in legacy.
+- Where do direct-group balances show: **in the Groups list** as "You & <name>" (legacy
+  behavior, see `groups.md` rule 1) and in Home's totals.
 
 ## Parity checklist
 - [ ] iOS  - [ ] Android  - [ ] Screenshots  - [ ] Spec updated
