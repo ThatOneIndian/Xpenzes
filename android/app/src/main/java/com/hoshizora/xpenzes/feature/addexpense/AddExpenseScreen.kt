@@ -73,6 +73,8 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
     val vm: AddExpenseViewModel = viewModel(key = "add-$groupId-$expenseId") { AddExpenseViewModel(app, groupId, expenseId) }
     val s by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.load(userId) }
+    var showScanner by remember { mutableStateOf(false) }
+    if (showScanner) com.hoshizora.xpenzes.feature.receipt.ReceiptScannerDialog(s.members, userId, onDone = vm::applyScan, onDismiss = { showScanner = false })
     LaunchedEffect(s.saved) { if (s.saved) onDone() }
 
     Column(Modifier.fillMaxSize().imePadding().testTag("add_expense_screen")) {
@@ -86,6 +88,11 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
         }
         Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
             XTextField(s.description, vm::onDescription, "What was it for?", "expense_description_field")
+            if (!vm.isEditing) {
+                androidx.compose.material3.TextButton(onClick = { showScanner = true }, modifier = Modifier.testTag("scan_receipt_button")) {
+                    Text(if (s.receiptJpeg == null) "📷 Scan receipt" else "📎 Receipt attached ✓", color = XpenzesColors.accent)
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 CurrencyPicker(s.currency, vm::onCurrency)
                 XTextField(s.amount, vm::onAmount, if (s.currency.decimals == 0) "0" else "0.00", "expense_amount_field",

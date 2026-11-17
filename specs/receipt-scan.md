@@ -1,8 +1,6 @@
 # Receipt scanning
 
-Status: DRAFT — 1,756 lines in the legacy app. Sub-slices: (a) parser + split logic ports
-(pure, fixture-tested), (b) capture, (c) OCR → rows, (d) review/edit items, (e) assign
-members, (f) hand the result to Add Expense.
+Status: REVIEWED. Sub-slices (a)-(f) built on both platforms.
 Legacy reference: `components/ReceiptScannerModal.tsx`, `utils/receiptScanner.ts`,
 `utils/receiptOcr.ts`, `utils/receiptImage.ts`, `utils/receiptStorage.ts`
 
@@ -48,5 +46,17 @@ expense.
 ## Fixtures
 `shared/fixtures/receipt.json`
 
+## Notes from the build
+- The pure logic is Decimal/BigDecimal (legacy used floats with a 1e-9 fudge); regexes are the
+  legacy patterns on ICU (iOS) and java.util.regex (Android).
+- Items default to "assigned to me" so a solo receipt needs no taps.
+- Photos are resized to at most 2000 px and JPEG ~70% before upload, then stored at
+  `receipts/<groupId>/<uuid>.jpg` when the expense is saved (add-expense rule 9).
+- Extra IDs: `receipt_merchant_field`, `receipt_read_text_button`.
+
 ## Parity checklist
-- [ ] iOS  - [ ] Android  - [ ] Screenshots  - [ ] Spec updated
+- [x] iOS: all receipt.json cases pass; scanner UI built
+- [x] Android: all receipt.json cases pass; scanner UI built (ML Kit 16.0.1, Latin + Japanese)
+- [ ] OCR on real photos and the camera, on devices (simulators/emulators have no camera)
+- [ ] Acceptance flow 1-3 in a real group
+- [x] Spec updated

@@ -15,6 +15,7 @@ import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,6 +79,10 @@ data class AddExpenseUiState(
     val taxEnabled: Boolean = false,
     val tax: String = "",
     val frequency: ExpenseFrequency = ExpenseFrequency.NONE,
+    /** A scanned receipt photo to upload with the expense (rule 9). */
+    val receiptJpeg: ByteArray? = null,
+    /** Saved, but an alert must be dismissed before leaving. */
+    val savedWithNotice: Boolean = false,
 ) {
     val memberIds get() = members.map { it.id }
     val involvedInOrder get() = memberIds.filter { it in involved }
@@ -96,6 +101,23 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
 
     /** Edit mode keeps the expense's saved rate unless the currency changes. */
     private var savedRate: Pair<Currency, BigDecimal>? = null
+    private var existingReceiptPath: String? = null
+
+    /** Spec receipt-scan rule 8: fill the form from a scan. */
+    fun applyScan(scan: com.hoshizora.xpenzes.feature.receipt.ReceiptScanResult) = update { s ->
+        val guessed = if (!s.categoryPicked) ExpenseCategory.guess(scan.merchant) else null
+        s.copy(
+            description = scan.merchant.trim().ifEmpty { s.description },
+            category = guessed ?: s.category,
+            currency = scan.currency,
+            amount = ExpenseMath.text(scan.total, scan.currency),
+            taxEnabled = false,
+            mode = SplitMode.CUSTOM,
+            involved = scan.shares.keys,
+            custom = scan.shares.mapValues { ExpenseMath.text(it.value, scan.currency) },
+            receiptJpeg = scan.photoJpeg ?: s.receiptJpeg,
+        )
+    }
     private var draftReady = false
 
     @Serializable private data class ProfileName(@SerialName("full_name") val fullName: String? = null)
@@ -104,6 +126,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         val description: String? = null, val amount: String? = null, val currency: String? = null,
         @SerialName("exchange_rate_to_usd") val rate: String? = null, @SerialName("paid_by") val paidBy: String? = null,
         val category: String? = null,
+        @SerialName("receipt_path") val receiptPath: String? = null,
     )
     @Serializable private data class ShareRow(@SerialName("user_id") val userId: String, @SerialName("amount_owed") val amount: String? = null)
     /** Money as text; Postgres parses it into numeric exactly. */
@@ -134,7 +157,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     fun onTaxEnabled(on: Boolean) = _state.update { it.copy(taxEnabled = on) }
     fun onTax(v: String) = _state.update { it.copy(tax = v) }
     fun onFrequency(f: ExpenseFrequency) = update { it.copy(frequency = f) }
-    fun dismissAlert() = _state.update { it.copy(alert = null) }
+    fun dismissAlert() = _state.update { it.copy(alert = null, saved = it.savedWithNotice) }
 
     fun load(me: String?) {
         viewModelScope.launch {
@@ -160,7 +183,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     /** Rule 11: "Not Found" if the expense can't be loaded. */
     private suspend fun loadForEdit(id: Long, members: List<ExpenseMember>) = coroutineScope {
         val expense = async {
-            Backend.client.from("expenses").select(Columns.raw("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category")) {
+            Backend.client.from("expenses").select(Columns.raw("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path")) {
                 filter { eq("id", id) }; limit(1)
             }.decodeList<ExpenseRow>().firstOrNull()
         }
@@ -172,6 +195,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         if (e == null || amount == null) { _state.update { it.copy(notFound = true) }; return@coroutineScope }
         val currency = Currency.of(e.currency)
         Money.parse(e.rate)?.let { savedRate = currency to it }
+        existingReceiptPath = e.receiptPath
         val ids = members.map { it.id }.toSet()
         val owed = shares.await().mapNotNull { s -> Money.parse(s.amount)?.takeIf { it.signum() > 0 && s.userId in ids }?.let { s.userId to it } }
         val units = owed.map { it.second.movePointRight(currency.decimals).toLong() }
@@ -220,11 +244,17 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         val payer = s.paidBy ?: run { _state.update { it.copy(alert = "Missing Info" to "Choose who paid.") }; return }
         val splits = ExpenseMath.splitsForSave(s.memberIds, s.involvedInOrder.toSet(), s.mode, s.custom, s.totalUnits, s.currency)
             .map { (id, amount) -> SplitPayload(id, ExpenseMath.text(amount, s.currency)) }
-        // Receipt photos arrive with the receipt-scan slice; edits keep the existing one (server coalesces).
-        val payload = ExpensePayload(groupId, payer, s.description.trim(), ExpenseMath.text(s.total, s.currency), s.currency.code,
-            rate(today, s.currency).toPlainString(), s.category)
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
+            // Rule 9: upload a new receipt photo first; if that fails, still save the expense.
+            var newPath: String? = null
+            var photoFailed = false
+            s.receiptJpeg?.let { jpeg ->
+                runCatching { ReceiptStorage.upload(jpeg, groupId) }.onSuccess { newPath = it }.onFailure { photoFailed = true }
+            }
+            // A null receipt_path keeps an edited expense's existing photo (the server coalesces).
+            val payload = ExpensePayload(groupId, payer, s.description.trim(), ExpenseMath.text(s.total, s.currency), s.currency.code,
+                rate(today, s.currency).toPlainString(), s.category, newPath)
             try {
                 val json = Json { encodeDefaults = true }
                 if (expenseId != null) {
@@ -241,11 +271,33 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
                     })
                     ExpenseDraft.clear(getApplication(), groupId)
                 }
-                _state.update { it.copy(saving = false, saved = true) }
+                // An edit that replaced the photo: remove the old one (best effort).
+                if (isEditing && newPath != null) existingReceiptPath?.let { ReceiptStorage.remove(listOf(it)) }
+                _state.update {
+                    if (photoFailed) it.copy(saving = false, savedWithNotice = true,
+                        alert = "Saved" to "The expense was saved, but the receipt photo couldn't be uploaded.")
+                    else it.copy(saving = false, saved = true)
+                }
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                // The save failed: don't leave an orphaned photo behind.
+                newPath?.let { ReceiptStorage.remove(listOf(it)) }
                 _state.update { it.copy(saving = false, alert = "Submission Error" to AuthApiError.from(e).userMessage) }
             }
         }
+    }
+}
+
+/** Receipt photos in the private `receipts` bucket at `<groupId>/<uuid>.jpg` (legacy receiptStorage.ts). */
+object ReceiptStorage {
+    suspend fun upload(jpeg: ByteArray, groupId: String): String {
+        val path = "$groupId/${java.util.UUID.randomUUID()}.jpg"
+        Backend.client.storage.from("receipts").upload(path, jpeg) { contentType = io.ktor.http.ContentType.Image.JPEG }
+        return path
+    }
+
+    /** Best effort; a leftover photo is harmless. */
+    suspend fun remove(paths: List<String>) {
+        if (paths.isNotEmpty()) runCatching { Backend.client.storage.from("receipts").delete(paths) }
     }
 }
