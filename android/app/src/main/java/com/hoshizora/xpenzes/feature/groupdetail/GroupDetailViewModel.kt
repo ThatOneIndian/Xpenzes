@@ -1,0 +1,152 @@
+package com.hoshizora.xpenzes.feature.groupdetail
+
+import android.app.Application
+import androidx.core.content.edit
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.hoshizora.xpenzes.core.AppScope
+import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.feature.auth.AuthApiError
+import com.hoshizora.xpenzes.feature.groups.FriendProfile
+import com.hoshizora.xpenzes.feature.groups.GroupPins
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.RealtimeChannel
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+
+data class GroupDetailUiState(
+    val phase: Phase = Phase.Loading,
+    val data: GroupDetailData? = null,
+    val query: String = "",
+    val categoryFilter: String? = null,
+    val actionError: String? = null,
+) {
+    sealed interface Phase {
+        data object Loading : Phase
+        data object Loaded : Phase
+        data class Failed(val message: String) : Phase
+    }
+
+    val visibleExpenses: List<GroupExpense>
+        get() = GroupDetailLogic.filter(data?.expenses.orEmpty(), data?.members.orEmpty(), query, categoryFilter)
+}
+
+class GroupDetailViewModel(app: Application, private val groupId: String) : AndroidViewModel(app) {
+    private val _state = MutableStateFlow(GroupDetailUiState())
+    val state: StateFlow<GroupDetailUiState> = _state.asStateFlow()
+
+    private var channel: RealtimeChannel? = null
+    private var refreshJob: Job? = null
+
+    init {
+        load()
+        startLive()
+    }
+
+    fun load() {
+        viewModelScope.launch {
+            try {
+                val data = GroupDetailApi.load(groupId)
+                _state.update { it.copy(phase = GroupDetailUiState.Phase.Loaded, data = data) }
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update {
+                    if (it.phase == GroupDetailUiState.Phase.Loaded) it
+                    else it.copy(phase = GroupDetailUiState.Phase.Failed(AuthApiError.from(e).userMessage))
+                }
+            }
+        }
+    }
+
+    fun onQuery(v: String) = _state.update { it.copy(query = v) }
+    fun toggleCategory(id: String) = _state.update { it.copy(categoryFilter = if (it.categoryFilter == id) null else id) }
+    fun clearError() = _state.update { it.copy(actionError = null) }
+    fun showError(message: String) = _state.update { it.copy(actionError = message) }
+
+    // Live updates (rule 6): batched, since an expense and its splits change together.
+
+    private fun refreshSoon() {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch { delay(400); load() }
+    }
+
+    private fun startLive() {
+        val ch = Backend.client.channel("group-$groupId")
+        ch.postgresChangeFlow<PostgresAction>(schema = "public") {
+            table = "expenses"
+            filter("group_id", FilterOperator.EQ, groupId)
+        }.onEach { refreshSoon() }.launchIn(viewModelScope)
+        // Deletes can't be filtered by group; check whether the row was one of ours.
+        ch.postgresChangeFlow<PostgresAction.Delete>(schema = "public") { table = "expenses" }
+            .onEach { action ->
+                val id = action.oldRecord["id"]?.jsonPrimitive?.longOrNull
+                if (id != null && _state.value.data?.expenses?.any { it.id == id } == true) refreshSoon()
+            }.launchIn(viewModelScope)
+        ch.postgresChangeFlow<PostgresAction>(schema = "public") {
+            table = "group_members"
+            filter("group_id", FilterOperator.EQ, groupId)
+        }.onEach { refreshSoon() }.launchIn(viewModelScope)
+        channel = ch
+        viewModelScope.launch { runCatching { ch.subscribe() } }
+    }
+
+    override fun onCleared() {
+        val ch = channel ?: return
+        // viewModelScope is already cancelled here; unsubscribe on the client's own scope.
+        AppScope.launch { runCatching { Backend.client.realtime.removeChannel(ch) } }
+    }
+
+    // Actions
+
+    private fun perform(after: () -> Unit = { load() }, block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+                after()
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update { it.copy(actionError = AuthApiError.from(e).userMessage) }
+            }
+        }
+    }
+
+    fun deleteExpense(expense: GroupExpense) = perform { GroupDetailApi.deleteExpense(expense.id) }
+    fun removeMember(member: GroupMember) = perform { GroupDetailApi.removeMember(member.rowId) }
+    fun invite(friend: FriendProfile, onDone: () -> Unit) = perform(after = onDone) { GroupDetailApi.invite(friend.id, groupId) }
+
+    fun resetInvite() = perform {
+        val code = GroupDetailApi.resetInvite(groupId)
+        _state.update { s -> s.copy(data = s.data?.copy(info = s.data.info.copy(inviteCode = code))) }
+    }
+
+    /** Rule 4: name can't be empty. */
+    fun update(name: String, description: String, onDone: () -> Unit) {
+        val n = name.trim()
+        if (n.isEmpty()) { showError("Group name cannot be empty."); return }
+        val d = description.trim().ifEmpty { null }
+        perform(after = onDone) {
+            GroupDetailApi.update(groupId, n, d)
+            _state.update { s -> s.copy(data = s.data?.copy(info = s.data.info.copy(name = n, description = d))) }
+        }
+    }
+
+    /** Rule 3: also clears this group's pin and local expense draft. */
+    fun deleteGroup(userId: String?, onDeleted: () -> Unit) = perform(after = onDeleted) {
+        GroupDetailApi.deleteGroup(groupId)
+        userId?.let { val pins = GroupPins(getApplication(), it); if (groupId in pins.ids) pins.toggle(groupId) }
+        getApplication<Application>().getSharedPreferences("xpenzes_drafts", 0).edit { remove("@expense_draft_$groupId") }
+    }
+}

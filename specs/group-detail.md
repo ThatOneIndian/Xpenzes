@@ -1,7 +1,7 @@
 # Group detail
 
-Status: DRAFT — this screen is 1,180 lines in the legacy app. Split the work into the
-sub-slices below; do not build it in one pass.
+Status: REVIEWED. Sub-slices 1-7 built (Settle Up/Remind ship with `settle-up.md`, editing an
+expense with `add-expense.md`, recurring + CSV with `recurring-and-export.md`).
 Legacy reference: `app/(app)/group/[id].tsx`
 
 ## Purpose
@@ -32,8 +32,10 @@ Everything about one group: balances, expenses, members, invites and group setti
 5. Receipt photo: load via a 1-hour signed URL from the private `receipts` bucket.
 6. Realtime: subscribe to changes for this group (legacy channel `group-<groupId>`) and
    refresh. Unsubscribe when leaving.
-7. Direct (1:1) groups reuse this screen without member management and invites. Verify the
-   exact differences in the legacy file.
+7. Direct (1:1) groups reuse this screen, titled "You & <first name>", without the
+   description, invites, invite link, owner edit or member removal (verified in legacy).
+8. Balances list only debts between current members; a foreign single-currency debt shows
+   "≈ <home amount>", a mixed one its per-currency formula ("€20.00 EUR + $10.00 USD").
 
 ## Data
 `groups`, `group_members` (+ `profiles.full_name`), `expenses`, `expense_splits`,
@@ -45,7 +47,9 @@ RPCs `delete_expense`, `delete_group`, `reset_group_invite`.
 `category_filter_<categoryId>`, `add_expense_button`, `expense_edit_button`,
 `expense_delete_button`, `view_receipt_button`, `members_button`, `invite_friend_button`,
 `remove_member_button_<userId>`, `invite_link_text`, `invite_copy_button`,
-`invite_reset_button`, `invite_qr`, `group_edit_button`, `group_delete_button`
+`invite_reset_button`, `invite_qr`, `group_edit_button`, `group_delete_button`, `invite_link_button`,
+`group_save_button`, `receipt_image`, `debt_row_<debtorId>_<creditorId>`, `member_<userId>`,
+`invite_<userId>` (in the invite-friends sheet)
 
 ## Acceptance flow
 1. Open "Tokyo trip" as owner A → expenses listed newest first.
@@ -55,4 +59,7 @@ RPCs `delete_expense`, `delete_group`, `reset_group_invite`.
 5. Copy invite link → clipboard holds `hoshizora-xpenzes://join/<code>`.
 
 ## Parity checklist
-- [ ] iOS  - [ ] Android  - [ ] Screenshots  - [ ] Spec updated
+- [x] iOS: built; logic tests (search, chips, formula, permissions, QR) pass
+- [x] Android: built; the same logic tests pass
+- [ ] Acceptance flow 1-5 and screenshots with real data (needs accounts + a group)
+- [x] Spec updated

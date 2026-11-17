@@ -255,14 +255,3 @@ fun JoinGroupScreen(code: String, onJoined: (String) -> Unit, onBackToGroups: ()
         }
     }
 }
-
-/** Temporary until the group-detail slice. */
-@Composable
-fun GroupDetailPlaceholder(name: String?, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().testTag("group_detail_screen")) {
-        TopBar(name ?: "Group", onBack)
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Group details are coming next.", color = XpenzesColors.textMuted)
-        }
-    }
-}

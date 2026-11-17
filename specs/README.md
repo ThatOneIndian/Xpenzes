@@ -14,7 +14,7 @@ Build order (each is one vertical slice, iOS then Android):
 | 2 | [balances](balances.md) (backend + logic) | `utils/balances*.ts`, `utils/currency.ts`, `utils/fx.ts` | ☑ | ☑ |
 | 3 | [home](home.md) | `app/(app)/(tabs)/index.tsx` | ☑ | ☑ |
 | 4 | [groups](groups.md) | `(tabs)/groups.tsx`, `create-group.tsx`, `join/[code].tsx` | ☑ | ☑ |
-| 5 | [group-detail](group-detail.md) | `group/[id].tsx` | ☐ | ☐ |
+| 5 | [group-detail](group-detail.md) | `group/[id].tsx` | ☑ | ☑ |
 | 6 | [add-expense](add-expense.md) | `group/add-expense.tsx`, `utils/splitMath.ts` | ☐ | ☐ |
 | 7 | [friends](friends.md) | `friends.tsx`, `add-friend.tsx` | ☐ | ☐ |
 | 8 | [settle-up](settle-up.md) | `group/[id].tsx` (settle + remind) | ☐ | ☐ |

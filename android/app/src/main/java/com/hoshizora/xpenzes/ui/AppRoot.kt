@@ -44,7 +44,7 @@ import com.hoshizora.xpenzes.feature.auth.SignInFlow
 import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
 import com.hoshizora.xpenzes.feature.home.HomeScreen
 import com.hoshizora.xpenzes.feature.groups.CreateGroupScreen
-import com.hoshizora.xpenzes.feature.groups.GroupDetailPlaceholder
+import com.hoshizora.xpenzes.feature.groupdetail.GroupDetailScreen
 import com.hoshizora.xpenzes.feature.groups.GroupsScreen
 import com.hoshizora.xpenzes.feature.groups.InviteViewModel
 import com.hoshizora.xpenzes.feature.groups.JoinGroupScreen
@@ -176,7 +176,14 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                     "groups/group/{id}?name={name}",
                     arguments = listOf(navArgument("name") { defaultValue = "" }),
                 ) { entry ->
-                    GroupDetailPlaceholder(entry.arguments?.getString("name")?.ifEmpty { null }, onBack = { navController.popBackStack() })
+                    GroupDetailScreen(
+                        groupId = entry.arguments?.getString("id").orEmpty(),
+                        initialName = entry.arguments?.getString("name")?.ifEmpty { null },
+                        userId = userId,
+                        prefs = prefs,
+                        onBack = { navController.popBackStack() },
+                        onDeleted = { navController.navigate("groups/list") { popUpTo("groups/list") { inclusive = true } } },
+                    )
                 }
             }
             AppTab.entries.filter { it != AppTab.Home && it != AppTab.Groups }.forEach { tab ->

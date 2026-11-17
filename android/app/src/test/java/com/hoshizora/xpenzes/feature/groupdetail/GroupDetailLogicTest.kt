@@ -1,0 +1,46 @@
+package com.hoshizora.xpenzes.feature.groupdetail
+
+import com.hoshizora.xpenzes.core.money.Currency
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.math.BigDecimal
+import java.time.Instant
+
+class GroupDetailLogicTest {
+    private val alex = GroupMember(1, "alex", "Alex Kim")
+    private val sam = GroupMember(2, "sam", "Sam Lee")
+    private fun e(id: Long, d: String, paidBy: String?, category: String?) =
+        GroupExpense(id, paidBy, d, BigDecimal.TEN, Currency.USD, category, null, Instant.EPOCH)
+    private val expenses = listOf(e(1, "Ramen night", "alex", "food"), e(2, "Taxi", "sam", "transport"), e(3, "Snacks", "sam", null))
+
+    @Test fun search() {
+        fun f(q: String) = GroupDetailLogic.filter(expenses, listOf(alex, sam), q, null).map { it.id }
+        assertEquals(listOf(1L), f("ramen"))
+        assertEquals(listOf(2L, 3L), f("SAM"))
+        assertEquals(listOf(2L), f("transport"))
+        assertEquals(listOf(1L, 2L, 3L), f("  "))
+    }
+
+    @Test fun categoryChip() {
+        assertEquals(listOf(1L), GroupDetailLogic.filter(expenses, emptyList(), "", "food").map { it.id })
+        assertEquals(listOf(3L), GroupDetailLogic.filter(expenses, emptyList(), "", "general").map { it.id })
+    }
+
+    @Test fun usedCategories() {
+        val all = expenses + e(4, "💸 Settled", null, "settlement")
+        assertEquals(listOf("general", "food", "transport", "settlement"), GroupDetailLogic.usedCategories(all).map { it.id })
+    }
+
+    @Test fun formula() = assertEquals("-$3.50 USD + €20.00 EUR",
+        GroupDetailLogic.formula(mapOf(Currency.EUR to BigDecimal(20), Currency.USD to BigDecimal("-3.5"), Currency.JPY to BigDecimal("0.4"))))
+
+    @Test fun permissions() {
+        val x = e(1, "x", "alex", null)
+        assertTrue(GroupDetailLogic.canManage(x, "alex", "sam"))
+        assertTrue(GroupDetailLogic.canManage(x, "sam", "sam"))
+        assertFalse(GroupDetailLogic.canManage(x, "kai", "sam"))
+        assertFalse(GroupDetailLogic.canManage(x, null, "sam"))
+    }
+}
