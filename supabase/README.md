@@ -47,7 +47,7 @@ supabase db pull          # writes a baseline migration from the live schema
    **Before applying** run `tests/rls_tighten_test.sql`. It applies the migration, runs ~70
    allow/deny checks as five test users, and rolls everything back:
    ```bash
-   sed '/-- >>> MIGRATION <<</r supabase/migrations/20261117090000_tighten_rls.sql' \
+   sed '/^-- >>> MIGRATION <<<$/r supabase/migrations/20261117090000_tighten_rls.sql' \
      supabase/tests/rls_tighten_test.sql | psql "$DATABASE_URL" -v ON_ERROR_STOP=1
    ```
    It prints `ALL RLS TESTS PASSED`, or stops at the first `RLS TEST FAILED: <what>`.

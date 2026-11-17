@@ -4,7 +4,7 @@
 -- and no test data survives. The first failed check raises "RLS TEST FAILED: ..." and aborts.
 -- Run as the `postgres` role:
 --
---   sed '/-- >>> MIGRATION <<</r supabase/migrations/20261117090000_tighten_rls.sql' \
+--   sed '/^-- >>> MIGRATION <<<$/r supabase/migrations/20261117090000_tighten_rls.sql' \
 --     supabase/tests/rls_tighten_test.sql | psql "$DATABASE_URL" -v ON_ERROR_STOP=1
 --
 -- (or paste the migration at the marker and run the whole file in the Supabase SQL editor).
