@@ -9,6 +9,7 @@ final class TabNavigationUITests: XCTestCase {
     @MainActor
     func testEveryTabOpensItsScreen() {
         let app = XCUIApplication()
+        app.launchArguments = ["--ui-test-signed-in"]
         app.launch()
 
         XCTAssertTrue(app.descendants(matching: .any)["home_screen"].waitForExistence(timeout: 5))

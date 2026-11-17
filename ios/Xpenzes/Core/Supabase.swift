@@ -9,7 +9,10 @@ enum Backend {
         options: SupabaseClientOptions(
             auth: .init(
                 redirectToURL: AppConfig.authCallbackURL,
-                flowType: .pkce
+                flowType: .pkce,
+                // Emit the stored session immediately on launch (the upcoming default); the
+                // client refreshes it in the background if it has expired.
+                emitLocalSessionAsInitialSession: true
             )
         )
     )

@@ -1,0 +1,238 @@
+import SwiftUI
+
+// MARK: - Sign in / sign up
+
+struct SignInView: View {
+    @Environment(SessionStore.self) private var session
+    @State private var model = SignInModel()
+    @State private var showForgotPassword = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 24) {
+                    Spacer(minLength: 48)
+                    Text("💸")
+                        .font(.system(size: 32))
+                        .frame(width: 64, height: 64)
+                        .background(Theme.Colors.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: Theme.Radius.lg))
+                        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.lg).stroke(Theme.Colors.accent.opacity(0.2)))
+                    ScreenTitle(title: "Xpenzes", subtitle: "split expenses, not friendships")
+                        .padding(.bottom, 16)
+
+                    VStack(spacing: 12) {
+                        XTextField(placeholder: "Email", text: $model.email, id: "email_field",
+                                   keyboard: .emailAddress, contentType: .emailAddress)
+                        XTextField(placeholder: "Password", text: $model.password, id: "password_field",
+                                   isSecure: true, contentType: model.mode == .signIn ? .password : .newPassword)
+
+                        if let error = model.errorMessage { MessageText(text: error, kind: .error) }
+                        if let info = model.infoMessage { MessageText(text: info, kind: .info) }
+
+                        PrimaryButton(
+                            title: model.mode == .signIn ? "Sign In" : "Create Account",
+                            id: model.mode == .signIn ? "sign_in_button" : "sign_up_button",
+                            isLoading: model.isLoading
+                        ) {
+                            Task { await model.submit() }
+                        }
+                        .padding(.top, 4)
+
+                        LinkButton(
+                            title: model.mode == .signIn ? "Don't have an account? Sign Up" : "Already have an account? Sign In",
+                            id: "auth_mode_toggle"
+                        ) { model.toggleMode() }
+
+                        if model.mode == .signIn {
+                            LinkButton(title: "Forgot password?", id: "forgot_password_button") {
+                                showForgotPassword = true
+                            }
+                        }
+                    }
+                    // Google sign-in is hidden until OAuth client IDs exist (specs/auth.md).
+                }
+                .padding(.horizontal, 30)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .screenBackground()
+            .navigationDestination(isPresented: $showForgotPassword) {
+                ForgotPasswordView(email: model.email)
+            }
+        }
+        .onAppear(perform: openForgotPasswordIfRequested)
+        .onChange(of: session.wantsForgotPassword) { openForgotPasswordIfRequested() }
+    }
+
+    private func openForgotPasswordIfRequested() {
+        guard session.wantsForgotPassword else { return }
+        session.wantsForgotPassword = false
+        showForgotPassword = true
+    }
+}
+
+// MARK: - Forgot password
+
+struct ForgotPasswordView: View {
+    @State private var model: ForgotPasswordModel
+
+    init(email: String) {
+        _model = State(initialValue: ForgotPasswordModel(email: email))
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                ScreenTitle(title: "Reset password",
+                            subtitle: "We'll email you a link to set a new one.")
+                    .padding(.vertical, 24)
+
+                XTextField(placeholder: "Email", text: $model.email, id: "reset_email_field",
+                           keyboard: .emailAddress, contentType: .emailAddress)
+
+                if let error = model.errorMessage { MessageText(text: error, kind: .error) }
+
+                if let confirmation = model.confirmationText {
+                    MessageText(text: confirmation, kind: .info, id: "reset_confirmation")
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        let wait = model.secondsUntilResend(now: context.date)
+                        PrimaryButton(
+                            title: wait > 0 ? "Resend in \(wait)s" : "Resend",
+                            id: "resend_reset_link_button",
+                            isLoading: model.isSending,
+                            isEnabled: wait == 0
+                        ) {
+                            Task { await model.send() }
+                        }
+                    }
+                    Text("Open the link on this device.")
+                        .font(Theme.body(Theme.FontSize.caption))
+                        .foregroundStyle(Theme.Colors.textMuted)
+                } else {
+                    PrimaryButton(title: "Send reset link", id: "send_reset_link_button", isLoading: model.isSending) {
+                        Task { await model.send() }
+                    }
+                }
+            }
+            .padding(.horizontal, 30)
+        }
+        .screenBackground()
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Set new password (opened from the reset link)
+
+struct SetNewPasswordView: View {
+    @Environment(SessionStore.self) private var session
+    @State private var model = SetNewPasswordModel()
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                ScreenTitle(title: "New password", subtitle: "Choose a new password for your account.")
+                    .padding(.vertical, 48)
+                XTextField(placeholder: "New password", text: $model.password, id: "new_password_field",
+                           isSecure: true, contentType: .newPassword)
+                XTextField(placeholder: "Confirm new password", text: $model.confirmation, id: "confirm_password_field",
+                           isSecure: true, contentType: .newPassword)
+                if let error = model.errorMessage { MessageText(text: error, kind: .error) }
+                PrimaryButton(title: "Save password", id: "save_password_button", isLoading: model.isSaving) {
+                    Task { await model.save() }
+                }
+                .padding(.top, 4)
+            }
+            .padding(.horizontal, 30)
+        }
+        .screenBackground()
+        .onChange(of: model.saved) { _, saved in
+            if saved { session.passwordUpdated() }
+        }
+    }
+}
+
+struct ResetLinkInvalidView: View {
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        VStack(spacing: 24) {
+            Image(systemName: "link.badge.plus")
+                .font(.system(size: 40))
+                .foregroundStyle(Theme.Colors.warning)
+            ScreenTitle(title: "Link expired",
+                        subtitle: "This reset link is no longer valid. Request a new one on this device.")
+            PrimaryButton(title: "Send a new link", id: "send_new_link_button") {
+                session.requestNewResetLink()
+            }
+        }
+        .padding(.horizontal, 30)
+        .screenBackground()
+        .screenIdentifier("reset_link_invalid_screen")
+    }
+}
+
+// MARK: - Create account (profile setup)
+
+struct CreateProfileView: View {
+    @Environment(SessionStore.self) private var session
+    @State private var model: CreateProfileModel
+
+    init(userID: UUID) {
+        _model = State(initialValue: CreateProfileModel(userID: userID))
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                ScreenTitle(title: "Complete your profile", subtitle: session.email)
+                    .padding(.vertical, 48)
+                XTextField(placeholder: "Choose a username", text: $model.username, id: "username_field",
+                           contentType: .username)
+                XTextField(placeholder: "Full name", text: $model.fullName, id: "full_name_field",
+                           contentType: .name)
+                if let error = model.errorMessage { MessageText(text: error, kind: .error) }
+                PrimaryButton(title: "Save profile", id: "create_profile_button", isLoading: model.isSaving) {
+                    Task { await model.save() }
+                }
+                .padding(.top, 4)
+                LinkButton(title: "Sign out", id: "sign_out_button") {
+                    Task { await session.signOut() }
+                }
+            }
+            .padding(.horizontal, 30)
+        }
+        .screenBackground()
+        .onChange(of: model.created) { _, created in
+            if created { session.profileCreated() }
+        }
+    }
+}
+
+// MARK: - Loading and errors
+
+struct LoadingView: View {
+    var body: some View {
+        ProgressView()
+            .tint(Theme.Colors.accent)
+            .screenBackground()
+            .accessibilityIdentifier("loading_screen")
+    }
+}
+
+struct ProfileErrorView: View {
+    @Environment(SessionStore.self) private var session
+    let message: String
+
+    var body: some View {
+        VStack(spacing: 16) {
+            MessageText(text: message, kind: .error)
+            PrimaryButton(title: "Try again", id: "retry_button") {
+                Task { await session.checkProfile() }
+            }
+            LinkButton(title: "Sign out", id: "sign_out_button") {
+                Task { await session.signOut() }
+            }
+        }
+        .padding(.horizontal, 30)
+        .screenBackground()
+    }
+}

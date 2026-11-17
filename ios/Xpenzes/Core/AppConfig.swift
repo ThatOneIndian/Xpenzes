@@ -4,6 +4,7 @@ import Foundation
 enum AppConfig {
     static let urlScheme = "hoshizora-xpenzes"
     static let authCallbackURL = URL(string: "\(urlScheme)://auth/callback")!
+    static let passwordResetURL = URL(string: "\(urlScheme)://auth/reset")!
 
     static var supabaseURL: URL {
         guard let url = URL(string: value(for: "SupabaseURL")), url.host() != nil else {

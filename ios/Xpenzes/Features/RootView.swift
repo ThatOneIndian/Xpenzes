@@ -45,6 +45,7 @@ struct RootView: View {
 
 /// Stand-in until each tab's feature slice lands.
 private struct PlaceholderScreen: View {
+    @Environment(SessionStore.self) private var session
     let tab: AppTab
 
     var body: some View {
@@ -57,12 +58,21 @@ private struct PlaceholderScreen: View {
                 Text("Coming soon")
                     .font(Theme.body(Theme.FontSize.body))
                     .foregroundStyle(Theme.Colors.textMuted)
+                if tab == .settings {
+                    // Temporary until the account slice builds Settings.
+                    LinkButton(title: "Sign out", id: "sign_out_button") {
+                        Task { await session.signOut() }
+                    }
+                    .padding(.top, 24)
+                }
             }
         }
-        .accessibilityIdentifier("\(tab.rawValue)_screen")
+        .screenIdentifier("\(tab.rawValue)_screen")
     }
 }
 
 #Preview {
-    RootView().preferredColorScheme(.dark)
+    RootView()
+        .environment(SessionStore())
+        .preferredColorScheme(.dark)
 }

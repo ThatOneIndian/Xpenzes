@@ -1,6 +1,6 @@
 # Auth, onboarding and routing
 
-Status: DRAFT
+Status: REVIEWED (open questions decided 2026-11-17)
 Legacy reference: `app/_layout.tsx`, `app/(auth)/sign-in.tsx`, `app/(auth)/create-account.tsx`,
 `components/GoogleSignIn.tsx`, `utils/supabase.ts`, `utils/authStore.ts`, `utils/secureStorage.ts`
 
