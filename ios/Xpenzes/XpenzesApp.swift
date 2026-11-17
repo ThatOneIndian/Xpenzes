@@ -5,6 +5,7 @@ struct XpenzesApp: App {
     @State private var session = SessionStore()
     @State private var prefs = PrefsStore()
     @State private var router = AppRouter()
+    @State private var badge = NotificationBadge()
 
     var body: some Scene {
         WindowGroup {
@@ -12,6 +13,7 @@ struct XpenzesApp: App {
                 .environment(session)
                 .environment(prefs)
                 .environment(router)
+                .environment(badge)
                 .preferredColorScheme(.dark)
                 .tint(Theme.Colors.accent)
                 .task { await session.start() }
@@ -33,6 +35,7 @@ struct AppRootView: View {
     @Environment(SessionStore.self) private var session
     @Environment(PrefsStore.self) private var prefs
     @Environment(AppRouter.self) private var router
+    @Environment(NotificationBadge.self) private var badge
 
     var body: some View {
         Group {
@@ -50,8 +53,12 @@ struct AppRootView: View {
         .animation(.default, value: session.route)
         // Rule 8: once fully signed in, load the home currency and today's rates.
         .task(id: session.route == .main ? session.userID : nil) {
-            guard session.route == .main, let id = session.userID else { return }
+            guard session.route == .main, let id = session.userID else {
+                await badge.stop()
+                return
+            }
             router.openPendingInviteIfAny()
+            await badge.start(userID: id)
             if prefs.loadedFor != id { await prefs.load(userID: id) }
         }
     }

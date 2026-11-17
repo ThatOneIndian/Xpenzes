@@ -29,6 +29,7 @@ enum AppTab: String, CaseIterable, Identifiable {
 
 struct RootView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(NotificationBadge.self) private var badge
 
     var body: some View {
         @Bindable var router = router
@@ -36,6 +37,7 @@ struct RootView: View {
             ForEach(AppTab.allCases) { tab in
                 Tab(tab.title, systemImage: tab.systemImage, value: tab) {
                     screen(for: tab)
+                        .badge(tab == .notifications ? badge.unread : 0)
                         // Inside a tab so it can find the UITabBarController above it.
                         .background(TabBarAccessibilityIDs(ids: AppTab.allCases.map(\.accessibilityID)))
                 }
@@ -49,6 +51,7 @@ extension RootView {
         switch tab {
         case .home: HomeView()
         case .groups: GroupsView()
+        case .notifications: NotificationsView()
         default: PlaceholderScreen(tab: tab)
         }
     }
@@ -87,5 +90,6 @@ private struct PlaceholderScreen: View {
         .environment(SessionStore())
         .environment(PrefsStore())
         .environment(AppRouter())
+        .environment(NotificationBadge())
         .preferredColorScheme(.dark)
 }
