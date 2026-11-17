@@ -1,10 +1,49 @@
-.env.local
+# Secrets and credentials (never commit)
+.env
+.env.*
+!.env.example
+credentials.json
+credentials/
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+Secrets.xcconfig
+local.properties
+
+# OS / editors
 **/.DS_Store
-Src/node_modules/.DS_Store
-.expo/
-android/
-ios/
+.idea/
+*.iml
+.vscode/
+
+# Legacy Expo app
 node_modules/
-gemini.md
+.expo/
 dist/
-credentials.json 
+legacy-expo/ios/
+legacy-expo/android/
+gemini.md
+
+# iOS (native)
+ios/build/
+ios/DerivedData/
+ios/.build/
+ios/*.xcodeproj/xcuserdata/
+ios/*.xcodeproj/project.xcworkspace/xcuserdata/
+ios/*.xcworkspace/xcuserdata/
+
+# Android (native)
+android/.gradle/
+android/build/
+android/**/build/
+android/.kotlin/
+android/captures/
+android/.cxx/
+
+# Supabase CLI
+supabase/.temp/
+supabase/.branches/

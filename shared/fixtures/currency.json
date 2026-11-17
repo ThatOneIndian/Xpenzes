@@ -1,0 +1,19 @@
+{
+  "currencies": [
+    { "code": "USD", "symbol": "$", "decimals": 2, "fallbackRateToUSD": "1" },
+    { "code": "JPY", "symbol": "¥", "decimals": 0, "fallbackRateToUSD": "0.0064516129" },
+    { "code": "EUR", "symbol": "€", "decimals": 2, "fallbackRateToUSD": "1.08" },
+    { "code": "GBP", "symbol": "£", "decimals": 2, "fallbackRateToUSD": "1.25" }
+  ],
+  "formatMoney": [
+    { "amount": "12.5", "currency": "USD", "expected": "$12.50" },
+    { "amount": "1200.4", "currency": "JPY", "expected": "¥1200" },
+    { "amount": "-3", "currency": "EUR", "expected": "-€3.00" },
+    { "amount": "0", "currency": "GBP", "expected": "£0.00" }
+  ],
+  "getExpenseRate": [
+    { "name": "saved rate wins", "expense": { "exchange_rate_to_usd": "0.9", "currency": "EUR" }, "expected": "0.9" },
+    { "name": "old row without a rate uses the fallback", "expense": { "exchange_rate_to_usd": null, "currency": "GBP" }, "expected": "1.25" },
+    { "name": "no expense", "expense": null, "expected": "1" }
+  ]
+}

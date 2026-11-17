@@ -1,5 +1,10 @@
 # Xpenzes
 
+> **Native migration in progress** (branch `native-migration`). The app is moving from Expo to
+> two native codebases: `ios/` (SwiftUI) and `android/` (Jetpack Compose), on the same Supabase
+> backend. Start with [`CLAUDE.md`](CLAUDE.md) and [`specs/README.md`](specs/README.md).
+> The Expo app below now lives in `legacy-expo/` (last Expo-only commit: tag `expo-final`).
+
 A React Native mobile app for tracking shared expenses, managing groups, and splitting bills. Built with Expo, TypeScript, and Supabase.
 
 ## Features
@@ -28,7 +33,7 @@ A React Native mobile app for tracking shared expenses, managing groups, and spl
 ## Tech Stack
 
 * **Framework**: React Native 0.86 with [Expo SDK 57](https://expo.dev/) and a development build (`expo-dev-client`)
-* **Routing**: Expo Router (file-based, under `Src/app/`)
+* **Routing**: Expo Router (file-based, under `legacy-expo/app/`)
 * **Backend**: [Supabase](https://supabase.com/): PostgreSQL, Auth, RLS, Realtime, Storage, pg_cron, pg_net
 * **Push**: `expo-notifications` via Expo's push service
 * **State**: [Zustand](https://github.com/pmndrs/zustand)
@@ -39,7 +44,7 @@ A React Native mobile app for tracking shared expenses, managing groups, and spl
 ## Project Structure
 
 ```
-Src/
+legacy-expo/
 ├── app/                 # Screens (Expo Router)
 │   ├── (auth)/          # Sign-in and account creation
 │   └── (app)/           # Tabs, groups, expenses, friends, profile
@@ -49,15 +54,15 @@ Src/
 
 ## Getting Started
 
-All commands run from the `Src/` folder.
+All commands run from the `legacy-expo/` folder.
 
 1. **Install dependencies**
    ```bash
-   cd Src
+   cd legacy-expo
    npm install
    ```
 
-2. **Add environment variables** in `Src/.env.local`:
+2. **Add environment variables** in `legacy-expo/.env.local`:
    ```env
    EXPO_PUBLIC_SUPABASE_URL=your_supabase_url_here
    EXPO_PUBLIC_SUPABASE_KEY=your_supabase_anon_key_here
@@ -77,26 +82,26 @@ All commands run from the `Src/` folder.
 The app expects these tables in your Supabase project, with RLS enabled:
 `profiles`, `groups`, `group_members`, `expenses`, `expense_splits`, `notifications`.
 
-1. **Run the SQL setup.** Open Supabase → SQL Editor, paste in `Src/supabase/migrations/20261025000000_app_features.sql`, and click Run. It only adds things (columns, tables, functions, a `receipts` storage bucket, realtime, and a daily job for recurring expenses) and is safe to run again.
+1. **Run the SQL setup.** Open Supabase → SQL Editor, paste in `legacy-expo/supabase/migrations/20261025000000_app_features.sql`, and click Run. It only adds things (columns, tables, functions, a `receipts` storage bucket, realtime, and a daily job for recurring expenses) and is safe to run again.
 
 2. **Configure Google sign-in**: enable the Google provider under Auth → Providers, and add `hoshizora-xpenzes://auth/callback` to Auth → URL Configuration → Redirect URLs.
 
 3. **Push notifications** only work on real devices (not simulators) and need credentials:
    * **iOS**: run `eas credentials` and let EAS create a push key (needs an Apple Developer account).
-   * **Android**: add Firebase Cloud Messaging: put `google-services.json` in `Src/`, set `"android.googleServicesFile": "./google-services.json"` in `app.json`, and upload the FCM key with `eas credentials`.
+   * **Android**: add Firebase Cloud Messaging: put `google-services.json` in `legacy-expo/`, set `"android.googleServicesFile": "./google-services.json"` in `app.json`, and upload the FCM key with `eas credentials`.
 
 ## Testing
 
 ```bash
-cd Src
+cd legacy-expo
 npm test
 ```
 
-Tests cover split math, receipt parsing, CSV export, categories, currency formatting and invite links in `Src/utils/__tests__/`.
+Tests cover split math, receipt parsing, CSV export, categories, currency formatting and invite links in `legacy-expo/utils/__tests__/`.
 
 ## Building & Releasing
 
-EAS profiles are defined in `Src/eas.json`:
+EAS profiles are defined in `legacy-expo/eas.json`:
 
 | Profile       | Use                                 |
 | ------------- | ----------------------------------- |

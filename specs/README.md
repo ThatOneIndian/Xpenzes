@@ -1,0 +1,26 @@
+# Specs
+
+One file per feature. These are the source of truth for both native apps.
+
+**All specs below are first drafts** written from the legacy Expo code on 2026-11-17. Review
+each one before building from it: fix anything wrong, and decide the open questions.
+
+Build order (each is one vertical slice, iOS then Android):
+
+| # | Spec | Legacy reference | iOS | Android |
+| - | --- | --- | --- | --- |
+| 0 | [00-bootstrap](00-bootstrap.md) | `app.json`, `eas.json` | ☐ | ☐ |
+| 1 | [auth](auth.md) | `app/_layout.tsx`, `app/(auth)/*`, `components/GoogleSignIn.tsx` | ☐ | ☐ |
+| 2 | [balances](balances.md) (backend + logic) | `utils/balances*.ts`, `utils/currency.ts`, `utils/fx.ts` | ☐ | ☐ |
+| 3 | [home](home.md) | `app/(app)/(tabs)/index.tsx` | ☐ | ☐ |
+| 4 | [groups](groups.md) | `(tabs)/groups.tsx`, `create-group.tsx`, `join/[code].tsx` | ☐ | ☐ |
+| 5 | [group-detail](group-detail.md) | `group/[id].tsx` | ☐ | ☐ |
+| 6 | [add-expense](add-expense.md) | `group/add-expense.tsx`, `utils/splitMath.ts` | ☐ | ☐ |
+| 7 | [friends](friends.md) | `friends.tsx`, `add-friend.tsx` | ☐ | ☐ |
+| 8 | [settle-up](settle-up.md) | `group/[id].tsx` (settle + remind) | ☐ | ☐ |
+| 9 | [notifications](notifications.md) | `(tabs)/notifications.tsx`, `(tabs)/_layout.tsx`, `utils/push.ts` | ☐ | ☐ |
+| 10 | [receipt-scan](receipt-scan.md) | `components/ReceiptScannerModal.tsx`, `utils/receipt*.ts` | ☐ | ☐ |
+| 11 | [recurring-and-export](recurring-and-export.md) | `group/[id].tsx`, `utils/csv.ts` | ☐ | ☐ |
+| 12 | [account](account.md) | `(tabs)/settings.tsx`, `profile.tsx`, `change-password.tsx`, `delete-account.tsx` | ☐ | ☐ |
+
+Legacy paths are relative to `legacy-expo/`.

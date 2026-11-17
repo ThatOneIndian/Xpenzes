@@ -1,0 +1,22 @@
+# Shared fixtures
+
+Golden test cases for the pure logic. The iOS app, the Android app and the legacy Expo app
+(`legacy-expo/utils/__tests__/fixtures.test.ts`) must all pass every case.
+
+Conventions:
+
+- Decimal money values are **strings** (`"14.50"`), so no JSON parser turns them into floats.
+  Parse them as `Decimal` / `BigDecimal`.
+- Integer minor units (cents, whole yen) are plain numbers.
+- `null` means "no value" (e.g. mixed-currency debt has `"currency": null`).
+- Add a case here first whenever you fix a logic bug, then fix both platforms.
+
+| File | Function(s) | Legacy source |
+| --- | --- | --- |
+| `splitMath.json` | `splitUnitsByWeight` | `utils/splitMath.ts` |
+| `balances.json` | `computePairDebts`, `summarizeForUser` | `utils/balances.ts` |
+| `currency.json` | `formatMoney`, `getExpenseRate` | `utils/currency.ts` |
+| `csv.json` | `csvCell`, `toCsv` | `utils/csv.ts` |
+| `categories.json` | `guessCategory`, `getCategory` | `utils/categories.ts` |
+| `invite.json` | `buildInviteUrl`, `parseInviteCode` | `utils/invite.ts` |
+| `receipt.json` | `parseReceiptText`, `calculateMemberSplits`, `rowsFromOcrLines` | `utils/receiptScanner.ts` |
