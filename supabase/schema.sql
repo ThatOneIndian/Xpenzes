@@ -24,6 +24,7 @@ create index idx_expense_splits_expense on public.expense_splits (expenses_id);
 create index idx_friends_friend on public.friends (friend_id);
 create index idx_recurring_expenses_group on public.recurring_expenses (group_id);
 create index idx_notifications_user on public.notifications (user_id);
+create index idx_notifications_reminders on public.notifications (sender_id, user_id, created_at desc) where type = 'reminder';
 
 create table public.groups (
   id uuid primary key default gen_random_uuid(),
@@ -96,6 +97,7 @@ create table public.notifications (
   sender_id uuid not null references public.profiles(id) on delete cascade,
   type text not null,                                 -- e.g. 'expense', reminder, settlement
   message text not null,
+  group_id uuid references public.groups(id) on delete cascade,  -- reminders/settlements (migration 20261117160000)
   is_read boolean default false,
   created_at timestamptz not null default timezone('utc', now())
 );
@@ -182,7 +184,9 @@ create policy "Users can read own notifications" on public.notifications for sel
 create policy "Users notify people they share a group with" on public.notifications for insert to authenticated
   with check (sender_id = (select auth.uid()) and user_id <> (select auth.uid())
     and type in ('settlement', 'reminder') and char_length(message) <= 500
-    and public._shares_group_with(user_id));
+    and public._shares_group_with(user_id)
+    and (group_id is null
+         or (public._is_group_member(group_id, (select auth.uid())) and public._is_group_member(group_id, user_id))));
 create policy "Users update own notifications" on public.notifications for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "Users can delete own notifications" on public.notifications for delete to authenticated using (auth.uid() = user_id);
 
@@ -214,9 +218,11 @@ create policy "Group members delete receipts" on storage.objects for delete to a
 -- request-fx-rates            45 5 * * *   select public.request_fx_rates()
 -- process-recurring-expenses  0 6 * * *    select public.store_fx_rates(); select public.process_recurring_expenses();
 
--- ───────────────────────────── Trigger ─────────────────────────────
+-- ───────────────────────────── Triggers ─────────────────────────────
 -- create trigger notifications_send_push after insert on public.notifications
 --   for each row execute function send_push_for_notification();
+-- create trigger notifications_reminder_limit before insert on public.notifications
+--   for each row execute function enforce_reminder_limit();   -- one reminder / sender / recipient / group / 24h
 
 -- ───────────────────────────── Functions (RPC) ─────────────────────────────
 
@@ -696,6 +702,51 @@ $$;
 
 revoke execute on function public.get_pair_debts(uuid[]) from public, anon;
 grant execute on function public.get_pair_debts(uuid[]) to authenticated;
+
+-- Reminder limit (migrations/20261117160000_reminder_limit.sql)
+create or replace function public._last_reminder_at(p_sender uuid, p_recipient uuid, p_group uuid)
+returns timestamptz language sql stable security definer set search_path to 'public'
+as $$
+  select max(created_at) from public.notifications
+  where type = 'reminder' and sender_id = p_sender and user_id = p_recipient
+    and group_id is not distinct from p_group;
+$$;
+
+create or replace function public.enforce_reminder_limit()
+returns trigger language plpgsql security definer set search_path to 'public'
+as $$
+declare
+  v_last timestamptz;
+begin
+  if new.type <> 'reminder' then
+    return new;
+  end if;
+  v_last := public._last_reminder_at(new.sender_id, new.user_id, new.group_id);
+  if v_last is not null and v_last > now() - interval '24 hours' then
+    raise exception 'You already sent a reminder in the last 24 hours.'
+      using errcode = 'P0001', hint = 'next_allowed_at=' || (v_last + interval '24 hours')::text;
+  end if;
+  return new;
+end;
+$$;
+
+-- When may the caller remind p_debtor about p_group_id again? null = now.
+create or replace function public.reminder_available_at(p_group_id uuid, p_debtor uuid)
+returns timestamptz language plpgsql stable security definer set search_path to 'public'
+as $$
+declare
+  v_last timestamptz;
+begin
+  if auth.uid() is null then
+    raise exception 'You need to be signed in';
+  end if;
+  v_last := public._last_reminder_at(auth.uid(), p_debtor, p_group_id);
+  if v_last is null or v_last <= now() - interval '24 hours' then
+    return null;
+  end if;
+  return v_last + interval '24 hours';
+end;
+$$;
 
 create or replace function public.process_recurring_expenses()
  returns integer language plpgsql security definer set search_path to 'public'

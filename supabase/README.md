@@ -30,6 +30,7 @@ supabase db pull          # writes a baseline migration from the live schema
 | `get_or_create_direct_group(p_friend)` → group id | 1:1 expense with a friend |
 | `register_push_token(p_token)` | Save device push token |
 | `get_pair_debts(p_group_ids)` → debts (text money) | Balances: who owes whom, per group and pair |
+| `reminder_available_at(p_group_id, p_debtor)` → timestamptz or null | When the next reminder is allowed |
 | `delete_my_account(p_confirmation)` → `deleted` / `wrong_confirmation` / `too_many_attempts` | Account deletion |
 
 ## Known issues to fix (found while capturing the schema)
@@ -59,3 +60,12 @@ supabase db pull          # writes a baseline migration from the live schema
    through APNs and FCM. Keep the Expo path until old installs are gone.
 4. **Balances are computed on the device.** Fix written: `get_pair_debts` (migration
    `20261117140000`), tested against the fixture with `tests/get_pair_debts_test.sql`.
+
+## Pending migrations (apply in order in the SQL editor)
+
+| Migration | What | Test |
+| --- | --- | --- |
+| `20261117140000_get_pair_debts.sql` | Balances RPC used by Home, Groups, group detail | `tests/get_pair_debts_test.sql` |
+| `20261117160000_reminder_limit.sql` | One reminder per sender/recipient/group per 24h; `notifications.group_id` | `tests/reminder_limit_test.sql` |
+
+Both tests pass on a local copy of production (schema + tightened RLS).
