@@ -14,7 +14,7 @@ Conventions:
 | File | Function(s) | Legacy source |
 | --- | --- | --- |
 | `splitMath.json` | `splitUnitsByWeight` | `utils/splitMath.ts` |
-| `balances.json` | `computePairDebts`, `summarizeForUser` | `utils/balances.ts` |
+| `balances.json` | `computePairDebts` (now the `get_pair_debts` RPC: `supabase/tests/get_pair_debts_test.sql`), `summarizeForUser` (clients) | `utils/balances.ts` |
 | `currency.json` | `formatMoney`, `getExpenseRate` | `utils/currency.ts` |
 | `csv.json` | `csvCell`, `toCsv` | `utils/csv.ts` |
 | `categories.json` | `guessCategory`, `getCategory` | `utils/categories.ts` |

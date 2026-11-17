@@ -83,7 +83,7 @@
   "summarizeForUser": [
     {
       "name": "converts each debt to home currency and nets per group",
-      "note": "homeRates: multiply an amount in that currency to get home currency; anything not listed (and null) converts 1:1.",
+      "note": "homeRates: multiply an amount in that currency to get home currency; anything not listed (and null) converts 1:1. `debts` is what computePairDebts (now the get_pair_debts RPC) returns for these expenses, for clients that only summarize.",
       "userId": "alex",
       "homeRates": { "EUR": "1.1" },
       "expenses": [
@@ -91,6 +91,10 @@
         { "id": 2, "group_id": "g1", "paid_by": "sam", "amount": "4", "currency": "USD", "exchange_rate_to_usd": "1" }
       ],
       "splits": [{ "expenses_id": 1, "user_id": "sam", "amount_owed": "20" }, { "expenses_id": 2, "user_id": "alex", "amount_owed": "4" }],
+      "debts": [
+        { "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": "EUR", "amount": "20" },
+        { "groupId": "g1", "debtorId": "alex", "creditorId": "sam", "currency": "USD", "amount": "4" }
+      ],
       "expected": { "owed": "18", "owe": "0" }
     }
   ]

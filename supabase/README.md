@@ -29,6 +29,7 @@ supabase db pull          # writes a baseline migration from the live schema
 | `reset_group_invite(p_group_id)` → new code | Owner resets link |
 | `get_or_create_direct_group(p_friend)` → group id | 1:1 expense with a friend |
 | `register_push_token(p_token)` | Save device push token |
+| `get_pair_debts(p_group_ids)` → debts (text money) | Balances: who owes whom, per group and pair |
 | `delete_my_account(p_confirmation)` → `deleted` / `wrong_confirmation` / `too_many_attempts` | Account deletion |
 
 ## Known issues to fix (found while capturing the schema)
@@ -56,5 +57,5 @@ supabase db pull          # writes a baseline migration from the live schema
 3. **Push is Expo-only.** `send_push_for_notification` posts to `exp.host`. Native apps get raw
    APNs/FCM tokens, so add a `platform` column to `push_tokens` and an edge function that sends
    through APNs and FCM. Keep the Expo path until old installs are gone.
-4. **Balances are computed on the device** by downloading every expense and split in the
-   user's groups. Plan: move this to a Postgres RPC (see `specs/balances.md`).
+4. **Balances are computed on the device.** Fix written: `get_pair_debts` (migration
+   `20261117140000`), tested against the fixture with `tests/get_pair_debts_test.sql`.
