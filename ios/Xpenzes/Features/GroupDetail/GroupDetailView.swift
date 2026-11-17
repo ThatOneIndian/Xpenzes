@@ -43,10 +43,14 @@ struct GroupDetailView: View {
                 await model.load()
                 await model.startLive()
             }
+            // Coming back from add/edit: show the change right away (realtime also catches it).
+            .onAppear { if model.phase == .loaded { Task { await model.load() } } }
             .onDisappear { Task { await model.stopLive() } }
             .refreshable { await model.load() }
             .sheet(item: $selectedExpense) { expense in
-                ExpenseDetailSheet(expense: expense, model: model, me: me, owner: info?.createdBy)
+                ExpenseDetailSheet(expense: expense, model: model, me: me, owner: info?.createdBy) {
+                    router.groupsPath.append(.addExpense(groupID: model.groupID, expenseID: expense.id))
+                }
             }
             .sheet(isPresented: $showInviteFriends) { InviteFriendsSheet(model: model) }
             .sheet(isPresented: $showInviteLink) { InviteLinkSheet(model: model, isOwner: isOwner) }
@@ -111,10 +115,7 @@ struct GroupDetailView: View {
                 .padding(.bottom, 96)
             }
 
-            Button {
-                // Opens the add-expense screen once that slice lands.
-                model.actionError = "Adding expenses is coming in the next update."
-            } label: {
+            NavigationLink(value: GroupsRoute.addExpense(groupID: model.groupID, expenseID: nil)) {
                 Label("Add expense", systemImage: "plus")
                     .font(Theme.body(Theme.FontSize.body, .semibold))
                     .foregroundStyle(Theme.Colors.background)
@@ -295,6 +296,7 @@ private struct ExpenseDetailSheet: View {
     let model: GroupDetailModel
     let me: UUID?
     let owner: UUID?
+    let onEdit: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
     @State private var receiptURL: URL?
@@ -355,8 +357,8 @@ private struct ExpenseDetailSheet: View {
                         HStack(spacing: 12) {
                             if !expense.isSettlement {
                                 Button {
-                                    model.actionError = "Editing expenses is coming in the next update."
                                     dismiss()
+                                    onEdit()
                                 } label: { Label("Edit", systemImage: "pencil") }
                                     .accessibilityIdentifier("expense_edit_button")
                             }

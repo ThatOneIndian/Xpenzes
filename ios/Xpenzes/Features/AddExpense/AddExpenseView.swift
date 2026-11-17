@@ -1,0 +1,207 @@
+import SwiftUI
+
+struct AddExpenseView: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(PrefsStore.self) private var prefs
+    @Environment(\.dismiss) private var dismiss
+    @State private var model: AddExpenseModel
+
+    init(groupID: UUID, expenseID: Int?) {
+        _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID))
+    }
+
+    var body: some View {
+        @Bindable var model = model
+        Group {
+            if model.isLoading {
+                ProgressView().tint(Theme.Colors.accent)
+            } else {
+                form
+            }
+        }
+        .screenBackground()
+        .navigationTitle(model.isEditing ? "Edit Expense" : "Add Expense")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await model.load(me: session.userID) }
+        .onChange(of: model.saved) { _, saved in if saved { dismiss() } }
+        .alert(model.alert?.title ?? "", isPresented: .constant(model.alert != nil)) {
+            Button("OK") {
+                model.alert = nil
+            }
+        } message: { Text(model.alert?.message ?? "") }
+        .alert("Not Found", isPresented: .constant(model.notFound)) {
+            Button("OK") { dismiss() }
+        } message: { Text("This expense could not be loaded.") }
+        .screenIdentifier("add_expense_screen")
+    }
+
+    private var form: some View {
+        @Bindable var model = model
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                XTextField(placeholder: "What was it for?", text: $model.description, id: "expense_description_field")
+                    .textInputAutocapitalization(.sentences)
+
+                HStack(spacing: 10) {
+                    Menu {
+                        ForEach(Currency.allCases) { c in Button("\(c.symbol) \(c.code)") { model.currency = c } }
+                    } label: {
+                        Text("\(model.currency.symbol) \(model.currency.code)")
+                            .font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(Theme.Colors.text)
+                            .frame(height: 52).padding(.horizontal, 14)
+                            .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                    }
+                    .accessibilityIdentifier("currency_picker")
+                    XTextField(placeholder: model.currency.decimals == 0 ? "0" : "0.00", text: $model.amountText,
+                               id: "expense_amount_field", keyboard: model.currency.decimals == 0 ? .numberPad : .decimalPad)
+                }
+                if model.currency != prefs.homeCurrency, model.total > 0 {
+                    Text("≈ \(Money.format(PrefsStore.convert(model.total, from: model.currency, to: prefs.homeCurrency, rates: prefs.rates), prefs.homeCurrency))")
+                        .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                }
+
+                taxSection
+                payerAndCategory
+                splitSection
+
+                if !model.isEditing {
+                    Picker("Repeat", selection: $model.frequency) {
+                        ForEach(ExpenseFrequency.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("repeat_picker")
+                }
+
+                PrimaryButton(title: model.isEditing ? "Save changes" : "Add expense", id: "save_expense_button",
+                              isLoading: model.isSaving) {
+                    Task { await model.save(today: prefs.rates) }
+                }
+                .padding(.top, 8)
+            }
+            .font(Theme.body())
+            .padding(20)
+        }
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    // Rule 2: the entered amount is the subtotal before tax.
+    private var taxSection: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 8) {
+            Toggle("Add tax", isOn: $model.taxEnabled).tint(Theme.Colors.accent).foregroundStyle(Theme.Colors.text)
+            if model.taxEnabled {
+                HStack {
+                    XTextField(placeholder: "Tax %", text: $model.taxText, id: "tax_field", keyboard: .decimalPad)
+                    Text("%").foregroundStyle(Theme.Colors.textMuted)
+                }
+                Text("Total with tax: \(Money.format(model.total, model.currency))")
+                    .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+            }
+        }
+    }
+
+    private var payerAndCategory: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Menu {
+                ForEach(model.members) { m in
+                    Button(m.id == session.userID ? "You" : m.fullName) { model.paidBy = m.id }
+                }
+            } label: {
+                HStack {
+                    Text("Paid by").foregroundStyle(Theme.Colors.textMuted)
+                    Spacer()
+                    Text(payerName).foregroundStyle(Theme.Colors.text)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(Theme.Colors.textMuted)
+                }
+                .padding(14).background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+            }
+            .accessibilityIdentifier("payer_picker")
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(ExpenseCategory.all) { c in
+                        let on = model.category == c.id
+                        Button { model.pickCategory(c.id) } label: {
+                            Label(c.label, systemImage: c.systemImage)
+                                .font(Theme.body(Theme.FontSize.small, .medium))
+                                .foregroundStyle(on ? Theme.Colors.background : c.color)
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(on ? c.color : c.color.opacity(0.12), in: Capsule())
+                        }
+                        .accessibilityIdentifier("category_\(c.id)")
+                    }
+                }
+            }
+            .accessibilityIdentifier("category_picker")
+        }
+    }
+
+    private var payerName: String {
+        guard let paidBy = model.paidBy else { return "Choose" }
+        if paidBy == session.userID { return "You" }
+        return model.members.first { $0.id == paidBy }?.fullName ?? "Someone"
+    }
+
+    private var splitSection: some View {
+        @Bindable var model = model
+        let preview = model.previewShares
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Split").font(Theme.body(Theme.FontSize.title, .semibold)).foregroundStyle(Theme.Colors.text)
+                Spacer()
+                // Two buttons (not a segmented Picker) so each mode has its own accessibility ID.
+                HStack(spacing: 4) {
+                    ForEach([ExpenseMath.SplitMode.equal, .custom], id: \.self) { mode in
+                        let on = model.mode == mode
+                        Button(mode == .equal ? "Equal" : "Custom") { model.mode = mode }
+                            .font(Theme.body(Theme.FontSize.small, .semibold))
+                            .foregroundStyle(on ? Theme.Colors.background : Theme.Colors.text)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(on ? Theme.Colors.accent : Theme.Colors.fill, in: Capsule())
+                            .accessibilityIdentifier("split_mode_\(mode.rawValue)")
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+            }
+            ForEach(model.members) { m in
+                let on = model.involved.contains(m.id)
+                HStack(spacing: 12) {
+                    Button { model.toggle(m.id) } label: {
+                        Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                            .font(.title3).foregroundStyle(on ? Theme.Colors.accent : Theme.Colors.textMuted)
+                    }
+                    .accessibilityIdentifier("member_toggle_\(m.id.uuidString.lowercased())")
+                    Text(m.id == session.userID ? "You" : m.fullName).foregroundStyle(Theme.Colors.text)
+                    Spacer()
+                    if model.mode == .custom && on {
+                        TextField("0", text: Binding(
+                            get: { model.customAmounts[m.id] ?? "" },
+                            set: { model.customAmounts[m.id] = $0 }))
+                            .keyboardType(model.currency.decimals == 0 ? .numberPad : .decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 90)
+                            .padding(8).background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
+                            .foregroundStyle(Theme.Colors.text)
+                            .accessibilityIdentifier("custom_amount_field_\(m.id.uuidString.lowercased())")
+                    } else {
+                        Text(Money.format(preview[m.id] ?? 0, model.currency))
+                            .foregroundStyle(on ? Theme.Colors.text : Theme.Colors.textMuted)
+                    }
+                }
+                .padding(12)
+                .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+            }
+            if model.mode == .custom {
+                let left = model.remaining
+                Text(left == 0 ? "All allocated ✓" : "Remaining: \(Money.format(left, model.currency))")
+                    .font(Theme.body(Theme.FontSize.small, .medium))
+                    .foregroundStyle(left == 0 ? Theme.Colors.success : Theme.Colors.warning)
+                    .accessibilityIdentifier("remaining_balance_text")
+                if model.taxEnabled {
+                    Text("Shares scale with tax so they add up to the total.")
+                        .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+                }
+            }
+        }
+    }
+}

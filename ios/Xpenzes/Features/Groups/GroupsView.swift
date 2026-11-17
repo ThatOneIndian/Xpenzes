@@ -54,6 +54,7 @@ struct GroupsView: View {
                     case .group(let id, let name): GroupDetailView(groupID: id, name: name)
                     case .createGroup: CreateGroupView()
                     case .join(let code): JoinGroupView(code: code)
+                    case .addExpense(let groupID, let expenseID): AddExpenseView(groupID: groupID, expenseID: expenseID)
                     }
                 }
         }
