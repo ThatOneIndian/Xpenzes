@@ -42,6 +42,7 @@ import com.hoshizora.xpenzes.feature.auth.SessionViewModel
 import com.hoshizora.xpenzes.feature.auth.SetNewPasswordScreen
 import com.hoshizora.xpenzes.feature.auth.SignInFlow
 import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
+import com.hoshizora.xpenzes.feature.home.HomeScreen
 import androidx.compose.runtime.LaunchedEffect
 import com.hoshizora.xpenzes.ui.components.LinkButton
 
@@ -54,6 +55,8 @@ enum class AppTab(val route: String, val title: String, val icon: ImageVector) {
     /** Same identifiers on iOS (`.accessibilityIdentifier`). */
     val testTag: String get() = "tab_$route"
 }
+
+private const val FRIENDS_ROUTE = "friends"
 
 /** The routing gate from specs/auth.md rule 2. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -78,13 +81,13 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, forceSignedIn: Boo
             AppRoute.SetNewPassword -> SetNewPasswordScreen(session)
             AppRoute.ResetLinkInvalid -> ResetLinkInvalidScreen(session)
             is AppRoute.ProfileError -> ProfileErrorScreen(session, r.message)
-            AppRoute.Main -> MainTabs(session)
+            AppRoute.Main -> MainTabs(session, prefs)
         }
     }
 }
 
 @Composable
-private fun MainTabs(session: SessionViewModel) {
+private fun MainTabs(session: SessionViewModel, prefs: PrefsViewModel) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -116,8 +119,17 @@ private fun MainTabs(session: SessionViewModel) {
             startDestination = AppTab.Home.route,
             modifier = Modifier.padding(innerPadding),
         ) {
-            AppTab.entries.forEach { tab ->
+            composable(AppTab.Home.route) {
+                HomeScreen(session, prefs, onFriends = { navController.navigate(FRIENDS_ROUTE) })
+            }
+            AppTab.entries.filter { it != AppTab.Home }.forEach { tab ->
                 composable(tab.route) { PlaceholderScreen(tab, session) }
+            }
+            composable(FRIENDS_ROUTE) {
+                // Temporary until the friends slice.
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Friends are coming next.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }

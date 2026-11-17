@@ -1,0 +1,122 @@
+package com.hoshizora.xpenzes.feature.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.money.Currency
+import com.hoshizora.xpenzes.core.money.Money
+import com.hoshizora.xpenzes.feature.auth.AuthApiError
+import com.hoshizora.xpenzes.feature.balances.BalancesApi
+import com.hoshizora.xpenzes.feature.balances.PairDebt
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Columns
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import java.time.OffsetDateTime
+
+object HomeApi {
+    @Serializable private data class NameRow(@SerialName("full_name") val fullName: String? = null, val username: String? = null)
+    @Serializable private data class GroupRow(@SerialName("group_id") val groupId: String)
+    @Serializable private data class PaidRow(val amount: String? = null, val currency: String? = null)
+    @Serializable private data class ShareExpense(
+        val currency: String? = null,
+        val category: String? = null,
+        val description: String? = null,
+        @SerialName("created_at") val createdAt: String,
+    )
+    @Serializable private data class ShareRow(@SerialName("amount_owed") val amountOwed: String? = null, val expenses: ShareExpense)
+
+    suspend fun firstName(userId: String): String {
+        val row = Backend.client.from("profiles").select(Columns.list("full_name", "username")) {
+            filter { eq("id", userId) }
+        }.decodeSingle<NameRow>()
+        val name = listOfNotNull(row.fullName, row.username).map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "there"
+        return name.split(" ").first()
+    }
+
+    suspend fun hasAcceptedGroups(userId: String): Boolean =
+        Backend.client.from("group_members").select(Columns.list("group_id")) {
+            filter { eq("user_id", userId); eq("status", "accepted") }
+            limit(1)
+        }.decodeList<GroupRow>().isNotEmpty()
+
+    /** RLS limits both queries to accepted groups. Money is selected as text (::text). */
+    suspend fun activity(userId: String): MyExpenseActivity = coroutineScope {
+        val paid = async {
+            Backend.client.from("expenses").select(Columns.raw("amount::text, currency")) {
+                filter { eq("paid_by", userId) }
+            }.decodeList<PaidRow>()
+        }
+        val shares = async {
+            Backend.client.from("expense_splits")
+                .select(Columns.raw("amount_owed::text, expenses!inner(currency, category, description, created_at)")) {
+                    filter { eq("user_id", userId) }
+                }.decodeList<ShareRow>()
+        }
+        MyExpenseActivity(
+            paid = paid.await().mapNotNull { r -> Money.parse(r.amount)?.let { MyExpenseActivity.Paid(it, Currency.of(r.currency)) } },
+            shares = shares.await().mapNotNull { r ->
+                Money.parse(r.amountOwed)?.let {
+                    MyExpenseActivity.Share(
+                        amount = it,
+                        currency = Currency.of(r.expenses.currency),
+                        category = r.expenses.category,
+                        description = r.expenses.description,
+                        createdAt = OffsetDateTime.parse(r.expenses.createdAt).toInstant(),
+                    )
+                }
+            },
+        )
+    }
+}
+
+data class HomeUiState(
+    val phase: Phase = Phase.Loading,
+    val firstName: String = "",
+    val hasGroups: Boolean = false,
+    val debts: List<PairDebt> = emptyList(),
+    val activity: MyExpenseActivity = MyExpenseActivity(),
+    val refreshing: Boolean = false,
+) {
+    sealed interface Phase {
+        data object Loading : Phase
+        data object Loaded : Phase
+        data class Failed(val message: String) : Phase
+    }
+}
+
+class HomeViewModel : ViewModel() {
+    private val _state = MutableStateFlow(HomeUiState())
+    val state: StateFlow<HomeUiState> = _state.asStateFlow()
+
+    fun load(userId: String, pullToRefresh: Boolean = false) {
+        if (pullToRefresh) _state.update { it.copy(refreshing = true) }
+        viewModelScope.launch {
+            try {
+                coroutineScope {
+                    val name = async { HomeApi.firstName(userId) }
+                    val groups = async { HomeApi.hasAcceptedGroups(userId) }
+                    val debts = async { BalancesApi.pairDebts() }
+                    val activity = async { HomeApi.activity(userId) }
+                    _state.value = HomeUiState(
+                        HomeUiState.Phase.Loaded, name.await(), groups.await(), debts.await(), activity.await(),
+                    )
+                }
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                // Keep the last good data on a failed refresh.
+                _state.update {
+                    if (it.phase == HomeUiState.Phase.Loaded) it.copy(refreshing = false)
+                    else it.copy(phase = HomeUiState.Phase.Failed(AuthApiError.from(e).userMessage), refreshing = false)
+                }
+            }
+        }
+    }
+}
