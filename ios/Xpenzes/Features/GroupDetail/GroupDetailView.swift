@@ -13,6 +13,8 @@ struct GroupDetailView: View {
     @State private var showInviteLink = false
     @State private var showEdit = false
     @State private var memberToRemove: GroupMember?
+    @State private var settling: PairDebt?
+    @State private var notInvolved = false
 
     init(groupID: UUID, name: String?) {
         _model = State(initialValue: GroupDetailModel(groupID: groupID))
@@ -53,6 +55,10 @@ struct GroupDetailView: View {
                 }
             }
             .sheet(isPresented: $showInviteFriends) { InviteFriendsSheet(model: model) }
+            .sheet(item: $settling) { debt in SettleUpSheet(debt: debt, groupName: title, model: model, me: me) }
+            .alert("Permission Denied", isPresented: $notInvolved) { Button("OK") {} } message: {
+                Text("Only the two people in this debt can settle it.")
+            }
             .sheet(isPresented: $showInviteLink) { InviteLinkSheet(model: model, isOwner: isOwner) }
             .sheet(isPresented: $showEdit) { EditGroupSheet(model: model) { router.backToGroups() } }
             .confirmationDialog("Remove member", isPresented: .constant(memberToRemove != nil), presenting: memberToRemove) { member in
@@ -189,6 +195,10 @@ struct GroupDetailView: View {
                     : (debt.currency != prefs.homeCurrency
                         ? "≈ \(Money.format(prefs.toHome(debt.amount, debt.currency), prefs.homeCurrency)) \(prefs.homeCurrency.code)"
                         : nil)
+                Button {
+                    // Rule 2: only the two people in the debt.
+                    if involved { settling = debt } else { notInvolved = true }
+                } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(name(debt.debtorID)) \(debt.debtorID == me ? "owe" : "owes") \(name(debt.creditorID))")
@@ -203,6 +213,7 @@ struct GroupDetailView: View {
                 .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
                 .overlay(RoundedRectangle(cornerRadius: Theme.Radius.md)
                     .stroke(involved ? Theme.Colors.accent.opacity(0.4) : Theme.Colors.border, lineWidth: 1))
+                }
                 .accessibilityIdentifier("debt_row_\(debt.debtorID.uuidString.lowercased())_\(debt.creditorID.uuidString.lowercased())")
             }
         }
