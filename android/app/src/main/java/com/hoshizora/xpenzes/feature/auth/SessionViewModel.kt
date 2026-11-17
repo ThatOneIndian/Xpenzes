@@ -1,0 +1,170 @@
+package com.hoshizora.xpenzes.feature.auth
+
+import android.app.Application
+import android.content.Context
+import androidx.core.content.edit
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.hoshizora.xpenzes.core.Backend
+import io.github.jan.supabase.auth.SignOutScope
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Columns
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+
+/** App-wide auth state and the routing gate (specs/auth.md rules 1, 2, 6 and 9). Activity-scoped. */
+class SessionViewModel(app: Application) : AndroidViewModel(app) {
+    private val client = Backend.client
+    private val prefs = app.getSharedPreferences("xpenzes_auth", Context.MODE_PRIVATE)
+
+    private val profile = MutableStateFlow<ProfileState>(ProfileState.Unknown)
+    private val recovery = MutableStateFlow(RecoveryState.NONE)
+    /** False until the startup check (killed-mid-recovery sign out) has finished. */
+    private val ready = MutableStateFlow(false)
+
+    private val _userId = MutableStateFlow<String?>(null)
+    val userId: StateFlow<String?> = _userId.asStateFlow()
+    private val _email = MutableStateFlow<String?>(null)
+    val email: StateFlow<String?> = _email.asStateFlow()
+
+    /** Set by "Send a new link"; the sign-in screen opens Forgot password and clears it. */
+    val wantsForgotPassword = MutableStateFlow(false)
+
+    val route: StateFlow<AppRoute> =
+        combine(client.auth.sessionStatus, profile, recovery, ready) { status, profile, recovery, ready ->
+            AuthGate.route(
+                initialized = ready && status !is SessionStatus.Initializing,
+                hasSession = status is SessionStatus.Authenticated || status is SessionStatus.RefreshFailure,
+                profile = profile,
+                recovery = recovery,
+            )
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, AppRoute.Loading)
+
+    init {
+        viewModelScope.launch {
+            // Rule 9.5: killed before a new password was set -> don't stay signed in.
+            if (prefs.getBoolean(RECOVERY_PENDING, false)) {
+                prefs.edit { remove(RECOVERY_PENDING) }
+                client.auth.awaitInitialization()
+                runCatching { client.auth.signOut(SignOutScope.LOCAL) }
+            }
+            ready.value = true
+            client.auth.sessionStatus.collect { status ->
+                when (status) {
+                    is SessionStatus.Authenticated -> onSession(status.session.user?.id, status.session.user?.email)
+                    is SessionStatus.NotAuthenticated -> {
+                        _userId.value = null
+                        _email.value = null
+                        profile.value = ProfileState.Unknown
+                    }
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    private suspend fun onSession(id: String?, email: String?) {
+        val changed = id != _userId.value
+        _userId.value = id
+        _email.value = email
+        if (id != null && (changed || profile.value == ProfileState.Unknown)) checkProfile()
+    }
+
+    fun retryProfile() {
+        viewModelScope.launch { checkProfile() }
+    }
+
+    private suspend fun checkProfile() {
+        val id = _userId.value ?: return
+        profile.value = ProfileState.Checking
+        profile.value = try {
+            val rows = client.from("profiles").select(Columns.list("id")) {
+                filter { eq("id", id) }
+                limit(1)
+            }.decodeList<IdOnly>()
+            if (_userId.value != id) return
+            if (rows.isEmpty()) ProfileState.Missing else ProfileState.Exists
+        } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            ProfileState.Failed(AuthApiError.from(e).userMessage)
+        }
+    }
+
+    fun profileCreated() {
+        profile.value = ProfileState.Exists
+    }
+
+    // Deep links
+
+    fun handleLink(url: String) {
+        viewModelScope.launch {
+            when (AuthLink.classify(url)) {
+                AuthLink.RESET_PASSWORD -> {
+                    val code = AuthLink.params(url)["code"]
+                    if (AuthLink.hasError(url) || code == null) {
+                        recovery.value = RecoveryState.INVALID_LINK
+                        return@launch
+                    }
+                    // Enter recovery before the session arrives so the tabs never flash.
+                    recovery.value = RecoveryState.ACTIVE
+                    prefs.edit { putBoolean(RECOVERY_PENDING, true) }
+                    try {
+                        client.auth.exchangeCodeForSession(code)
+                    } catch (e: Throwable) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        // Expired, used, or opened on another device (no PKCE verifier here).
+                        prefs.edit { remove(RECOVERY_PENDING) }
+                        recovery.value = RecoveryState.INVALID_LINK
+                    }
+                }
+                AuthLink.CALLBACK -> {
+                    val code = AuthLink.params(url)["code"] ?: return@launch
+                    runCatching { client.auth.exchangeCodeForSession(code) }
+                }
+                AuthLink.OTHER -> Unit
+            }
+        }
+    }
+
+    fun passwordUpdated() {
+        prefs.edit { remove(RECOVERY_PENDING) }
+        recovery.value = RecoveryState.NONE
+    }
+
+    fun requestNewResetLink() {
+        recovery.value = RecoveryState.NONE
+        wantsForgotPassword.value = true
+    }
+
+    // Sign out (rule 6)
+
+    fun signOut() {
+        viewModelScope.launch {
+            // TODO(notifications slice): unregister this device's push token first.
+            try {
+                client.auth.signOut()
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                // Offline or server error: still clear the session on this device.
+                runCatching { client.auth.signOut(SignOutScope.LOCAL) }
+            }
+            prefs.edit { remove(RECOVERY_PENDING) }
+            recovery.value = RecoveryState.NONE
+        }
+    }
+
+    @Serializable
+    private data class IdOnly(val id: String)
+
+    private companion object {
+        const val RECOVERY_PENDING = "recovery_pending"
+    }
+}

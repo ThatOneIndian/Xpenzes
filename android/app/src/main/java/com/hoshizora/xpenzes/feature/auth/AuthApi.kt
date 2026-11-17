@@ -1,0 +1,104 @@
+package com.hoshizora.xpenzes.feature.auth
+
+import com.hoshizora.xpenzes.core.AUTH_CALLBACK_URL
+import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.PASSWORD_RESET_URL
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.exception.AuthErrorCode
+import io.github.jan.supabase.auth.exception.AuthRestException
+import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.exceptions.HttpRequestException
+import io.github.jan.supabase.exceptions.RestException
+import io.github.jan.supabase.postgrest.exception.PostgrestRestException
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Columns
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import java.io.IOException
+
+/** The auth and profile calls the auth screens make. An interface so ViewModels test with a fake. */
+interface AuthApi {
+    suspend fun signIn(email: String, password: String)
+    /** True if signed in right away, false if the user must confirm their email first. */
+    suspend fun signUp(email: String, password: String): Boolean
+    suspend fun sendPasswordReset(email: String)
+    suspend fun updatePassword(password: String)
+    suspend fun isUsernameTaken(username: String): Boolean
+    suspend fun createProfile(userId: String, username: String, fullName: String)
+}
+
+sealed class AuthApiError(val userMessage: String) : Exception(userMessage) {
+    /** Rule 9.2: shown as "try again in a minute". */
+    data object RateLimited : AuthApiError("Too many attempts. Try again in a minute.")
+    data object Network : AuthApiError("Couldn't reach the server. Check your connection and try again.")
+    /** profiles.username unique violation. */
+    data object UsernameTaken : AuthApiError("This username has already been taken.")
+    /** Anything else, with the server's own text (rule 3). */
+    class Server(message: String) : AuthApiError(message)
+
+    companion object {
+        fun from(e: Throwable): AuthApiError = when (e) {
+            is AuthApiError -> e
+            is AuthRestException -> when {
+                e.errorCode == AuthErrorCode.OverEmailSendRateLimit ||
+                    e.errorCode == AuthErrorCode.OverRequestRateLimit ||
+                    e.statusCode == 429 -> RateLimited
+                else -> Server(e.errorDescription)
+            }
+            is PostgrestRestException -> if (e.code == "23505") UsernameTaken else Server(e.message ?: "Something went wrong.")
+            is RestException -> Server(e.description ?: e.error)
+            is HttpRequestException, is IOException -> Network
+            else -> Server(e.message ?: "Something went wrong.")
+        }
+    }
+}
+
+@Serializable
+private data class IdRow(val id: String)
+
+@Serializable
+private data class NewProfile(
+    val id: String,
+    val username: String,
+    @SerialName("full_name") val fullName: String,
+)
+
+class LiveAuthApi : AuthApi {
+    private val client get() = Backend.client
+
+    private suspend fun <T> mapped(block: suspend () -> T): T =
+        try { block() } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            throw AuthApiError.from(e)
+        }
+
+    override suspend fun signIn(email: String, password: String) = mapped {
+        client.auth.signInWith(Email) { this.email = email; this.password = password }
+    }
+
+    override suspend fun signUp(email: String, password: String): Boolean = mapped {
+        client.auth.signUpWith(Email, redirectUrl = AUTH_CALLBACK_URL) { this.email = email; this.password = password }
+        client.auth.currentSessionOrNull() != null
+    }
+
+    override suspend fun sendPasswordReset(email: String) = mapped {
+        client.auth.resetPasswordForEmail(email, redirectUrl = PASSWORD_RESET_URL)
+    }
+
+    override suspend fun updatePassword(password: String) = mapped {
+        client.auth.updateUser { this.password = password }
+        Unit
+    }
+
+    override suspend fun isUsernameTaken(username: String): Boolean = mapped {
+        client.from("profiles").select(Columns.list("id")) {
+            filter { eq("username", username) }
+            limit(1)
+        }.decodeList<IdRow>().isNotEmpty()
+    }
+
+    override suspend fun createProfile(userId: String, username: String, fullName: String) = mapped {
+        client.from("profiles").insert(NewProfile(userId, username, fullName))
+        Unit
+    }
+}

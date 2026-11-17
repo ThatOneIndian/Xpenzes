@@ -73,7 +73,12 @@ allow `hoshizora-xpenzes://auth/callback` and `hoshizora-xpenzes://auth/reset`. 
 `email_field`, `password_field`, `sign_in_button`, `sign_up_button`, `google_sign_in_button`,
 `full_name_field`, `username_field`, `create_profile_button`, `forgot_password_button`,
 `reset_email_field`, `send_reset_link_button`, `resend_reset_link_button`,
-`new_password_field`, `confirm_password_field`, `save_password_button`
+`new_password_field`, `confirm_password_field`, `save_password_button`,
+`auth_mode_toggle` (sign in <-> sign up link; the primary button is `sign_in_button` or
+`sign_up_button` depending on the mode), `reset_confirmation`, `send_new_link_button`,
+`retry_button` (profile check failed), `sign_out_button`, `error_message` / `info_message`.
+Screens: `sign_in_screen`, `forgot_password_screen`, `set_new_password_screen`,
+`reset_link_invalid_screen`, `create_profile_screen`, `profile_error_screen`, `loading_screen`.
 
 ## Acceptance flow
 1. Fresh install → Sign in screen.
@@ -89,6 +94,17 @@ allow `hoshizora-xpenzes://auth/callback` and `hoshizora-xpenzes://auth/reset`. 
 9. Sign out → sign in with the new password → Home. The old password fails.
 10. Open the same reset link again → "no longer valid" → Send a new link → Forgot password.
 
+## Notes from the build
+- supabase-swift and supabase-kt emit no "password recovery" event for PKCE links, so both apps
+  recognise `auth/reset` by path and track recovery themselves (a persisted flag implements 9.5).
+- Sign-up returns the user whether or not email confirmation is required; the apps check for a
+  session afterwards to decide between "signed in" and "check your email".
+- Not in this slice, wired up later: rule 6's push-token unregister (notifications slice),
+  rule 7's pending invite (groups slice), rule 8's preferences and push registration (balances
+  and notifications slices). Settings shows a temporary Sign out button until the account slice.
+- Android stores the session encrypted with an Android Keystore key (supabase-kt's default is
+  plain SharedPreferences).
+
 ## Open questions
 - Sign in with Apple: **deferred** (decided 2026-11-16) — no Apple Developer account yet, and
   the capability needs one. Not part of this slice. Must be revisited before any App Store
@@ -100,4 +116,8 @@ allow `hoshizora-xpenzes://auth/callback` and `hoshizora-xpenzes://auth/reset`. 
   Google Cloud Console; then it's wired up as rule 4 describes.
 
 ## Parity checklist
-- [ ] iOS  - [ ] Android  - [ ] Screenshots  - [ ] Spec updated
+- [x] iOS implemented, unit + UI tests pass; steps 1 and 10 (and local validation) pass on the simulator
+- [x] Android implemented, unit tests pass; the same steps pass on the emulator
+- [x] Screenshots (`ios/screenshots/auth-*`, `android/screenshots/auth-*`)
+- [x] Spec updated
+- [ ] Steps 2-9 with a real account (needs `ios/TestAccount.local`; reset-email steps need the inbox)

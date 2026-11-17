@@ -1,6 +1,7 @@
 package com.hoshizora.xpenzes.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -18,18 +19,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.hoshizora.xpenzes.feature.auth.AppRoute
+import com.hoshizora.xpenzes.feature.auth.CreateProfileScreen
+import com.hoshizora.xpenzes.feature.auth.LoadingScreen
+import com.hoshizora.xpenzes.feature.auth.ProfileErrorScreen
+import com.hoshizora.xpenzes.feature.auth.ResetLinkInvalidScreen
+import com.hoshizora.xpenzes.feature.auth.SessionViewModel
+import com.hoshizora.xpenzes.feature.auth.SetNewPasswordScreen
+import com.hoshizora.xpenzes.feature.auth.SignInFlow
+import com.hoshizora.xpenzes.ui.components.LinkButton
 
 enum class AppTab(val route: String, val title: String, val icon: ImageVector) {
     Home("home", "Home", Icons.Filled.Home),
@@ -41,16 +53,35 @@ enum class AppTab(val route: String, val title: String, val icon: ImageVector) {
     val testTag: String get() = "tab_$route"
 }
 
+/** The routing gate from specs/auth.md rule 2. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun AppRoot() {
+fun AppRoot(session: SessionViewModel, forceSignedIn: Boolean = false) {
+    val route by session.route.collectAsStateWithLifecycle()
+    val userId by session.userId.collectAsStateWithLifecycle()
+
+    // Expose testTags as resource-ids so UiAutomator / mobile-mcp find the same snake_case IDs
+    // iOS uses, on every screen.
+    Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+        when (val r = if (forceSignedIn) AppRoute.Main else route) {
+            AppRoute.Loading -> LoadingScreen()
+            AppRoute.SignIn -> SignInFlow(session)
+            AppRoute.CreateProfile -> userId?.let { CreateProfileScreen(session, it) } ?: LoadingScreen()
+            AppRoute.SetNewPassword -> SetNewPasswordScreen(session)
+            AppRoute.ResetLinkInvalid -> ResetLinkInvalidScreen(session)
+            is AppRoute.ProfileError -> ProfileErrorScreen(session, r.message)
+            AppRoute.Main -> MainTabs(session)
+        }
+    }
+}
+
+@Composable
+private fun MainTabs(session: SessionViewModel) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
     Scaffold(
-        // Expose testTags as resource-ids so UiAutomator / mobile-mcp can find them by the
-        // same snake_case IDs iOS uses.
-        modifier = Modifier.semantics { testTagsAsResourceId = true },
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             NavigationBar {
@@ -78,7 +109,7 @@ fun AppRoot() {
             modifier = Modifier.padding(innerPadding),
         ) {
             AppTab.entries.forEach { tab ->
-                composable(tab.route) { PlaceholderScreen(tab) }
+                composable(tab.route) { PlaceholderScreen(tab, session) }
             }
         }
     }
@@ -86,7 +117,7 @@ fun AppRoot() {
 
 /** Stand-in until each tab's feature slice lands. */
 @Composable
-private fun PlaceholderScreen(tab: AppTab) {
+private fun PlaceholderScreen(tab: AppTab, session: SessionViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -100,5 +131,9 @@ private fun PlaceholderScreen(tab: AppTab) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (tab == AppTab.Settings) {
+            // Temporary until the account slice builds Settings.
+            LinkButton("Sign out", "sign_out_button", session::signOut, Modifier.padding(top = 24.dp))
+        }
     }
 }

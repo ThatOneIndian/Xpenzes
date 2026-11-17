@@ -47,3 +47,6 @@ android/.cxx/
 # Supabase CLI
 supabase/.temp/
 supabase/.branches/
+
+# Throwaway test account for UI acceptance tests (never commit)
+ios/TestAccount.local

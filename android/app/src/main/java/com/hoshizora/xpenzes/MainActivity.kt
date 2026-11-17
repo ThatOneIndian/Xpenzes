@@ -2,26 +2,34 @@ package com.hoshizora.xpenzes
 
 import android.content.Intent
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.hoshizora.xpenzes.feature.auth.AppRoute
+import com.hoshizora.xpenzes.feature.auth.SessionViewModel
 import com.hoshizora.xpenzes.ui.AppRoot
 import com.hoshizora.xpenzes.ui.theme.XpenzesTheme
 
 class MainActivity : ComponentActivity() {
+    private val session: SessionViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        // Keep the splash up until the session check has decided where to go.
+        installSplashScreen().setKeepOnScreenCondition { session.route.value == AppRoute.Loading }
         // Dark only: light icons on the system bars regardless of the device theme.
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
-        handleDeepLink(intent)
+        if (savedInstanceState == null) handleDeepLink(intent)
+
+        // Debug-only hook for UI checks of signed-in screens without a backend account.
+        val forceSignedIn = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_UI_TEST_SIGNED_IN, false)
         setContent {
             XpenzesTheme {
-                AppRoot()
+                AppRoot(session, forceSignedIn)
             }
         }
     }
@@ -31,9 +39,13 @@ class MainActivity : ComponentActivity() {
         handleDeepLink(intent)
     }
 
-    // Auth callbacks (`auth/callback`) and invites (`join/<code>`) are routed by their feature
-    // slices. Until then, opening the app is all that happens.
+    // Auth links (auth/reset, auth/callback) go to the session. Invites (join/<code>) are routed
+    // by the groups slice.
     private fun handleDeepLink(intent: Intent?) {
-        intent?.data?.let { Log.d("Xpenzes", "Opened with URL: $it") }
+        intent?.dataString?.let(session::handleLink)
+    }
+
+    companion object {
+        const val EXTRA_UI_TEST_SIGNED_IN = "ui_test_signed_in"
     }
 }
