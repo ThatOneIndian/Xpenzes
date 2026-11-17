@@ -189,7 +189,7 @@ select rls_test.must_fail(format($q$select public.create_expense_with_splits('{"
 select rls_test.must_fail(format($q$select public.create_expense_with_splits('{"group_id":"%s","paid_by":"%s","description":"x","amount":10,"currency":"USD"}'::jsonb, '[{"user_id":"%s","amount_owed":10}]'::jsonb)$q$, rls_test.id('G1'), rls_test.id('C'), rls_test.id('B')), 'B records non-member C as the payer');
 select rls_test.must_fail(format($q$select public.create_expense_with_splits('{"group_id":"%s","paid_by":"%s","description":"x","amount":10,"currency":"USD"}'::jsonb, '[{"user_id":"%s","amount_owed":9}]'::jsonb)$q$, rls_test.id('G1'), rls_test.id('B'), rls_test.id('B')), 'B saves splits that don''t add up');
 select rls_test.check((public.create_expense_with_splits(
-    format('{"group_id":"%s","paid_by":"%s","description":"Lunch","amount":20,"currency":"USD","category":"food"}', rls_test.id('G1'), rls_test.id('B'))::jsonb,
+    format('{"group_id":"%s","paid_by":"%s","description":"Lunch","amount":20,"currency":"USD","exchange_rate_to_usd":1,"category":"food"}', rls_test.id('G1'), rls_test.id('B'))::jsonb,
     format('[{"user_id":"%s","amount_owed":10},{"user_id":"%s","amount_owed":10}]', rls_test.id('A'), rls_test.id('B'))::jsonb,
     'weekly') ->> 'description') = 'Lunch', 'B adds a weekly expense via the RPC');
 select rls_test.check((select count(*) from public.expenses where group_id = rls_test.id('G1')) = 2, 'B reads both G1 expenses');

@@ -96,19 +96,23 @@ drop policy if exists "Enable insert for authenticated users only" on public.gro
 drop policy if exists "Allow creator to update group" on public.groups;
 drop policy if exists "Allow creator to delete group" on public.groups;
 
+drop policy if exists "Members and invitees read groups" on public.groups;
 create policy "Members and invitees read groups" on public.groups
   for select to authenticated
   using (created_by = (select auth.uid()) or public._has_group_membership(id));
 
+drop policy if exists "Users create their own groups" on public.groups;
 create policy "Users create their own groups" on public.groups
   for insert to authenticated
   with check (created_by = (select auth.uid()) and is_direct = false);
 
+drop policy if exists "Owner updates group" on public.groups;
 create policy "Owner updates group" on public.groups
   for update to authenticated
   using (created_by = (select auth.uid()))
   with check (created_by = (select auth.uid()));
 
+drop policy if exists "Owner deletes group" on public.groups;
 create policy "Owner deletes group" on public.groups
   for delete to authenticated
   using (created_by = (select auth.uid()));
@@ -124,10 +128,12 @@ drop policy if exists "Allow authenticated users to insert members" on public.gr
 drop policy if exists "Allow users to update group_members" on public.group_members;
 drop policy if exists "Allow users to delete group_members" on public.group_members;
 
+drop policy if exists "Read own memberships and fellow members" on public.group_members;
 create policy "Read own memberships and fellow members" on public.group_members
   for select to authenticated
   using (user_id = (select auth.uid()) or public._is_group_member(group_id, (select auth.uid())));
 
+drop policy if exists "Creator joins, members invite friends" on public.group_members;
 create policy "Creator joins, members invite friends" on public.group_members
   for insert to authenticated
   with check (
@@ -142,11 +148,13 @@ create policy "Creator joins, members invite friends" on public.group_members
      and public._friend_status((select auth.uid()), user_id) = 'accepted')
   );
 
+drop policy if exists "Users update their own membership" on public.group_members;
 create policy "Users update their own membership" on public.group_members
   for update to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()) and status in ('pending', 'accepted'));
 
+drop policy if exists "Leave, decline, or owner removes" on public.group_members;
 create policy "Leave, decline, or owner removes" on public.group_members
   for delete to authenticated
   using (user_id = (select auth.uid()) or public._is_group_owner(group_id));
@@ -162,10 +170,12 @@ drop policy if exists "Allow users to insert expenses" on public.expenses;
 drop policy if exists "Allow users to read expense splits" on public.expense_splits;
 drop policy if exists "Allow users to insert expense splits" on public.expense_splits;
 
+drop policy if exists "Group members read expenses" on public.expenses;
 create policy "Group members read expenses" on public.expenses
   for select to authenticated
   using (public._is_group_member(group_id, (select auth.uid())));
 
+drop policy if exists "Group members read expense splits" on public.expense_splits;
 create policy "Group members read expense splits" on public.expense_splits
   for select to authenticated
   using (public._can_view_expense(expenses_id));
@@ -176,10 +186,12 @@ create policy "Group members read expense splits" on public.expense_splits
 
 drop policy if exists "Group members manage recurring expenses" on public.recurring_expenses;
 
+drop policy if exists "Group members read recurring expenses" on public.recurring_expenses;
 create policy "Group members read recurring expenses" on public.recurring_expenses
   for select to authenticated
   using (public._is_group_member(group_id, (select auth.uid())));
 
+drop policy if exists "Group members stop recurring expenses" on public.recurring_expenses;
 create policy "Group members stop recurring expenses" on public.recurring_expenses
   for delete to authenticated
   using (public._is_group_member(group_id, (select auth.uid())));
@@ -191,10 +203,12 @@ drop policy if exists "Allow users to insert friends" on public.friends;
 drop policy if exists "Allow users to update friends" on public.friends;
 drop policy if exists "Allow users to delete friends" on public.friends;
 
+drop policy if exists "Users read their own friendships" on public.friends;
 create policy "Users read their own friendships" on public.friends
   for select to authenticated
   using (user_id = (select auth.uid()) or friend_id = (select auth.uid()));
 
+drop policy if exists "Users send requests and reciprocate" on public.friends;
 create policy "Users send requests and reciprocate" on public.friends
   for insert to authenticated
   with check (
@@ -206,6 +220,7 @@ create policy "Users send requests and reciprocate" on public.friends
     )
   );
 
+drop policy if exists "Recipient accepts" on public.friends;
 create policy "Recipient accepts" on public.friends
   for update to authenticated
   using (user_id = (select auth.uid()) or friend_id = (select auth.uid()))
@@ -217,6 +232,7 @@ create policy "Recipient accepts" on public.friends
     )
   );
 
+drop policy if exists "Either side removes a friendship" on public.friends;
 create policy "Either side removes a friendship" on public.friends
   for delete to authenticated
   using (user_id = (select auth.uid()) or friend_id = (select auth.uid()));
@@ -228,6 +244,7 @@ grant update (status) on public.friends to authenticated;
 
 drop policy if exists "Users can insert notifications" on public.notifications;
 
+drop policy if exists "Users notify people they share a group with" on public.notifications;
 create policy "Users notify people they share a group with" on public.notifications
   for insert to authenticated
   with check (
