@@ -1,0 +1,3 @@
+// Shared build settings for the app target. Secrets come from the git-ignored file below;
+// the build still succeeds without it, and the app reports the missing config at first use.
+#include? "../Secrets.xcconfig"
