@@ -1,0 +1,167 @@
+import SwiftUI
+import Supabase
+
+/// CSV rules (legacy utils/csv.ts, shared/fixtures/csv.json).
+enum CSV {
+    /// Quotes cells with comma, quote, CR or LF (doubling quotes). Cells starting with = + - @ tab
+    /// or CR that aren't numbers get a leading apostrophe (formula-injection guard). nil -> "".
+    static func cell(_ value: String?) -> String {
+        var text = value ?? ""
+        if let first = text.first, "=+-@\t\r".contains(first), !isPlainNumber(text) {
+            text = "'" + text
+        }
+        if text.contains(where: { $0 == "," || $0 == "\"" || $0 == "\r" || $0 == "\n" }) {
+            return "\"" + text.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        }
+        return text
+    }
+
+    /// JS `isNaN(Number(text))` is false for plain numbers like "-12.50".
+    private static func isPlainNumber(_ text: String) -> Bool {
+        text.wholeMatch(of: /\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?\s*/) != nil
+    }
+
+    /// Rows joined with CRLF.
+    static func make(_ rows: [[String?]]) -> String {
+        rows.map { $0.map(cell).joined(separator: ",") }.joined(separator: "\r\n")
+    }
+}
+
+/// specs/recurring-and-export.md rule 5: columns and order from the legacy export.
+enum GroupCSV {
+    static func build(expenses: [GroupExpense], members: [GroupMember], shares: [ExpenseShare]) -> String {
+        let header: [String?] = ["Date", "Description", "Category", "Paid by", "Amount", "Currency", "Rate to USD", "Amount (USD)"]
+            + members.map { "\($0.fullName) owes" }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let rows: [[String?]] = expenses.map { e in
+            let rate = Money.expenseRate(saved: e.rateToUSD, currency: e.currency.code)
+            let date = utc.dateComponents([.year, .month, .day], from: e.createdAt)
+            let memberShares: [String?] = members.map { m in
+                shares.first { $0.expenseID == e.id && $0.userID == m.userID }.map { ExpenseMath.text($0.amount, e.currency) } ?? ""
+            }
+            return [
+                String(format: "%04d-%02d-%02d", date.year ?? 0, date.month ?? 0, date.day ?? 0),
+                e.description,
+                ExpenseCategory.of(e.category).label,
+                members.first { $0.userID == e.paidBy }?.fullName ?? "Former member",
+                ExpenseMath.text(e.amount, e.currency),
+                e.currency.code,
+                "\(rate)",
+                ExpenseMath.text(Money.round(e.amount * rate, scale: 2), .usd),
+            ] + memberShares
+        }
+        return CSV.make([header] + rows)
+    }
+
+    static func fileName(group: String, date: Date = .now) -> String {
+        let safe = group.lowercased().replacing(/[^a-z0-9]+/, with: "-")
+        return "xpenzes-\(safe.isEmpty ? "group" : safe)-\(date.formatted(.iso8601.year().month().day())).csv"
+    }
+
+    /// Writes the CSV to the caches folder and returns its URL for the share sheet.
+    static func write(_ csv: String, name: String) throws -> URL {
+        let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: name)
+        try? FileManager.default.removeItem(at: url)
+        try Data(csv.utf8).write(to: url)
+        return url
+    }
+}
+
+struct RecurringExpense: Identifiable, Equatable, Sendable {
+    let id: Int
+    let description: String
+    let amount: Decimal
+    let currency: Currency
+    let frequency: String
+    let nextRun: Date
+
+    var frequencyWord: String { frequency == "weekly" ? "week" : "month" }
+}
+
+enum RecurringAPI {
+    static func list(groupID: UUID) async throws -> [RecurringExpense] {
+        struct Row: Decodable { let id: Int; let description: String; let amount: String; let currency: String; let frequency: String; let next_run: String }
+        let rows: [Row] = try await Backend.client.from("recurring_expenses")
+            .select("id, description, amount::text, currency, frequency, next_run")
+            .eq("group_id", value: groupID).order("next_run", ascending: true)
+            .execute().value
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "yyyy-MM-dd"
+        return rows.compactMap { r in
+            guard let amount = Money.parse(r.amount), let next = day.date(from: r.next_run) else { return nil }
+            return RecurringExpense(id: r.id, description: r.description, amount: amount, currency: Currency(code: r.currency),
+                                    frequency: r.frequency, nextRun: next)
+        }
+    }
+
+    /// Rule 3: past expenses stay; only the schedule goes.
+    static func stop(id: Int) async throws {
+        try await Backend.client.from("recurring_expenses").delete().eq("id", value: id).execute()
+    }
+}
+
+/// The "Repeating" section on the group screen.
+struct RecurringSection: View {
+    let groupID: UUID
+    @Binding var items: [RecurringExpense]
+    @State private var toStop: RecurringExpense?
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !items.isEmpty {
+                Text("Repeating").font(Theme.body(Theme.FontSize.title, .semibold)).foregroundStyle(Theme.Colors.text)
+            }
+            ForEach(items) { item in
+                HStack {
+                    Image(systemName: "repeat").foregroundStyle(Theme.Colors.accent)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.description).font(Theme.body(Theme.FontSize.body, .medium)).foregroundStyle(Theme.Colors.text).lineLimit(1)
+                        Text("\(Money.format(item.amount, item.currency)) \(item.frequency) • next \(item.nextRun.formatted(date: .abbreviated, time: .omitted))")
+                            .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+                    }
+                    Spacer()
+                    Button("Stop") { toStop = item }
+                        .font(Theme.body(Theme.FontSize.small, .semibold)).foregroundStyle(Theme.Colors.danger)
+                        .accessibilityIdentifier("recurring_stop_button_\(item.id)")
+                }
+                .padding(12)
+                .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                .accessibilityIdentifier("recurring_row_\(item.id)")
+            }
+            if let error { MessageText(text: error, kind: .error) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("recurring_list")
+        .task { await load() }
+        .confirmationDialog("Stop Repeating", isPresented: .constant(toStop != nil), titleVisibility: .visible, presenting: toStop) { item in
+            Button("Stop", role: .destructive) { Task { await stop(item) } }
+            Button("Cancel", role: .cancel) { toStop = nil }
+        } message: { item in
+            Text("Stop adding \"\(item.description)\" every \(item.frequencyWord)? Past expenses stay.")
+        }
+    }
+
+    private func load() async {
+        if let list = try? await RecurringAPI.list(groupID: groupID) { items = list }
+    }
+
+    private func stop(_ item: RecurringExpense) async {
+        toStop = nil
+        do { try await RecurringAPI.stop(id: item.id); items.removeAll { $0.id == item.id } }
+        catch { self.error = "Could not stop this recurring expense." }
+    }
+}
+
+/// UIKit share sheet for a file.
+struct ShareSheet: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+struct ShareFile: Identifiable { let url: URL; var id: URL { url } }

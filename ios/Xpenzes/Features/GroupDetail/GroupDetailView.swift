@@ -14,6 +14,9 @@ struct GroupDetailView: View {
     @State private var showEdit = false
     @State private var memberToRemove: GroupMember?
     @State private var settling: PairDebt?
+    @State private var recurring: [RecurringExpense] = []
+    @State private var exportFile: ShareFile?
+    @State private var nothingToExport = false
     @State private var notInvolved = false
 
     init(groupID: UUID, name: String?) {
@@ -55,6 +58,10 @@ struct GroupDetailView: View {
                 }
             }
             .sheet(isPresented: $showInviteFriends) { InviteFriendsSheet(model: model) }
+            .sheet(item: $exportFile) { ShareSheet(url: $0.url) }
+            .alert("Nothing to Export", isPresented: $nothingToExport) { Button("OK") {} } message: {
+                Text("This group has no expenses yet.")
+            }
             .sheet(item: $settling) { debt in SettleUpSheet(debt: debt, groupName: title, model: model, me: me) }
             .alert("Permission Denied", isPresented: $notInvolved) { Button("OK") {} } message: {
                 Text("Only the two people in this debt can settle it.")
@@ -75,8 +82,21 @@ struct GroupDetailView: View {
             .screenIdentifier("group_detail_screen")
     }
 
+    /// Rule 4: the group's expenses as CSV, then the share sheet.
+    private func export(_ data: GroupDetailData) {
+        guard !data.expenses.isEmpty else { nothingToExport = true; return }
+        let csv = GroupCSV.build(expenses: data.expenses, members: data.members, shares: data.shares)
+        do { exportFile = ShareFile(url: try GroupCSV.write(csv, name: GroupCSV.fileName(group: title))) }
+        catch { model.actionError = "Could not create the CSV file." }
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
+            if let data = model.data {
+                Button { export(data) } label: { Image(systemName: "square.and.arrow.up") }
+                    .accessibilityLabel("Export CSV")
+                    .accessibilityIdentifier("export_csv_button")
+            }
             if model.data != nil, !isDirect {
                 Button { showInviteLink = true } label: { Image(systemName: "qrcode") }
                     .accessibilityLabel("Invite link")
@@ -115,6 +135,7 @@ struct GroupDetailView: View {
                     }
                     membersSection(data)
                     balancesSection(data)
+                    RecurringSection(groupID: model.groupID, items: $recurring)
                     expensesSection(data)
                 }
                 .padding(.horizontal, 20)

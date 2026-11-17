@@ -27,6 +27,7 @@ struct GroupExpense: Identifiable, Equatable, Sendable {
     let category: String?
     let receiptPath: String?
     let createdAt: Date
+    var rateToUSD: Decimal? = nil
 
     var isSettlement: Bool { HomeStats.isSettlement(category: category, description: description) }
 }
@@ -69,6 +70,7 @@ enum GroupDetailAPI {
             let category: String?
             let receipt_path: String?
             let created_at: Date
+            let exchange_rate_to_usd: String?
         }
         let client = Backend.client
         async let info: InfoRow = client.from("groups")
@@ -78,7 +80,7 @@ enum GroupDetailAPI {
             .select("id, user_id, profiles(full_name)").eq("group_id", value: groupID).eq("status", value: "accepted")
             .execute().value
         async let expenses: [ExpenseRow] = client.from("expenses")
-            .select("id, paid_by, description, amount::text, currency, category, receipt_path, created_at")
+            .select("id, paid_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text")
             .eq("group_id", value: groupID).order("created_at", ascending: false)
             .execute().value
         async let debts = BalancesAPI.pairDebts(groupIDs: [groupID])
@@ -94,7 +96,8 @@ enum GroupDetailAPI {
             guard let amount = Money.parse(row.amount) else { return nil }
             return GroupExpense(id: row.id, paidBy: row.paid_by, description: row.description ?? "", amount: amount,
                                 currency: Currency(code: row.currency), category: row.category,
-                                receiptPath: row.receipt_path, createdAt: row.created_at)
+                                receiptPath: row.receipt_path, createdAt: row.created_at,
+                                rateToUSD: Money.parse(row.exchange_rate_to_usd))
         }
         // Only debts between current members (legacy behavior).
         let memberIDs = Set(data.members.map(\.userID))
