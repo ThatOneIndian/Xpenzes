@@ -50,8 +50,10 @@ Sign in, create a profile on first login, and route the user to the right place.
 5. Sign up with a new email → Create account → enter name + unique username → Home.
 
 ## Open questions
-- Add Sign in with Apple? App Store rules require it when third-party sign-in (Google) is
-  offered. The legacy app has none.
+- Sign in with Apple: **deferred** (decided 2026-11-16) — no Apple Developer account yet, and
+  the capability needs one. Not part of this slice. Must be revisited before any App Store
+  submission: App Store rules require it when third-party sign-in (Google) is offered.
+  The legacy app has none.
 - Password reset: the legacy app has no "forgot password". Add one?
 - Google OAuth client IDs for native sign-in need to be created (iOS + Android + web client).
 
