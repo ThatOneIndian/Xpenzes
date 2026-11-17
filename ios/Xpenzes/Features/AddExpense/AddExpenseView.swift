@@ -5,6 +5,7 @@ struct AddExpenseView: View {
     @Environment(PrefsStore.self) private var prefs
     @Environment(\.dismiss) private var dismiss
     @State private var model: AddExpenseModel
+    @State private var showScanner = false
 
     init(groupID: UUID, expenseID: Int?) {
         _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID))
@@ -23,10 +24,14 @@ struct AddExpenseView: View {
         .navigationTitle(model.isEditing ? "Edit Expense" : "Add Expense")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load(me: session.userID) }
+        .sheet(isPresented: $showScanner) {
+            ReceiptScannerView(members: model.members, me: session.userID) { model.apply($0) }
+        }
         .onChange(of: model.saved) { _, saved in if saved { dismiss() } }
         .alert(model.alert?.title ?? "", isPresented: .constant(model.alert != nil)) {
             Button("OK") {
                 model.alert = nil
+                if model.savedWithNotice { dismiss() }
             }
         } message: { Text(model.alert?.message ?? "") }
         .alert("Not Found", isPresented: .constant(model.notFound)) {
@@ -41,6 +46,12 @@ struct AddExpenseView: View {
             VStack(alignment: .leading, spacing: 18) {
                 XTextField(placeholder: "What was it for?", text: $model.description, id: "expense_description_field")
                     .textInputAutocapitalization(.sentences)
+                if !model.isEditing {
+                    Button { showScanner = true } label: {
+                        Label(model.receiptJPEG == nil ? "Scan receipt" : "Receipt attached ✓", systemImage: "doc.text.viewfinder")
+                    }
+                    .accessibilityIdentifier("scan_receipt_button")
+                }
 
                 HStack(spacing: 10) {
                     Menu {

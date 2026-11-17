@@ -131,6 +131,8 @@ final class AddExpenseModel {
     private(set) var isSaving = false
     private(set) var notFound = false
     private(set) var saved = false
+    /// Saved, but an alert must be dismissed before leaving.
+    var savedWithNotice = false
     /// Shown as an alert: (title, message).
     var alert: (title: String, message: String)?
 
@@ -146,6 +148,25 @@ final class AddExpenseModel {
     var taxEnabled = false
     var taxText = ""
     var frequency: ExpenseFrequency = .none { didSet { saveDraft() } }
+
+    /// A scanned receipt photo to upload with the expense (rule 9).
+    var receiptJPEG: Data?
+
+    /// Spec receipt-scan rule 8: fill the form from a scan.
+    func apply(_ scan: ReceiptScanResult) {
+        if !scan.merchant.trimmingCharacters(in: .whitespaces).isEmpty {
+            description = scan.merchant
+            if !isCategoryPicked, let guessed = ExpenseCategory.guess(scan.merchant) { category = guessed }
+        }
+        currency = scan.currency
+        amountText = ExpenseMath.text(scan.total, scan.currency)
+        taxEnabled = false
+        mode = .custom
+        let shares = scan.shares.compactMap { k, v in UUID(uuidString: k).map { ($0, v) } }
+        involved = Set(shares.map(\.0))
+        customAmounts = Dictionary(uniqueKeysWithValues: shares.map { ($0.0, ExpenseMath.text($0.1, scan.currency)) })
+        if scan.photoJPEG != nil { receiptJPEG = scan.photoJPEG }
+    }
 
     /// Edit mode keeps the expense's saved rate unless the currency changes.
     private var savedRate: (currency: Currency, rate: Decimal)?
@@ -291,11 +312,18 @@ final class AddExpenseModel {
         defer { isSaving = false }
         let splits = ExpenseMath.splitsForSave(memberIDs: memberOrder, involved: Set(involvedInOrder), mode: mode,
                                                customAmounts: customByString, totalUnits: totalUnits, currency: currency)
+        // Rule 9: upload a new receipt photo first; if that fails, still save the expense.
+        var newReceiptPath: String?
+        var photoFailed = false
+        if let jpeg = receiptJPEG {
+            do { newReceiptPath = try await ReceiptStorage.upload(jpeg, groupID: groupID) }
+            catch { photoFailed = true }
+        }
         let payload = AddExpenseAPI.ExpensePayload(
             group_id: groupID, paid_by: paidBy, description: description.trimmingCharacters(in: .whitespacesAndNewlines),
             amount: ExpenseMath.text(total, currency), currency: currency.code,
             exchange_rate_to_usd: "\(rateToUSD(today: today))", category: category,
-            receipt_path: nil) // Receipt photos arrive with the receipt-scan slice; edits keep the existing one.
+            receipt_path: newReceiptPath) // nil keeps an edited expense's existing photo (server coalesces)
         let splitPayload = splits.compactMap { row in
             UUID(uuidString: row.id).map { AddExpenseAPI.SplitPayload(user_id: $0, amount_owed: ExpenseMath.text(row.amount, currency)) }
         }
@@ -306,9 +334,34 @@ final class AddExpenseModel {
                 try await AddExpenseAPI.create(payload, splits: splitPayload, frequency: frequency)
                 ExpenseDraft.clear(groupID)
             }
-            saved = true
+            // An edit that replaced the photo: remove the old one (best effort).
+            if isEditing, newReceiptPath != nil, let old = existingReceiptPath { await ReceiptStorage.remove([old]) }
+            if photoFailed {
+                alert = ("Saved", "The expense was saved, but the receipt photo couldn't be uploaded.")
+                savedWithNotice = true
+            } else {
+                saved = true
+            }
         } catch {
+            // The save failed: don't leave an orphaned photo behind.
+            if let newReceiptPath { await ReceiptStorage.remove([newReceiptPath]) }
             alert = ("Submission Error", AuthAPIError.from(error).userMessage)
         }
+    }
+}
+
+/// Receipt photos in the private `receipts` bucket at `<groupId>/<uuid>.jpg` (legacy receiptStorage.ts).
+enum ReceiptStorage {
+    static func upload(_ jpeg: Data, groupID: UUID) async throws -> String {
+        let path = "\(groupID.uuidString.lowercased())/\(UUID().uuidString.lowercased()).jpg"
+        try await Backend.client.storage.from("receipts")
+            .upload(path, data: jpeg, options: FileOptions(contentType: "image/jpeg"))
+        return path
+    }
+
+    /// Best effort; a leftover photo is harmless.
+    static func remove(_ paths: [String]) async {
+        guard !paths.isEmpty else { return }
+        _ = try? await Backend.client.storage.from("receipts").remove(paths: paths)
     }
 }
