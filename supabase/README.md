@@ -58,14 +58,13 @@ supabase db pull          # writes a baseline migration from the live schema
 3. **Push is Expo-only.** `send_push_for_notification` posts to `exp.host`. Native apps get raw
    APNs/FCM tokens, so add a `platform` column to `push_tokens` and an edge function that sends
    through APNs and FCM. Keep the Expo path until old installs are gone.
-4. **Balances are computed on the device.** Fix written: `get_pair_debts` (migration
+4. **Balances are computed on the device.** Fixed: `get_pair_debts` (migration
    `20261117140000`), tested against the fixture with `tests/get_pair_debts_test.sql`.
 
-## Pending migrations (apply in order in the SQL editor)
+## Recent migrations
 
-| Migration | What | Test |
-| --- | --- | --- |
-| `20261117140000_get_pair_debts.sql` | Balances RPC used by Home, Groups, group detail | `tests/get_pair_debts_test.sql` |
-| `20261117160000_reminder_limit.sql` | One reminder per sender/recipient/group per 24h; `notifications.group_id` | `tests/reminder_limit_test.sql` |
-
-Both tests pass on a local copy of production (schema + tightened RLS).
+| Migration | What | Test | Production |
+| --- | --- | --- | --- |
+| `20261117090000_tighten_rls.sql` | Row-level security on core tables | `tests/rls_tighten_test.sql` | applied 2026-11-17 |
+| `20261117140000_get_pair_debts.sql` | Balances RPC used by Home, Groups, group detail | `tests/get_pair_debts_test.sql` | applied (verified 2026-11-18) |
+| `20261117160000_reminder_limit.sql` | One reminder per sender/recipient/group per 24h; `notifications.group_id` | `tests/reminder_limit_test.sql` | applied (verified 2026-11-18) |

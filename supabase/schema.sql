@@ -604,7 +604,7 @@ exception when others then
 end;
 $function$;
 
--- Balances (migrations/20261117140000_get_pair_debts.sql)
+-- Balances (migrations/20261117140000_get_pair_debts.sql, applied)
 create or replace function public._currency_decimals(p_code text)
 returns integer language sql immutable set search_path to 'public'
 as $$

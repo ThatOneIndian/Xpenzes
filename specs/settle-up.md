@@ -42,6 +42,6 @@ up (there is no separate `settle_up_button`).
 ## Parity checklist
 - [x] iOS: validation + message tests pass
 - [x] Android: the same tests pass
-- [x] Backend: reminder limit migration + `tests/reminder_limit_test.sql` (passes locally; apply pending)
+- [x] Backend: reminder limit migration + `tests/reminder_limit_test.sql` (applied to production)
 - [ ] Acceptance flow with two real accounts
 - [x] Spec updated

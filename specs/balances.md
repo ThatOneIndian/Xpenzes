@@ -50,6 +50,5 @@ exists, each platform ports the logic and must pass `balances.json`.
 - Prefs (home currency + rates) load after full sign-in on both platforms (auth rule 8).
 
 ## Parity checklist
-- [x] Backend RPC + SQL test using the fixture cases (passes locally; applying to production
-      is pending: paste `migrations/20261117140000_get_pair_debts.sql` in the SQL editor)
+- [x] Backend RPC + SQL test using the fixture cases (applied to production)
 - [x] iOS fixtures pass  - [x] Android fixtures pass  - [x] Spec updated
