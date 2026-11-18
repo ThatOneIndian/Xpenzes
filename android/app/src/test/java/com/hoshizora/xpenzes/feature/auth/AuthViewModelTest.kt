@@ -25,6 +25,12 @@ class FakeAuthApi : AuthApi {
     val resetEmails = mutableListOf<String>()
     val created = mutableListOf<Triple<String, String, String>>()
     val passwords = mutableListOf<String>()
+    var googleError: Throwable? = null
+    val googleSignIns = mutableListOf<Pair<String, String>>()
+
+    override suspend fun signInWithGoogle(idToken: String, nonce: String) {
+        googleError?.let { throw it }; googleSignIns += idToken to nonce
+    }
 
     override suspend fun signIn(email: String, password: String) { signInError?.let { throw it } }
     override suspend fun signUp(email: String, password: String) = signUpResult.getOrThrow()
@@ -144,14 +150,14 @@ class SetNewPasswordViewModelTest : MainDispatcherTest() {
 
 class CreateProfileViewModelTest : MainDispatcherTest() {
     @Test fun requiresUsername() {
-        val vm = CreateProfileViewModel("u1", FakeAuthApi()).apply { onUsername("   ") }
+        val vm = CreateProfileViewModel("u1", api = FakeAuthApi()).apply { onUsername("   ") }
         vm.save()
         assertEquals("Please enter a username.", vm.state.value.error)
     }
 
     @Test fun takenIsCaseInsensitive() {
         val api = FakeAuthApi().apply { taken = setOf("darsh") }
-        val vm = CreateProfileViewModel("u1", api).apply { onUsername(" Darsh ") }
+        val vm = CreateProfileViewModel("u1", api = api).apply { onUsername(" Darsh ") }
         vm.save()
         assertEquals("This username has already been taken.", vm.state.value.error)
         assertTrue(api.created.isEmpty())
@@ -159,14 +165,14 @@ class CreateProfileViewModelTest : MainDispatcherTest() {
 
     @Test fun insertRaceReportedAsTaken() {
         val api = FakeAuthApi().apply { createError = AuthApiError.UsernameTaken }
-        val vm = CreateProfileViewModel("u1", api).apply { onUsername("darsh") }
+        val vm = CreateProfileViewModel("u1", api = api).apply { onUsername("darsh") }
         vm.save()
         assertEquals("This username has already been taken.", vm.state.value.error)
     }
 
     @Test fun fullNameDefaultsToUsername() {
         val api = FakeAuthApi()
-        val vm = CreateProfileViewModel("u1", api).apply { onUsername("Darsh") }
+        val vm = CreateProfileViewModel("u1", api = api).apply { onUsername("Darsh") }
         vm.save()
         assertTrue(vm.state.value.created)
         assertEquals(Triple("u1", "darsh", "darsh"), api.created.single())

@@ -6,7 +6,9 @@ import com.hoshizora.xpenzes.core.PASSWORD_RESET_URL
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.exception.AuthErrorCode
 import io.github.jan.supabase.auth.exception.AuthRestException
+import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
@@ -22,6 +24,8 @@ interface AuthApi {
     /** True if signed in right away, false if the user must confirm their email first. */
     suspend fun signUp(email: String, password: String): Boolean
     suspend fun sendPasswordReset(email: String)
+    /** Rule 4: exchanges a Google ID token for a session. `nonce` is the raw nonce Google got hashed. */
+    suspend fun signInWithGoogle(idToken: String, nonce: String)
     suspend fun updatePassword(password: String)
     suspend fun isUsernameTaken(username: String): Boolean
     suspend fun createProfile(userId: String, username: String, fullName: String)
@@ -81,6 +85,14 @@ class LiveAuthApi : AuthApi {
     override suspend fun signUp(email: String, password: String): Boolean = mapped {
         client.auth.signUpWith(Email, redirectUrl = AUTH_CALLBACK_URL) { this.email = email; this.password = password }
         client.auth.currentSessionOrNull() != null
+    }
+
+    override suspend fun signInWithGoogle(idToken: String, nonce: String) = mapped {
+        client.auth.signInWith(IDToken) {
+            this.idToken = idToken
+            this.provider = Google
+            this.nonce = nonce
+        }
     }
 
     override suspend fun sendPasswordReset(email: String) = mapped {

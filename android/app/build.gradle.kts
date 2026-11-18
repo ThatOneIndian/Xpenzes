@@ -28,6 +28,14 @@ android {
 
         buildConfigField("String", "SUPABASE_URL", "\"${secret("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${secret("SUPABASE_PUBLISHABLE_KEY")}\"")
+        // Google sign-in (specs/auth.md rule 4): the *Web* OAuth client. Credential Manager asks
+        // Google for an ID token addressed to it, which Supabase accepts. Public, not a secret.
+        // The Android OAuth clients (package + SHA-1, one per build type) only need to exist in
+        // the same Google Cloud project.
+        buildConfigField(
+            "String", "GOOGLE_WEB_CLIENT_ID",
+            "\"73670165122-ns5dmn1ppn7cekd4saefa10rsr86b8vp.apps.googleusercontent.com\"",
+        )
     }
 
     buildTypes {
@@ -90,6 +98,9 @@ dependencies {
     implementation(libs.mlkit.text)
     implementation(libs.mlkit.text.japanese)
     implementation(libs.kotlinx.coroutines.play.services)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

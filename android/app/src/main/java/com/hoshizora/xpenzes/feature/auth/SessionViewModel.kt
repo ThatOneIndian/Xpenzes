@@ -34,6 +34,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     val userId: StateFlow<String?> = _userId.asStateFlow()
     private val _email = MutableStateFlow<String?>(null)
     val email: StateFlow<String?> = _email.asStateFlow()
+    /** The Google account name, pre-filled on Create account. */
+    var suggestedName: String = ""
+        private set
 
     /** A message shown after the screen that caused it is gone (e.g. "Account Deleted"). */
     val notice = MutableStateFlow<Pair<String, String>?>(null)
@@ -72,7 +75,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             ready.value = true
             client.auth.sessionStatus.collect { status ->
                 when (status) {
-                    is SessionStatus.Authenticated -> onSession(status.session.user?.id, status.session.user?.email)
+                    is SessionStatus.Authenticated -> {
+                        suggestedName = SocialAuth.profileName(status.session.user?.userMetadata)
+                        onSession(status.session.user?.id, status.session.user?.email)
+                    }
                     is SessionStatus.NotAuthenticated -> {
                         _userId.value = null
                         _email.value = null

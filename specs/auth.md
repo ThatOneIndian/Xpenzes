@@ -25,10 +25,20 @@ Sign in, create a profile on first login, and route the user to the right place.
 2. Routing gate: no session → Sign in. Session but no profile → Create account. Session and
    profile → tabs. Re-evaluate whenever auth state changes.
 3. Email/password: `auth.signUp` and `auth.signInWithPassword`. Show the server's error text.
-4. Google: legacy used the browser OAuth flow with redirect
-   `hoshizora-xpenzes://auth/callback`, accepting either tokens in the URL fragment or a PKCE
-   `code`. Native apps should use native Google sign-in (Google Sign-In SDK on iOS, Credential
-   Manager on Android) and `signInWithIdToken`.
+4. Google and Apple: legacy used the browser OAuth flow with redirect
+   `hoshizora-xpenzes://auth/callback`. The native apps use native sheets and
+   `signInWithIdToken` instead:
+   1. Google: Google Sign-In SDK on iOS, Credential Manager (`GetSignInWithGoogleOption`) on
+      Android. Sign in with Apple: iOS only (`SignInWithAppleButton`).
+   2. Each attempt makes a random nonce. The provider gets its SHA-256, Supabase gets the raw
+      value.
+   3. Cancelling the sheet shows no message. A sheet failure shows "<Provider> sign-in failed.
+      Please try again." (Android with no Google account: "No Google account is available on
+      this device."). A Supabase rejection shows the server's text (rule 3).
+   4. Apple sends the user's name only on the first authorization. Save it to user metadata
+      (`full_name`).
+   5. Create account pre-fills Full name from user metadata (`full_name`, else `name`).
+   6. While one sign-in is running, the other buttons are disabled.
 5. Create account: username must be unique (`profiles.username`). Show "username taken" if
    it exists. Insert the profile with `id = auth.uid()`.
 6. Sign out: unregister this device's push token first (needs the session), then sign out.
@@ -71,7 +81,7 @@ allow `hoshizora-xpenzes://auth/callback` and `hoshizora-xpenzes://auth/reset`. 
 
 ## Accessibility IDs
 `email_field`, `password_field`, `sign_in_button`, `sign_up_button`, `google_sign_in_button`,
-`full_name_field`, `username_field`, `create_profile_button`, `forgot_password_button`,
+`apple_sign_in_button`, `full_name_field`, `username_field`, `create_profile_button`, `forgot_password_button`,
 `reset_email_field`, `send_reset_link_button`, `resend_reset_link_button`,
 `new_password_field`, `confirm_password_field`, `save_password_button`,
 `auth_mode_toggle` (sign in <-> sign up link; the primary button is `sign_in_button` or
@@ -102,22 +112,38 @@ Screens: `sign_in_screen`, `forgot_password_screen`, `set_new_password_screen`,
 - Not in this slice, wired up later: rule 6's push-token unregister (notifications slice),
   rule 7's pending invite (groups slice), rule 8's preferences and push registration (balances
   and notifications slices). Settings shows a temporary Sign out button until the account slice.
+- Google / Apple setup (2026-11-18), Google Cloud project with four OAuth clients:
+  - Web "Supabase Auth" (`73670165122-ns5dm…`, redirect = Supabase callback). This is Android's
+    `serverClientId`.
+  - iOS (`…-mr1gj…`, bundle `com.hoshizora.xpenzes`).
+  - Android for `com.hoshizora.xpenzes.dev` (debug key SHA-1) and for `com.hoshizora.xpenzes`
+    (Play app-signing SHA-1).
+  - Supabase Google provider: Client IDs = web,ios. Skip nonce checks is on.
+  - Client IDs are public and committed (`ios/Config/Base.xcconfig`, `android/app/build.gradle.kts`).
+    The web client secret lives only in Supabase.
+- Sign in with Apple:
+  - Code and the entitlements file are in place but off (`APPLE_SIGN_IN_ENABLED = NO`), because
+    the App ID `com.hoshizora.xpenzes` is still registered under another team.
+  - To turn it on: register the App ID in team 3N3U6U7U32 with "Sign In with Apple", then set
+    `APPLE_SIGN_IN_ENABLED = YES` and uncomment `CODE_SIGN_ENTITLEMENTS` in `Base.xcconfig`.
+  - Supabase Apple provider: Client IDs = `com.hoshizora.xpenzes`, no secret (native only).
 - Android stores the session encrypted with an Android Keystore key (supabase-kt's default is
   plain SharedPreferences).
 
 ## Open questions
-- Sign in with Apple: **deferred** (decided 2026-11-16) — no Apple Developer account yet, and
-  the capability needs one. Not part of this slice. Must be revisited before any App Store
-  submission: App Store rules require it when third-party sign-in (Google) is offered.
-  The legacy app has none.
+- Sign in with Apple: **iOS only** (decided 2026-11-18). On Android it would need the web flow
+  and a client secret that expires every 6 months. Built, but blocked until the App ID moves to
+  this team (see Notes). Required before App Store submission, since Google is offered.
 - Password reset: **yes** (decided 2026-11-17). See rule 9.
-- Google sign-in: **later** (decided 2026-11-17). This slice ships email/password + forgot
-  password. The Google button is hidden until OAuth client IDs (iOS, Android, web) exist in
-  Google Cloud Console; then it's wired up as rule 4 describes.
+- Google sign-in: **done** (2026-11-18), rule 4.
 
 ## Parity checklist
 - [x] iOS implemented, unit + UI tests pass; steps 1 and 10 (and local validation) pass on the simulator
 - [x] Android implemented, unit tests pass; the same steps pass on the emulator
 - [x] Screenshots (`ios/screenshots/auth-*`, `android/screenshots/auth-*`)
 - [x] Spec updated
+- [x] Google: unit tests on both; iOS UI test reaches Google's sheet and cancels cleanly; Android
+  account picker opens for "Xpenzes Dev" on the emulator and cancel is silent
+- [ ] Google sign-in completed end to end with a real account (iOS + Android)
+- [ ] Sign in with Apple on a device (blocked: App ID)
 - [ ] Steps 2-9 with a real account (needs `ios/TestAccount.local`; reset-email steps need the inbox)

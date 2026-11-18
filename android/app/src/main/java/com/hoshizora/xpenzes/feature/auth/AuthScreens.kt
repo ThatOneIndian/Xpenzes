@@ -1,19 +1,28 @@
 package com.hoshizora.xpenzes.feature.auth
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,7 +33,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,6 +47,7 @@ import com.hoshizora.xpenzes.ui.components.MessageText
 import com.hoshizora.xpenzes.ui.components.PrimaryButton
 import com.hoshizora.xpenzes.ui.components.ScreenTitle
 import com.hoshizora.xpenzes.ui.components.XTextField
+import com.hoshizora.xpenzes.ui.theme.Radii
 import com.hoshizora.xpenzes.ui.theme.XpenzesColors
 import kotlinx.coroutines.delay
 
@@ -94,6 +107,7 @@ private fun SignInScreen(vm: SignInViewModel, state: SignInUiState, onForgotPass
             tag = if (state.isSignUp) "sign_up_button" else "sign_in_button",
             onClick = vm::submit,
             isLoading = state.isLoading,
+            enabled = !state.isGoogleLoading,
         )
         LinkButton(
             if (state.isSignUp) "Already have an account? Sign In" else "Don't have an account? Sign Up",
@@ -101,7 +115,46 @@ private fun SignInScreen(vm: SignInViewModel, state: SignInUiState, onForgotPass
             vm::toggleMode,
         )
         if (!state.isSignUp) LinkButton("Forgot password?", "forgot_password_button", onForgotPassword)
-        // Google sign-in is hidden until OAuth client IDs exist (specs/auth.md).
+        OrDivider()
+        val context = LocalContext.current
+        GoogleButton(isLoading = state.isGoogleLoading, enabled = !state.isBusy) {
+            vm.signInWithGoogle { hashedNonce -> fetchGoogleIdToken(context, hashedNonce) }
+        }
+    }
+}
+
+@Composable
+private fun OrDivider() {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+        HorizontalDivider(Modifier.weight(1f), color = XpenzesColors.border)
+        Text("or", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 12.dp))
+        HorizontalDivider(Modifier.weight(1f), color = XpenzesColors.border)
+    }
+}
+
+/** Rule 4: "Continue with Google". */
+@Composable
+private fun GoogleButton(isLoading: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(Radii.md),
+        border = BorderStroke(1.dp, XpenzesColors.border),
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = XpenzesColors.text,
+            disabledContentColor = XpenzesColors.textMuted,
+        ),
+        modifier = Modifier.fillMaxWidth().height(52.dp).testTag("google_sign_in_button"),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.alpha(if (isLoading) 0f else 1f)) {
+                Text("G", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.width(10.dp))
+                Text("Continue with Google", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            }
+            if (isLoading) CircularProgressIndicator(color = XpenzesColors.text, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -175,7 +228,7 @@ fun ResetLinkInvalidScreen(session: SessionViewModel) {
 
 @Composable
 fun CreateProfileScreen(session: SessionViewModel, userId: String) {
-    val vm: CreateProfileViewModel = viewModel(key = userId) { CreateProfileViewModel(userId) }
+    val vm: CreateProfileViewModel = viewModel(key = userId) { CreateProfileViewModel(userId, session.suggestedName) }
     val state by vm.state.collectAsStateWithLifecycle()
     val email by session.email.collectAsStateWithLifecycle()
     LaunchedEffect(state.created) { if (state.created) session.profileCreated() }

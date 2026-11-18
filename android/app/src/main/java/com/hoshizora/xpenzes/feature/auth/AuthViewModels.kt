@@ -23,9 +23,13 @@ data class SignInUiState(
     val password: String = "",
     val isSignUp: Boolean = false,
     val isLoading: Boolean = false,
+    /** The Google sheet or token exchange is in progress (rule 4). */
+    val isGoogleLoading: Boolean = false,
     val error: String? = null,
     val info: String? = null,
-)
+) {
+    val isBusy get() = isLoading || isGoogleLoading
+}
 
 class SignInViewModel(private val api: AuthApi = LiveAuthApi()) : ViewModel() {
     private val _state = MutableStateFlow(SignInUiState())
@@ -35,8 +39,27 @@ class SignInViewModel(private val api: AuthApi = LiveAuthApi()) : ViewModel() {
     fun onPassword(value: String) = _state.update { it.copy(password = value) }
     fun toggleMode() = _state.update { it.copy(isSignUp = !it.isSignUp, error = null, info = null) }
 
+    /**
+     * `fetchIdToken` opens Google's sheet with the hashed nonce and returns the ID token, or null
+     * if the user cancelled (no message then). Passed in because it needs the Activity.
+     */
+    fun signInWithGoogle(fetchIdToken: suspend (hashedNonce: String) -> String?) {
+        if (_state.value.isBusy) return
+        _state.update { it.copy(isGoogleLoading = true, error = null, info = null) }
+        viewModelScope.launch {
+            val nonce = SocialAuth.makeNonce()
+            attempt {
+                val idToken = fetchIdToken(SocialAuth.sha256(nonce)) ?: return@attempt
+                api.signInWithGoogle(idToken, nonce)
+            }
+                .onSuccess { _state.update { it.copy(isGoogleLoading = false) } }
+                .onFailure { e -> _state.update { it.copy(isGoogleLoading = false, error = e.userMessage) } }
+        }
+    }
+
     fun submit() {
         val s = _state.value
+        if (s.isGoogleLoading) return
         val email = s.email.trim()
         if (email.isEmpty() || s.password.isEmpty()) {
             _state.update { it.copy(error = "Please enter both email and password.", info = null) }
@@ -156,9 +179,11 @@ data class CreateProfileUiState(
 
 class CreateProfileViewModel(
     private val userId: String,
+    /** From the Google account (user metadata), pre-filled. */
+    suggestedName: String = "",
     private val api: AuthApi = LiveAuthApi(),
 ) : ViewModel() {
-    private val _state = MutableStateFlow(CreateProfileUiState())
+    private val _state = MutableStateFlow(CreateProfileUiState(fullName = suggestedName))
     val state: StateFlow<CreateProfileUiState> = _state.asStateFlow()
 
     fun onUsername(value: String) = _state.update { it.copy(username = value) }
