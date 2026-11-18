@@ -14,6 +14,15 @@ final class FakeAuthAPI: AuthAPI, @unchecked Sendable {
     private(set) var resetEmails: [String] = []
     private(set) var createdProfiles: [(UUID, String, String)] = []
     private(set) var updatedPasswords: [String] = []
+    var idTokenError: Error?
+    private(set) var idTokenSignIns: [(provider: SocialProvider, idToken: String, accessToken: String?, nonce: String?)] = []
+    private(set) var savedNames: [String] = []
+
+    func signInWithIdToken(provider: SocialProvider, idToken: String, accessToken: String?, nonce: String?) async throws {
+        if let idTokenError { throw idTokenError }
+        idTokenSignIns.append((provider, idToken, accessToken, nonce))
+    }
+    func saveFullName(_ name: String) async throws { savedNames.append(name) }
 
     func signIn(email: String, password: String) async throws {
         if let signInError { throw signInError }

@@ -1,3 +1,4 @@
+import GoogleSignIn
 import SwiftUI
 
 @main
@@ -18,6 +19,8 @@ struct XpenzesApp: App {
                 .tint(Theme.Colors.accent)
                 .task { await session.start() }
                 .onOpenURL { url in
+                    // The Google sheet's redirect (com.googleusercontent.apps...:/oauth...).
+                    if GIDSignIn.sharedInstance.handle(url) { return }
                     if let code = Invite.code(from: url.absoluteString) {
                         // Signed in: open Join now. Otherwise remember it for after sign-in (auth rule 7).
                         router.handleInvite(code: code, signedIn: session.route == .main)
@@ -43,7 +46,7 @@ struct AppRootView: View {
             case .loading: LoadingView()
             case .signIn: SignInView()
             case .createProfile:
-                if let id = session.userID { CreateProfileView(userID: id) } else { LoadingView() }
+                if let id = session.userID { CreateProfileView(userID: id, suggestedName: session.suggestedName) } else { LoadingView() }
             case .setNewPassword: SetNewPasswordView()
             case .resetLinkInvalid: ResetLinkInvalidView()
             case .profileError(let message): ProfileErrorView(message: message)

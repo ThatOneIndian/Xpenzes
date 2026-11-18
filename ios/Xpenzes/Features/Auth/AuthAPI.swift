@@ -8,6 +8,11 @@ protocol AuthAPI: Sendable {
     /// Returns true if the user is signed in right away, false if they must confirm their email.
     func signUp(email: String, password: String) async throws -> Bool
     func sendPasswordReset(email: String) async throws
+    /// Rule 4: exchanges a Google or Apple ID token for a Supabase session. `nonce` is the raw
+    /// nonce whose SHA-256 was given to the provider.
+    func signInWithIdToken(provider: SocialProvider, idToken: String, accessToken: String?, nonce: String?) async throws
+    /// Saves the name Apple returns on the first sign-in only, for the Create account screen.
+    func saveFullName(_ name: String) async throws
     func updatePassword(_ password: String) async throws
     func isUsernameTaken(_ username: String) async throws -> Bool
     func createProfile(userID: UUID, username: String, fullName: String) async throws
@@ -75,6 +80,28 @@ struct LiveAuthAPI: AuthAPI {
 
     func sendPasswordReset(email: String) async throws {
         do { try await auth.resetPasswordForEmail(email, redirectTo: AppConfig.passwordResetURL) } catch { throw AuthAPIError.from(error) }
+    }
+
+    func signInWithIdToken(provider: SocialProvider, idToken: String, accessToken: String?, nonce: String?) async throws {
+        let supabaseProvider: OpenIDConnectCredentials.Provider = switch provider {
+        case .google: .google
+        case .apple: .apple
+        }
+        do {
+            _ = try await auth.signInWithIdToken(credentials: OpenIDConnectCredentials(
+                provider: supabaseProvider, idToken: idToken, accessToken: accessToken, nonce: nonce
+            ))
+        } catch {
+            throw AuthAPIError.from(error)
+        }
+    }
+
+    func saveFullName(_ name: String) async throws {
+        do {
+            _ = try await auth.update(user: UserAttributes(data: ["full_name": .string(name)]))
+        } catch {
+            throw AuthAPIError.from(error)
+        }
     }
 
     func updatePassword(_ password: String) async throws {

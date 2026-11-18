@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = A70000000000000000000002 /* Supabase */; };
+		A10000000000000000000002 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A70000000000000000000004 /* GoogleSignIn */; };
 		A10000000000000000000002 /* fixtures in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005 /* fixtures */; };
 /* End PBXBuildFile section */
 
@@ -69,6 +70,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000001 /* Supabase in Frameworks */,
+				A10000000000000000000002 /* GoogleSignIn in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -156,6 +158,7 @@
 			name = Xpenzes;
 			packageProductDependencies = (
 				A70000000000000000000002 /* Supabase */,
+				A70000000000000000000004 /* GoogleSignIn */,
 			);
 			productName = Xpenzes;
 			productReference = A20000000000000000000001 /* Xpenzes.app */;
@@ -216,6 +219,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A70000000000000000000001 /* XCRemoteSwiftPackageReference "supabase-swift" */,
+				A70000000000000000000003 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A80000000000000000000002 /* Products */;
@@ -497,6 +501,14 @@
 				minimumVersion = 2.55.7;
 			};
 		};
+		A70000000000000000000003 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 9.2.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -504,6 +516,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A70000000000000000000001 /* XCRemoteSwiftPackageReference "supabase-swift" */;
 			productName = Supabase;
+		};
+		A70000000000000000000004 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A70000000000000000000003 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

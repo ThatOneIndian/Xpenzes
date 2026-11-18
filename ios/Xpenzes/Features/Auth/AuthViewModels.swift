@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Foundation
 import Observation
 
@@ -13,10 +14,89 @@ final class SignInModel {
     /// Shown after sign-up when the project requires email confirmation.
     private(set) var infoMessage: String?
 
-    private let api: AuthAPI
+    /// The provider whose sheet or token exchange is in progress (rule 4).
+    private(set) var socialLoading: SocialProvider?
+    /// Raw nonce for the Apple request in flight; Apple gets its hash.
+    private var appleNonce: String?
 
-    init(api: AuthAPI = LiveAuthAPI()) {
+    private let api: AuthAPI
+    private let google: GoogleSignInFlow
+
+    init(api: AuthAPI = LiveAuthAPI(), google: GoogleSignInFlow = LiveGoogleSignInFlow()) {
         self.api = api
+        self.google = google
+    }
+
+    var isBusy: Bool { isLoading || socialLoading != nil }
+
+    // MARK: Google
+
+    func signInWithGoogle() async {
+        guard !isBusy else { return }
+        errorMessage = nil
+        infoMessage = nil
+        socialLoading = .google
+        defer { socialLoading = nil }
+        let nonce = SocialAuth.makeNonce()
+        do {
+            // Cancelled: no message, back to the form.
+            guard let tokens = try await google.signIn(hashedNonce: SocialAuth.sha256(nonce)) else { return }
+            try await api.signInWithIdToken(provider: .google, idToken: tokens.idToken,
+                                            accessToken: tokens.accessToken, nonce: nonce)
+        } catch {
+            errorMessage = Self.socialErrorMessage(error, provider: .google)
+        }
+    }
+
+    // MARK: Apple
+
+    /// `SignInWithAppleButton` onRequest.
+    func prepareAppleRequest(_ request: ASAuthorizationAppleIDRequest) {
+        let nonce = SocialAuth.makeNonce()
+        appleNonce = nonce
+        request.requestedScopes = [.fullName, .email]
+        request.nonce = SocialAuth.sha256(nonce)
+    }
+
+    /// `SignInWithAppleButton` onCompletion.
+    func completeApple(_ result: Result<ASAuthorization, Error>) async {
+        switch result {
+        case .success(let authorization):
+            let credential = authorization.credential as? ASAuthorizationAppleIDCredential
+            await finishApple(identityToken: credential?.identityToken, fullName: credential?.fullName)
+        case .failure(let error):
+            if let error = error as? ASAuthorizationError, error.code == .canceled { return }
+            errorMessage = Self.socialErrorMessage(error, provider: .apple)
+        }
+    }
+
+    func finishApple(identityToken: Data?, fullName: PersonNameComponents?) async {
+        errorMessage = nil
+        infoMessage = nil
+        guard let identityToken, let idToken = String(data: identityToken, encoding: .utf8), let nonce = appleNonce else {
+            errorMessage = "Apple sign-in failed. Please try again."
+            return
+        }
+        appleNonce = nil
+        socialLoading = .apple
+        defer { socialLoading = nil }
+        do {
+            try await api.signInWithIdToken(provider: .apple, idToken: idToken, accessToken: nil, nonce: nonce)
+            // Apple sends the name only once; keep it for Create account. Not fatal if it fails.
+            if let name = SocialAuth.fullName(from: fullName) {
+                try? await api.saveFullName(name)
+            }
+        } catch {
+            errorMessage = Self.socialErrorMessage(error, provider: .apple)
+        }
+    }
+
+    static func socialErrorMessage(_ error: Error, provider: SocialProvider) -> String {
+        if error is AuthAPIError || error is URLError {
+            return AuthAPIError.from(error).userMessage
+        }
+        let name = provider == .google ? "Google" : "Apple"
+        return "\(name) sign-in failed. Please try again."
     }
 
     func toggleMode() {
@@ -33,6 +113,7 @@ final class SignInModel {
             errorMessage = "Please enter both email and password."
             return
         }
+        guard socialLoading == nil else { return }
         isLoading = true
         defer { isLoading = false }
         do {
@@ -146,9 +227,11 @@ final class CreateProfileModel {
     private let api: AuthAPI
     private let userID: UUID
 
-    init(userID: UUID, api: AuthAPI = LiveAuthAPI()) {
+    /// `suggestedName`: from the Google / Apple account (user metadata), pre-filled.
+    init(userID: UUID, suggestedName: String = "", api: AuthAPI = LiveAuthAPI()) {
         self.userID = userID
         self.api = api
+        self.fullName = suggestedName
     }
 
     func save() async {

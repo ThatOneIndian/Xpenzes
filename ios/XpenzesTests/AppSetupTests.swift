@@ -10,7 +10,8 @@ struct AppSetupTests {
         #expect(Bundle.main.bundleIdentifier == "com.hoshizora.xpenzes")
         let urlTypes = Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]]
         let schemes = urlTypes?.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
-        #expect(schemes == ["hoshizora-xpenzes"])
+        // The app's own scheme, plus the reversed iOS client ID the Google sign-in sheet returns to.
+        #expect(schemes == ["hoshizora-xpenzes", "com.googleusercontent.apps.73670165122-mr1gjm1r6q9h3eujm172tqkv7b2ir25n"])
         #expect(AppConfig.authCallbackURL.absoluteString == "hoshizora-xpenzes://auth/callback")
     }
 

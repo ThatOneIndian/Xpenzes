@@ -18,6 +18,11 @@ final class SessionStore {
             ?? [user.appMetadata["provider"]?.stringValue].compactMap { $0 }
         return providers.contains("email") || (user.identities ?? []).contains { $0.provider == "email" }
     }
+    /// The Google / Apple account name, pre-filled on Create account.
+    var suggestedName: String {
+        let metadata = (user?.userMetadata ?? [:]).compactMapValues(\.stringValue)
+        return SocialAuth.profileName(fromMetadata: metadata)
+    }
     private(set) var profile: ProfileState = .unknown
     private(set) var recovery: RecoveryState = .none
     private(set) var initialized = false

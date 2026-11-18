@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 // MARK: - Sign in / sign up
@@ -32,7 +33,8 @@ struct SignInView: View {
                         PrimaryButton(
                             title: model.mode == .signIn ? "Sign In" : "Create Account",
                             id: model.mode == .signIn ? "sign_in_button" : "sign_up_button",
-                            isLoading: model.isLoading
+                            isLoading: model.isLoading,
+                            isEnabled: model.socialLoading == nil
                         ) {
                             Task { await model.submit() }
                         }
@@ -49,7 +51,8 @@ struct SignInView: View {
                             }
                         }
                     }
-                    // Google sign-in is hidden until OAuth client IDs exist (specs/auth.md).
+
+                    SocialSignInButtons(model: model)
                 }
                 .padding(.horizontal, 30)
             }
@@ -67,6 +70,62 @@ struct SignInView: View {
         guard session.wantsForgotPassword else { return }
         session.wantsForgotPassword = false
         showForgotPassword = true
+    }
+}
+
+/// Rule 4: "Continue with Google" and Sign in with Apple, under an "or" divider.
+private struct SocialSignInButtons: View {
+    let model: SignInModel
+
+    var body: some View {
+        if SocialAuth.googleSignInConfigured || SocialAuth.appleSignInEnabled {
+            VStack(spacing: 12) {
+                HStack(spacing: 12) {
+                    Rectangle().fill(Theme.Colors.border).frame(height: 1)
+                    Text("or").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                    Rectangle().fill(Theme.Colors.border).frame(height: 1)
+                }
+                .padding(.vertical, 4)
+
+                if SocialAuth.appleSignInEnabled {
+                    SignInWithAppleButton(.continue) { request in
+                        model.prepareAppleRequest(request)
+                    } onCompletion: { result in
+                        Task { await model.completeApple(result) }
+                    }
+                    .signInWithAppleButtonStyle(.white)
+                    .frame(height: 52)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.md))
+                    .disabled(model.isBusy)
+                    .overlay {
+                        if model.socialLoading == .apple { ProgressView().tint(.black) }
+                    }
+                    .accessibilityIdentifier("apple_sign_in_button")
+                }
+
+                if SocialAuth.googleSignInConfigured {
+                    Button {
+                        Task { await model.signInWithGoogle() }
+                    } label: {
+                        ZStack {
+                            HStack(spacing: 10) {
+                                Text("G").font(.system(size: 18, weight: .bold))
+                                Text("Continue with Google")
+                            }
+                            .opacity(model.socialLoading == .google ? 0 : 1)
+                            if model.socialLoading == .google { ProgressView().tint(Theme.Colors.text) }
+                        }
+                        .font(Theme.body(Theme.FontSize.bodyLarge, .medium))
+                        .foregroundStyle(Theme.Colors.text)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 52)
+                        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.md).stroke(Theme.Colors.border))
+                    }
+                    .disabled(model.isBusy)
+                    .accessibilityIdentifier("google_sign_in_button")
+                }
+            }
+        }
     }
 }
 
@@ -176,8 +235,8 @@ struct CreateProfileView: View {
     @Environment(SessionStore.self) private var session
     @State private var model: CreateProfileModel
 
-    init(userID: UUID) {
-        _model = State(initialValue: CreateProfileModel(userID: userID))
+    init(userID: UUID, suggestedName: String = "") {
+        _model = State(initialValue: CreateProfileModel(userID: userID, suggestedName: suggestedName))
     }
 
     var body: some View {
