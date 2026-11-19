@@ -22,8 +22,9 @@ android {
         applicationId = "com.hoshizora.xpenzes"
         minSdk = 26
         targetSdk = 36
-        // Must stay above 3, the last versionCode shipped by the Expo app.
-        versionCode = 4
+        // Must stay above every versionCode Play has seen. EAS auto-incremented remotely, so the
+        // native app starts at 10 to clear the Expo builds (last known: 3).
+        versionCode = 10
         versionName = "1.0.0"
 
         buildConfigField("String", "SUPABASE_URL", "\"${secret("SUPABASE_URL")}\"")
@@ -38,6 +39,19 @@ android {
         )
     }
 
+    // Play upload key, from the git-ignored local.properties (see local.properties.example).
+    val uploadStoreFile = secret("UPLOAD_STORE_FILE")
+    signingConfigs {
+        if (uploadStoreFile.isNotEmpty()) {
+            create("upload") {
+                storeFile = file(uploadStoreFile)
+                storePassword = secret("UPLOAD_STORE_PASSWORD")
+                keyAlias = secret("UPLOAD_KEY_ALIAS")
+                keyPassword = secret("UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // Installs beside the store app (com.hoshizora.xpenzes, signed with the upload key)
@@ -46,6 +60,7 @@ android {
             resValue("string", "app_name", "Xpenzes Dev")
         }
         release {
+            if (uploadStoreFile.isNotEmpty()) signingConfig = signingConfigs.getByName("upload")
             isMinifyEnabled = false
             resValue("string", "app_name", "Xpenzes")
         }
@@ -105,4 +120,13 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
+}
+
+// A release bundle without the upload key would be rejected by Play; fail early and say why.
+tasks.matching { it.name == "bundleRelease" || it.name == "assembleRelease" }.configureEach {
+    doFirst {
+        check(secret("UPLOAD_STORE_FILE").isNotEmpty()) {
+            "Release signing not configured: set UPLOAD_STORE_FILE etc. in android/local.properties"
+        }
+    }
 }

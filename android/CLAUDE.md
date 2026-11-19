@@ -48,8 +48,12 @@ $ADB -s emulator-5556 shell uiautomator dump /sdcard/ui.xml && $ADB -s emulator-
 - Money: `BigDecimal` or `Long` minor units only.
 - Design: mirror `../shared/design/tokens.json` in `ui/theme/`. Dark theme only.
 - Every tappable element gets a `Modifier.testTag` from the feature spec.
-- `applicationId` is `com.hoshizora.xpenzes`. `versionCode` must be greater than 3.
-- Release builds must be signed with the existing upload key (kept outside git).
+- `applicationId` is `com.hoshizora.xpenzes`.
+- Release builds must be signed with the existing upload key (kept outside git). Downloaded
+  from EAS (`npx eas-cli credentials` → Android → production → Download existing keystore),
+  stored at `~/keys/`, wired via `UPLOAD_*` in `local.properties`. `./gradlew bundleRelease`
+  → `app/build/outputs/bundle/release/app-release.aab`, upload to Play Console.
+- `versionCode` must increase with every Play upload (native started at 10).
 
 ## Gotchas
 
