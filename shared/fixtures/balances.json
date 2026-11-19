@@ -5,7 +5,7 @@
       "name": "single-currency debt stays in that currency",
       "expenses": [{ "id": 1, "group_id": "g1", "paid_by": "alex", "amount": "60", "currency": "EUR", "exchange_rate_to_usd": "1.12" }],
       "splits": [{ "expenses_id": 1, "user_id": "alex", "amount_owed": "30" }, { "expenses_id": 1, "user_id": "sam", "amount_owed": "30" }],
-      "expected": [{ "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": "EUR", "amount": "30" }]
+      "expected": [{ "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": "EUR", "amount": "30", "amountUsd": "33.6" }]
     },
     {
       "name": "settling in the same currency clears the debt even if the rate changed",
@@ -97,12 +97,28 @@
       ],
       "splits": [{ "expenses_id": 1, "user_id": "sam", "amount_owed": "8" }, { "expenses_id": 2, "user_id": "sam", "amount_owed": "5" }],
       "expected": [{ "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": null, "amount": "15", "breakdown": { "GBP": "8", "USD": "5" } }]
+    },
+    {
+      "name": "a currency settled in full adds no exchange-rate drift to a mixed debt",
+      "legacy": false,
+      "note": "Legacy added the 50 cents between the yen expense rate and the yen settlement rate (32.5). Changed 2026-11-18, specs/balances.md rule 3.",
+      "expenses": [
+        { "id": 1, "group_id": "g1", "paid_by": "alex", "amount": "1000", "currency": "JPY", "exchange_rate_to_usd": "0.0065" },
+        { "id": 2, "group_id": "g1", "paid_by": "sam", "amount": "1000", "currency": "JPY", "exchange_rate_to_usd": "0.006" },
+        { "id": 3, "group_id": "g1", "paid_by": "alex", "amount": "20", "currency": "EUR", "exchange_rate_to_usd": "1.1" },
+        { "id": 4, "group_id": "g1", "paid_by": "alex", "amount": "10", "currency": "USD", "exchange_rate_to_usd": "1" }
+      ],
+      "splits": [
+        { "expenses_id": 1, "user_id": "sam", "amount_owed": "1000" }, { "expenses_id": 2, "user_id": "alex", "amount_owed": "1000" },
+        { "expenses_id": 3, "user_id": "sam", "amount_owed": "20" }, { "expenses_id": 4, "user_id": "sam", "amount_owed": "10" }
+      ],
+      "expected": [{ "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": null, "amount": "32", "amountUsd": "32", "breakdown": { "EUR": "20", "USD": "10" } }]
     }
   ],
   "summarizeForUser": [
     {
       "name": "converts each debt to home currency and nets per group",
-      "note": "homeRates: multiply an amount in that currency to get home currency; anything not listed (and null) converts 1:1. `debts` is what computePairDebts (now the get_pair_debts RPC) returns for these expenses, for clients that only summarize.",
+      "note": "homeRates: today's rates, multiply an amount in that currency to get home currency; anything not listed (and null) converts 1:1. homeCurrency defaults to USD. `debts` is what computePairDebts (now the get_pair_debts RPC) returns for these expenses, for clients that only summarize; amountUsd is the RPC's amount_usd (saved rates). Native clients: a debt in the home currency counts as is, any other debt is amountUsd x homeRates.USD (specs/balances.md rule 4). Legacy converted `amount` with homeRates instead; cases marked legacy:false only hold for the new rule.",
       "userId": "alex",
       "homeRates": { "EUR": "1.1" },
       "expenses": [
@@ -111,10 +127,38 @@
       ],
       "splits": [{ "expenses_id": 1, "user_id": "sam", "amount_owed": "20" }, { "expenses_id": 2, "user_id": "alex", "amount_owed": "4" }],
       "debts": [
-        { "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": "EUR", "amount": "20" },
-        { "groupId": "g1", "debtorId": "alex", "creditorId": "sam", "currency": "USD", "amount": "4" }
+        { "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": "EUR", "amount": "20", "amountUsd": "22" },
+        { "groupId": "g1", "debtorId": "alex", "creditorId": "sam", "currency": "USD", "amount": "4", "amountUsd": "4" }
       ],
       "expected": { "owed": "18", "owe": "0" }
+    },
+    {
+      "name": "a foreign debt keeps its saved dollar value when today's rate moves",
+      "legacy": false,
+      "note": "Saved at 0.0064 (e.g. the amount charged to a card); today it would be worth $60.",
+      "userId": "alex",
+      "homeRates": { "JPY": "0.006" },
+      "expenses": [{ "id": 1, "group_id": "g1", "paid_by": "alex", "amount": "10000", "currency": "JPY", "exchange_rate_to_usd": "0.0064" }],
+      "splits": [{ "expenses_id": 1, "user_id": "sam", "amount_owed": "10000" }],
+      "debts": [{ "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": "JPY", "amount": "10000", "amountUsd": "64" }],
+      "expected": { "owed": "64", "owe": "0" }
+    },
+    {
+      "name": "a debt in the home currency counts as is; others go from saved USD to home at today's rate",
+      "legacy": false,
+      "userId": "alex",
+      "homeCurrency": "JPY",
+      "homeRates": { "USD": "160" },
+      "expenses": [
+        { "id": 1, "group_id": "g1", "paid_by": "alex", "amount": "5000", "currency": "JPY", "exchange_rate_to_usd": "0.0064" },
+        { "id": 2, "group_id": "g2", "paid_by": "sam", "amount": "10", "currency": "USD", "exchange_rate_to_usd": "1" }
+      ],
+      "splits": [{ "expenses_id": 1, "user_id": "sam", "amount_owed": "5000" }, { "expenses_id": 2, "user_id": "alex", "amount_owed": "10" }],
+      "debts": [
+        { "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": "JPY", "amount": "5000", "amountUsd": "32" },
+        { "groupId": "g2", "debtorId": "alex", "creditorId": "sam", "currency": "USD", "amount": "10", "amountUsd": "10" }
+      ],
+      "expected": { "owed": "5000", "owe": "1600" }
     }
   ]
 }

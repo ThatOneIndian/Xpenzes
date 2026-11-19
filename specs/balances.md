@@ -17,9 +17,18 @@ Work out who owes whom, and show totals in the user's home currency.
    - If exactly one currency is still non-zero, the debt is in that currency, no conversion.
    - If several are non-zero, combine in USD using each expense's saved rate; `currency` is
      null and a per-currency breakdown is kept. Drop it if under half a cent in USD.
+   - `amount_usd` (every debt) is the USD value at the saved rates of the currencies that are
+     still open. A currency that has netted to zero adds nothing, even if its expense and its
+     settlement were saved at different rates (changed 2026-11-18; legacy added that drift).
    - A net under half a minor unit counts as zero.
-4. **User summary**: convert each debt to home currency with today's rate, net per group,
-   then sum positives into "you are owed" and negatives into "you owe".
+4. **User summary**: convert each debt to home currency, net per group, then sum positives
+   into "you are owed" and negatives into "you owe".
+   - **Saved rates, not today's** (decided 2026-11-18). A debt already in the home currency is
+     used as is. Otherwise take its `amount_usd` (saved rates) and convert USD → home at
+     today's rate (a no-op when home is USD). A debt's value never drifts with the market.
+   - Same rule for anything else converted from past expenses ("Total you've paid", spending
+     by category, the "≈" line in group detail): amount × the expense's saved rate → USD →
+     home. Today's rate is only for USD → home.
 5. Today's rates: live from `https://open.er-api.com/v6/latest/USD`; if that fails, the
    `fx_rates` table (refreshed daily by cron); if that fails, the fallbacks.
 6. Home currency is `profiles.home_currency`. Changing it updates optimistically and rolls
