@@ -53,6 +53,25 @@
       "expected": [{ "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": null, "amount": "32", "breakdown": { "EUR": "20", "USD": "10" } }]
     },
     {
+      "name": "yen mixed with dollars converts yen at its saved rate, never 1:1",
+      "note": "Regression for the pre-2026-05-29 rows saved with rate 1.0: 25 yen is about 16 cents, not $25.",
+      "expenses": [
+        { "id": 1, "group_id": "g1", "paid_by": "alex", "amount": "25", "currency": "JPY", "exchange_rate_to_usd": "0.0064" },
+        { "id": 2, "group_id": "g1", "paid_by": "alex", "amount": "8.57", "currency": "USD", "exchange_rate_to_usd": "1" }
+      ],
+      "splits": [{ "expenses_id": 1, "user_id": "sam", "amount_owed": "25" }, { "expenses_id": 2, "user_id": "sam", "amount_owed": "8.57" }],
+      "expected": [{ "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": null, "amount": "8.73", "breakdown": { "JPY": "25", "USD": "8.57" } }]
+    },
+    {
+      "name": "yen owed the other way is subtracted at its saved rate",
+      "expenses": [
+        { "id": 1, "group_id": "g1", "paid_by": "sam", "amount": "1067", "currency": "JPY", "exchange_rate_to_usd": "0.0062" },
+        { "id": 2, "group_id": "g1", "paid_by": "alex", "amount": "40.91", "currency": "USD", "exchange_rate_to_usd": "1" }
+      ],
+      "splits": [{ "expenses_id": 1, "user_id": "alex", "amount_owed": "1067" }, { "expenses_id": 2, "user_id": "sam", "amount_owed": "40.91" }],
+      "expected": [{ "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": null, "amount": "34.29", "breakdown": { "JPY": "-1067", "USD": "40.91" } }]
+    },
+    {
       "name": "groups are kept separate",
       "expenses": [
         { "id": 1, "group_id": "g1", "paid_by": "alex", "amount": "10", "currency": "USD", "exchange_rate_to_usd": "1" },
