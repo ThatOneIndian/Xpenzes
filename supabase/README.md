@@ -68,7 +68,7 @@ supabase db pull          # writes a baseline migration from the live schema
 | `20261117090000_tighten_rls.sql` | Row-level security on core tables | `tests/rls_tighten_test.sql` | applied 2026-11-17 |
 | `20261117140000_get_pair_debts.sql` | Balances RPC used by Home, Groups, group detail | `tests/get_pair_debts_test.sql` | applied (verified 2026-11-18) |
 | `20261117160000_reminder_limit.sql` | One reminder per sender/recipient/group per 24h; `notifications.group_id` | `tests/reminder_limit_test.sql` | applied (verified 2026-11-18) |
-| `20261118120000_remove_jpy_and_rate_guard.sql` | Delete the 8 JPY expenses (backup in schema `backup`); CHECK that saved rates are plausible per currency | `tests/remove_jpy_rate_guard_test.sql` | **not applied** |
+| `20261118120000_remove_jpy_and_rate_guard.sql` | Delete the 8 JPY expenses (backup in schema `backup`); CHECK that saved rates are plausible per currency | `tests/remove_jpy_rate_guard_test.sql` | applied 2026-11-18 (verified: 0 JPY left, 8 expenses + 18 splits backed up) |
 
 ### Currency data fix (2026-11-18)
 
