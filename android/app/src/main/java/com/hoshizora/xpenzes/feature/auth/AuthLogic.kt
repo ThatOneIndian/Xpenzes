@@ -1,0 +1,109 @@
+package com.hoshizora.xpenzes.feature.auth
+
+import com.hoshizora.xpenzes.core.URL_SCHEME
+import java.net.URI
+import java.net.URLDecoder
+
+/** Where the app should be, given the auth state (specs/auth.md rules 2 and 9.5). */
+sealed interface AppRoute {
+    data object Loading : AppRoute
+    data object SignIn : AppRoute
+    data object CreateProfile : AppRoute
+    data object SetNewPassword : AppRoute
+    data object ResetLinkInvalid : AppRoute
+    data class ProfileError(val message: String) : AppRoute
+    data object Main : AppRoute
+}
+
+sealed interface ProfileState {
+    data object Unknown : ProfileState
+    data object Checking : ProfileState
+    data object Exists : ProfileState
+    data object Missing : ProfileState
+    data class Failed(val message: String) : ProfileState
+}
+
+enum class RecoveryState {
+    NONE,
+    /** Opened a valid reset link; a new password must be set before anything else. */
+    ACTIVE,
+    /** Opened an expired, used or other-device reset link. */
+    INVALID_LINK,
+}
+
+object AuthGate {
+    fun route(initialized: Boolean, hasSession: Boolean, profile: ProfileState, recovery: RecoveryState): AppRoute {
+        if (!initialized) return AppRoute.Loading
+        if (recovery == RecoveryState.INVALID_LINK) return AppRoute.ResetLinkInvalid
+        if (!hasSession) return AppRoute.SignIn
+        if (recovery == RecoveryState.ACTIVE) return AppRoute.SetNewPassword
+        return when (profile) {
+            ProfileState.Exists -> AppRoute.Main
+            ProfileState.Missing -> AppRoute.CreateProfile
+            is ProfileState.Failed -> AppRoute.ProfileError(profile.message)
+            ProfileState.Unknown, ProfileState.Checking -> AppRoute.Loading
+        }
+    }
+}
+
+/** Deep links the auth flow handles. Pure JVM (java.net.URI) so it unit-tests without Android. */
+enum class AuthLink {
+    RESET_PASSWORD, CALLBACK, OTHER;
+
+    companion object {
+        fun classify(url: String): AuthLink {
+            val uri = runCatching { URI(url) }.getOrNull() ?: return OTHER
+            if (uri.scheme != URL_SCHEME || uri.host != "auth") return OTHER
+            return when (uri.path) {
+                "/reset" -> RESET_PASSWORD
+                "/callback" -> CALLBACK
+                else -> OTHER
+            }
+        }
+
+        /** Query and fragment parameters, decoded. */
+        fun params(url: String): Map<String, String> {
+            val uri = runCatching { URI(url) }.getOrNull() ?: return emptyMap()
+            return listOfNotNull(uri.rawQuery, uri.rawFragment)
+                .flatMap { it.split("&") }
+                .filter { it.isNotEmpty() }
+                .associate { pair ->
+                    val (k, v) = pair.split("=", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+                    decode(k) to decode(v)
+                }
+        }
+
+        /** Supabase adds error / error_code / error_description to expired or used links. */
+        fun hasError(url: String): Boolean =
+            params(url).keys.any { it == "error" || it == "error_code" || it == "error_description" }
+
+        // The (String, Charset) overload needs API 33; minSdk is 26.
+        private fun decode(s: String): String = URLDecoder.decode(s, "UTF-8")
+    }
+}
+
+object AuthValidation {
+    private val email = Regex("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
+
+    fun isValidEmail(value: String) = email.matches(value.trim())
+
+    /** Usernames are stored trimmed and lowercased (legacy behavior). */
+    fun normalizedUsername(raw: String) = raw.trim().lowercase()
+
+    fun newPasswordError(password: String, confirmation: String): String? = when {
+        password.isEmpty() -> "Enter a new password."
+        password != confirmation -> "The passwords don't match."
+        else -> null
+    }
+}
+
+/** "Resend" is disabled for 60 seconds after each send (rule 9.3). Times in epoch millis. */
+object ResendCooldown {
+    const val SECONDS = 60
+
+    fun secondsRemaining(lastSentMillis: Long?, nowMillis: Long): Int {
+        if (lastSentMillis == null) return 0
+        val elapsed = ((nowMillis - lastSentMillis) / 1000).toInt()
+        return (SECONDS - elapsed).coerceAtLeast(0)
+    }
+}

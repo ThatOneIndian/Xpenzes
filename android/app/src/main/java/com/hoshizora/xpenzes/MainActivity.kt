@@ -1,0 +1,60 @@
+package com.hoshizora.xpenzes
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.hoshizora.xpenzes.feature.auth.AppRoute
+import com.hoshizora.xpenzes.feature.auth.SessionViewModel
+import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
+import com.hoshizora.xpenzes.feature.groups.Invite
+import com.hoshizora.xpenzes.feature.groups.InviteViewModel
+import com.hoshizora.xpenzes.feature.notifications.NotificationBadgeViewModel
+import com.hoshizora.xpenzes.ui.AppRoot
+import com.hoshizora.xpenzes.ui.theme.XpenzesTheme
+
+class MainActivity : ComponentActivity() {
+    private val session: SessionViewModel by viewModels()
+    private val prefs: PrefsViewModel by viewModels()
+    private val invites: InviteViewModel by viewModels()
+    private val badge: NotificationBadgeViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Keep the splash up until the session check has decided where to go.
+        installSplashScreen().setKeepOnScreenCondition { session.route.value == AppRoute.Loading }
+        // Dark only: light icons on the system bars regardless of the device theme.
+        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) handleDeepLink(intent)
+
+        // Debug-only hook for UI checks of signed-in screens without a backend account.
+        val forceSignedIn = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_UI_TEST_SIGNED_IN, false)
+        setContent {
+            XpenzesTheme {
+                AppRoot(session, prefs, invites, badge, forceSignedIn)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleDeepLink(intent)
+    }
+
+    // Invites (join/<code>) are stored and opened once the tabs show (auth rule 7). Auth links
+    // (auth/reset, auth/callback) go to the session.
+    private fun handleDeepLink(intent: Intent?) {
+        val url = intent?.dataString ?: return
+        val code = Invite.code(url)
+        if (code != null) invites.received(code) else session.handleLink(url)
+    }
+
+    companion object {
+        const val EXTRA_UI_TEST_SIGNED_IN = "ui_test_signed_in"
+    }
+}

@@ -1,0 +1,30 @@
+import Foundation
+
+/// Build-time configuration. Values flow Secrets.xcconfig -> Info.plist -> here.
+enum AppConfig {
+    static let urlScheme = "hoshizora-xpenzes"
+    static let authCallbackURL = URL(string: "\(urlScheme)://auth/callback")!
+    static let passwordResetURL = URL(string: "\(urlScheme)://auth/reset")!
+
+    static var supabaseURL: URL {
+        guard let url = URL(string: value(for: "SupabaseURL")), url.host() != nil else {
+            fatalError("SupabaseURL is not a valid URL. Check ios/Secrets.xcconfig.")
+        }
+        return url
+    }
+
+    static var supabasePublishableKey: String {
+        value(for: "SupabasePublishableKey")
+    }
+
+    private static func value(for key: String) -> String {
+        let raw = Bundle.main.object(forInfoDictionaryKey: key) as? String ?? ""
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            fatalError(
+                "\(key) is missing. Copy ios/Secrets.example.xcconfig to ios/Secrets.xcconfig and fill it in."
+            )
+        }
+        return trimmed
+    }
+}

@@ -1,0 +1,224 @@
+package com.hoshizora.xpenzes.feature.groupdetail
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.money.Currency
+import com.hoshizora.xpenzes.core.money.ExpenseCategory
+import com.hoshizora.xpenzes.core.money.Money
+import com.hoshizora.xpenzes.feature.balances.BalancesApi
+import com.hoshizora.xpenzes.feature.balances.PairDebt
+import com.hoshizora.xpenzes.feature.groups.FriendProfile
+import com.hoshizora.xpenzes.feature.groups.GroupsApi
+import com.hoshizora.xpenzes.feature.home.HomeStats
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.math.BigDecimal
+import java.net.URL
+import java.time.Instant
+import java.time.OffsetDateTime
+import kotlin.time.Duration.Companion.hours
+
+data class GroupInfo(
+    val id: String,
+    val name: String,
+    val description: String?,
+    val createdBy: String?,
+    val isDirect: Boolean,
+    val inviteCode: String?,
+)
+
+data class GroupMember(val rowId: Long, val userId: String, val fullName: String) {
+    val firstName: String get() = fullName.split(" ").first()
+}
+
+data class GroupExpense(
+    val id: Long,
+    val paidBy: String?,
+    val description: String,
+    val amount: BigDecimal,
+    val currency: Currency,
+    val category: String?,
+    val receiptPath: String?,
+    val createdAt: Instant,
+    val rateToUsd: BigDecimal? = null,
+) {
+    val isSettlement: Boolean get() = HomeStats.isSettlement(category, description)
+}
+
+data class ExpenseShare(val expenseId: Long, val userId: String, val amount: BigDecimal)
+
+data class GroupDetailData(
+    val info: GroupInfo,
+    val members: List<GroupMember> = emptyList(),
+    val expenses: List<GroupExpense> = emptyList(),
+    val shares: List<ExpenseShare> = emptyList(),
+    val debts: List<PairDebt> = emptyList(),
+)
+
+object GroupDetailApi {
+    @Serializable private data class InfoRow(
+        val name: String? = null, val description: String? = null,
+        @SerialName("created_by") val createdBy: String? = null,
+        @SerialName("is_direct") val isDirect: Boolean = false,
+        @SerialName("invite_code") val inviteCode: String? = null,
+    )
+    @Serializable private data class ProfileName(@SerialName("full_name") val fullName: String? = null)
+    @Serializable private data class MemberRow(val id: Long, @SerialName("user_id") val userId: String, val profiles: ProfileName? = null)
+    @Serializable private data class ExpenseRow(
+        val id: Long, @SerialName("paid_by") val paidBy: String? = null, val description: String? = null,
+        val amount: String? = null, val currency: String? = null, val category: String? = null,
+        @SerialName("receipt_path") val receiptPath: String? = null, @SerialName("created_at") val createdAt: String,
+        @SerialName("exchange_rate_to_usd") val rate: String? = null,
+    )
+    @Serializable private data class ShareRow(@SerialName("expenses_id") val expenseId: Long, @SerialName("user_id") val userId: String,
+                                              @SerialName("amount_owed") val amountOwed: String? = null)
+    @Serializable private data class UserRow(@SerialName("user_id") val userId: String)
+    @Serializable private data class NewMember(@SerialName("group_id") val groupId: String, @SerialName("user_id") val userId: String, val status: String)
+    @Serializable private data class GroupUpdate(val name: String, val description: String?)
+
+    private fun String?.nonBlank() = this?.trim()?.takeIf { it.isNotEmpty() }
+
+    suspend fun load(groupId: String): GroupDetailData = coroutineScope {
+        val client = Backend.client
+        val info = async {
+            client.from("groups").select(Columns.list("name", "description", "created_by", "is_direct", "invite_code")) {
+                filter { eq("id", groupId) }
+            }.decodeSingle<InfoRow>()
+        }
+        val members = async {
+            client.from("group_members").select(Columns.raw("id, user_id, profiles(full_name)")) {
+                filter { eq("group_id", groupId); eq("status", "accepted") }
+            }.decodeList<MemberRow>()
+        }
+        val expenses = async {
+            client.from("expenses")
+                .select(Columns.raw("id, paid_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text")) {
+                    filter { eq("group_id", groupId) }
+                    order("created_at", Order.DESCENDING)
+                }.decodeList<ExpenseRow>()
+        }
+        val debts = async { BalancesApi.pairDebts(listOf(groupId)) }
+
+        val i = info.await()
+        val memberList = members.await().map { GroupMember(it.id, it.userId, it.profiles?.fullName.nonBlank() ?: "Unknown User") }
+        val expenseList = expenses.await().mapNotNull { r ->
+            Money.parse(r.amount)?.let {
+                GroupExpense(r.id, r.paidBy, r.description ?: "", it, Currency.of(r.currency), r.category, r.receiptPath,
+                    OffsetDateTime.parse(r.createdAt).toInstant(), Money.parse(r.rate))
+            }
+        }
+        val memberIds = memberList.map { it.userId }.toSet()
+        val shares = if (expenseList.isEmpty()) emptyList() else
+            client.from("expense_splits").select(Columns.raw("expenses_id, user_id, amount_owed::text")) {
+                filter { isIn("expenses_id", expenseList.map { it.id }) }
+            }.decodeList<ShareRow>().mapNotNull { r -> Money.parse(r.amountOwed)?.let { ExpenseShare(r.expenseId, r.userId, it) } }
+
+        GroupDetailData(
+            info = GroupInfo(groupId, i.name.nonBlank() ?: "Unnamed Group", i.description.nonBlank(), i.createdBy, i.isDirect, i.inviteCode),
+            members = memberList,
+            expenses = expenseList,
+            shares = shares,
+            // Only debts between current members (legacy behavior).
+            debts = debts.await().filter { it.debtorId in memberIds && it.creditorId in memberIds },
+        )
+    }
+
+    /** Rule 2: delete_expense returns the receipt path; removing the photo is best effort. */
+    suspend fun deleteExpense(id: Long) {
+        val result = Backend.client.postgrest.rpc("delete_expense", buildJsonObject { put("p_expense_id", id) }).decodeAs<kotlinx.serialization.json.JsonElement>()
+        val path = result.takeIf { it != JsonNull }?.jsonPrimitive?.content
+        if (!path.isNullOrEmpty()) runCatching { Backend.client.storage.from("receipts").delete(path) }
+    }
+
+    /** Rule 3: owner only; removes the returned receipt photos (best effort). */
+    suspend fun deleteGroup(id: String) {
+        val paths = Backend.client.postgrest.rpc("delete_group", buildJsonObject { put("p_group_id", id) }).decodeAs<List<String>>()
+        if (paths.isNotEmpty()) runCatching { Backend.client.storage.from("receipts").delete(paths) }
+    }
+
+    suspend fun update(groupId: String, name: String, description: String?) {
+        Backend.client.from("groups").update(GroupUpdate(name, description)) { filter { eq("id", groupId) } }
+    }
+
+    suspend fun resetInvite(groupId: String): String =
+        Backend.client.postgrest.rpc("reset_group_invite", buildJsonObject { put("p_group_id", groupId) }).decodeAs<String>()
+
+    suspend fun removeMember(rowId: Long) {
+        Backend.client.from("group_members").delete { filter { eq("id", rowId) } }
+    }
+
+    suspend fun invite(friendId: String, groupId: String) {
+        Backend.client.from("group_members").insert(NewMember(groupId, friendId, "pending"))
+    }
+
+    /** Accepted friends with no membership row in this group yet. */
+    suspend fun friendsToInvite(userId: String, groupId: String): List<FriendProfile> = coroutineScope {
+        val friends = async { GroupsApi.friends(userId) }
+        val taken = Backend.client.from("group_members").select(Columns.list("user_id")) {
+            filter { eq("group_id", groupId) }
+        }.decodeList<UserRow>().map { it.userId }.toSet()
+        friends.await().filter { it.id !in taken }
+    }
+
+    /** Rule 5: a 1-hour signed URL from the private `receipts` bucket, decoded to a bitmap. */
+    suspend fun receipt(path: String): Bitmap {
+        val signed = Backend.client.storage.from("receipts").createSignedUrl(path, 1.hours)
+        return withContext(Dispatchers.IO) {
+            URL(signed).openStream().use { BitmapFactory.decodeStream(it) } ?: error("Not an image")
+        }
+    }
+}
+
+/** Pure helpers for the group screen. */
+object GroupDetailLogic {
+    /** Search matches description, payer name or category label; the chip narrows by category. */
+    fun filter(expenses: List<GroupExpense>, members: List<GroupMember>, query: String, category: String?): List<GroupExpense> {
+        val q = query.trim().lowercase()
+        return expenses.filter { e ->
+            if (category != null && (e.category ?: "general") != category) return@filter false
+            if (q.isEmpty()) return@filter true
+            val payer = members.firstOrNull { it.userId == e.paidBy }?.fullName ?: ""
+            "${e.description} $payer ${ExpenseCategory.of(e.category).label}".lowercase().contains(q)
+        }
+    }
+
+    /** Chips: only categories this group uses, in the standard order, settlement last. */
+    fun usedCategories(expenses: List<GroupExpense>): List<ExpenseCategory> {
+        val used = expenses.map { it.category ?: "general" }.toSet()
+        return (ExpenseCategory.ALL + ExpenseCategory.SETTLEMENT).filter { it.id in used }
+    }
+
+    /** Mixed-currency debt: "-$3.50 USD + €20.00 EUR" (legacy compileFormulaString). */
+    fun formula(breakdown: Map<Currency, BigDecimal>): String = Currency.entries.mapNotNull { c ->
+        val amount = breakdown[c] ?: return@mapNotNull null
+        val minUnit = if (c == Currency.JPY) BigDecimal.ONE else BigDecimal("0.01")
+        if (amount.abs() < minUnit) null else "${Money.format(amount, c)} ${c.code}"
+    }.joinToString(" + ")
+
+    /** Rule 1: payer or group owner. */
+    fun canManage(expense: GroupExpense, me: String?, owner: String?): Boolean =
+        me != null && (expense.paidBy == me || owner == me)
+
+    fun qrBitmap(text: String, size: Int = 512): Bitmap {
+        val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, mapOf(EncodeHintType.MARGIN to 1))
+        val pixels = IntArray(size * size) { i -> if (matrix[i % size, i / size]) 0xFF0B0C1A.toInt() else 0xFFFFFFFF.toInt() }
+        return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+    }
+}

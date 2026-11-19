@@ -1,0 +1,65 @@
+# Group detail
+
+Status: REVIEWED. Sub-slices 1-7 built (Settle Up/Remind ship with `settle-up.md`, editing an
+expense with `add-expense.md`, recurring + CSV with `recurring-and-export.md`).
+Legacy reference: `app/(app)/group/[id].tsx`
+
+## Purpose
+Everything about one group: balances, expenses, members, invites and group settings.
+
+## Sub-slices
+1. **Header + expense list**: name, description, expenses newest first with category icon,
+   payer, amount in the expense's currency. Live updates.
+2. **Balances section**: pair debts for this group with Settle Up and Remind
+   (see `settle-up.md`).
+3. **Search + category filter** over the expense list.
+4. **Expense actions**: edit (opens add-expense with `expenseId`), delete, view receipt photo.
+5. **Members**: list accepted members; owner can remove a member; invite friends
+   (adds them as `pending`).
+6. **Invite link + QR**: show link `hoshizora-xpenzes://join/<invite_code>` and its QR; copy;
+   owner can reset (confirm first: "The current link and QR code will stop working").
+7. **Group settings**: owner can rename/edit description and delete the group.
+8. **Recurring list + CSV export**: see `recurring-and-export.md`.
+
+## Behavior
+1. Only the payer or the group owner can edit/delete an expense (server enforces via
+   `_can_manage_expense`). Hide the actions for everyone else.
+2. Delete expense: confirm, call `delete_expense`, then delete the returned receipt photo
+   from storage (best effort).
+3. Delete group: owner only, confirm, call `delete_group`, remove returned receipt photos,
+   clear this group's local draft and pin, go back to Groups.
+4. Rename: name cannot be empty.
+5. Receipt photo: load via a 1-hour signed URL from the private `receipts` bucket.
+6. Realtime: subscribe to changes for this group (legacy channel `group-<groupId>`) and
+   refresh. Unsubscribe when leaving.
+7. Direct (1:1) groups reuse this screen, titled "You & <first name>", without the
+   description, invites, invite link, owner edit or member removal (verified in legacy).
+8. Balances list only debts between current members; a foreign single-currency debt shows
+   "≈ <home amount>", a mixed one its per-currency formula ("€20.00 EUR + $10.00 USD").
+
+## Data
+`groups`, `group_members` (+ `profiles.full_name`), `expenses`, `expense_splits`,
+`recurring_expenses`, `friends`, storage `receipts`;
+RPCs `delete_expense`, `delete_group`, `reset_group_invite`.
+
+## Accessibility IDs
+`group_title`, `expense_list`, `expense_row_<expenseId>`, `expense_search_field`,
+`category_filter_<categoryId>`, `add_expense_button`, `expense_edit_button`,
+`expense_delete_button`, `view_receipt_button`, `members_button`, `invite_friend_button`,
+`remove_member_button_<userId>`, `invite_link_text`, `invite_copy_button`,
+`invite_reset_button`, `invite_qr`, `group_edit_button`, `group_delete_button`, `invite_link_button`,
+`group_save_button`, `receipt_image`, `debt_row_<debtorId>_<creditorId>`, `member_<userId>`,
+`invite_<userId>` (in the invite-friends sheet)
+
+## Acceptance flow
+1. Open "Tokyo trip" as owner A → expenses listed newest first.
+2. B adds an expense on another device → it appears on A's screen without refreshing.
+3. Search "ramen" → only matching expenses. Tap the Food filter → only food.
+4. A deletes B's expense (allowed: A is owner). B cannot see delete on A's expense.
+5. Copy invite link → clipboard holds `hoshizora-xpenzes://join/<code>`.
+
+## Parity checklist
+- [x] iOS: built; logic tests (search, chips, formula, permissions, QR) pass
+- [x] Android: built; the same logic tests pass
+- [ ] Acceptance flow 1-5 and screenshots with real data (needs accounts + a group)
+- [x] Spec updated

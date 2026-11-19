@@ -1,0 +1,15 @@
+{
+  "description": "csvCell quotes cells containing comma, quote, CR or LF (doubling quotes). Cells starting with = + - @ tab or CR that are not numbers get a leading apostrophe (formula-injection guard). Rows join with CRLF. null becomes empty.",
+  "csvCell": [
+    { "input": "Dinner, drinks", "expected": "\"Dinner, drinks\"" },
+    { "input": "The \"good\" place", "expected": "\"The \"\"good\"\" place\"" },
+    { "input": "a\nb", "expected": "\"a\nb\"" },
+    { "input": "=HYPERLINK(\"x\")", "expected": "\"'=HYPERLINK(\"\"x\"\")\"" },
+    { "input": "-12.50", "expected": "-12.50" },
+    { "input": "@handle", "expected": "'@handle" },
+    { "input": null, "expected": "" }
+  ],
+  "toCsv": [
+    { "rows": [["a", 1], ["b", null]], "expected": "a,1\r\nb," }
+  ]
+}

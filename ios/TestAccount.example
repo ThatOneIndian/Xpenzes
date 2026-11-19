@@ -1,0 +1,4 @@
+# Copy to ios/TestAccount.local (git-ignored) and fill in a THROWAWAY account that already has
+# a profile (username set). UI tests read these via TEST_RUNNER_ environment variables.
+XPENZES_TEST_EMAIL=someone@example.com
+XPENZES_TEST_PASSWORD=change-me

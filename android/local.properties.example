@@ -1,0 +1,11 @@
+# Copy to local.properties (git-ignored) and fill in. Values are in legacy-expo/.env.local.
+# Android Studio adds sdk.dir to the same file.
+SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
+
+# Release signing (Play upload key, downloaded from EAS). Keep the .jks OUTSIDE the repo.
+# Without these, `bundleRelease` fails with a clear message; debug builds are unaffected.
+UPLOAD_STORE_FILE=/Users/you/keys/xpenzes-upload.jks
+UPLOAD_STORE_PASSWORD=
+UPLOAD_KEY_ALIAS=
+UPLOAD_KEY_PASSWORD=

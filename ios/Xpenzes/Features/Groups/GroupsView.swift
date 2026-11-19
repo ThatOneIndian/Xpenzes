@@ -1,0 +1,293 @@
+import SwiftUI
+
+@Observable @MainActor
+final class GroupsModel {
+    enum Phase: Equatable { case loading, loaded, failed(String) }
+
+    private(set) var phase: Phase = .loading
+    private(set) var groups: [GroupSummary] = []
+    private(set) var debts: [PairDebt] = []
+    private(set) var pins: [UUID] = []
+
+    func load(userID: UUID) async {
+        pins = GroupPins(userID: userID).ids
+        do {
+            async let groups = GroupsAPI.myGroups(userID: userID)
+            async let debts = BalancesAPI.pairDebts()
+            (self.groups, self.debts) = try await (groups, debts)
+            phase = .loaded
+        } catch is CancellationError {
+            return
+        } catch {
+            if phase != .loaded { phase = .failed(AuthAPIError.from(error).userMessage) }
+        }
+    }
+
+    func togglePin(_ id: UUID, userID: UUID) {
+        let pins = GroupPins(userID: userID)
+        pins.toggle(id)
+        self.pins = pins.ids
+    }
+
+    var sortedGroups: [GroupSummary] { GroupPins.sorted(groups, pins: pins) }
+}
+
+struct GroupsView: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(PrefsStore.self) private var prefs
+    @Environment(AppRouter.self) private var router
+    @State private var model = GroupsModel()
+
+    var body: some View {
+        @Bindable var router = router
+        NavigationStack(path: $router.groupsPath) {
+            list
+                .navigationTitle("Groups")
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NavigationLink { AddFriendView() } label: { Label("Add friend", systemImage: "person.badge.plus") }
+                            .accessibilityIdentifier("add_friend_button")
+                    }
+                }
+                .navigationDestination(for: GroupsRoute.self) { route in
+                    switch route {
+                    case .group(let id, let name): GroupDetailView(groupID: id, name: name)
+                    case .createGroup: CreateGroupView()
+                    case .join(let code): JoinGroupView(code: code)
+                    case .addExpense(let groupID, let expenseID): AddExpenseView(groupID: groupID, expenseID: expenseID)
+                    }
+                }
+        }
+        .screenIdentifier("groups_screen")
+    }
+
+    @ViewBuilder private var list: some View {
+        ZStack(alignment: .bottomTrailing) {
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    switch model.phase {
+                    case .loading:
+                        ProgressView().tint(Theme.Colors.accent).padding(.top, 40)
+                    case .failed(let message):
+                        MessageText(text: message, kind: .error).padding(.top, 40)
+                        PrimaryButton(title: "Try again", id: "retry_button") { Task { await reload() } }
+                    case .loaded:
+                        if model.groups.isEmpty {
+                            Text("You aren't in any groups yet. Create one!")
+                                .font(Theme.body()).foregroundStyle(Theme.Colors.textMuted)
+                                .padding(.top, 40)
+                                .accessibilityIdentifier("groups_empty")
+                        }
+                        let summary = session.userID.map { BalanceSummary.summarize(model.debts, for: $0, toHome: prefs.toHome) }
+                        ForEach(model.sortedGroups) { group in
+                            GroupRow(group: group,
+                                     net: summary?.netByGroup[group.id] ?? 0,
+                                     currency: prefs.homeCurrency,
+                                     isPinned: model.pins.contains(group.id)) {
+                                if let id = session.userID { model.togglePin(group.id, userID: id) }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 96)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("groups_list")
+            }
+            .refreshable { await reload() }
+
+            NavigationLink(value: GroupsRoute.createGroup) {
+                Label("New Group", systemImage: "plus")
+                    .font(Theme.body(Theme.FontSize.body, .semibold))
+                    .foregroundStyle(Theme.Colors.background)
+                    .padding(.horizontal, 20).padding(.vertical, 14)
+                    .background(Theme.Colors.accent, in: Capsule())
+            }
+            .accessibilityIdentifier("create_group_button")
+            .padding(20)
+        }
+        .screenBackground()
+        .onAppear { Task { await reload() } }
+    }
+
+    private func reload() async {
+        guard let id = session.userID else { return }
+        await model.load(userID: id)
+    }
+}
+
+private struct GroupRow: View {
+    let group: GroupSummary
+    let net: Decimal
+    let currency: Currency
+    let isPinned: Bool
+    let onPin: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            NavigationLink(value: GroupsRoute.group(id: group.id, name: group.name)) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        if group.isDirect { Image(systemName: "person.fill").font(.caption).foregroundStyle(Theme.Colors.accent) }
+                        Text(group.name).font(Theme.body(Theme.FontSize.title, .semibold))
+                            .foregroundStyle(Theme.Colors.text).lineLimit(1)
+                    }
+                    Text("Owed: \(Money.format(net > 0 ? net : 0, currency))")
+                        .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                    Text("To pay: \(Money.format(net < 0 ? -net : 0, currency))")
+                        .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("group_row_\(group.id.uuidString.lowercased())")
+
+            Button(action: onPin) {
+                Image(systemName: isPinned ? "pin.fill" : "pin")
+                    .foregroundStyle(isPinned ? Theme.Colors.accent : Theme.Colors.textMuted)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(isPinned ? "Unpin" : "Pin")
+            .accessibilityIdentifier("group_pin_button_\(group.id.uuidString.lowercased())")
+        }
+        .padding(16)
+        .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.lg))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.lg)
+            .stroke(isPinned ? Theme.Colors.accent.opacity(0.5) : Theme.Colors.border, lineWidth: 1))
+    }
+}
+
+// MARK: - Create group
+
+@Observable @MainActor
+final class CreateGroupModel {
+    var name = ""
+    var description = ""
+    var selected: Set<UUID> = []
+    private(set) var friends: [FriendProfile] = []
+    private(set) var isSaving = false
+    private(set) var errorMessage: String?
+
+    func loadFriends(userID: UUID) async {
+        friends = (try? await GroupsAPI.friends(userID: userID)) ?? []
+    }
+
+    func toggle(_ id: UUID) {
+        if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
+    }
+
+    /// Returns the new group's id on success.
+    func create(creator: UUID?) async -> UUID? {
+        guard let name = name.nilIfBlank else {
+            errorMessage = "Group name is required."
+            return nil
+        }
+        guard let creator else {
+            errorMessage = "You need to be signed in."
+            return nil
+        }
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            errorMessage = nil
+            return try await GroupsAPI.createGroup(name: name, description: description.nilIfBlank,
+                                                   creator: creator, inviting: Array(selected))
+        } catch {
+            errorMessage = AuthAPIError.from(error).userMessage
+            return nil
+        }
+    }
+}
+
+struct CreateGroupView: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(AppRouter.self) private var router
+    @State private var model = CreateGroupModel()
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                XTextField(placeholder: "Group name", text: $model.name, id: "group_name_field")
+                    .textInputAutocapitalization(.words)
+                XTextField(placeholder: "Description (optional)", text: $model.description, id: "group_description_field")
+                    .textInputAutocapitalization(.sentences)
+
+                Text("Invite friends").font(Theme.body(Theme.FontSize.title, .medium)).foregroundStyle(Theme.Colors.text)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 12)
+                if model.friends.isEmpty {
+                    Text("Add friends first to invite them, or share the group's invite link later.")
+                        .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                ForEach(model.friends) { friend in
+                    Button { model.toggle(friend.id) } label: {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(friend.displayName).foregroundStyle(Theme.Colors.text)
+                                if let username = friend.username {
+                                    Text("@\(username)").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                                }
+                            }
+                            Spacer()
+                            Image(systemName: model.selected.contains(friend.id) ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(Theme.Colors.accent)
+                        }
+                        .padding(14)
+                        .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                    }
+                    .accessibilityIdentifier("invite_friend_\(friend.id.uuidString.lowercased())")
+                }
+
+                if let error = model.errorMessage { MessageText(text: error, kind: .error) }
+                PrimaryButton(title: "Create group", id: "create_group_submit", isLoading: model.isSaving) {
+                    Task {
+                        guard let id = await model.create(creator: session.userID) else { return }
+                        router.groupsPath = [.group(id: id, name: model.name)]
+                    }
+                }
+                .padding(.top, 8)
+            }
+            .font(Theme.body())
+            .padding(20)
+        }
+        .screenBackground()
+        .navigationTitle("New group")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { if let id = session.userID { await model.loadFriends(userID: id) } }
+    }
+}
+
+// MARK: - Join by invite
+
+struct JoinGroupView: View {
+    @Environment(AppRouter.self) private var router
+    let code: String
+    @State private var error: String?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            if let error {
+                Image(systemName: "exclamationmark.circle").font(.system(size: 44)).foregroundStyle(Theme.Colors.danger)
+                Text("Couldn't join").font(Theme.display(28, .semibold)).foregroundStyle(Theme.Colors.text)
+                Text(error).font(Theme.body()).foregroundStyle(Theme.Colors.textMuted).multilineTextAlignment(.center)
+                    .accessibilityIdentifier("join_status_text")
+                PrimaryButton(title: "Go to Groups", id: "join_back_button") { router.backToGroups() }
+            } else {
+                ProgressView().tint(Theme.Colors.accent)
+                Text("Joining group…").font(Theme.body()).foregroundStyle(Theme.Colors.textMuted)
+                    .accessibilityIdentifier("join_status_text")
+            }
+        }
+        .padding(28)
+        .screenBackground()
+        .navigationBarBackButtonHidden(error == nil)
+        .task(id: code) {
+            do {
+                let id = try await GroupsAPI.join(code: code)
+                router.replaceJoin(withGroup: id)
+            } catch {
+                self.error = AuthAPIError.from(error).userMessage
+            }
+        }
+    }
+}

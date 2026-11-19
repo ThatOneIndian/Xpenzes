@@ -1,0 +1,154 @@
+package com.hoshizora.xpenzes.feature.groups
+
+import android.app.Application
+import android.content.Context
+import androidx.core.content.edit
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.hoshizora.xpenzes.feature.auth.AuthApiError
+import com.hoshizora.xpenzes.feature.balances.BalancesApi
+import com.hoshizora.xpenzes.feature.balances.PairDebt
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * Invite links waiting to be opened. Every link is stored first and opened as soon as the main
+ * tabs show, which covers both "signed in" and "opened while signed out" (auth rule 7). Persisted
+ * so a link survives the sign-in screens; consumed exactly once.
+ */
+class InviteViewModel(app: Application) : AndroidViewModel(app) {
+    private val prefs = app.getSharedPreferences("xpenzes_invite", Context.MODE_PRIVATE)
+    private val _pending = MutableStateFlow(prefs.getString(KEY, null))
+    val pending: StateFlow<String?> = _pending.asStateFlow()
+
+    fun received(code: String) {
+        prefs.edit { putString(KEY, code) }
+        _pending.value = code
+    }
+
+    /** Returns the code once, clearing it. */
+    fun take(): String? {
+        val code = _pending.value ?: return null
+        prefs.edit { remove(KEY) }
+        _pending.value = null
+        return code
+    }
+
+    private companion object { const val KEY = "pending_code" }
+}
+
+data class GroupsUiState(
+    val phase: Phase = Phase.Loading,
+    val groups: List<GroupSummary> = emptyList(),
+    val debts: List<PairDebt> = emptyList(),
+    val pins: List<String> = emptyList(),
+    val refreshing: Boolean = false,
+) {
+    sealed interface Phase {
+        data object Loading : Phase
+        data object Loaded : Phase
+        data class Failed(val message: String) : Phase
+    }
+
+    val sortedGroups: List<GroupSummary> get() = GroupPins.sorted(groups, pins)
+}
+
+class GroupsViewModel(app: Application) : AndroidViewModel(app) {
+    private val _state = MutableStateFlow(GroupsUiState())
+    val state: StateFlow<GroupsUiState> = _state.asStateFlow()
+
+    fun load(userId: String, pullToRefresh: Boolean = false) {
+        _state.update { it.copy(pins = GroupPins(getApplication(), userId).ids, refreshing = pullToRefresh) }
+        viewModelScope.launch {
+            try {
+                coroutineScope {
+                    val groups = async { GroupsApi.myGroups(userId) }
+                    val debts = async { BalancesApi.pairDebts() }
+                    _state.update { it.copy(phase = GroupsUiState.Phase.Loaded, groups = groups.await(), debts = debts.await(), refreshing = false) }
+                }
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update {
+                    if (it.phase == GroupsUiState.Phase.Loaded) it.copy(refreshing = false)
+                    else it.copy(phase = GroupsUiState.Phase.Failed(AuthApiError.from(e).userMessage), refreshing = false)
+                }
+            }
+        }
+    }
+
+    fun togglePin(groupId: String, userId: String) {
+        val pins = GroupPins(getApplication(), userId)
+        pins.toggle(groupId)
+        _state.update { it.copy(pins = pins.ids) }
+    }
+}
+
+data class CreateGroupUiState(
+    val name: String = "",
+    val description: String = "",
+    val friends: List<FriendProfile> = emptyList(),
+    val selected: Set<String> = emptySet(),
+    val isSaving: Boolean = false,
+    val error: String? = null,
+    val createdId: String? = null,
+)
+
+class CreateGroupViewModel : ViewModel() {
+    private val _state = MutableStateFlow(CreateGroupUiState())
+    val state: StateFlow<CreateGroupUiState> = _state.asStateFlow()
+
+    fun onName(v: String) = _state.update { it.copy(name = v) }
+    fun onDescription(v: String) = _state.update { it.copy(description = v) }
+    fun toggle(id: String) = _state.update { it.copy(selected = if (id in it.selected) it.selected - id else it.selected + id) }
+
+    fun loadFriends(userId: String) {
+        viewModelScope.launch {
+            runCatching { GroupsApi.friends(userId) }.onSuccess { f -> _state.update { it.copy(friends = f) } }
+        }
+    }
+
+    fun create(creator: String?) {
+        val s = _state.value
+        val name = s.name.trim()
+        if (name.isEmpty()) { _state.update { it.copy(error = "Group name is required.") }; return }
+        if (creator == null) { _state.update { it.copy(error = "You need to be signed in.") }; return }
+        _state.update { it.copy(isSaving = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val id = GroupsApi.createGroup(name, s.description.trim().ifEmpty { null }, creator, s.selected.toList())
+                _state.update { it.copy(isSaving = false, createdId = id) }
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update { it.copy(isSaving = false, error = AuthApiError.from(e).userMessage) }
+            }
+        }
+    }
+}
+
+class JoinGroupViewModel(private val code: String) : ViewModel() {
+    sealed interface State {
+        data object Joining : State
+        data class Joined(val groupId: String) : State
+        data class Failed(val message: String) : State
+    }
+
+    private val _state = MutableStateFlow<State>(State.Joining)
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            _state.value = try {
+                State.Joined(GroupsApi.join(code))
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                State.Failed(AuthApiError.from(e).userMessage)
+            }
+        }
+    }
+}

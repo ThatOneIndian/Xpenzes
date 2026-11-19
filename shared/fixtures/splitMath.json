@@ -1,0 +1,14 @@
+{
+  "function": "splitUnitsByWeight",
+  "description": "Split totalUnits (integer minor units) by weight. Floor each share, then hand leftover units to the largest fractional remainders. Ties go to the earlier entry. Negative weights count as 0. Result always sums to totalUnits (or all zeros if total or weight sum <= 0).",
+  "cases": [
+    { "name": "equal weights divide evenly", "totalUnits": 900, "weights": [["a", "1"], ["b", "1"], ["c", "1"]], "expected": { "a": 300, "b": 300, "c": 300 } },
+    { "name": "awkward thirds: leftover unit goes to the first member", "totalUnits": 1000, "weights": [["a", "1"], ["b", "1"], ["c", "1"]], "expected": { "a": 334, "b": 333, "c": 333 } },
+    { "name": "two leftover units go to the first two members", "totalUnits": 1001, "weights": [["a", "1"], ["b", "1"], ["c", "1"]], "expected": { "a": 334, "b": 334, "c": 333 } },
+    { "name": "custom amounts scaled up by tax without drifting", "totalUnits": 10825, "weights": [["a", "33.33"], ["b", "33.33"], ["c", "33.34"]], "expected": { "a": 3608, "b": 3608, "c": 3609 } },
+    { "name": "zero-weight member gets nothing", "totalUnits": 500, "weights": [["a", "5"], ["b", "0"]], "expected": { "a": 500, "b": 0 } },
+    { "name": "no weights set returns zeros", "totalUnits": 500, "weights": [["a", "0"]], "expected": { "a": 0 } },
+    { "name": "zero total returns zeros", "totalUnits": 0, "weights": [["a", "1"], ["b", "1"]], "expected": { "a": 0, "b": 0 } },
+    { "name": "whole yen three ways", "totalUnits": 1000, "weights": [["a", "1"], ["b", "2"], ["c", "1"]], "expected": { "a": 250, "b": 500, "c": 250 } }
+  ]
+}

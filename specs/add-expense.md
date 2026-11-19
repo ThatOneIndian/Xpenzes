@@ -1,0 +1,74 @@
+# Add / edit expense
+
+Status: REVIEWED. Sub-slices (a)-(f) built; (g) the receipt hook ships with `receipt-scan.md`.
+Legacy reference: `app/(app)/group/add-expense.tsx`, `utils/splitMath.ts`, `utils/categories.ts`
+
+## Purpose
+Record an expense in a group and split it between members.
+
+## Inputs
+Description, amount, currency, payer (default: me), category, who is involved, split mode
+(equal / custom), optional tax %, repeat (none / weekly / monthly), optional receipt scan.
+
+## Behavior
+1. Validation, in order, each with its own message:
+   description and amount present → amount is a positive number → at least one member
+   involved → in custom mode, entered amounts match the total (within 0.01).
+2. Work in integer minor units: `factor` = 100 (or 1 for JPY). The entered amount is the
+   subtotal before tax: total units = round((amount × (1 + tax% / 100)) × factor), half away
+   from zero (verified in legacy). Custom amounts are entered pre-tax and checked against the
+   subtotal.
+3. **Equal**: base share = floor(total / n); the first `remainder` involved members, in group
+   member order, get one extra unit. (Legacy used the order members were toggled in; member
+   order is deterministic and what this spec always said.)
+4. **Custom**: `splitUnitsByWeight(totalUnits, entered amounts as weights)`, so shares scale
+   with tax and always sum exactly.
+5. Send a split row for **every** group member; members not involved get 0.
+6. Exchange rate: today's rate for the chosen currency, saved on the expense. If unknown,
+   use the fallback rate.
+7. Category auto-picks from the description (`guessCategory`) until the user picks one
+   manually.
+8. Save with `create_expense_with_splits(p_expense, p_splits, p_frequency)`; edit with
+   `update_expense_with_splits`. All-or-nothing on the server.
+9. Receipt photo: upload first to `receipts/<groupId>/<uuid>.jpg`. If the upload fails, still
+   save the expense and tell the user the photo wasn't uploaded. If the save fails, delete
+   the uploaded photo. When an edit replaces a photo, delete the old one.
+10. Draft autosave (new expenses only): keep the half-entered form per group on the device;
+    restore it when the screen reopens; clear it after a successful save.
+11. Edit mode: load the expense and its splits; "Not Found" alert then go back if missing.
+    No draft, no recurring option.
+12. After saving, go back to the group.
+
+## Data
+`group_members` (accepted) + `profiles`, `expenses`, `expense_splits`, storage `receipts`;
+RPCs `create_expense_with_splits`, `update_expense_with_splits`.
+
+## Accessibility IDs
+`expense_description_field`, `expense_amount_field`, `currency_picker`, `payer_picker`,
+`category_picker`, `member_toggle_<userId>`, `split_mode_equal`, `split_mode_custom`,
+`custom_amount_field_<userId>`, `tax_field`, `repeat_picker`, `scan_receipt_button`,
+`save_expense_button`, `remaining_balance_text`, `category_<categoryId>`,
+`repeat_<none|weekly|monthly>` (Android chips; iOS uses one segmented `repeat_picker`),
+screen `add_expense_screen`
+
+## Acceptance flow
+1. In a 3-person USD group add "Pizza" 10.00, equal → shares 3.34 / 3.33 / 3.33, first
+   member gets the extra cent.
+2. Add 1000 JPY three ways → 334 / 333 / 333, no decimals shown anywhere.
+3. Custom 33.33 / 33.33 / 33.34 with 8.25% tax → total 108.25, shares sum to 108.25.
+4. Type a description, leave, come back → draft restored. Save → draft gone.
+5. Custom amounts that don't add up → "Unbalanced Split" with the remaining amount.
+
+## Fixtures
+`shared/fixtures/splitMath.json`, `shared/fixtures/categories.json`
+
+## Notes from the build
+- Money is sent to the RPCs as text ("3.34"), which Postgres parses into numeric exactly.
+- Receipt photos (rule 9) are wired with the receipt-scan slice; edits keep the existing photo
+  because `update_expense_with_splits` coalesces `receipt_path`.
+
+## Parity checklist
+- [x] iOS: splitMath.json + acceptance numbers 1/2/3/5 + validation order + drafts tested
+- [x] Android: the same tests pass
+- [ ] Acceptance flow on devices with a real group (needs accounts)
+- [x] Spec updated

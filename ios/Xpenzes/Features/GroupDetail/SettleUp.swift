@@ -1,0 +1,182 @@
+import SwiftUI
+import Supabase
+
+/// specs/settle-up.md
+enum SettleLogic {
+    enum Failure: Error, Equatable {
+        case invalid
+        case overpayment
+
+        var title: String { self == .invalid ? "Invalid Amount" : "Overpayment Error" }
+        var message: String {
+            self == .invalid ? "Please enter a valid positive amount." : "You can't settle more than what's owed."
+        }
+    }
+
+    /// Rule 3: positive, rounded to the currency, and no more than the debt plus one minor unit
+    /// (rounding slack, as in legacy).
+    static func validate(_ text: String, debt: Decimal, currency: Currency) -> Result<Decimal, Failure> {
+        guard let raw = Money.parse(text) else { return .failure(.invalid) }
+        let amount = Money.round(raw, to: currency)
+        guard amount > 0 else { return .failure(.invalid) }
+        let oneUnit = 1 / ExpenseMath.unitFactor(currency)
+        guard amount <= debt + oneUnit else { return .failure(.overpayment) }
+        return .success(amount)
+    }
+
+    static func description(debtor: String, creditor: String) -> String { "💸 Settle: \(debtor) ➔ \(creditor)" }
+
+    static func settlementMessage(amount: Decimal, currency: Currency, group: String) -> String {
+        "Just posted a settlement payment of \(Money.format(amount, currency)) with you in \(group)."
+    }
+
+    static func reminderMessage(from sender: String, amount: Decimal, currency: Currency, group: String) -> String {
+        "\(sender) sent a friendly reminder: you owe \(Money.format(amount, currency)) in \(group)."
+    }
+}
+
+enum SettleAPI {
+    struct NotificationRow: Encodable {
+        let user_id: UUID
+        let sender_id: UUID
+        let type: String
+        let message: String
+        let group_id: UUID
+    }
+
+    /// Rule 4: an expense paid by the debtor, owed entirely by the creditor, category settlement.
+    static func settle(groupID: UUID, debt: PairDebt, amount: Decimal, rate: Decimal, debtorName: String, creditorName: String) async throws {
+        let currency = debt.amountCurrency
+        try await AddExpenseAPI.create(
+            .init(group_id: groupID, paid_by: debt.debtorID,
+                  description: SettleLogic.description(debtor: debtorName, creditor: creditorName),
+                  amount: ExpenseMath.text(amount, currency), currency: currency.code,
+                  exchange_rate_to_usd: "\(rate)", category: "settlement", receipt_path: nil),
+            splits: [.init(user_id: debt.creditorID, amount_owed: ExpenseMath.text(amount, currency))],
+            frequency: .none)
+    }
+
+    static func notify(_ row: NotificationRow) async throws {
+        try await Backend.client.from("notifications").insert(row).execute()
+    }
+
+    /// nil = a reminder can be sent now.
+    static func reminderAvailableAt(groupID: UUID, debtor: UUID) async throws -> Date? {
+        try await Backend.client.rpc("reminder_available_at", params: ["p_group_id": groupID, "p_debtor": debtor])
+            .execute().value
+    }
+}
+
+struct SettleUpSheet: View {
+    let debt: PairDebt
+    let groupName: String
+    let model: GroupDetailModel
+    let me: UUID?
+    @Environment(PrefsStore.self) private var prefs
+    @Environment(\.dismiss) private var dismiss
+    @State private var amountText = ""
+    @State private var saving = false
+    @State private var alert: (title: String, message: String)?
+    @State private var remindAvailableAt: Date?
+    @State private var reminding = false
+    @State private var reminded = false
+
+    private var members: [GroupMember] { model.data?.members ?? [] }
+    private func fullName(_ id: UUID) -> String { members.first { $0.userID == id }?.fullName ?? "Someone" }
+    private func firstName(_ id: UUID) -> String { members.first { $0.userID == id }?.firstName ?? "Someone" }
+    private var currency: Currency { debt.amountCurrency }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("\(debt.debtorID == me ? "You" : firstName(debt.debtorID)) \(debt.debtorID == me ? "owe" : "owes") \(debt.creditorID == me ? "you" : firstName(debt.creditorID))")
+                    .font(Theme.body(Theme.FontSize.title, .medium)).foregroundStyle(Theme.Colors.text)
+                Text(Money.format(debt.amount, currency)).font(Theme.display(36, .semibold)).foregroundStyle(Theme.Colors.text)
+                if debt.currency == nil {
+                    Text("Mixed currencies, settled in USD: \(GroupDetailLogic.formula(debt.breakdown))")
+                        .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                }
+
+                Text("Amount paid").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                XTextField(placeholder: "0", text: $amountText, id: "settle_amount_field",
+                           keyboard: currency.decimals == 0 ? .numberPad : .decimalPad)
+                PrimaryButton(title: "Record payment", id: "settle_confirm_button", isLoading: saving) { Task { await settle() } }
+
+                // Rule 6: creditor only.
+                if debt.creditorID == me {
+                    Divider().overlay(Theme.Colors.border).padding(.vertical, 4)
+                    if reminded {
+                        Label("\(firstName(debt.debtorID)) has been reminded", systemImage: "checkmark")
+                            .foregroundStyle(Theme.Colors.success)
+                    } else if let at = remindAvailableAt, at > .now {
+                        Text("You can remind \(firstName(debt.debtorID)) again \(at.formatted(.relative(presentation: .named))).")
+                            .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                            .accessibilityIdentifier("remind_next_text")
+                    } else {
+                        Button { Task { await remind() } } label: {
+                            Label("Remind \(firstName(debt.debtorID))", systemImage: "bell")
+                        }
+                        .disabled(reminding)
+                        .accessibilityIdentifier("remind_button")
+                    }
+                }
+                Spacer()
+            }
+            .font(Theme.body())
+            .padding(20)
+            .screenBackground()
+            .navigationTitle("Settle up")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } } }
+            .alert(alert?.title ?? "", isPresented: .constant(alert != nil)) { Button("OK") { alert = nil } } message: { Text(alert?.message ?? "") }
+            .task {
+                amountText = ExpenseMath.text(debt.amount, currency)
+                if debt.creditorID == me {
+                    remindAvailableAt = try? await SettleAPI.reminderAvailableAt(groupID: model.groupID, debtor: debt.debtorID)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func settle() async {
+        let amount: Decimal
+        switch SettleLogic.validate(amountText, debt: debt.amount, currency: currency) {
+        case .failure(let f): alert = (f.title, f.message); return
+        case .success(let a): amount = a
+        }
+        guard let me else { return }
+        saving = true
+        defer { saving = false }
+        do {
+            try await SettleAPI.settle(groupID: model.groupID, debt: debt, amount: amount, rate: prefs.rates.rate(for: currency),
+                                       debtorName: fullName(debt.debtorID), creditorName: fullName(debt.creditorID))
+        } catch {
+            alert = ("Settlement Failed", AuthAPIError.from(error).userMessage) // keep the sheet open to retry
+            return
+        }
+        // Rule 5: the payment is saved; a failed notification must not undo it.
+        let other = debt.debtorID == me ? debt.creditorID : debt.debtorID
+        try? await SettleAPI.notify(.init(user_id: other, sender_id: me, type: "settlement",
+                                          message: SettleLogic.settlementMessage(amount: amount, currency: currency, group: groupName),
+                                          group_id: model.groupID))
+        await model.load()
+        dismiss()
+    }
+
+    private func remind() async {
+        guard let me else { return }
+        reminding = true
+        defer { reminding = false }
+        do {
+            try await SettleAPI.notify(.init(
+                user_id: debt.debtorID, sender_id: me, type: "reminder",
+                message: SettleLogic.reminderMessage(from: firstName(me), amount: debt.amount, currency: currency, group: groupName),
+                group_id: model.groupID))
+            reminded = true
+        } catch {
+            alert = ("Couldn't Send", AuthAPIError.from(error).userMessage)
+            remindAvailableAt = try? await SettleAPI.reminderAvailableAt(groupID: model.groupID, debtor: debt.debtorID)
+        }
+    }
+}

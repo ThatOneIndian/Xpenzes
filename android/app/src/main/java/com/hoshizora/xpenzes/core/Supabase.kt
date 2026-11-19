@@ -1,0 +1,44 @@
+package com.hoshizora.xpenzes.core
+
+import android.content.Context
+import com.hoshizora.xpenzes.BuildConfig
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.FlowType
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.functions.Functions
+import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.storage.Storage
+
+const val URL_SCHEME = "hoshizora-xpenzes"
+const val AUTH_CALLBACK_URL = "$URL_SCHEME://auth/callback"
+const val PASSWORD_RESET_URL = "$URL_SCHEME://auth/reset"
+
+/** The one shared Supabase client. Call [init] once from the Application. */
+object Backend {
+    private lateinit var appContext: Context
+
+    fun init(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    val client: SupabaseClient by lazy {
+        check(BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
+            "Supabase config is missing. Copy android/local.properties.example to android/local.properties and fill it in."
+        }
+        createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY) {
+            install(Auth) {
+                flowType = FlowType.PKCE
+                scheme = URL_SCHEME
+                host = "auth"
+                defaultRedirectUrl = AUTH_CALLBACK_URL
+                sessionManager = KeystoreSessionManager(appContext)
+            }
+            install(Postgrest)
+            install(Realtime)
+            install(Storage)
+            install(Functions)
+        }
+    }
+}

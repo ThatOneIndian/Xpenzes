@@ -1,0 +1,25 @@
+{
+  "description": "guessCategory checks keyword groups in this order: groceries, food, transport, travel, rent, utilities, entertainment, shopping. First match wins; no match is null. Matching is case-insensitive. See legacy-expo/utils/categories.ts for the full keyword lists.",
+  "categories": [
+    { "id": "general", "label": "General" }, { "id": "food", "label": "Food & Drink" },
+    { "id": "groceries", "label": "Groceries" }, { "id": "transport", "label": "Transport" },
+    { "id": "travel", "label": "Travel" }, { "id": "rent", "label": "Rent" },
+    { "id": "utilities", "label": "Utilities" }, { "id": "entertainment", "label": "Fun" },
+    { "id": "shopping", "label": "Shopping" }
+  ],
+  "guessCategory": [
+    { "input": "Uber to airport", "expected": "transport" },
+    { "input": "SAKURA IZAKAYA", "expected": "food" },
+    { "input": "Trader Joe's", "expected": "groceries" },
+    { "input": "October rent", "expected": "rent" },
+    { "input": "Netflix", "expected": "entertainment" },
+    { "input": "Mystery thing", "expected": null },
+    { "input": null, "expected": null }
+  ],
+  "getCategory": [
+    { "input": "nope", "expected": "general" },
+    { "input": null, "expected": "general" },
+    { "input": "settlement", "expected": "settlement" },
+    { "input": "food", "expected": "food" }
+  ]
+}

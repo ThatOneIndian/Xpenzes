@@ -1,0 +1,79 @@
+import Foundation
+import Testing
+@testable import Xpenzes
+
+/// shared/fixtures/invite.json
+@Suite("Invite fixture")
+struct InviteFixtureTests {
+    struct File: Decodable {
+        struct Build: Decodable { let code: String; let expected: String }
+        struct Parse: Decodable { let url: String?; let expected: String? }
+        let buildInviteUrl: [Build]
+        let parseInviteCode: [Parse]
+    }
+    let file: File = try! Fixtures.decode(File.self, from: "invite.json")
+
+    @Test func build() {
+        for c in file.buildInviteUrl { #expect(Invite.url(code: c.code) == c.expected) }
+    }
+
+    @Test func parse() {
+        for c in file.parseInviteCode { #expect(Invite.code(from: c.url) == c.expected, "\(c.url ?? "nil")") }
+    }
+}
+
+@Suite("Group pins")
+struct GroupPinsTests {
+    func group(_ n: Int) -> GroupSummary {
+        GroupSummary(id: UUID(uuidString: "00000000-0000-0000-0000-00000000000\(n)")!, name: "G\(n)", isDirect: false)
+    }
+
+    @Test func pinnedFirstKeepingListOrder() {
+        let groups = [group(1), group(2), group(3), group(4)]
+        let sorted = GroupPins.sorted(groups, pins: [group(4).id, group(2).id])
+        #expect(sorted.map(\.name) == ["G2", "G4", "G1", "G3"])
+    }
+
+    @Test func togglePersistsPerUser() {
+        let defaults = UserDefaults(suiteName: "pins-test-\(UUID())")!
+        let me = UUID(), other = UUID()
+        let pins = GroupPins(userID: me, defaults: defaults)
+        pins.toggle(group(1).id)
+        pins.toggle(group(2).id)
+        #expect(pins.ids == [group(2).id, group(1).id])
+        pins.toggle(group(2).id)
+        #expect(pins.ids == [group(1).id])
+        #expect(GroupPins(userID: other, defaults: defaults).ids.isEmpty)
+    }
+}
+
+@MainActor
+@Suite("Invite routing")
+struct AppRouterTests {
+    @Test func signedInOpensJoinInGroupsTab() {
+        let router = AppRouter(defaults: UserDefaults(suiteName: "router-\(UUID())")!)
+        router.handleInvite(code: "abc123", signedIn: true)
+        #expect(router.selectedTab == .groups)
+        #expect(router.groupsPath == [.join(code: "abc123")])
+    }
+
+    @Test("signed out: remembered, opened once after sign-in")
+    func pendingInviteOpensOnce() {
+        let router = AppRouter(defaults: UserDefaults(suiteName: "router-\(UUID())")!)
+        router.handleInvite(code: "abc123", signedIn: false)
+        #expect(router.groupsPath.isEmpty)
+        router.openPendingInviteIfAny()
+        #expect(router.groupsPath == [.join(code: "abc123")])
+        router.groupsPath = []
+        router.openPendingInviteIfAny()
+        #expect(router.groupsPath.isEmpty)
+    }
+
+    @Test func joinSuccessReplacesJoinWithGroup() {
+        let router = AppRouter(defaults: UserDefaults(suiteName: "router-\(UUID())")!)
+        router.openJoin(code: "x")
+        let id = UUID()
+        router.replaceJoin(withGroup: id)
+        #expect(router.groupsPath == [.group(id: id, name: nil)])
+    }
+}

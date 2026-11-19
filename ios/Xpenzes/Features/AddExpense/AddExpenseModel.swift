@@ -1,0 +1,367 @@
+import Foundation
+import Observation
+import Supabase
+
+enum ExpenseFrequency: String, Codable, CaseIterable, Sendable {
+    case none, weekly, monthly
+    var label: String { self == .none ? "Doesn't repeat" : rawValue.capitalized }
+}
+
+/// The half-entered form, saved per group on the device (rule 10). Legacy key `@expense_draft_<groupId>`.
+struct ExpenseDraft: Codable, Equatable {
+    var description = ""
+    var amount = ""
+    var currency = "USD"
+    var paidBy: String?
+    var splitMode: ExpenseMath.SplitMode = .equal
+    var customSplits: [String: String] = [:]
+    var involvedMembers: [String] = []
+    var category = "general"
+    var isCategoryPicked = false
+    var frequency: ExpenseFrequency = .none
+
+    static func key(_ groupID: UUID) -> String { "@expense_draft_\(groupID.uuidString.lowercased())" }
+
+    static func load(_ groupID: UUID, defaults: UserDefaults = .standard) -> ExpenseDraft? {
+        defaults.data(forKey: key(groupID)).flatMap { try? JSONDecoder().decode(ExpenseDraft.self, from: $0) }
+    }
+
+    func save(_ groupID: UUID, defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key(groupID)) }
+    }
+
+    static func clear(_ groupID: UUID, defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: key(groupID))
+    }
+}
+
+enum AddExpenseAPI {
+    struct Member: Identifiable, Equatable, Sendable {
+        let id: UUID
+        let fullName: String
+    }
+
+    struct Existing: Sendable {
+        let description: String
+        let amount: Decimal
+        let currency: Currency
+        let rate: Decimal?
+        let paidBy: UUID?
+        let category: String?
+        let receiptPath: String?
+        let shares: [(userID: UUID, amount: Decimal)]
+    }
+
+    static func members(groupID: UUID) async throws -> [Member] {
+        struct Row: Decodable {
+            struct Profile: Decodable { let full_name: String? }
+            let user_id: UUID
+            let profiles: Profile?
+        }
+        let rows: [Row] = try await Backend.client.from("group_members")
+            .select("user_id, profiles(full_name)").eq("group_id", value: groupID).eq("status", value: "accepted")
+            .execute().value
+        return rows.map { Member(id: $0.user_id, fullName: $0.profiles?.full_name?.nilIfBlank ?? "Unknown User") }
+    }
+
+    /// Rule 11: nil when the expense can't be loaded.
+    static func expense(id: Int) async throws -> Existing? {
+        struct Row: Decodable {
+            let description: String?
+            let amount: String?
+            let currency: String?
+            let exchange_rate_to_usd: String?
+            let paid_by: UUID?
+            let category: String?
+            let receipt_path: String?
+        }
+        struct Share: Decodable { let user_id: UUID; let amount_owed: String? }
+        async let rows: [Row] = Backend.client.from("expenses")
+            .select("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path")
+            .eq("id", value: id).limit(1).execute().value
+        async let shares: [Share] = Backend.client.from("expense_splits")
+            .select("user_id, amount_owed::text").eq("expenses_id", value: id).execute().value
+        guard let row = try await rows.first, let amount = Money.parse(row.amount) else { return nil }
+        return Existing(
+            description: row.description ?? "", amount: amount, currency: Currency(code: row.currency),
+            rate: Money.parse(row.exchange_rate_to_usd), paidBy: row.paid_by, category: row.category,
+            receiptPath: row.receipt_path,
+            shares: try await shares.compactMap { s in Money.parse(s.amount_owed).map { (s.user_id, $0) } })
+    }
+
+    /// Money goes over the wire as text; Postgres parses it into numeric exactly.
+    struct ExpensePayload: Encodable {
+        let group_id: UUID
+        let paid_by: UUID
+        let description: String
+        let amount: String
+        let currency: String
+        let exchange_rate_to_usd: String
+        let category: String
+        let receipt_path: String?
+    }
+
+    struct SplitPayload: Encodable {
+        let user_id: UUID
+        let amount_owed: String
+    }
+
+    /// Rule 8: all-or-nothing on the server.
+    static func create(_ expense: ExpensePayload, splits: [SplitPayload], frequency: ExpenseFrequency) async throws {
+        struct Params: Encodable { let p_expense: ExpensePayload; let p_splits: [SplitPayload]; let p_frequency: String? }
+        try await Backend.client.rpc("create_expense_with_splits", params: Params(
+            p_expense: expense, p_splits: splits, p_frequency: frequency == .none ? nil : frequency.rawValue)).execute()
+    }
+
+    static func update(id: Int, _ expense: ExpensePayload, splits: [SplitPayload]) async throws {
+        struct Params: Encodable { let p_expense_id: Int; let p_expense: ExpensePayload; let p_splits: [SplitPayload] }
+        try await Backend.client.rpc("update_expense_with_splits", params: Params(
+            p_expense_id: id, p_expense: expense, p_splits: splits)).execute()
+    }
+}
+
+@Observable @MainActor
+final class AddExpenseModel {
+    let groupID: UUID
+    let expenseID: Int?
+    var isEditing: Bool { expenseID != nil }
+
+    private(set) var members: [AddExpenseAPI.Member] = []
+    private(set) var isLoading = true
+    private(set) var isSaving = false
+    private(set) var notFound = false
+    private(set) var saved = false
+    /// Saved, but an alert must be dismissed before leaving.
+    var savedWithNotice = false
+    /// Shown as an alert: (title, message).
+    var alert: (title: String, message: String)?
+
+    var description = "" { didSet { autoPickCategory(); saveDraft() } }
+    var amountText = "" { didSet { saveDraft() } }
+    var currency: Currency = .usd { didSet { saveDraft() } }
+    var paidBy: UUID? { didSet { saveDraft() } }
+    var category = "general" { didSet { saveDraft() } }
+    private(set) var isCategoryPicked = false
+    var involved: Set<UUID> = [] { didSet { saveDraft() } }
+    var mode: ExpenseMath.SplitMode = .equal { didSet { saveDraft() } }
+    var customAmounts: [UUID: String] = [:] { didSet { saveDraft() } }
+    var taxEnabled = false
+    var taxText = ""
+    var frequency: ExpenseFrequency = .none { didSet { saveDraft() } }
+
+    /// A scanned receipt photo to upload with the expense (rule 9).
+    var receiptJPEG: Data?
+
+    /// Spec receipt-scan rule 8: fill the form from a scan.
+    func apply(_ scan: ReceiptScanResult) {
+        if !scan.merchant.trimmingCharacters(in: .whitespaces).isEmpty {
+            description = scan.merchant
+            if !isCategoryPicked, let guessed = ExpenseCategory.guess(scan.merchant) { category = guessed }
+        }
+        currency = scan.currency
+        amountText = ExpenseMath.text(scan.total, scan.currency)
+        taxEnabled = false
+        mode = .custom
+        let shares = scan.shares.compactMap { k, v in UUID(uuidString: k).map { ($0, v) } }
+        involved = Set(shares.map(\.0))
+        customAmounts = Dictionary(uniqueKeysWithValues: shares.map { ($0.0, ExpenseMath.text($0.1, scan.currency)) })
+        if scan.photoJPEG != nil { receiptJPEG = scan.photoJPEG }
+    }
+
+    /// Edit mode keeps the expense's saved rate unless the currency changes.
+    private var savedRate: (currency: Currency, rate: Decimal)?
+    private var existingReceiptPath: String?
+    private var draftReady = false
+
+    init(groupID: UUID, expenseID: Int?) {
+        self.groupID = groupID
+        self.expenseID = expenseID
+    }
+
+    func pickCategory(_ id: String) {
+        category = id
+        isCategoryPicked = true
+    }
+
+    /// Rule 7: guess from the description until the user picks one.
+    private func autoPickCategory() {
+        guard !isCategoryPicked, !isEditing, let guessed = ExpenseCategory.guess(description) else { return }
+        if guessed != category { category = guessed }
+    }
+
+    func toggle(_ member: UUID) {
+        if involved.contains(member) { involved.remove(member) } else { involved.insert(member) }
+    }
+
+    var memberOrder: [String] { members.map { $0.id.uuidString } }
+    var involvedInOrder: [String] { members.filter { involved.contains($0.id) }.map { $0.id.uuidString } }
+    private var customByString: [String: String] {
+        Dictionary(uniqueKeysWithValues: customAmounts.map { ($0.key.uuidString, $0.value) })
+    }
+
+    var taxPercent: Decimal? { taxEnabled ? Money.parse(taxText) : nil }
+
+    var totalUnits: Int {
+        ExpenseMath.totalUnits(amount: Money.parse(amountText) ?? 0, taxPercent: taxPercent, currency: currency)
+    }
+
+    var total: Decimal { ExpenseMath.decimal(units: totalUnits, currency: currency) }
+
+    var remaining: Decimal {
+        ExpenseMath.remaining(amountText: amountText, customAmounts: customByString, involved: involvedInOrder)
+    }
+
+    /// Preview of each involved member's share, as it will be saved.
+    var previewShares: [UUID: Decimal] {
+        let rows = ExpenseMath.splitsForSave(memberIDs: memberOrder, involved: Set(involvedInOrder), mode: mode,
+                                             customAmounts: customByString, totalUnits: totalUnits, currency: currency)
+        return Dictionary(uniqueKeysWithValues: rows.compactMap { row in UUID(uuidString: row.id).map { ($0, row.amount) } })
+    }
+
+    // MARK: Load
+
+    func load(me: UUID?) async {
+        do {
+            members = try await AddExpenseAPI.members(groupID: groupID)
+            if let expenseID {
+                guard let existing = try await AddExpenseAPI.expense(id: expenseID) else {
+                    notFound = true
+                    return
+                }
+                apply(existing)
+            } else {
+                paidBy = me ?? members.first?.id
+                involved = Set(members.map(\.id))
+                if let draft = ExpenseDraft.load(groupID) { restore(draft) }
+                draftReady = true
+            }
+            isLoading = false
+        } catch {
+            alert = ("Error", AuthAPIError.from(error).userMessage)
+            isLoading = false
+        }
+    }
+
+    private func apply(_ e: AddExpenseAPI.Existing) {
+        let memberIDs = Set(members.map(\.id))
+        let shares = e.shares.filter { $0.amount > 0 && memberIDs.contains($0.userID) }
+        description = e.description
+        amountText = ExpenseMath.text(e.amount, e.currency)
+        currency = e.currency
+        savedRate = e.rate.map { (e.currency, $0) }
+        paidBy = e.paidBy
+        category = e.category ?? "general"
+        isCategoryPicked = true
+        existingReceiptPath = e.receiptPath
+        involved = shares.isEmpty ? memberIDs : Set(shares.map(\.userID))
+        let factor = ExpenseMath.unitFactor(e.currency)
+        let units = shares.map { NSDecimalNumber(decimal: $0.amount * factor).intValue }
+        if ExpenseMath.looksEqual(units) {
+            mode = .equal
+            customAmounts = [:]
+        } else {
+            mode = .custom
+            customAmounts = Dictionary(uniqueKeysWithValues: shares.map { ($0.userID, ExpenseMath.text($0.amount, e.currency)) })
+        }
+    }
+
+    private func restore(_ d: ExpenseDraft) {
+        let memberIDs = Set(members.map(\.id))
+        description = d.description
+        amountText = d.amount
+        currency = Currency(code: d.currency)
+        if let payer = d.paidBy.flatMap(UUID.init(uuidString:)), memberIDs.contains(payer) { paidBy = payer }
+        mode = d.splitMode
+        customAmounts = Dictionary(uniqueKeysWithValues: d.customSplits.compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
+        let restored = Set(d.involvedMembers.compactMap(UUID.init(uuidString:))).intersection(memberIDs)
+        if !restored.isEmpty { involved = restored }
+        category = d.category
+        isCategoryPicked = d.isCategoryPicked
+        frequency = d.frequency
+    }
+
+    /// Rule 10: new expenses only.
+    private func saveDraft() {
+        guard draftReady, !isEditing else { return }
+        ExpenseDraft(description: description, amount: amountText, currency: currency.code,
+                     paidBy: paidBy?.uuidString, splitMode: mode,
+                     customSplits: customByString, involvedMembers: involvedInOrder,
+                     category: category, isCategoryPicked: isCategoryPicked, frequency: frequency)
+            .save(groupID)
+    }
+
+    // MARK: Save
+
+    /// Rule 6: today's rate for the chosen currency (edit keeps the saved rate if unchanged).
+    func rateToUSD(today: RatesToUSD) -> Decimal {
+        if let savedRate, savedRate.currency == currency, savedRate.rate > 0 { return savedRate.rate }
+        return today.rate(for: currency)
+    }
+
+    func save(today: RatesToUSD) async {
+        if let error = ExpenseMath.validate(description: description, amountText: amountText, involved: involvedInOrder,
+                                            mode: mode, customAmounts: customByString, currency: currency) {
+            alert = (error.title, error.message)
+            return
+        }
+        guard let paidBy else {
+            alert = ("Missing Info", "Choose who paid.")
+            return
+        }
+        isSaving = true
+        defer { isSaving = false }
+        let splits = ExpenseMath.splitsForSave(memberIDs: memberOrder, involved: Set(involvedInOrder), mode: mode,
+                                               customAmounts: customByString, totalUnits: totalUnits, currency: currency)
+        // Rule 9: upload a new receipt photo first; if that fails, still save the expense.
+        var newReceiptPath: String?
+        var photoFailed = false
+        if let jpeg = receiptJPEG {
+            do { newReceiptPath = try await ReceiptStorage.upload(jpeg, groupID: groupID) }
+            catch { photoFailed = true }
+        }
+        let payload = AddExpenseAPI.ExpensePayload(
+            group_id: groupID, paid_by: paidBy, description: description.trimmingCharacters(in: .whitespacesAndNewlines),
+            amount: ExpenseMath.text(total, currency), currency: currency.code,
+            exchange_rate_to_usd: "\(rateToUSD(today: today))", category: category,
+            receipt_path: newReceiptPath) // nil keeps an edited expense's existing photo (server coalesces)
+        let splitPayload = splits.compactMap { row in
+            UUID(uuidString: row.id).map { AddExpenseAPI.SplitPayload(user_id: $0, amount_owed: ExpenseMath.text(row.amount, currency)) }
+        }
+        do {
+            if let expenseID {
+                try await AddExpenseAPI.update(id: expenseID, payload, splits: splitPayload)
+            } else {
+                try await AddExpenseAPI.create(payload, splits: splitPayload, frequency: frequency)
+                ExpenseDraft.clear(groupID)
+            }
+            // An edit that replaced the photo: remove the old one (best effort).
+            if isEditing, newReceiptPath != nil, let old = existingReceiptPath { await ReceiptStorage.remove([old]) }
+            if photoFailed {
+                alert = ("Saved", "The expense was saved, but the receipt photo couldn't be uploaded.")
+                savedWithNotice = true
+            } else {
+                saved = true
+            }
+        } catch {
+            // The save failed: don't leave an orphaned photo behind.
+            if let newReceiptPath { await ReceiptStorage.remove([newReceiptPath]) }
+            alert = ("Submission Error", AuthAPIError.from(error).userMessage)
+        }
+    }
+}
+
+/// Receipt photos in the private `receipts` bucket at `<groupId>/<uuid>.jpg` (legacy receiptStorage.ts).
+enum ReceiptStorage {
+    static func upload(_ jpeg: Data, groupID: UUID) async throws -> String {
+        let path = "\(groupID.uuidString.lowercased())/\(UUID().uuidString.lowercased()).jpg"
+        try await Backend.client.storage.from("receipts")
+            .upload(path, data: jpeg, options: FileOptions(contentType: "image/jpeg"))
+        return path
+    }
+
+    /// Best effort; a leftover photo is harmless.
+    static func remove(_ paths: [String]) async {
+        guard !paths.isEmpty else { return }
+        _ = try? await Backend.client.storage.from("receipts").remove(paths: paths)
+    }
+}

@@ -1,0 +1,303 @@
+package com.hoshizora.xpenzes.feature.addexpense
+
+import android.app.Application
+import android.content.Context
+import androidx.core.content.edit
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.money.Currency
+import com.hoshizora.xpenzes.core.money.ExpenseCategory
+import com.hoshizora.xpenzes.core.money.Money
+import com.hoshizora.xpenzes.core.money.RatesToUsd
+import com.hoshizora.xpenzes.feature.addexpense.ExpenseMath.SplitMode
+import com.hoshizora.xpenzes.feature.auth.AuthApiError
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
+import java.math.BigDecimal
+
+enum class ExpenseFrequency(val label: String) { NONE("Doesn't repeat"), WEEKLY("Weekly"), MONTHLY("Monthly") }
+
+/** The half-entered form, saved per group on the device (rule 10). Legacy key `@expense_draft_<groupId>`. */
+@Serializable
+data class ExpenseDraft(
+    val description: String = "",
+    val amount: String = "",
+    val currency: String = "USD",
+    val paidBy: String? = null,
+    val splitMode: SplitMode = SplitMode.EQUAL,
+    val customSplits: Map<String, String> = emptyMap(),
+    val involvedMembers: List<String> = emptyList(),
+    val category: String = "general",
+    val isCategoryPicked: Boolean = false,
+    val frequency: ExpenseFrequency = ExpenseFrequency.NONE,
+) {
+    companion object {
+        fun key(groupId: String) = "@expense_draft_$groupId"
+        private val json = Json { ignoreUnknownKeys = true }
+        fun load(context: Context, groupId: String): ExpenseDraft? =
+            prefs(context).getString(key(groupId), null)?.let { runCatching { json.decodeFromString<ExpenseDraft>(it) }.getOrNull() }
+        fun save(context: Context, groupId: String, draft: ExpenseDraft) = prefs(context).edit { putString(key(groupId), json.encodeToString(serializer(), draft)) }
+        fun clear(context: Context, groupId: String) = prefs(context).edit { remove(key(groupId)) }
+        private fun prefs(context: Context) = context.getSharedPreferences("xpenzes_drafts", Context.MODE_PRIVATE)
+    }
+}
+
+data class ExpenseMember(val id: String, val fullName: String)
+
+data class AddExpenseUiState(
+    val loading: Boolean = true,
+    val saving: Boolean = false,
+    val notFound: Boolean = false,
+    val saved: Boolean = false,
+    val alert: Pair<String, String>? = null,
+    val members: List<ExpenseMember> = emptyList(),
+    val description: String = "",
+    val amount: String = "",
+    val currency: Currency = Currency.USD,
+    val paidBy: String? = null,
+    val category: String = "general",
+    val categoryPicked: Boolean = false,
+    val involved: Set<String> = emptySet(),
+    val mode: SplitMode = SplitMode.EQUAL,
+    val custom: Map<String, String> = emptyMap(),
+    val taxEnabled: Boolean = false,
+    val tax: String = "",
+    val frequency: ExpenseFrequency = ExpenseFrequency.NONE,
+    /** A scanned receipt photo to upload with the expense (rule 9). */
+    val receiptJpeg: ByteArray? = null,
+    /** Saved, but an alert must be dismissed before leaving. */
+    val savedWithNotice: Boolean = false,
+) {
+    val memberIds get() = members.map { it.id }
+    val involvedInOrder get() = memberIds.filter { it in involved }
+    val totalUnits: Long get() = ExpenseMath.totalUnits(Money.parse(amount) ?: BigDecimal.ZERO,
+        if (taxEnabled) Money.parse(tax) else null, currency)
+    val total: BigDecimal get() = ExpenseMath.decimal(totalUnits, currency)
+    val remaining: BigDecimal get() = ExpenseMath.remaining(amount, custom, involvedInOrder)
+    val preview: Map<String, BigDecimal> get() =
+        ExpenseMath.splitsForSave(memberIds, involvedInOrder.toSet(), mode, custom, totalUnits, currency).toMap()
+}
+
+class AddExpenseViewModel(app: Application, private val groupId: String, private val expenseId: Long?) : AndroidViewModel(app) {
+    val isEditing = expenseId != null
+    private val _state = MutableStateFlow(AddExpenseUiState())
+    val state: StateFlow<AddExpenseUiState> = _state.asStateFlow()
+
+    /** Edit mode keeps the expense's saved rate unless the currency changes. */
+    private var savedRate: Pair<Currency, BigDecimal>? = null
+    private var existingReceiptPath: String? = null
+
+    /** Spec receipt-scan rule 8: fill the form from a scan. */
+    fun applyScan(scan: com.hoshizora.xpenzes.feature.receipt.ReceiptScanResult) = update { s ->
+        val guessed = if (!s.categoryPicked) ExpenseCategory.guess(scan.merchant) else null
+        s.copy(
+            description = scan.merchant.trim().ifEmpty { s.description },
+            category = guessed ?: s.category,
+            currency = scan.currency,
+            amount = ExpenseMath.text(scan.total, scan.currency),
+            taxEnabled = false,
+            mode = SplitMode.CUSTOM,
+            involved = scan.shares.keys,
+            custom = scan.shares.mapValues { ExpenseMath.text(it.value, scan.currency) },
+            receiptJpeg = scan.photoJpeg ?: s.receiptJpeg,
+        )
+    }
+    private var draftReady = false
+
+    @Serializable private data class ProfileName(@SerialName("full_name") val fullName: String? = null)
+    @Serializable private data class MemberRow(@SerialName("user_id") val userId: String, val profiles: ProfileName? = null)
+    @Serializable private data class ExpenseRow(
+        val description: String? = null, val amount: String? = null, val currency: String? = null,
+        @SerialName("exchange_rate_to_usd") val rate: String? = null, @SerialName("paid_by") val paidBy: String? = null,
+        val category: String? = null,
+        @SerialName("receipt_path") val receiptPath: String? = null,
+    )
+    @Serializable private data class ShareRow(@SerialName("user_id") val userId: String, @SerialName("amount_owed") val amount: String? = null)
+    /** Money as text; Postgres parses it into numeric exactly. */
+    @Serializable private data class ExpensePayload(
+        @SerialName("group_id") val groupId: String, @SerialName("paid_by") val paidBy: String, val description: String,
+        val amount: String, val currency: String, @SerialName("exchange_rate_to_usd") val rate: String, val category: String,
+        @SerialName("receipt_path") val receiptPath: String? = null,
+    )
+    @Serializable private data class SplitPayload(@SerialName("user_id") val userId: String, @SerialName("amount_owed") val amount: String)
+
+    private fun update(change: (AddExpenseUiState) -> AddExpenseUiState) {
+        _state.update(change)
+        saveDraft()
+    }
+
+    fun onDescription(v: String) = update { s ->
+        // Rule 7: guess the category from the description until the user picks one.
+        val guess = if (!s.categoryPicked && !isEditing) ExpenseCategory.guess(v) else null
+        s.copy(description = v, category = guess ?: s.category)
+    }
+    fun onAmount(v: String) = update { it.copy(amount = v) }
+    fun onCurrency(c: Currency) = update { it.copy(currency = c) }
+    fun onPayer(id: String) = update { it.copy(paidBy = id) }
+    fun onCategory(id: String) = update { it.copy(category = id, categoryPicked = true) }
+    fun toggle(id: String) = update { it.copy(involved = if (id in it.involved) it.involved - id else it.involved + id) }
+    fun onMode(m: SplitMode) = update { it.copy(mode = m) }
+    fun onCustom(id: String, v: String) = update { it.copy(custom = it.custom + (id to v)) }
+    fun onTaxEnabled(on: Boolean) = _state.update { it.copy(taxEnabled = on) }
+    fun onTax(v: String) = _state.update { it.copy(tax = v) }
+    fun onFrequency(f: ExpenseFrequency) = update { it.copy(frequency = f) }
+    fun dismissAlert() = _state.update { it.copy(alert = null, saved = it.savedWithNotice) }
+
+    fun load(me: String?) {
+        viewModelScope.launch {
+            try {
+                val members = Backend.client.from("group_members").select(Columns.raw("user_id, profiles(full_name)")) {
+                    filter { eq("group_id", groupId); eq("status", "accepted") }
+                }.decodeList<MemberRow>().map { ExpenseMember(it.userId, it.profiles?.fullName?.trim()?.takeIf(String::isNotEmpty) ?: "Unknown User") }
+                _state.update { it.copy(members = members) }
+                if (expenseId != null) loadForEdit(expenseId, members)
+                else {
+                    _state.update { it.copy(paidBy = me ?: members.firstOrNull()?.id, involved = members.map { m -> m.id }.toSet()) }
+                    ExpenseDraft.load(getApplication(), groupId)?.let { restore(it, members) }
+                    draftReady = true
+                }
+                _state.update { it.copy(loading = false) }
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update { it.copy(loading = false, alert = "Error" to AuthApiError.from(e).userMessage) }
+            }
+        }
+    }
+
+    /** Rule 11: "Not Found" if the expense can't be loaded. */
+    private suspend fun loadForEdit(id: Long, members: List<ExpenseMember>) = coroutineScope {
+        val expense = async {
+            Backend.client.from("expenses").select(Columns.raw("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path")) {
+                filter { eq("id", id) }; limit(1)
+            }.decodeList<ExpenseRow>().firstOrNull()
+        }
+        val shares = async {
+            Backend.client.from("expense_splits").select(Columns.raw("user_id, amount_owed::text")) { filter { eq("expenses_id", id) } }.decodeList<ShareRow>()
+        }
+        val e = expense.await()
+        val amount = Money.parse(e?.amount)
+        if (e == null || amount == null) { _state.update { it.copy(notFound = true) }; return@coroutineScope }
+        val currency = Currency.of(e.currency)
+        Money.parse(e.rate)?.let { savedRate = currency to it }
+        existingReceiptPath = e.receiptPath
+        val ids = members.map { it.id }.toSet()
+        val owed = shares.await().mapNotNull { s -> Money.parse(s.amount)?.takeIf { it.signum() > 0 && s.userId in ids }?.let { s.userId to it } }
+        val units = owed.map { it.second.movePointRight(currency.decimals).toLong() }
+        val equal = ExpenseMath.looksEqual(units)
+        _state.update {
+            it.copy(
+                description = e.description ?: "", amount = ExpenseMath.text(amount, currency), currency = currency,
+                paidBy = e.paidBy, category = e.category ?: "general", categoryPicked = true,
+                involved = if (owed.isEmpty()) ids else owed.map { o -> o.first }.toSet(),
+                mode = if (equal) SplitMode.EQUAL else SplitMode.CUSTOM,
+                custom = if (equal) emptyMap() else owed.associate { (u, a) -> u to ExpenseMath.text(a, currency) },
+            )
+        }
+    }
+
+    private fun restore(d: ExpenseDraft, members: List<ExpenseMember>) {
+        val ids = members.map { it.id }.toSet()
+        _state.update { s ->
+            s.copy(
+                description = d.description, amount = d.amount, currency = Currency.of(d.currency),
+                paidBy = d.paidBy?.takeIf { it in ids } ?: s.paidBy, mode = d.splitMode, custom = d.customSplits,
+                involved = d.involvedMembers.filter { it in ids }.toSet().ifEmpty { s.involved },
+                category = d.category, categoryPicked = d.isCategoryPicked, frequency = d.frequency,
+            )
+        }
+    }
+
+    /** Rule 10: new expenses only. */
+    private fun saveDraft() {
+        if (!draftReady || isEditing) return
+        val s = _state.value
+        ExpenseDraft.save(getApplication(), groupId, ExpenseDraft(s.description, s.amount, s.currency.code, s.paidBy, s.mode,
+            s.custom, s.involvedInOrder, s.category, s.categoryPicked, s.frequency))
+    }
+
+    /** Rule 6: today's rate (edit keeps the saved rate if the currency is unchanged). */
+    private fun rate(today: RatesToUsd, currency: Currency): BigDecimal =
+        savedRate?.takeIf { it.first == currency && it.second.signum() > 0 }?.second ?: today.rate(currency)
+
+    fun save(today: RatesToUsd) {
+        val s = _state.value
+        ExpenseMath.validate(s.description, s.amount, s.involvedInOrder, s.mode, s.custom, s.currency)?.let {
+            _state.update { st -> st.copy(alert = it.title to it.message) }
+            return
+        }
+        val payer = s.paidBy ?: run { _state.update { it.copy(alert = "Missing Info" to "Choose who paid.") }; return }
+        val splits = ExpenseMath.splitsForSave(s.memberIds, s.involvedInOrder.toSet(), s.mode, s.custom, s.totalUnits, s.currency)
+            .map { (id, amount) -> SplitPayload(id, ExpenseMath.text(amount, s.currency)) }
+        _state.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            // Rule 9: upload a new receipt photo first; if that fails, still save the expense.
+            var newPath: String? = null
+            var photoFailed = false
+            s.receiptJpeg?.let { jpeg ->
+                runCatching { ReceiptStorage.upload(jpeg, groupId) }.onSuccess { newPath = it }.onFailure { photoFailed = true }
+            }
+            // A null receipt_path keeps an edited expense's existing photo (the server coalesces).
+            val payload = ExpensePayload(groupId, payer, s.description.trim(), ExpenseMath.text(s.total, s.currency), s.currency.code,
+                rate(today, s.currency).toPlainString(), s.category, newPath)
+            try {
+                val json = Json { encodeDefaults = true }
+                if (expenseId != null) {
+                    Backend.client.postgrest.rpc("update_expense_with_splits", buildJsonObject {
+                        put("p_expense_id", expenseId)
+                        put("p_expense", json.encodeToJsonElement(payload))
+                        put("p_splits", json.encodeToJsonElement(splits))
+                    })
+                } else {
+                    Backend.client.postgrest.rpc("create_expense_with_splits", buildJsonObject {
+                        put("p_expense", json.encodeToJsonElement(payload))
+                        put("p_splits", json.encodeToJsonElement(splits))
+                        put("p_frequency", if (s.frequency == ExpenseFrequency.NONE) null else s.frequency.name.lowercase())
+                    })
+                    ExpenseDraft.clear(getApplication(), groupId)
+                }
+                // An edit that replaced the photo: remove the old one (best effort).
+                if (isEditing && newPath != null) existingReceiptPath?.let { ReceiptStorage.remove(listOf(it)) }
+                _state.update {
+                    if (photoFailed) it.copy(saving = false, savedWithNotice = true,
+                        alert = "Saved" to "The expense was saved, but the receipt photo couldn't be uploaded.")
+                    else it.copy(saving = false, saved = true)
+                }
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                // The save failed: don't leave an orphaned photo behind.
+                newPath?.let { ReceiptStorage.remove(listOf(it)) }
+                _state.update { it.copy(saving = false, alert = "Submission Error" to AuthApiError.from(e).userMessage) }
+            }
+        }
+    }
+}
+
+/** Receipt photos in the private `receipts` bucket at `<groupId>/<uuid>.jpg` (legacy receiptStorage.ts). */
+object ReceiptStorage {
+    suspend fun upload(jpeg: ByteArray, groupId: String): String {
+        val path = "$groupId/${java.util.UUID.randomUUID()}.jpg"
+        Backend.client.storage.from("receipts").upload(path, jpeg) { contentType = io.ktor.http.ContentType.Image.JPEG }
+        return path
+    }
+
+    /** Best effort; a leftover photo is harmless. */
+    suspend fun remove(paths: List<String>) {
+        if (paths.isNotEmpty()) runCatching { Backend.client.storage.from("receipts").delete(paths) }
+    }
+}

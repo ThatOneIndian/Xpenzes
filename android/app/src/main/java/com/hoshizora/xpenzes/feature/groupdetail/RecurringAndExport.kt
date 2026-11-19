@@ -1,0 +1,164 @@
+package com.hoshizora.xpenzes.feature.groupdetail
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.money.Currency
+import com.hoshizora.xpenzes.core.money.ExpenseCategory
+import com.hoshizora.xpenzes.core.money.Money
+import com.hoshizora.xpenzes.feature.addexpense.ExpenseMath
+import com.hoshizora.xpenzes.ui.components.MessageText
+import com.hoshizora.xpenzes.ui.theme.FontSizes
+import com.hoshizora.xpenzes.ui.theme.Radii
+import com.hoshizora.xpenzes.ui.theme.XpenzesColors
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import java.io.File
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/** CSV rules (legacy utils/csv.ts, shared/fixtures/csv.json). */
+object Csv {
+    private val NUMBER = Regex("""\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?\s*""")
+
+    /** Quote cells with , " CR LF (doubling quotes); apostrophe-guard non-numbers starting with = + - @ tab CR. */
+    fun cell(value: String?): String {
+        var text = value ?: ""
+        if (text.isNotEmpty() && text[0] in "=+-@\t\r" && !NUMBER.matches(text)) text = "'$text"
+        return if (text.any { it == ',' || it == '"' || it == '\r' || it == '\n' }) "\"" + text.replace("\"", "\"\"") + "\"" else text
+    }
+
+    fun make(rows: List<List<String?>>): String = rows.joinToString("\r\n") { row -> row.joinToString(",") { cell(it) } }
+}
+
+/** specs/recurring-and-export.md rule 5: columns and order from the legacy export. */
+object GroupCsv {
+    fun build(expenses: List<GroupExpense>, members: List<GroupMember>, shares: List<ExpenseShare>): String {
+        val header = listOf("Date", "Description", "Category", "Paid by", "Amount", "Currency", "Rate to USD", "Amount (USD)") +
+            members.map { "${it.fullName} owes" }
+        val rows = expenses.map { e ->
+            val rate = Money.expenseRate(e.rateToUsd, e.currency.code)
+            listOf(
+                e.createdAt.atOffset(ZoneOffset.UTC).toLocalDate().toString(),
+                e.description,
+                ExpenseCategory.of(e.category).label,
+                members.firstOrNull { it.userId == e.paidBy }?.fullName ?: "Former member",
+                ExpenseMath.text(e.amount, e.currency),
+                e.currency.code,
+                rate.stripTrailingZeros().toPlainString(),
+                (e.amount * rate).setScale(2, RoundingMode.HALF_UP).toPlainString(),
+            ) + members.map { m -> shares.firstOrNull { it.expenseId == e.id && it.userId == m.userId }?.let { ExpenseMath.text(it.amount, e.currency) } ?: "" }
+        }
+        return Csv.make(listOf(header) + rows)
+    }
+
+    fun fileName(group: String, date: LocalDate = LocalDate.now()): String {
+        val safe = group.lowercase().replace(Regex("[^a-z0-9]+"), "-").ifEmpty { "group" }
+        return "xpenzes-$safe-$date.csv"
+    }
+
+    /** Writes to cache/exports and opens the system share sheet through the FileProvider. */
+    fun share(context: Context, csv: String, name: String) {
+        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val file = File(dir, name).apply { writeText(csv) }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        val send = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(send, "Export expenses"))
+    }
+}
+
+data class RecurringExpense(val id: Long, val description: String, val amount: BigDecimal, val currency: Currency, val frequency: String, val nextRun: LocalDate) {
+    val frequencyWord get() = if (frequency == "weekly") "week" else "month"
+}
+
+object RecurringApi {
+    @Serializable private data class Row(val id: Long, val description: String, val amount: String, val currency: String, val frequency: String,
+                                         @kotlinx.serialization.SerialName("next_run") val nextRun: String)
+
+    suspend fun list(groupId: String): List<RecurringExpense> =
+        Backend.client.from("recurring_expenses").select(Columns.raw("id, description, amount::text, currency, frequency, next_run")) {
+            filter { eq("group_id", groupId) }; order("next_run", Order.ASCENDING)
+        }.decodeList<Row>().mapNotNull { r ->
+            Money.parse(r.amount)?.let { RecurringExpense(r.id, r.description, it, Currency.of(r.currency), r.frequency, LocalDate.parse(r.nextRun)) }
+        }
+
+    /** Rule 3: past expenses stay; only the schedule goes. */
+    suspend fun stop(id: Long) { Backend.client.from("recurring_expenses").delete { filter { eq("id", id) } } }
+}
+
+@Composable
+fun RecurringSection(groupId: String, refreshKey: Any?) {
+    var items by remember { mutableStateOf<List<RecurringExpense>>(emptyList()) }
+    var toStop by remember { mutableStateOf<RecurringExpense?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(groupId, refreshKey) { runCatching { RecurringApi.list(groupId) }.onSuccess { items = it } }
+    val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("recurring_list")) {
+        if (items.isNotEmpty()) Text("Repeating", color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+        items.forEach { item ->
+            Row(verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).padding(12.dp).testTag("recurring_row_${item.id}")) {
+                Text("🔁 ", color = XpenzesColors.accent)
+                Column(Modifier.weight(1f)) {
+                    Text(item.description, color = XpenzesColors.text, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text("${Money.format(item.amount, item.currency)} ${item.frequency} • next ${dateFormat.format(item.nextRun)}",
+                        color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+                }
+                TextButton(onClick = { toStop = item }, modifier = Modifier.testTag("recurring_stop_button_${item.id}")) {
+                    Text("Stop", color = XpenzesColors.danger, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        error?.let { MessageText(it, isError = true) }
+    }
+    toStop?.let { item ->
+        AlertDialog(
+            onDismissRequest = { toStop = null },
+            title = { Text("Stop Repeating") },
+            text = { Text("Stop adding \"${item.description}\" every ${item.frequencyWord}? Past expenses stay.") },
+            confirmButton = { TextButton(onClick = {
+                toStop = null
+                scope.launch {
+                    runCatching { RecurringApi.stop(item.id) }
+                        .onSuccess { items = items.filterNot { it.id == item.id } }
+                        .onFailure { error = "Could not stop this recurring expense." }
+                }
+            }) { Text("Stop", color = XpenzesColors.danger) } },
+            dismissButton = { TextButton(onClick = { toStop = null }) { Text("Cancel") } },
+        )
+    }
+}

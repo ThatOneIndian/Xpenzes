@@ -1,0 +1,72 @@
+{
+  "description": "Receipt logic. parseReceiptText turns OCR text rows into merchant, items, tax, tip, total and currency. Start parser tests from text (not images): Apple Vision and ML Kit group lines differently. The full keyword lists live in legacy-expo/utils/receiptScanner.ts.",
+  "parseReceiptText": [
+    {
+      "name": "typical US restaurant receipt",
+      "text": "SAKURA IZAKAYA\n123 Main St\n10/24/2026 7:45 PM\n1 Spicy Tuna Roll   14.50\n2x Edamame          8.00\nTonkotsu Ramen ..... 18.00\nSubtotal            40.50\nSales Tax            3.34\nTip                  8.00\nTotal               51.84\nVISA ****1234       51.84\nThank you!",
+      "expected": {
+        "merchant": "SAKURA IZAKAYA",
+        "items": [["Spicy Tuna Roll", "14.5"], ["2x Edamame", "8"], ["Tonkotsu Ramen", "18"]],
+        "tax": "3.34", "tip": "8", "total": "51.84", "currency": "USD"
+      }
+    },
+    {
+      "name": "suggested-tip helper lines are ignored",
+      "text": "Burger  10.00\n18% Tip  1.80\nTotal  10.00",
+      "expected": { "merchant": "", "items": [["Burger", "10"]], "tax": "0", "tip": "0", "total": "10", "currency": "USD" }
+    },
+    {
+      "name": "yen is detected and uses whole numbers",
+      "text": "ラーメン屋\nRamen  ¥1,200\nTotal  ¥1,200",
+      "expected": { "merchant": "ラーメン屋", "items": [["Ramen", "1200"]], "tax": "0", "tip": "0", "total": "1200", "currency": "JPY" }
+    },
+    {
+      "name": "no total line: total = items + tax + tip",
+      "text": "Burger  10.00\nFries  4.00\nTax  1.12",
+      "expected": { "merchant": "", "items": [["Burger", "10"], ["Fries", "4"]], "tax": "1.12", "tip": "0", "total": "15.12", "currency": "USD" }
+    }
+  ],
+  "calculateMemberSplits": [
+    {
+      "name": "shared items split equally; tax and tip spread proportionally; sums exactly",
+      "items": [["roll", "14.5", ["a"]], ["karaage", "12", ["a", "b"]], ["ramen", "18", ["b"]]],
+      "tax": "4.86", "tip": "10", "taxDistribution": "proportional", "decimalPlaces": 2,
+      "expected": { "memberShares": { "a": "27.35", "b": "32.01" }, "subtotal": "44.5", "totalCalculated": "59.36" }
+    },
+    {
+      "name": "leftover cent goes to the first member",
+      "items": [["pizza", "10", ["a", "b", "c"]]],
+      "tax": "0", "tip": "0", "taxDistribution": "proportional", "decimalPlaces": 2,
+      "expected": { "memberShares": { "a": "3.34", "b": "3.33", "c": "3.33" }, "subtotal": "10", "totalCalculated": "10" }
+    },
+    {
+      "name": "tax split equally when asked",
+      "items": [["x", "30", ["a"]], ["y", "10", ["b"]]],
+      "tax": "4", "tip": "0", "taxDistribution": "equal", "decimalPlaces": 2,
+      "expected": { "memberShares": { "a": "32", "b": "12" } }
+    },
+    {
+      "name": "unassigned items are ignored",
+      "items": [["x", "5", []]],
+      "tax": "1", "tip": "1", "taxDistribution": "proportional", "decimalPlaces": 2,
+      "expected": { "memberShares": {}, "subtotal": "0", "totalCalculated": "0" }
+    },
+    {
+      "name": "whole yen when decimalPlaces is 0",
+      "items": [["x", "1000", ["a", "b", "c"]]],
+      "tax": "0", "tip": "0", "taxDistribution": "proportional", "decimalPlaces": 0,
+      "expected": { "memberShares": { "a": "334", "b": "333", "c": "333" }, "subtotal": "1000", "totalCalculated": "1000" }
+    }
+  ],
+  "rowsFromOcrLines": [
+    {
+      "name": "name column and price column are joined by vertical position",
+      "note": "line = [text, left, top, height]. Lines whose vertical centers are within 0.6 x median height form one row, ordered left to right and joined with three spaces.",
+      "lines": [["Burger", 10, 100, 20], ["Fries", 10, 130, 20], ["Total", 10, 160, 20], ["12.99", 300, 101, 20], ["4.50", 300, 131, 20], ["17.49", 300, 159, 20]],
+      "expected": "Burger   12.99\nFries   4.50\nTotal   17.49"
+    },
+    { "name": "slightly tilted photo", "lines": [["Coffee", 10, 100, 20], ["3.50", 300, 109, 20]], "expected": "Coffee   3.50" },
+    { "name": "separate rows stay apart", "lines": [["A", 10, 100, 20], ["B", 10, 125, 20]], "expected": "A\nB" },
+    { "name": "lines without position go last", "lines": [["loose", null, null, null], ["Row", 10, 10, 20]], "expected": "Row\nloose" }
+  ]
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files shared through FileProvider (CSV exports). -->
+<paths>
+    <cache-path name="exports" path="exports/" />
+    <!-- Receipt photos taken with the camera, before upload. -->
+    <cache-path name="camera" path="camera/" />
+</paths>

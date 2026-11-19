@@ -1,0 +1,250 @@
+package com.hoshizora.xpenzes.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.hoshizora.xpenzes.feature.auth.AppRoute
+import com.hoshizora.xpenzes.feature.auth.CreateProfileScreen
+import com.hoshizora.xpenzes.feature.auth.LoadingScreen
+import com.hoshizora.xpenzes.feature.auth.ProfileErrorScreen
+import com.hoshizora.xpenzes.feature.auth.ResetLinkInvalidScreen
+import com.hoshizora.xpenzes.feature.auth.SessionViewModel
+import com.hoshizora.xpenzes.feature.auth.SetNewPasswordScreen
+import com.hoshizora.xpenzes.feature.auth.SignInFlow
+import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
+import com.hoshizora.xpenzes.feature.home.HomeScreen
+import com.hoshizora.xpenzes.feature.groups.CreateGroupScreen
+import com.hoshizora.xpenzes.feature.groupdetail.GroupDetailScreen
+import com.hoshizora.xpenzes.feature.addexpense.AddExpenseScreen
+import com.hoshizora.xpenzes.feature.friends.AddFriendScreen
+import com.hoshizora.xpenzes.feature.friends.FriendsScreen
+import com.hoshizora.xpenzes.feature.account.ChangePasswordScreen
+import com.hoshizora.xpenzes.feature.account.DeleteAccountScreen
+import com.hoshizora.xpenzes.feature.account.ProfileScreen
+import com.hoshizora.xpenzes.feature.account.SettingsScreen
+import com.hoshizora.xpenzes.feature.notifications.NotificationBadgeViewModel
+import com.hoshizora.xpenzes.feature.notifications.NotificationsScreen
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import com.hoshizora.xpenzes.feature.groups.GroupsScreen
+import com.hoshizora.xpenzes.feature.groups.InviteViewModel
+import com.hoshizora.xpenzes.feature.groups.JoinGroupScreen
+import androidx.navigation.compose.navigation
+import androidx.navigation.navArgument
+import androidx.compose.runtime.LaunchedEffect
+import com.hoshizora.xpenzes.ui.components.LinkButton
+
+enum class AppTab(val route: String, val title: String, val icon: ImageVector) {
+    Home("home", "Home", Icons.Filled.Home),
+    Groups("groups", "Groups", Icons.Filled.Person),
+    Notifications("notifications", "Notifications", Icons.Filled.Notifications),
+    Settings("settings", "Settings", Icons.Filled.Settings);
+
+    /** Same identifiers on iOS (`.accessibilityIdentifier`). */
+    val testTag: String get() = "tab_$route"
+}
+
+private const val FRIENDS_ROUTE = "friends"
+private const val ADD_FRIEND_ROUTE = "friends/add"
+
+/** The routing gate from specs/auth.md rule 2. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteViewModel, badge: NotificationBadgeViewModel, forceSignedIn: Boolean = false) {
+    val route by session.route.collectAsStateWithLifecycle()
+    val userId by session.userId.collectAsStateWithLifecycle()
+
+    // Auth rule 8: once fully signed in, load the home currency and today's rates.
+    LaunchedEffect(route == AppRoute.Main, userId) {
+        val id = userId
+        if (route == AppRoute.Main && id != null && prefs.prefs.value.loadedFor != id) prefs.load(id)
+        // Live unread badge while fully signed in; stopped on sign-out.
+        if (route == AppRoute.Main) badge.start(id) else badge.stop()
+    }
+
+    val notice by session.notice.collectAsStateWithLifecycle()
+    notice?.let { (title, message) ->
+        androidx.compose.material3.AlertDialog(onDismissRequest = { session.notice.value = null }, title = { Text(title) }, text = { Text(message) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { session.notice.value = null }) { Text("OK") } })
+    }
+
+    // Expose testTags as resource-ids so UiAutomator / mobile-mcp find the same snake_case IDs
+    // iOS uses, on every screen.
+    Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+        when (val r = if (forceSignedIn) AppRoute.Main else route) {
+            AppRoute.Loading -> LoadingScreen()
+            AppRoute.SignIn -> SignInFlow(session)
+            AppRoute.CreateProfile -> userId?.let { CreateProfileScreen(session, it) } ?: LoadingScreen()
+            AppRoute.SetNewPassword -> SetNewPasswordScreen(session)
+            AppRoute.ResetLinkInvalid -> ResetLinkInvalidScreen(session)
+            is AppRoute.ProfileError -> ProfileErrorScreen(session, r.message)
+            AppRoute.Main -> MainTabs(session, prefs, invites, badge)
+        }
+    }
+}
+
+@Composable
+private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites: InviteViewModel, badge: NotificationBadgeViewModel) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = backStackEntry?.destination
+    val userId by session.userId.collectAsStateWithLifecycle()
+    val prefs by prefsVm.prefs.collectAsStateWithLifecycle()
+    val pendingInvite by invites.pending.collectAsStateWithLifecycle()
+    val unread by badge.unread.collectAsStateWithLifecycle()
+
+    // Invite links (stored first, opened here once the tabs show): Groups tab -> Join.
+    LaunchedEffect(pendingInvite) {
+        val code = invites.take() ?: return@LaunchedEffect
+        navController.navigate("groups/join/$code") {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+        }
+    }
+
+    fun openGroup(id: String, name: String?, replacing: String? = null) {
+        val encoded = java.net.URLEncoder.encode(name ?: "", "UTF-8")
+        navController.navigate("groups/group/$id?name=$encoded") {
+            if (replacing != null) popUpTo(replacing) { inclusive = true }
+        }
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            NavigationBar {
+                AppTab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        modifier = Modifier.testTag(tab.testTag),
+                        selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true,
+                        onClick = {
+                            navController.navigate(tab.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = {
+                            if (tab == AppTab.Notifications && unread > 0) {
+                                BadgedBox(badge = { Badge { Text(if (unread > 99) "99+" else "$unread") } }) { Icon(tab.icon, contentDescription = null) }
+                            } else Icon(tab.icon, contentDescription = null)
+                        },
+                        label = { Text(tab.title, style = MaterialTheme.typography.labelSmall) },
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = AppTab.Home.route,
+            modifier = Modifier.padding(innerPadding),
+        ) {
+            composable(AppTab.Home.route) {
+                HomeScreen(session, prefsVm, onFriends = { navController.navigate(FRIENDS_ROUTE) })
+            }
+            // Groups tab: nested graph so pushed screens keep the tab selected.
+            navigation(startDestination = "groups/list", route = AppTab.Groups.route) {
+                composable("groups/list") {
+                    GroupsScreen(
+                        userId = userId,
+                        prefs = prefs,
+                        onOpenGroup = { openGroup(it.id, it.name) },
+                        onCreateGroup = { navController.navigate("groups/create") },
+                        onAddFriend = { navController.navigate(ADD_FRIEND_ROUTE) },
+                    )
+                }
+                composable("groups/create") {
+                    CreateGroupScreen(userId, onBack = { navController.popBackStack() },
+                        onCreated = { id, name -> openGroup(id, name, replacing = "groups/create") })
+                }
+                composable("groups/join/{code}") { entry ->
+                    val code = entry.arguments?.getString("code").orEmpty()
+                    JoinGroupScreen(code,
+                        onJoined = { id -> openGroup(id, null, replacing = "groups/join/{code}") },
+                        // Join was opened directly, so the list isn't on the back stack: go to it.
+                        onBackToGroups = {
+                            navController.navigate("groups/list") { popUpTo("groups/join/{code}") { inclusive = true } }
+                        })
+                }
+                composable(
+                    "groups/addExpense/{groupId}?expenseId={expenseId}",
+                    arguments = listOf(navArgument("expenseId") { defaultValue = "" }),
+                ) { entry ->
+                    AddExpenseScreen(
+                        groupId = entry.arguments?.getString("groupId").orEmpty(),
+                        expenseId = entry.arguments?.getString("expenseId")?.toLongOrNull(),
+                        userId = userId,
+                        prefs = prefs,
+                        onDone = { navController.popBackStack() },
+                    )
+                }
+                composable(
+                    "groups/group/{id}?name={name}",
+                    arguments = listOf(navArgument("name") { defaultValue = "" }),
+                ) { entry ->
+                    GroupDetailScreen(
+                        groupId = entry.arguments?.getString("id").orEmpty(),
+                        initialName = entry.arguments?.getString("name")?.ifEmpty { null },
+                        userId = userId,
+                        prefs = prefs,
+                        onBack = { navController.popBackStack() },
+                        onDeleted = { navController.navigate("groups/list") { popUpTo("groups/list") { inclusive = true } } },
+                        onAddExpense = { gid, eid -> navController.navigate("groups/addExpense/$gid" + (eid?.let { "?expenseId=$it" } ?: "")) },
+                    )
+                }
+            }
+            composable(AppTab.Notifications.route) { NotificationsScreen(userId, badge) }
+            navigation(startDestination = "settings/main", route = AppTab.Settings.route) {
+                composable("settings/main") {
+                    SettingsScreen(session, prefsVm,
+                        onProfile = { navController.navigate("settings/profile") },
+                        onChangePassword = { navController.navigate("settings/password") },
+                        onDelete = { navController.navigate("settings/delete") })
+                }
+                composable("settings/profile") { ProfileScreen(session, onBack = { navController.popBackStack() }) }
+                composable("settings/password") { ChangePasswordScreen(session, onBack = { navController.popBackStack() }) }
+                composable("settings/delete") { DeleteAccountScreen(session, onBack = { navController.popBackStack() }) }
+            }
+            composable(FRIENDS_ROUTE) {
+                FriendsScreen(
+                    userId = userId,
+                    onBack = { navController.popBackStack() },
+                    onAddFriend = { navController.navigate(ADD_FRIEND_ROUTE) },
+                    onDirectExpense = { gid -> navController.navigate("groups/addExpense/$gid") },
+                )
+            }
+            composable(ADD_FRIEND_ROUTE) { AddFriendScreen(userId, onBack = { navController.popBackStack() }) }
+        }
+    }
+}

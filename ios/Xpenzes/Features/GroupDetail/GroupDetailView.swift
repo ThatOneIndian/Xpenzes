@@ -1,0 +1,585 @@
+import CoreImage.CIFilterBuiltins
+import SwiftUI
+
+struct GroupDetailView: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(PrefsStore.self) private var prefs
+    @Environment(AppRouter.self) private var router
+    @State private var model: GroupDetailModel
+    private let initialName: String?
+
+    @State private var selectedExpense: GroupExpense?
+    @State private var showInviteFriends = false
+    @State private var showInviteLink = false
+    @State private var showEdit = false
+    @State private var memberToRemove: GroupMember?
+    @State private var settling: PairDebt?
+    @State private var recurring: [RecurringExpense] = []
+    @State private var exportFile: ShareFile?
+    @State private var nothingToExport = false
+    @State private var notInvolved = false
+
+    init(groupID: UUID, name: String?) {
+        _model = State(initialValue: GroupDetailModel(groupID: groupID))
+        initialName = name
+    }
+
+    private var me: UUID? { session.userID }
+    private var info: GroupInfo? { model.data?.info }
+    private var isOwner: Bool { info?.createdBy != nil && info?.createdBy == me }
+    private var isDirect: Bool { info?.isDirect ?? false }
+
+    /// Direct (1:1) groups are named after the other person.
+    private var title: String {
+        guard let data = model.data else { return initialName ?? "Group" }
+        if data.info.isDirect {
+            return "You & \(data.members.first { $0.userID != me }?.firstName ?? "Friend")"
+        }
+        return data.info.name
+    }
+
+    var body: some View {
+        content
+            .screenBackground()
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar }
+            .task {
+                await model.load()
+                await model.startLive()
+            }
+            // Coming back from add/edit: show the change right away (realtime also catches it).
+            .onAppear { if model.phase == .loaded { Task { await model.load() } } }
+            .onDisappear { Task { await model.stopLive() } }
+            .refreshable { await model.load() }
+            .sheet(item: $selectedExpense) { expense in
+                ExpenseDetailSheet(expense: expense, model: model, me: me, owner: info?.createdBy) {
+                    router.groupsPath.append(.addExpense(groupID: model.groupID, expenseID: expense.id))
+                }
+            }
+            .sheet(isPresented: $showInviteFriends) { InviteFriendsSheet(model: model) }
+            .sheet(item: $exportFile) { ShareSheet(url: $0.url) }
+            .alert("Nothing to Export", isPresented: $nothingToExport) { Button("OK") {} } message: {
+                Text("This group has no expenses yet.")
+            }
+            .sheet(item: $settling) { debt in SettleUpSheet(debt: debt, groupName: title, model: model, me: me) }
+            .alert("Permission Denied", isPresented: $notInvolved) { Button("OK") {} } message: {
+                Text("Only the two people in this debt can settle it.")
+            }
+            .sheet(isPresented: $showInviteLink) { InviteLinkSheet(model: model, isOwner: isOwner) }
+            .sheet(isPresented: $showEdit) { EditGroupSheet(model: model) { router.backToGroups() } }
+            .confirmationDialog("Remove member", isPresented: .constant(memberToRemove != nil), presenting: memberToRemove) { member in
+                Button("Remove \(member.firstName)", role: .destructive) {
+                    Task { await model.removeMember(member); memberToRemove = nil }
+                }
+                Button("Cancel", role: .cancel) { memberToRemove = nil }
+            } message: { member in
+                Text("Remove \(member.fullName) from the group?")
+            }
+            .alert("Something went wrong", isPresented: .constant(model.actionError != nil)) {
+                Button("OK") { model.actionError = nil }
+            } message: { Text(model.actionError ?? "") }
+            .screenIdentifier("group_detail_screen")
+    }
+
+    /// Rule 4: the group's expenses as CSV, then the share sheet.
+    private func export(_ data: GroupDetailData) {
+        guard !data.expenses.isEmpty else { nothingToExport = true; return }
+        let csv = GroupCSV.build(expenses: data.expenses, members: data.members, shares: data.shares)
+        do { exportFile = ShareFile(url: try GroupCSV.write(csv, name: GroupCSV.fileName(group: title))) }
+        catch { model.actionError = "Could not create the CSV file." }
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if let data = model.data {
+                Button { export(data) } label: { Image(systemName: "square.and.arrow.up") }
+                    .accessibilityLabel("Export CSV")
+                    .accessibilityIdentifier("export_csv_button")
+            }
+            if model.data != nil, !isDirect {
+                Button { showInviteLink = true } label: { Image(systemName: "qrcode") }
+                    .accessibilityLabel("Invite link")
+                    .accessibilityIdentifier("invite_link_button")
+                if isOwner {
+                    Button("Edit") { showEdit = true }
+                        .accessibilityIdentifier("group_edit_button")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch model.phase {
+        case .loading:
+            ProgressView().tint(Theme.Colors.accent)
+        case .failed(let message):
+            VStack(spacing: 12) {
+                MessageText(text: message, kind: .error)
+                PrimaryButton(title: "Try again", id: "retry_button") { Task { await model.load() } }
+            }
+            .padding(20)
+        case .loaded:
+            if let data = model.data { loaded(data) }
+        }
+    }
+
+    private func loaded(_ data: GroupDetailData) -> some View {
+        ZStack(alignment: .bottomTrailing) {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 20) {
+                    Text(title).font(Theme.display(30, .semibold)).foregroundStyle(Theme.Colors.text)
+                        .accessibilityIdentifier("group_title")
+                    if let description = data.info.description, !isDirect {
+                        Text(description).font(Theme.body()).foregroundStyle(Theme.Colors.textMuted)
+                    }
+                    membersSection(data)
+                    balancesSection(data)
+                    RecurringSection(groupID: model.groupID, items: $recurring)
+                    expensesSection(data)
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 96)
+            }
+
+            NavigationLink(value: GroupsRoute.addExpense(groupID: model.groupID, expenseID: nil)) {
+                Label("Add expense", systemImage: "plus")
+                    .font(Theme.body(Theme.FontSize.body, .semibold))
+                    .foregroundStyle(Theme.Colors.background)
+                    .padding(.horizontal, 20).padding(.vertical, 14)
+                    .background(Theme.Colors.accent, in: Capsule())
+            }
+            .accessibilityIdentifier("add_expense_button")
+            .padding(20)
+        }
+    }
+
+    // MARK: Members (sub-slice 5)
+
+    private func membersSection(_ data: GroupDetailData) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                SectionTitle("Members")
+                Spacer()
+                if !isDirect {
+                    Button { showInviteFriends = true } label: { Label("Invite", systemImage: "person.badge.plus") }
+                        .font(Theme.body(Theme.FontSize.small, .medium))
+                        .accessibilityIdentifier("invite_friend_button")
+                }
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(data.members) { member in
+                        let removable = isOwner && !isDirect && member.userID != me
+                        Button {
+                            if removable { memberToRemove = member }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(member.userID == me ? "You" : member.firstName)
+                                    .font(Theme.body(Theme.FontSize.small, .medium)).foregroundStyle(Theme.Colors.text)
+                                if member.userID == data.info.createdBy && !isDirect {
+                                    Image(systemName: "crown.fill").font(.caption2).foregroundStyle(Theme.Colors.warning)
+                                }
+                                if removable {
+                                    Image(systemName: "xmark.circle.fill").font(.caption).foregroundStyle(Theme.Colors.textMuted)
+                                }
+                            }
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(Theme.Colors.fill, in: Capsule())
+                        }
+                        .disabled(!removable)
+                        .accessibilityIdentifier(removable ? "remove_member_button_\(member.userID.uuidString.lowercased())" : "member_\(member.userID.uuidString.lowercased())")
+                    }
+                }
+            }
+            .accessibilityIdentifier("members_button")
+        }
+    }
+
+    // MARK: Balances (sub-slice 2; Settle Up and Remind come with settle-up)
+
+    private func balancesSection(_ data: GroupDetailData) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle("Balances")
+            if data.debts.isEmpty {
+                Text("Everyone is square! No open debts. ✓")
+                    .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+            }
+            ForEach(data.debts) { debt in
+                let name: (UUID) -> String = { id in
+                    id == me ? "You" : data.members.first { $0.userID == id }?.firstName ?? "Someone"
+                }
+                let involved = debt.debtorID == me || debt.creditorID == me
+                let color = debt.creditorID == me ? Theme.Colors.success : (debt.debtorID == me ? Theme.Colors.danger : Theme.Colors.text)
+                let detail: String? = debt.currency == nil
+                    ? GroupDetailLogic.formula(debt.breakdown)
+                    : (debt.currency != prefs.homeCurrency
+                        ? "≈ \(Money.format(prefs.toHome(debt.amount, debt.currency), prefs.homeCurrency)) \(prefs.homeCurrency.code)"
+                        : nil)
+                Button {
+                    // Rule 2: only the two people in the debt.
+                    if involved { settling = debt } else { notInvolved = true }
+                } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(name(debt.debtorID)) \(debt.debtorID == me ? "owe" : "owes") \(name(debt.creditorID))")
+                            .font(Theme.body(Theme.FontSize.body, .medium)).foregroundStyle(Theme.Colors.text)
+                        if let detail { Text(detail).font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted) }
+                    }
+                    Spacer()
+                    Text(Money.format(debt.amount, debt.amountCurrency))
+                        .font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(color)
+                }
+                .padding(14)
+                .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.md)
+                    .stroke(involved ? Theme.Colors.accent.opacity(0.4) : Theme.Colors.border, lineWidth: 1))
+                }
+                .accessibilityIdentifier("debt_row_\(debt.debtorID.uuidString.lowercased())_\(debt.creditorID.uuidString.lowercased())")
+            }
+        }
+    }
+
+    // MARK: Expenses (sub-slices 1, 3, 4)
+
+    private func expensesSection(_ data: GroupDetailData) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle("Expenses")
+            if !data.expenses.isEmpty {
+                @Bindable var model = model
+                XTextField(placeholder: "Search expenses", text: $model.query, id: "expense_search_field")
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(GroupDetailLogic.usedCategories(data.expenses)) { category in
+                            let on = model.categoryFilter == category.id
+                            Button {
+                                model.categoryFilter = on ? nil : category.id
+                            } label: {
+                                Label(category.label, systemImage: category.systemImage)
+                                    .font(Theme.body(Theme.FontSize.small, .medium))
+                                    .foregroundStyle(on ? Theme.Colors.background : category.color)
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
+                                    .background(on ? category.color : category.color.opacity(0.12), in: Capsule())
+                            }
+                            .accessibilityIdentifier("category_filter_\(category.id)")
+                        }
+                    }
+                }
+            }
+            if data.expenses.isEmpty {
+                Text("No expenses yet. Add the first one!")
+                    .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+            } else if model.visibleExpenses.isEmpty {
+                Text("No expenses match.").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+            }
+            LazyVStack(spacing: 8) {
+                ForEach(model.visibleExpenses) { expense in
+                    Button { selectedExpense = expense } label: { ExpenseRow(expense: expense, members: data.members, me: me) }
+                        .accessibilityIdentifier("expense_row_\(expense.id)")
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("expense_list")
+        }
+    }
+}
+
+// MARK: - Pieces
+
+private struct SectionTitle: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).font(Theme.body(Theme.FontSize.title, .semibold)).foregroundStyle(Theme.Colors.text)
+    }
+}
+
+private struct ExpenseRow: View {
+    let expense: GroupExpense
+    let members: [GroupMember]
+    let me: UUID?
+
+    var body: some View {
+        let category = ExpenseCategory.of(expense.isSettlement ? "settlement" : expense.category)
+        let payer = expense.paidBy == me ? "You" : members.first { $0.userID == expense.paidBy }?.firstName ?? "Someone"
+        HStack(spacing: 12) {
+            Image(systemName: category.systemImage)
+                .foregroundStyle(category.color)
+                .frame(width: 40, height: 40)
+                .background(category.color.opacity(0.1), in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(expense.description).font(Theme.body(Theme.FontSize.body, .medium)).foregroundStyle(Theme.Colors.text).lineLimit(1)
+                Text("\(payer) paid · \(expense.createdAt.formatted(date: .abbreviated, time: .omitted))")
+                    .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+            }
+            Spacer()
+            if expense.receiptPath != nil { Image(systemName: "paperclip").font(.caption).foregroundStyle(Theme.Colors.textMuted) }
+            Text(Money.format(expense.amount, expense.currency))
+                .font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(Theme.Colors.text)
+        }
+        .padding(12)
+        .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+    }
+}
+
+/// Sub-slice 4: details, splits, receipt photo, delete (edit arrives with add-expense).
+private struct ExpenseDetailSheet: View {
+    let expense: GroupExpense
+    let model: GroupDetailModel
+    let me: UUID?
+    let owner: UUID?
+    let onEdit: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmDelete = false
+    @State private var receiptURL: URL?
+    @State private var receiptError: String?
+
+    var body: some View {
+        let members = model.data?.members ?? []
+        let category = ExpenseCategory.of(expense.isSettlement ? "settlement" : expense.category)
+        let shares = (model.data?.shares ?? []).filter { $0.expenseID == expense.id && $0.amount > 0 }
+        let payer = members.first { $0.userID == expense.paidBy }?.fullName ?? "Unknown member"
+        let canManage = GroupDetailLogic.canManage(expense, me: me, owner: owner)
+
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Label(category.label, systemImage: category.systemImage).foregroundStyle(category.color)
+                        .font(Theme.body(Theme.FontSize.small, .medium))
+                    Text(expense.description).font(Theme.display(28, .semibold)).foregroundStyle(Theme.Colors.text)
+                    Text("Paid by \(payer) · \(expense.createdAt.formatted(date: .abbreviated, time: .omitted))")
+                        .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                    Text(Money.format(expense.amount, expense.currency))
+                        .font(Theme.body(Theme.FontSize.heading, .semibold)).foregroundStyle(Theme.Colors.text)
+
+                    if !shares.isEmpty {
+                        VStack(spacing: 8) {
+                            ForEach(shares, id: \.userID) { share in
+                                HStack {
+                                    Text(share.userID == me ? "You" : members.first { $0.userID == share.userID }?.fullName ?? "Someone")
+                                        .foregroundStyle(Theme.Colors.text)
+                                    Spacer()
+                                    Text(Money.format(share.amount, expense.currency)).foregroundStyle(Theme.Colors.textMuted)
+                                }
+                                .font(Theme.body())
+                            }
+                        }
+                        .padding(14)
+                        .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                    }
+
+                    if let path = expense.receiptPath {
+                        if let receiptURL {
+                            AsyncImage(url: receiptURL) { image in image.resizable().scaledToFit() } placeholder: { ProgressView() }
+                                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.md))
+                                .accessibilityIdentifier("receipt_image")
+                        } else {
+                            Button {
+                                Task {
+                                    do { receiptURL = try await GroupDetailAPI.receiptURL(path: path) }
+                                    catch { receiptError = "Could not load the receipt photo." }
+                                }
+                            } label: { Label("View receipt", systemImage: "doc.text.image") }
+                                .accessibilityIdentifier("view_receipt_button")
+                        }
+                        if let receiptError { MessageText(text: receiptError, kind: .error) }
+                    }
+
+                    if canManage {
+                        HStack(spacing: 12) {
+                            if !expense.isSettlement {
+                                Button {
+                                    dismiss()
+                                    onEdit()
+                                } label: { Label("Edit", systemImage: "pencil") }
+                                    .accessibilityIdentifier("expense_edit_button")
+                            }
+                            Spacer()
+                            Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
+                                .accessibilityIdentifier("expense_delete_button")
+                        }
+                        .font(Theme.body(Theme.FontSize.body, .medium))
+                        .padding(.top, 8)
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .screenBackground()
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+            .confirmationDialog("Delete this expense?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    Task { await model.deleteExpense(expense); dismiss() }
+                }
+            } message: { Text("This can't be undone.") }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+private struct InviteFriendsSheet: View {
+    let model: GroupDetailModel
+    @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var friends: [FriendProfile]?
+    @State private var invited: Set<UUID> = []
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if friends?.isEmpty == true {
+                    Text("All your friends are already in this group, or you haven't added any yet.")
+                        .foregroundStyle(Theme.Colors.textMuted)
+                }
+                ForEach(friends ?? []) { friend in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(friend.displayName)
+                            if let username = friend.username {
+                                Text("@\(username)").font(.caption).foregroundStyle(Theme.Colors.textMuted)
+                            }
+                        }
+                        Spacer()
+                        if invited.contains(friend.id) {
+                            Text("Invited").foregroundStyle(Theme.Colors.success)
+                        } else {
+                            Button("Invite") {
+                                Task { if await model.invite(friend) { invited.insert(friend.id) } }
+                            }
+                            .accessibilityIdentifier("invite_\(friend.id.uuidString.lowercased())")
+                        }
+                    }
+                }
+            }
+            .overlay { if friends == nil { ProgressView() } }
+            .navigationTitle("Invite friends")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+            .task {
+                guard let me = session.userID else { friends = []; return }
+                friends = (try? await GroupDetailAPI.friendsToInvite(userID: me, groupID: model.groupID)) ?? []
+            }
+        }
+    }
+}
+
+/// Sub-slice 6: link + QR, copy, share, owner reset (confirmed first).
+private struct InviteLinkSheet: View {
+    let model: GroupDetailModel
+    let isOwner: Bool
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmReset = false
+    @State private var copied = false
+
+    var body: some View {
+        let code = model.data?.info.inviteCode
+        let url = code.map(Invite.url(code:))
+        NavigationStack {
+            VStack(spacing: 20) {
+                if let url {
+                    if let qr = QRCode.image(for: url) {
+                        Image(uiImage: qr).interpolation(.none).resizable().scaledToFit()
+                            .frame(width: 200, height: 200)
+                            .padding(12).background(.white, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                            .accessibilityLabel("Invite QR code")
+                            .accessibilityIdentifier("invite_qr")
+                    }
+                    Text(url).font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                        .textSelection(.enabled).multilineTextAlignment(.center)
+                        .accessibilityIdentifier("invite_link_text")
+                    HStack(spacing: 12) {
+                        Button {
+                            UIPasteboard.general.string = url
+                            copied = true
+                        } label: { Label(copied ? "Copied" : "Copy link", systemImage: copied ? "checkmark" : "doc.on.doc") }
+                            .accessibilityIdentifier("invite_copy_button")
+                        ShareLink(item: "Join \"\(model.data?.info.name ?? "our group")\" on Xpenzes: \(url)") {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    if isOwner {
+                        Button("Reset link", role: .destructive) { confirmReset = true }
+                            .accessibilityIdentifier("invite_reset_button")
+                    }
+                } else {
+                    Text("This group has no invite link.").foregroundStyle(Theme.Colors.textMuted)
+                }
+            }
+            .font(Theme.body())
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .screenBackground()
+            .navigationTitle("Invite link")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+            .confirmationDialog("Reset invite link?", isPresented: $confirmReset, titleVisibility: .visible) {
+                Button("Reset", role: .destructive) { Task { await model.resetInvite(); copied = false } }
+            } message: { Text("The current link and QR code will stop working.") }
+        }
+    }
+}
+
+/// Sub-slice 7: owner renames / edits description / deletes the group.
+private struct EditGroupSheet: View {
+    let model: GroupDetailModel
+    let onDeleted: () -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var description = ""
+    @State private var saving = false
+    @State private var confirmDelete = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 12) {
+                    XTextField(placeholder: "Group name", text: $name, id: "group_name_field").textInputAutocapitalization(.words)
+                    XTextField(placeholder: "Description", text: $description, id: "group_description_field")
+                        .textInputAutocapitalization(.sentences)
+                    PrimaryButton(title: "Save", id: "group_save_button", isLoading: saving) {
+                        Task {
+                            saving = true
+                            if await model.update(name: name, description: description) { dismiss() }
+                            saving = false
+                        }
+                    }
+                    Button("Delete group", role: .destructive) { confirmDelete = true }
+                        .padding(.top, 24)
+                        .accessibilityIdentifier("group_delete_button")
+                }
+                .padding(20)
+            }
+            .screenBackground()
+            .navigationTitle("Edit group")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } } }
+            .onAppear {
+                name = model.data?.info.name ?? ""
+                description = model.data?.info.description ?? ""
+            }
+            .confirmationDialog("Delete this group?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete group", role: .destructive) {
+                    Task {
+                        if await model.deleteGroup(userID: session.userID) {
+                            dismiss()
+                            onDeleted()
+                        }
+                    }
+                }
+            } message: { Text("All of its expenses and receipt photos are deleted for everyone. This can't be undone.") }
+        }
+    }
+}
+
+enum QRCode {
+    static func image(for text: String) -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 10, y: 10)),
+              let cg = CIContext().createCGImage(output, from: output.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+}

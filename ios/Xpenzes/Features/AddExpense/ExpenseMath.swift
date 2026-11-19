@@ -1,0 +1,135 @@
+import Foundation
+
+/// Split math and validation for add/edit expense (specs/add-expense.md rules 1-5,
+/// shared/fixtures/splitMath.json). Everything is integer minor units or Decimal; no floating point.
+enum ExpenseMath {
+    /// Splits `totalUnits` across ids in proportion to their weights. Floors each share, then hands
+    /// leftover units to the largest fractional remainders; ties go to the earlier entry.
+    /// Negative weights count as 0. All zeros if the total or the weight sum is not positive.
+    static func splitUnitsByWeight(_ totalUnits: Int, _ weights: [(id: String, weight: Decimal)]) -> [String: Int] {
+        let clamped = weights.map { (id: $0.id, weight: max(0, $0.weight)) }
+        let weightSum = clamped.reduce(Decimal(0)) { $0 + $1.weight }
+        guard weightSum > 0, totalUnits > 0 else {
+            return Dictionary(clamped.map { ($0.id, 0) }, uniquingKeysWith: { a, _ in a })
+        }
+
+        var floored: [(id: String, units: Int, fraction: Decimal)] = clamped.map { entry in
+            let exact = Decimal(totalUnits) * entry.weight / weightSum
+            let whole = Money.round(exact, scale: 0, mode: .down)
+            return (entry.id, NSDecimalNumber(decimal: whole).intValue, exact - whole)
+        }
+
+        var leftover = totalUnits - floored.reduce(0) { $0 + $1.units }
+        // Stable: equal fractions keep list order, so ties go to the earlier member.
+        let order = floored.indices.sorted { a, b in
+            floored[a].fraction != floored[b].fraction ? floored[a].fraction > floored[b].fraction : a < b
+        }
+        var i = 0
+        while leftover > 0 {
+            floored[order[i % order.count]].units += 1
+            leftover -= 1
+            i += 1
+        }
+        return Dictionary(floored.map { ($0.id, $0.units) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    static func unitFactor(_ currency: Currency) -> Decimal { currency.decimals == 0 ? 1 : 100 }
+
+    /// Rule 2: total in minor units = round((amount × (1 + tax%/100)) × factor), half away from zero.
+    static func totalUnits(amount: Decimal, taxPercent: Decimal?, currency: Currency) -> Int {
+        let multiplier = 1 + (taxPercent ?? 0) / 100
+        let units = Money.round(amount * multiplier * unitFactor(currency), scale: 0)
+        return NSDecimalNumber(decimal: units).intValue
+    }
+
+    static func decimal(units: Int, currency: Currency) -> Decimal {
+        Decimal(units) / unitFactor(currency)
+    }
+
+    /// Rule 3: base share each, the first `remainder` involved members (in list order) get one more.
+    static func equalShares(totalUnits: Int, involved: [String]) -> [String: Int] {
+        guard !involved.isEmpty else { return [:] }
+        let base = totalUnits / involved.count
+        let remainder = totalUnits % involved.count
+        return Dictionary(uniqueKeysWithValues: involved.enumerated().map { ($0.element, base + ($0.offset < remainder ? 1 : 0)) })
+    }
+
+    enum SplitMode: String, Codable, Sendable { case equal, custom }
+
+    enum ValidationError: Equatable {
+        case missingInfo
+        case invalidAmount
+        case noMembers
+        case unbalanced(remaining: Decimal, currency: Currency)
+
+        var title: String {
+            switch self {
+            case .missingInfo: "Missing Info"
+            case .invalidAmount: "Invalid Amount"
+            case .noMembers: "No Members Selected"
+            case .unbalanced: "Unbalanced Split"
+            }
+        }
+
+        var message: String {
+            switch self {
+            case .missingInfo: "Please enter a description and an amount."
+            case .invalidAmount: "Please enter a valid positive number for the expense amount."
+            case .noMembers: "At least one group member must be included to split the bill."
+            case .unbalanced(let remaining, let currency):
+                "The custom amounts don't add up to the total. Remaining: \(Money.format(remaining, currency))"
+            }
+        }
+    }
+
+    /// What's left to allocate in custom mode: subtotal minus entered amounts (blank = 0).
+    static func remaining(amountText: String, customAmounts: [String: String], involved: [String]) -> Decimal {
+        let total = Money.parse(amountText) ?? 0
+        let allocated = involved.reduce(Decimal(0)) { $0 + (Money.parse(customAmounts[$1]) ?? 0) }
+        return total - allocated
+    }
+
+    /// Rule 1, in order, each with its own message.
+    static func validate(description: String, amountText: String, involved: [String], mode: SplitMode,
+                         customAmounts: [String: String], currency: Currency) -> ValidationError? {
+        if description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || amountText.trimmingCharacters(in: .whitespaces).isEmpty { return .missingInfo }
+        guard let amount = Money.parse(amountText), amount > 0 else { return .invalidAmount }
+        if involved.isEmpty { return .noMembers }
+        if mode == .custom {
+            let left = remaining(amountText: amountText, customAmounts: customAmounts, involved: involved)
+            if abs(left) > Decimal(string: "0.01")! { return .unbalanced(remaining: left, currency: currency) }
+        }
+        return nil
+    }
+
+    /// Rule 5: a split row for every group member (in member order); not involved = 0.
+    static func splitsForSave(memberIDs: [String], involved: Set<String>, mode: SplitMode,
+                              customAmounts: [String: String], totalUnits: Int, currency: Currency) -> [(id: String, amount: Decimal)] {
+        let involvedInOrder = memberIDs.filter(involved.contains)
+        let units: [String: Int] = mode == .equal
+            ? equalShares(totalUnits: totalUnits, involved: involvedInOrder)
+            : splitUnitsByWeight(totalUnits, involvedInOrder.map { ($0, Money.parse(customAmounts[$0]) ?? 0) })
+        return memberIDs.map { ($0, decimal(units: units[$0] ?? 0, currency: currency)) }
+    }
+
+    /// Edit mode: shares within one minor unit of each other were an equal split.
+    static func looksEqual(_ shareUnits: [Int]) -> Bool {
+        guard let lo = shareUnits.min(), let hi = shareUnits.max() else { return false }
+        return hi - lo <= 1
+    }
+
+    /// Fixed-decimal text for a field ("10.00", "1000").
+    static func text(_ value: Decimal, _ currency: Currency) -> String {
+        Money.format(value, currency).replacingOccurrences(of: currency.symbol, with: "")
+    }
+}
+
+extension Money {
+    static func round(_ value: Decimal, scale: Int, mode: NSDecimalNumber.RoundingMode) -> Decimal {
+        var input = value
+        var result = Decimal()
+        NSDecimalRound(&result, &input, scale, mode)
+        return result
+    }
+}

@@ -1,0 +1,16 @@
+// Shared build settings for the app target. Secrets come from the git-ignored file below;
+// the build still succeeds without it, and the app reports the missing config at first use.
+#include? "../Secrets.xcconfig"
+
+// Google sign-in (specs/auth.md rule 4). OAuth client IDs are public, not secrets: they ship
+// inside the app. The URL scheme is the iOS client ID reversed.
+GOOGLE_IOS_CLIENT_ID = 73670165122-mr1gjm1r6q9h3eujm172tqkv7b2ir25n.apps.googleusercontent.com
+GOOGLE_IOS_URL_SCHEME = com.googleusercontent.apps.73670165122-mr1gjm1r6q9h3eujm172tqkv7b2ir25n
+
+// Apple developer team (Xcode → Settings → Accounts must be signed in to it for device builds).
+DEVELOPMENT_TEAM = 3N3U6U7U32
+
+// Sign in with Apple needs the App ID `com.hoshizora.xpenzes` registered in this team with the
+// capability enabled. Until then both lines stay off; to turn on, set YES and uncomment.
+APPLE_SIGN_IN_ENABLED = NO
+// CODE_SIGN_ENTITLEMENTS = Config/AppleSignIn.entitlements

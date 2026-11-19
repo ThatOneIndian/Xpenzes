@@ -1,0 +1,92 @@
+import Foundation
+import Testing
+@testable import Xpenzes
+
+@Suite("Auth routing gate")
+struct AuthGateTests {
+    @Test func notInitializedIsLoading() {
+        #expect(AuthGate.route(initialized: false, hasSession: true, profile: .exists, recovery: .none) == .loading)
+    }
+
+    @Test func noSessionGoesToSignIn() {
+        #expect(AuthGate.route(initialized: true, hasSession: false, profile: .unknown, recovery: .none) == .signIn)
+    }
+
+    @Test func sessionWithoutProfileGoesToCreateProfile() {
+        #expect(AuthGate.route(initialized: true, hasSession: true, profile: .missing, recovery: .none) == .createProfile)
+    }
+
+    @Test func sessionWithProfileGoesToMain() {
+        #expect(AuthGate.route(initialized: true, hasSession: true, profile: .exists, recovery: .none) == .main)
+    }
+
+    @Test func profileCheckInFlightIsLoading() {
+        #expect(AuthGate.route(initialized: true, hasSession: true, profile: .checking, recovery: .none) == .loading)
+    }
+
+    @Test func profileCheckFailureShowsError() {
+        #expect(AuthGate.route(initialized: true, hasSession: true, profile: .failed("x"), recovery: .none) == .profileError("x"))
+    }
+
+    @Test("recovery overrides the tabs even with a profile")
+    func recoveryOverridesMain() {
+        #expect(AuthGate.route(initialized: true, hasSession: true, profile: .exists, recovery: .active) == .setNewPassword)
+    }
+
+    @Test("recovery before the session arrives still shows sign in, not the tabs")
+    func recoveryWithoutSession() {
+        #expect(AuthGate.route(initialized: true, hasSession: false, profile: .unknown, recovery: .active) == .signIn)
+    }
+
+    @Test func invalidLinkWinsOverEverything() {
+        #expect(AuthGate.route(initialized: true, hasSession: false, profile: .unknown, recovery: .invalidLink) == .resetLinkInvalid)
+        #expect(AuthGate.route(initialized: true, hasSession: true, profile: .exists, recovery: .invalidLink) == .resetLinkInvalid)
+    }
+}
+
+@Suite("Auth deep links")
+struct AuthLinkTests {
+    @Test func classifiesResetAndCallback() {
+        #expect(AuthLink.classify(URL(string: "hoshizora-xpenzes://auth/reset?code=abc")!) == .resetPassword)
+        #expect(AuthLink.classify(URL(string: "hoshizora-xpenzes://auth/callback?code=abc")!) == .callback)
+        #expect(AuthLink.classify(URL(string: "hoshizora-xpenzes://join/abc123")!) == .other)
+        #expect(AuthLink.classify(URL(string: "https://example.com/auth/reset")!) == .other)
+    }
+
+    @Test func detectsErrorsInQueryOrFragment() {
+        #expect(AuthLink.hasError(URL(string: "hoshizora-xpenzes://auth/reset?error=access_denied&error_code=otp_expired")!))
+        #expect(AuthLink.hasError(URL(string: "hoshizora-xpenzes://auth/reset#error_description=Email+link+is+invalid")!))
+        #expect(!AuthLink.hasError(URL(string: "hoshizora-xpenzes://auth/reset?code=abc")!))
+    }
+}
+
+@Suite("Auth validation")
+struct AuthValidationTests {
+    @Test(arguments: ["a@b.co", " user@example.com ", "first.last+tag@sub.example.org"])
+    func validEmails(email: String) {
+        #expect(AuthValidation.isValidEmail(email))
+    }
+
+    @Test(arguments: ["", "plain", "a@b", "a b@c.com", "@b.com"])
+    func invalidEmails(email: String) {
+        #expect(!AuthValidation.isValidEmail(email))
+    }
+
+    @Test func usernamesAreTrimmedAndLowercased() {
+        #expect(AuthValidation.normalizedUsername("  Darsh_01 ") == "darsh_01")
+    }
+
+    @Test func newPasswordChecks() {
+        #expect(AuthValidation.newPasswordError("", confirmation: "") != nil)
+        #expect(AuthValidation.newPasswordError("abc123", confirmation: "abc124") == "The passwords don't match.")
+        #expect(AuthValidation.newPasswordError("abc123", confirmation: "abc123") == nil)
+    }
+
+    @Test func resendCooldown() {
+        let sent = Date(timeIntervalSince1970: 1_000)
+        #expect(ResendCooldown.secondsRemaining(lastSent: nil, now: sent) == 0)
+        #expect(ResendCooldown.secondsRemaining(lastSent: sent, now: sent) == 60)
+        #expect(ResendCooldown.secondsRemaining(lastSent: sent, now: sent.addingTimeInterval(59.5)) == 1)
+        #expect(ResendCooldown.secondsRemaining(lastSent: sent, now: sent.addingTimeInterval(60)) == 0)
+    }
+}
