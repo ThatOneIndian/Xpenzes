@@ -78,7 +78,7 @@ struct GroupsView: View {
                                 .padding(.top, 40)
                                 .accessibilityIdentifier("groups_empty")
                         }
-                        let summary = session.userID.map { BalanceSummary.summarize(model.debts, for: $0, toHome: prefs.toHome) }
+                        let summary = session.userID.map { BalanceSummary.summarize(model.debts, for: $0, value: prefs.converter.value) }
                         ForEach(model.sortedGroups) { group in
                             GroupRow(group: group,
                                      net: summary?.netByGroup[group.id] ?? 0,

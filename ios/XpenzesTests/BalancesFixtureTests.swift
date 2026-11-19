@@ -48,10 +48,14 @@ struct CurrencyFixtureTests {
 @Suite("Balances fixture")
 struct BalancesFixtureTests {
     struct File: Decodable {
-        struct Debt: Decodable { let groupId: String; let debtorId: String; let creditorId: String; let currency: String?; let amount: String }
+        struct Debt: Decodable {
+            let groupId: String; let debtorId: String; let creditorId: String; let currency: String?; let amount: String
+            let amountUsd: String?
+        }
         struct Summarize: Decodable {
             struct Expected: Decodable { let owed: String; let owe: String }
-            let name: String; let userId: String; let homeRates: [String: String]; let debts: [Debt]; let expected: Expected
+            let name: String; let userId: String; let homeCurrency: String?; let homeRates: [String: String]
+            let debts: [Debt]; let expected: Expected
         }
         let summarizeForUser: [Summarize]
     }
@@ -70,12 +74,15 @@ struct BalancesFixtureTests {
             let debts = c.debts.map {
                 PairDebt(groupID: Self.uuid($0.groupId), debtorID: Self.uuid($0.debtorId), creditorID: Self.uuid($0.creditorId),
                          currency: $0.currency.map { Currency(code: $0) }, amount: Money.parse($0.amount)!,
-                         amountUSD: Money.parse($0.amount)!, breakdown: [:])
+                         amountUSD: Money.parse($0.amountUsd ?? $0.amount)!, breakdown: [:])
             }
-            let rates = c.homeRates.compactMapValues(Money.parse)
-            let summary = BalanceSummary.summarize(debts, for: Self.uuid(c.userId)) { amount, currency in
-                amount * (currency.flatMap { rates[$0.code] } ?? 1)
-            }
+            // homeRates multiply into the home currency; HomeConverter wants "1 unit = X USD", so
+            // USD -> home at homeRates.USD means the home currency's rate to USD is 1 / that.
+            var rates = RatesToUSD.fallback
+            let home = Currency(code: c.homeCurrency ?? "USD")
+            if home != .usd, let usdToHome = c.homeRates["USD"].flatMap(Money.parse) { rates.set(1 / usdToHome, for: home) }
+            let converter = HomeConverter(home: home, rates: rates)
+            let summary = BalanceSummary.summarize(debts, for: Self.uuid(c.userId), value: converter.value)
             #expect(summary.owed == Money.parse(c.expected.owed)!, "\(c.name)")
             #expect(summary.owe == Money.parse(c.expected.owe)!, "\(c.name)")
         }

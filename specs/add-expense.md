@@ -30,7 +30,7 @@ Description, amount, currency, payer (default: me), category, who is involved, s
       currency), with the hint "Paid by card? Enter the amount on your statement."
       (decided 2026-11-18). Hidden when the currency is the home currency.
    2. Until the user edits it, the field follows the amount and currency. Once edited, it
-      stays as typed.
+      stays as typed. Clearing it, or changing the currency, goes back to following.
    3. On save, the rate is charged ÷ amount (both pre-tax-inclusive totals, i.e. the total
       units), converted to USD with today's home → USD rate (exact when home is USD). With the
       field hidden or untouched, the rate is today's rate for the currency (fallback if

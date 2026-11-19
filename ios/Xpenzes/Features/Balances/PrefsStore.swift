@@ -43,10 +43,14 @@ final class PrefsStore {
         }
     }
 
-    /// Converts an amount (nil currency = USD) to the home currency at today's rate.
+    /// Converts an amount (nil currency = USD) to the home currency at today's rate. Only for
+    /// new amounts (e.g. pre-filling "Charged to card"); past expenses and debts use `converter`.
     func toHome(_ amount: Decimal, _ currency: Currency?) -> Decimal {
         Self.convert(amount, from: currency, to: homeCurrency, rates: rates)
     }
+
+    /// Saved-rate conversion for past expenses and debts (specs/balances.md rule 4).
+    var converter: HomeConverter { HomeConverter(home: homeCurrency, rates: rates) }
 
     nonisolated static func convert(_ amount: Decimal, from currency: Currency?, to home: Currency, rates: RatesToUSD) -> Decimal {
         let from = currency ?? .usd
@@ -59,4 +63,28 @@ final class PrefsStore {
 enum HomeCurrencyError: LocalizedError {
     case notSaved
     var errorDescription: String? { "Your home currency could not be saved." }
+}
+
+/// specs/balances.md rule 4: anything already recorded converts through its saved USD value;
+/// today's rate is used only for USD -> home. Amounts already in the home currency are untouched.
+struct HomeConverter: Sendable {
+    let home: Currency
+    let rates: RatesToUSD
+
+    /// A past expense amount, with the rate saved on that expense (nil/0: built-in fallback).
+    func value(_ amount: Decimal, _ currency: Currency, savedRateToUSD: Decimal?) -> Decimal {
+        if currency == home { return amount }
+        let usd = amount * Money.expenseRate(saved: savedRateToUSD, currency: currency.code)
+        return fromUSD(usd)
+    }
+
+    /// An open debt: as is in the home currency, otherwise its `amount_usd` (saved rates).
+    func value(_ debt: PairDebt) -> Decimal {
+        if let currency = debt.currency, currency == home { return debt.amount }
+        return fromUSD(debt.amountUSD)
+    }
+
+    func fromUSD(_ usd: Decimal) -> Decimal {
+        home == .usd ? usd : usd / rates.rate(for: home)
+    }
 }

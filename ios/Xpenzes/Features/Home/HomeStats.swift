@@ -3,7 +3,7 @@ import Foundation
 /// The user's own expense activity, as loaded for Home.
 struct MyExpenseActivity: Sendable {
     /// An expense the user paid for.
-    struct Paid: Sendable { let amount: Decimal; let currency: Currency }
+    struct Paid: Sendable { let amount: Decimal; let currency: Currency; var rateToUSD: Decimal? = nil }
     /// The user's share of an expense.
     struct Share: Sendable {
         let amount: Decimal
@@ -11,6 +11,8 @@ struct MyExpenseActivity: Sendable {
         let category: String?
         let description: String?
         let createdAt: Date
+        /// The expense's saved rate (nil: fallback), for converting to home (balances rule 4).
+        var rateToUSD: Decimal? = nil
     }
 
     var paid: [Paid] = []
@@ -18,7 +20,7 @@ struct MyExpenseActivity: Sendable {
 }
 
 /// Pure numbers for the Home dashboard (specs/home.md). Amounts stay in their own currency until
-/// converted with `toHome`.
+/// converted with `toHome(amount, currency, savedRate)`, which uses each expense's saved rate.
 struct HomeStats: Equatable {
     struct CategoryRow: Equatable, Identifiable {
         let id: String
@@ -52,20 +54,20 @@ struct HomeStats: Equatable {
     static func compute(
         _ activity: MyExpenseActivity,
         monthStart: Date,
-        toHome: (Decimal, Currency) -> Decimal
+        toHome: (Decimal, Currency, Decimal?) -> Decimal
     ) -> HomeStats {
         var stats = HomeStats()
-        stats.lifetimePaid = activity.paid.reduce(0) { $0 + toHome($1.amount, $1.currency) }
+        stats.lifetimePaid = activity.paid.reduce(0) { $0 + toHome($1.amount, $1.currency, $1.rateToUSD) }
 
-        // Per category, per currency first; convert once per bucket.
-        var byCategory: [String: [Currency: Decimal]] = [:]
+        // Each share converts at its own expense's saved rate, then sums per category.
+        var byCategory: [String: Decimal] = [:]
         for share in activity.shares
         where share.createdAt >= monthStart && !isSettlement(category: share.category, description: share.description) {
-            byCategory[share.category ?? "general", default: [:]][share.currency, default: 0] += share.amount
+            byCategory[share.category ?? "general", default: 0] += toHome(share.amount, share.currency, share.rateToUSD)
         }
         let threshold = Decimal(string: "0.005")!
         stats.monthByCategory = byCategory
-            .map { id, amounts in CategoryRow(id: id, amount: amounts.reduce(0) { $0 + toHome($1.value, $1.key) }) }
+            .map { id, amount in CategoryRow(id: id, amount: amount) }
             .filter { $0.amount > threshold }
             .sorted { $0.amount > $1.amount }
 

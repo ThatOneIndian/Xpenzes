@@ -37,7 +37,7 @@ struct HomeStatsTests {
               createdAt: before ? monthStart.addingTimeInterval(-1) : monthStart.addingTimeInterval(60))
     }
     /// EUR counts double in "home" for these tests.
-    func toHome(_ amount: Decimal, _ currency: Currency) -> Decimal { currency == .eur ? amount * 2 : amount }
+    func toHome(_ amount: Decimal, _ currency: Currency, _ savedRate: Decimal?) -> Decimal { currency == .eur ? amount * 2 : amount }
 
     @Test func monthSpendingByCategory() {
         var a = MyExpenseActivity()

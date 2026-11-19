@@ -58,8 +58,8 @@ struct HomeView: View {
     // MARK: Loaded content
 
     @ViewBuilder private var content: some View {
-        let summary = session.userID.map { BalanceSummary.summarize(model.debts, for: $0, toHome: prefs.toHome) } ?? BalanceSummary()
-        let stats = HomeStats.compute(model.activity, monthStart: HomeStats.startOfMonth(.now)) { prefs.toHome($0, $1) }
+        let summary = session.userID.map { BalanceSummary.summarize(model.debts, for: $0, value: prefs.converter.value) } ?? BalanceSummary()
+        let stats = HomeStats.compute(model.activity, monthStart: HomeStats.startOfMonth(.now)) { prefs.converter.value($0, $1, savedRateToUSD: $2) }
         let home = prefs.homeCurrency
 
         Card {
