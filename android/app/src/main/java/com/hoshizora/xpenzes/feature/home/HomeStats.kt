@@ -12,7 +12,7 @@ data class MyExpenseActivity(
     val shares: List<Share> = emptyList(),
 ) {
     /** An expense the user paid for. */
-    data class Paid(val amount: BigDecimal, val currency: Currency)
+    data class Paid(val amount: BigDecimal, val currency: Currency, val rateToUsd: BigDecimal? = null)
 
     /** The user's share of an expense. */
     data class Share(
@@ -21,6 +21,8 @@ data class MyExpenseActivity(
         val category: String?,
         val description: String?,
         val createdAt: Instant,
+        /** The expense's saved rate (null: fallback), for converting to home (balances rule 4). */
+        val rateToUsd: BigDecimal? = null,
     )
 }
 
@@ -52,19 +54,21 @@ data class HomeStats(
         fun compute(
             activity: MyExpenseActivity,
             monthStart: Instant,
-            toHome: (BigDecimal, Currency) -> BigDecimal,
+            /** (amount, currency, the expense's saved rate) -> home currency. */
+            toHome: (BigDecimal, Currency, BigDecimal?) -> BigDecimal,
         ): HomeStats {
-            val lifetime = activity.paid.fold(BigDecimal.ZERO) { acc, p -> acc + toHome(p.amount, p.currency) }
+            val lifetime = activity.paid.fold(BigDecimal.ZERO) { acc, p -> acc + toHome(p.amount, p.currency, p.rateToUsd) }
 
-            val byCategory = mutableMapOf<String, MutableMap<Currency, BigDecimal>>()
+            // Each share converts at its own expense's saved rate, then sums per category.
+            val byCategory = mutableMapOf<String, BigDecimal>()
             activity.shares
                 .filter { !it.createdAt.isBefore(monthStart) && !isSettlement(it.category, it.description) }
                 .forEach { s ->
-                    val bucket = byCategory.getOrPut(s.category ?: "general") { mutableMapOf() }
-                    bucket[s.currency] = (bucket[s.currency] ?: BigDecimal.ZERO) + s.amount
+                    val id = s.category ?: "general"
+                    byCategory[id] = (byCategory[id] ?: BigDecimal.ZERO) + toHome(s.amount, s.currency, s.rateToUsd)
                 }
             val rows = byCategory
-                .map { (id, amounts) -> CategoryRow(id, amounts.entries.fold(BigDecimal.ZERO) { acc, e -> acc + toHome(e.value, e.key) }) }
+                .map { (id, amount) -> CategoryRow(id, amount) }
                 .filter { it.amount > THRESHOLD }
                 .sortedByDescending { it.amount }
 

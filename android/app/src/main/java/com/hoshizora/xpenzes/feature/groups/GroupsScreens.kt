@@ -95,7 +95,7 @@ fun GroupsScreen(
         userId?.let { vm.load(it) }
         onPauseOrDispose { }
     }
-    val summary = userId?.let { BalanceSummary.summarize(state.debts, it, prefs::toHome) }
+    val summary = userId?.let { BalanceSummary.summarize(state.debts, it, prefs.converter::value) }
 
     Box(Modifier.fillMaxSize().testTag("groups_screen")) {
         Column(Modifier.fillMaxSize()) {

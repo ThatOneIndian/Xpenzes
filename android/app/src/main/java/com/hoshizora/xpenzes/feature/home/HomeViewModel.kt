@@ -24,9 +24,14 @@ import java.time.OffsetDateTime
 object HomeApi {
     @Serializable private data class NameRow(@SerialName("full_name") val fullName: String? = null, val username: String? = null)
     @Serializable private data class GroupRow(@SerialName("group_id") val groupId: String)
-    @Serializable private data class PaidRow(val amount: String? = null, val currency: String? = null)
+    @Serializable private data class PaidRow(
+        val amount: String? = null,
+        val currency: String? = null,
+        @SerialName("exchange_rate_to_usd") val rate: String? = null,
+    )
     @Serializable private data class ShareExpense(
         val currency: String? = null,
+        @SerialName("exchange_rate_to_usd") val rate: String? = null,
         val category: String? = null,
         val description: String? = null,
         @SerialName("created_at") val createdAt: String,
@@ -50,18 +55,18 @@ object HomeApi {
     /** RLS limits both queries to accepted groups. Money is selected as text (::text). */
     suspend fun activity(userId: String): MyExpenseActivity = coroutineScope {
         val paid = async {
-            Backend.client.from("expenses").select(Columns.raw("amount::text, currency")) {
+            Backend.client.from("expenses").select(Columns.raw("amount::text, currency, exchange_rate_to_usd::text")) {
                 filter { eq("paid_by", userId) }
             }.decodeList<PaidRow>()
         }
         val shares = async {
             Backend.client.from("expense_splits")
-                .select(Columns.raw("amount_owed::text, expenses!inner(currency, category, description, created_at)")) {
+                .select(Columns.raw("amount_owed::text, expenses!inner(currency, exchange_rate_to_usd::text, category, description, created_at)")) {
                     filter { eq("user_id", userId) }
                 }.decodeList<ShareRow>()
         }
         MyExpenseActivity(
-            paid = paid.await().mapNotNull { r -> Money.parse(r.amount)?.let { MyExpenseActivity.Paid(it, Currency.of(r.currency)) } },
+            paid = paid.await().mapNotNull { r -> Money.parse(r.amount)?.let { MyExpenseActivity.Paid(it, Currency.of(r.currency), Money.parse(r.rate)) } },
             shares = shares.await().mapNotNull { r ->
                 Money.parse(r.amountOwed)?.let {
                     MyExpenseActivity.Share(
@@ -70,6 +75,7 @@ object HomeApi {
                         category = r.expenses.category,
                         description = r.expenses.description,
                         createdAt = OffsetDateTime.parse(r.expenses.createdAt).toInstant(),
+                        rateToUsd = Money.parse(r.expenses.rate),
                     )
                 }
             },

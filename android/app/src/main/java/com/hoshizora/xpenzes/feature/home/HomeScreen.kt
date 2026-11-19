@@ -47,6 +47,7 @@ import com.hoshizora.xpenzes.core.money.ExpenseCategory
 import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.feature.auth.SessionViewModel
 import com.hoshizora.xpenzes.feature.balances.BalanceSummary
+import com.hoshizora.xpenzes.feature.balances.HomeConverter
 import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
 import com.hoshizora.xpenzes.ui.components.MessageText
 import com.hoshizora.xpenzes.ui.components.PrimaryButton
@@ -100,7 +101,7 @@ fun HomeScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onFriends: ()
                         MessageText(phase.message, isError = true)
                         PrimaryButton("Try again", "retry_button", { userId?.let { vm.load(it) } })
                     }
-                    HomeUiState.Phase.Loaded -> HomeContent(state, userId, prefs.homeCurrency) { a, c -> prefs.toHome(a, c) }
+                    HomeUiState.Phase.Loaded -> HomeContent(state, userId, prefs.homeCurrency, prefs.converter)
                 }
             }
         }
@@ -112,10 +113,10 @@ private fun HomeContent(
     state: HomeUiState,
     userId: String?,
     home: Currency,
-    toHome: (BigDecimal, Currency?) -> BigDecimal,
+    converter: HomeConverter,
 ) {
-    val summary = userId?.let { BalanceSummary.summarize(state.debts, it, toHome) } ?: BalanceSummary()
-    val stats = HomeStats.compute(state.activity, HomeStats.startOfMonth()) { a, c -> toHome(a, c) }
+    val summary = userId?.let { BalanceSummary.summarize(state.debts, it, converter::value) } ?: BalanceSummary()
+    val stats = HomeStats.compute(state.activity, HomeStats.startOfMonth()) { a, c, r -> converter.value(a, c, r) }
 
     Card {
         Text("Welcome back, ${state.firstName.lowercase()}.", fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold,
