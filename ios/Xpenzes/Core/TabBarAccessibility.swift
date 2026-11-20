@@ -48,12 +48,32 @@ struct TabBarAccessibilityIDs: UIViewRepresentable {
             apply()
         }
 
+        /// Last tab bar found by searching down from the window (see `tabBar()`).
+        private weak var foundTabBar: UITabBar?
+
         func apply() {
-            guard let tabBarController = enclosingTabBarController() else { return }
-            for (item, id) in zip(tabBarController.tabBar.items ?? [], ids)
+            guard let tabBar = tabBar() else { return }
+            for (item, id) in zip(tabBar.items ?? [], ids)
             where item.accessibilityIdentifier != id {
                 item.accessibilityIdentifier = id
             }
+        }
+
+        /// Walks up the responder chain first. On some simulators (CI's) this view is hosted outside
+        /// the tab bar controller, so then search down from the window instead.
+        private func tabBar() -> UITabBar? {
+            if let tabBar = enclosingTabBarController()?.tabBar { return tabBar }
+            if let tabBar = foundTabBar, tabBar.window != nil { return tabBar }
+            foundTabBar = window.flatMap(Self.firstTabBar(in:))
+            return foundTabBar
+        }
+
+        private static func firstTabBar(in view: UIView) -> UITabBar? {
+            if let tabBar = view as? UITabBar { return tabBar }
+            for subview in view.subviews {
+                if let tabBar = firstTabBar(in: subview) { return tabBar }
+            }
+            return nil
         }
 
         private func enclosingTabBarController() -> UITabBarController? {
