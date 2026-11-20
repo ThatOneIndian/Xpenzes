@@ -49,6 +49,18 @@ Pipe `xcodebuild` output to a log and grep it; it is very long. Gate commits on 
   (Outfit) and `Theme.display(size, weight)` (Cormorant Garamond). Dark mode only.
 - Every tappable element gets an `.accessibilityIdentifier` from the feature spec.
 
+## Release builds (App Store / TestFlight)
+
+1. `Secrets.xcconfig` must exist; it is read last, so it can override `Config/Base.xcconfig`.
+   Someone uploading from another Apple team sets `DEVELOPMENT_TEAM = <their team>` there.
+2. Raise `CURRENT_PROJECT_VERSION` (target build settings) above the highest build already in
+   App Store Connect for this `MARKETING_VERSION`, or the upload is rejected.
+3. App Store submission while `APPLE_SIGN_IN_ENABLED = NO`: set `GOOGLE_SIGN_IN_ENABLED = NO`
+   (App Store rule 4.8: Google sign-in requires Sign in with Apple too).
+4. Xcode → Product → Archive (device destination "Any iOS Device") → Distribute App →
+   App Store Connect. `Xpenzes/Resources/PrivacyInfo.xcprivacy` declares the UserDefaults use;
+   add an entry there if new required-reason APIs are used.
+
 ## Gotchas
 
 - **Tab-bar IDs:** `.accessibilityIdentifier` on a SwiftUI `Tab` (or its `Label`) does not

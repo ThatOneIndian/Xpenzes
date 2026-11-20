@@ -47,9 +47,12 @@ enum SocialAuth {
         (Bundle.main.object(forInfoDictionaryKey: "AppleSignInEnabled") as? String)?.uppercased() == "YES"
     }
 
+    /// Needs a client ID, and `GOOGLE_SIGN_IN_ENABLED` not set to NO (Config/Base.xcconfig).
     static var googleSignInConfigured: Bool {
-        let id = Bundle.main.object(forInfoDictionaryKey: "GIDClientID") as? String ?? ""
-        return id.hasSuffix(".apps.googleusercontent.com")
+        let info = Bundle.main.infoDictionary ?? [:]
+        let enabled = (info["GoogleSignInEnabled"] as? String)?.uppercased() != "NO"
+        let id = info["GIDClientID"] as? String ?? ""
+        return enabled && id.hasSuffix(".apps.googleusercontent.com")
     }
 }
 
