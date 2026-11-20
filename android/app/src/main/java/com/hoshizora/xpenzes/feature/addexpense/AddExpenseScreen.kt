@@ -98,10 +98,6 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
                 XTextField(s.amount, vm::onAmount, if (s.currency.decimals == 0) "0" else "0.00", "expense_amount_field",
                     keyboardType = if (s.currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal)
             }
-            if (s.currency != prefs.homeCurrency && s.total.signum() > 0) {
-                Text("≈ ${Money.format(prefs.rates.convert(s.total, s.currency, prefs.homeCurrency), prefs.homeCurrency)}",
-                    color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
-            }
 
             // Rule 2: the entered amount is the subtotal before tax.
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -111,6 +107,26 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
             if (s.taxEnabled) {
                 XTextField(s.tax, vm::onTax, "Tax %", "tax_field", keyboardType = KeyboardType.Decimal)
                 Text("Total with tax: ${Money.format(s.total, s.currency)}", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+            }
+
+            // Rule 6: the home-currency amount from the card statement; the saved rate comes from it.
+            if (ChargedAmount.shows(s, prefs.homeCurrency)) {
+                val home = prefs.homeCurrency
+                Text("Charged to card", color = XpenzesColors.text, style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${home.symbol} ${home.code}", color = XpenzesColors.textMuted, fontWeight = FontWeight.SemiBold)
+                    XTextField(ChargedAmount.display(s, vm.rate(prefs.rates, s.currency), home, prefs.rates), vm::onCharged,
+                        if (home.decimals == 0) "0" else "0.00", "charged_amount_field",
+                        keyboardType = if (home.decimals == 0) KeyboardType.Number else KeyboardType.Decimal)
+                }
+                val hint = if (s.chargedEdited) {
+                    val perUnit = Money.parse(s.charged)?.takeIf { s.total.signum() > 0 }
+                        ?.divide(s.total, java.math.MathContext.DECIMAL64)
+                        ?.setScale(if (s.currency == Currency.JPY) 5 else 4, java.math.RoundingMode.HALF_UP)
+                    "Saved rate: 1 ${s.currency.code} = ${perUnit?.toPlainString() ?: "–"} ${home.code}"
+                } else "Paid by card? Enter the amount on your statement."
+                Text(hint, color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("charged_amount_hint"))
             }
 
             PayerPicker(s, userId, vm::onPayer)
@@ -135,7 +151,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
                     }
                 }
             }
-            PrimaryButton(if (vm.isEditing) "Save changes" else "Add expense", "save_expense_button", { vm.save(prefs.rates) }, isLoading = s.saving)
+            PrimaryButton(if (vm.isEditing) "Save changes" else "Add expense", "save_expense_button", { vm.save(prefs.rates, prefs.homeCurrency) }, isLoading = s.saving)
             Spacer(Modifier.height(24.dp))
         }
     }

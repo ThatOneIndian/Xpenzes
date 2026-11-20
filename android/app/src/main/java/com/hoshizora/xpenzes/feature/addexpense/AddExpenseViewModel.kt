@@ -83,6 +83,9 @@ data class AddExpenseUiState(
     val receiptJpeg: ByteArray? = null,
     /** Saved, but an alert must be dismissed before leaving. */
     val savedWithNotice: Boolean = false,
+    /** "Charged to card" as typed (rule 6). Only used once [chargedEdited]. */
+    val charged: String = "",
+    val chargedEdited: Boolean = false,
 ) {
     val memberIds get() = members.map { it.id }
     val involvedInOrder get() = memberIds.filter { it in involved }
@@ -148,7 +151,13 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         s.copy(description = v, category = guess ?: s.category)
     }
     fun onAmount(v: String) = update { it.copy(amount = v) }
-    fun onCurrency(c: Currency) = update { it.copy(currency = c) }
+    // A charged amount typed for another currency means nothing for this one.
+    fun onCurrency(c: Currency) = update {
+        if (c == it.currency) it else it.copy(currency = c, charged = "", chargedEdited = false)
+    }
+
+    /** Typing sets the value; clearing the field goes back to following the amount (rule 6). */
+    fun onCharged(v: String) = _state.update { it.copy(charged = v, chargedEdited = v.isNotBlank()) }
     fun onPayer(id: String) = update { it.copy(paidBy = id) }
     fun onCategory(id: String) = update { it.copy(category = id, categoryPicked = true) }
     fun toggle(id: String) = update { it.copy(involved = if (id in it.involved) it.involved - id else it.involved + id) }
@@ -232,13 +241,17 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     }
 
     /** Rule 6: today's rate (edit keeps the saved rate if the currency is unchanged). */
-    private fun rate(today: RatesToUsd, currency: Currency): BigDecimal =
+    fun rate(today: RatesToUsd, currency: Currency): BigDecimal =
         savedRate?.takeIf { it.first == currency && it.second.signum() > 0 }?.second ?: today.rate(currency)
 
-    fun save(today: RatesToUsd) {
+    fun save(today: RatesToUsd, home: Currency) {
         val s = _state.value
         ExpenseMath.validate(s.description, s.amount, s.involvedInOrder, s.mode, s.custom, s.currency)?.let {
             _state.update { st -> st.copy(alert = it.title to it.message) }
+            return
+        }
+        val rate = ChargedAmount.rateForSave(s, rate(today, s.currency), home, today) ?: run {
+            _state.update { it.copy(alert = ChargedAmount.OFF_TITLE to ChargedAmount.OFF_MESSAGE) }
             return
         }
         val payer = s.paidBy ?: run { _state.update { it.copy(alert = "Missing Info" to "Choose who paid.") }; return }
@@ -254,7 +267,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
             }
             // A null receipt_path keeps an edited expense's existing photo (the server coalesces).
             val payload = ExpensePayload(groupId, payer, s.description.trim(), ExpenseMath.text(s.total, s.currency), s.currency.code,
-                rate(today, s.currency).toPlainString(), s.category, newPath)
+                rate.toPlainString(), s.category, newPath)
             try {
                 val json = Json { encodeDefaults = true }
                 if (expenseId != null) {

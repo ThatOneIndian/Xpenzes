@@ -66,12 +66,11 @@ struct AddExpenseView: View {
                     XTextField(placeholder: model.currency.decimals == 0 ? "0" : "0.00", text: $model.amountText,
                                id: "expense_amount_field", keyboard: model.currency.decimals == 0 ? .numberPad : .decimalPad)
                 }
-                if model.currency != prefs.homeCurrency, model.total > 0 {
-                    Text("≈ \(Money.format(PrefsStore.convert(model.total, from: model.currency, to: prefs.homeCurrency, rates: prefs.rates), prefs.homeCurrency))")
-                        .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
-                }
 
                 taxSection
+                if model.showsCharged(home: prefs.homeCurrency) {
+                    chargedSection
+                }
                 payerAndCategory
                 splitSection
 
@@ -85,7 +84,7 @@ struct AddExpenseView: View {
 
                 PrimaryButton(title: model.isEditing ? "Save changes" : "Add expense", id: "save_expense_button",
                               isLoading: model.isSaving) {
-                    Task { await model.save(today: prefs.rates) }
+                    Task { await model.save(today: prefs.rates, home: prefs.homeCurrency) }
                 }
                 .padding(.top, 8)
             }
@@ -109,6 +108,39 @@ struct AddExpenseView: View {
                     .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
             }
         }
+    }
+
+    /// Rule 6: the home-currency amount from the card statement; the saved rate comes from it.
+    private var chargedSection: some View {
+        let binding = Binding(
+            get: { model.chargedDisplay(home: prefs.homeCurrency, today: prefs.rates) },
+            set: { model.setCharged($0) }
+        )
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Charged to card")
+                .font(Theme.body(Theme.FontSize.small, .medium)).foregroundStyle(Theme.Colors.text)
+            HStack(spacing: 10) {
+                Text("\(prefs.homeCurrency.symbol) \(prefs.homeCurrency.code)")
+                    .font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(Theme.Colors.textMuted)
+                    .frame(height: 52).padding(.horizontal, 14)
+                    .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                XTextField(placeholder: prefs.homeCurrency.decimals == 0 ? "0" : "0.00", text: binding,
+                           id: "charged_amount_field",
+                           keyboard: prefs.homeCurrency.decimals == 0 ? .numberPad : .decimalPad)
+            }
+            Text(model.chargedEdited
+                 ? "Saved rate: 1 \(model.currency.code) = \(rateCaption) \(prefs.homeCurrency.code)"
+                 : "Paid by card? Enter the amount on your statement.")
+                .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+                .accessibilityIdentifier("charged_amount_hint")
+        }
+    }
+
+    /// Home-currency value of one unit of the expense currency at the typed charged amount.
+    private var rateCaption: String {
+        guard let charged = Money.parse(model.chargedText), model.total > 0 else { return "–" }
+        let perUnit = charged / model.total
+        return "\(Money.round(perUnit, scale: model.currency == .jpy ? 5 : 4))"
     }
 
     private var payerAndCategory: some View {

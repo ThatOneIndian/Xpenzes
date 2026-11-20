@@ -74,11 +74,14 @@ data class BalanceSummary(
     companion object {
         private val THRESHOLD = BigDecimal("0.005")
 
-        /** Groups are netted first: owed €10 and owing €4 in one group counts as owed €6. */
-        fun summarize(debts: List<PairDebt>, userId: String, toHome: (BigDecimal, Currency?) -> BigDecimal): BalanceSummary {
+        /**
+         * Groups are netted first: owed €10 and owing €4 in one group counts as owed €6.
+         * [value] is a debt's worth in the home currency ([HomeConverter.value]: saved rates).
+         */
+        fun summarize(debts: List<PairDebt>, userId: String, value: (PairDebt) -> BigDecimal): BalanceSummary {
             val net = mutableMapOf<String, BigDecimal>()
             debts.filter { it.creditorId == userId || it.debtorId == userId }.forEach { d ->
-                val value = toHome(d.amount, d.currency)
+                val value = value(d)
                 net[d.groupId] = (net[d.groupId] ?: BigDecimal.ZERO) + if (d.creditorId == userId) value else value.negate()
             }
             var owed = BigDecimal.ZERO

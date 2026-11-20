@@ -24,10 +24,11 @@ enum HomeAPI {
     /// Expenses the user paid and the user's shares. RLS limits both to accepted groups.
     /// Money is selected as text (`::text`) so it never passes through Double.
     static func activity(userID: UUID) async throws -> MyExpenseActivity {
-        struct PaidRow: Decodable { let amount: String?; let currency: String? }
+        struct PaidRow: Decodable { let amount: String?; let currency: String?; let exchange_rate_to_usd: String? }
         struct ShareRow: Decodable {
             struct Expense: Decodable {
                 let currency: String?
+                let exchange_rate_to_usd: String?
                 let category: String?
                 let description: String?
                 let created_at: Date
@@ -36,21 +37,24 @@ enum HomeAPI {
             let expenses: Expense
         }
         async let paidRows: [PaidRow] = Backend.client.from("expenses")
-            .select("amount::text, currency").eq("paid_by", value: userID)
+            .select("amount::text, currency, exchange_rate_to_usd::text").eq("paid_by", value: userID)
             .execute().value
         async let shareRows: [ShareRow] = Backend.client.from("expense_splits")
-            .select("amount_owed::text, expenses!inner(currency, category, description, created_at)")
+            .select("amount_owed::text, expenses!inner(currency, exchange_rate_to_usd::text, category, description, created_at)")
             .eq("user_id", value: userID)
             .execute().value
 
         var activity = MyExpenseActivity()
         activity.paid = try await paidRows.compactMap { row in
-            Money.parse(row.amount).map { .init(amount: $0, currency: Currency(code: row.currency)) }
+            Money.parse(row.amount).map {
+                .init(amount: $0, currency: Currency(code: row.currency), rateToUSD: Money.parse(row.exchange_rate_to_usd))
+            }
         }
         activity.shares = try await shareRows.compactMap { row in
             Money.parse(row.amount_owed).map {
                 .init(amount: $0, currency: Currency(code: row.expenses.currency), category: row.expenses.category,
-                      description: row.expenses.description, createdAt: row.expenses.created_at)
+                      description: row.expenses.description, createdAt: row.expenses.created_at,
+                      rateToUSD: Money.parse(row.expenses.exchange_rate_to_usd))
             }
         }
         return activity
