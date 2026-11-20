@@ -127,6 +127,8 @@ Screens: `sign_in_screen`, `forgot_password_screen`, `set_new_password_screen`,
   - To turn it on: register the App ID in team 3N3U6U7U32 with "Sign In with Apple", then set
     `APPLE_SIGN_IN_ENABLED = YES` and uncomment `CODE_SIGN_ENTITLEMENTS` in `Base.xcconfig`.
   - Supabase Apple provider: Client IDs = `com.hoshizora.xpenzes`, no secret (native only).
+- iOS `GOOGLE_SIGN_IN_ENABLED` (default YES) hides "Continue with Google" when NO. An App Store
+  build without Sign in with Apple must set it to NO (App Store rule 4.8); see `ios/CLAUDE.md`.
 - Android stores the session encrypted with an Android Keystore key (supabase-kt's default is
   plain SharedPreferences).
 

@@ -29,6 +29,8 @@
 	</array>
 	<key>AppleSignInEnabled</key>
 	<string>$(APPLE_SIGN_IN_ENABLED)</string>
+	<key>GoogleSignInEnabled</key>
+	<string>$(GOOGLE_SIGN_IN_ENABLED)</string>
 	<key>GIDClientID</key>
 	<string>$(GOOGLE_IOS_CLIENT_ID)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

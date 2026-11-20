@@ -1,11 +1,17 @@
-// Shared build settings for the app target. Secrets come from the git-ignored file below;
-// the build still succeeds without it, and the app reports the missing config at first use.
-#include? "../Secrets.xcconfig"
+// Shared build settings for the app target. Secrets come from the git-ignored Secrets.xcconfig,
+// included at the END so it can also override anything here (e.g. DEVELOPMENT_TEAM for someone
+// building under another team). The build still succeeds without it, and the app reports the
+// missing config at first use.
 
 // Google sign-in (specs/auth.md rule 4). OAuth client IDs are public, not secrets: they ship
 // inside the app. The URL scheme is the iOS client ID reversed.
 GOOGLE_IOS_CLIENT_ID = 73670165122-mr1gjm1r6q9h3eujm172tqkv7b2ir25n.apps.googleusercontent.com
 GOOGLE_IOS_URL_SCHEME = com.googleusercontent.apps.73670165122-mr1gjm1r6q9h3eujm172tqkv7b2ir25n
+
+// Shows "Continue with Google". App Store rule 4.8: an app that offers Google sign-in must also
+// offer Sign in with Apple, so set NO for an App Store submission while APPLE_SIGN_IN_ENABLED
+// is NO. TestFlight is fine either way.
+GOOGLE_SIGN_IN_ENABLED = YES
 
 // Apple developer team (Xcode → Settings → Accounts must be signed in to it for device builds).
 DEVELOPMENT_TEAM = 3N3U6U7U32
@@ -14,3 +20,5 @@ DEVELOPMENT_TEAM = 3N3U6U7U32
 // capability enabled. Until then both lines stay off; to turn on, set YES and uncomment.
 APPLE_SIGN_IN_ENABLED = NO
 // CODE_SIGN_ENTITLEMENTS = Config/AppleSignIn.entitlements
+
+#include? "../Secrets.xcconfig"
