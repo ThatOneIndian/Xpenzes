@@ -23,8 +23,14 @@ data class Prefs(
     val rates: RatesToUsd = RatesToUsd.FALLBACK,
     val loadedFor: String? = null,
 ) {
-    /** Converts an amount (null currency = USD) to the home currency at today's rate. */
+    /**
+     * Converts an amount (null currency = USD) to the home currency at today's rate. Only for new
+     * amounts (e.g. pre-filling "Charged to card"); past expenses and debts use [converter].
+     */
     fun toHome(amount: BigDecimal, currency: Currency?): BigDecimal = rates.convert(amount, currency, homeCurrency)
+
+    /** Saved-rate conversion for past expenses and debts (specs/balances.md rule 4). */
+    val converter: HomeConverter get() = HomeConverter(homeCurrency, rates)
 }
 
 /** Home currency and today's rates (specs/balances.md rules 4-6). Activity-scoped. */

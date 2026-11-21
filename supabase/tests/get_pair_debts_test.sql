@@ -74,6 +74,7 @@ begin
              'creditor_id', pg_temp.fx_uuid(v_i, x ->> 'creditorId'),
              'currency', x -> 'currency',
              'amount', x ->> 'amount',
+             'amount_usd', x ->> 'amountUsd',
              'breakdown', x -> 'breakdown')), '[]'::jsonb)
       into v_expected from jsonb_array_elements(v_case -> 'expected') x;
 
@@ -92,7 +93,10 @@ begin
            and v_act ->> 'debtor_id' = v_exp ->> 'debtor_id'
            and v_act ->> 'creditor_id' = v_exp ->> 'creditor_id'
            and (v_act ->> 'currency') is not distinct from (v_exp ->> 'currency')
-           and (v_act ->> 'amount')::numeric = (v_exp ->> 'amount')::numeric then
+           and (v_act ->> 'amount')::numeric = (v_exp ->> 'amount')::numeric
+           -- amount_usd (only when the fixture states one), to 6 decimal places
+           and (v_exp ->> 'amount_usd' is null
+                or round((v_act ->> 'amount_usd')::numeric, 6) = round((v_exp ->> 'amount_usd')::numeric, 6)) then
           -- breakdown (only when the fixture states one): same keys, same numeric values
           if v_exp -> 'breakdown' is not null and jsonb_typeof(v_exp -> 'breakdown') = 'object' then
             if (select array_agg(k order by k) from jsonb_object_keys(v_act -> 'breakdown') k)

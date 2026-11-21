@@ -60,15 +60,15 @@ struct BalanceSummary: Equatable {
     var netByGroup: [UUID: Decimal] = [:]
 
     /// Groups are netted first: owed €10 and owing €4 in one group counts as owed €6.
-    /// `toHome` converts an amount (in a currency, nil = USD) to the home currency.
+    /// `value` gives a debt's worth in the home currency (`HomeConverter.value(_:)`: saved rates).
     static func summarize(
         _ debts: [PairDebt],
         for userID: UUID,
-        toHome: (Decimal, Currency?) -> Decimal
+        value: (PairDebt) -> Decimal
     ) -> BalanceSummary {
         var summary = BalanceSummary()
         for debt in debts where debt.creditorID == userID || debt.debtorID == userID {
-            let value = toHome(debt.amount, debt.currency)
+            let value = value(debt)
             summary.netByGroup[debt.groupID, default: 0] += debt.creditorID == userID ? value : -value
         }
         let threshold = Decimal(string: "0.005")!

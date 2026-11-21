@@ -214,7 +214,7 @@ struct GroupDetailView: View {
                 let detail: String? = debt.currency == nil
                     ? GroupDetailLogic.formula(debt.breakdown)
                     : (debt.currency != prefs.homeCurrency
-                        ? "≈ \(Money.format(prefs.toHome(debt.amount, debt.currency), prefs.homeCurrency)) \(prefs.homeCurrency.code)"
+                        ? "≈ \(Money.format(prefs.converter.value(debt), prefs.homeCurrency)) \(prefs.homeCurrency.code)"
                         : nil)
                 Button {
                     // Rule 2: only the two people in the debt.

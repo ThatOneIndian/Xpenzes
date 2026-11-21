@@ -3,7 +3,8 @@
 -- catalog queries, not from pg_dump. For a runnable baseline migration run `supabase db pull`.
 -- Keep this file updated whenever a migration changes the schema.
 --
--- Includes migrations/20261117090000_tighten_rls.sql (applied to production 2026-11-17).
+-- Includes migrations/20261117090000_tighten_rls.sql (applied to production 2026-11-17) and later
+-- migrations listed in supabase/README.md.
 
 -- Extensions in use: pgcrypto, uuid-ossp, pg_net (extensions schema), pg_cron, supabase_vault.
 
@@ -52,7 +53,9 @@ create table public.expenses (
   description text,
   amount numeric,
   currency text,                                      -- 'USD' | 'EUR' | 'GBP' | 'JPY'
-  exchange_rate_to_usd numeric default 1.0,           -- 1 unit of currency = X USD, saved at creation
+  exchange_rate_to_usd numeric default 1.0,           -- 1 unit of currency = X USD, saved at creation.
+                                                      -- CHECK expenses_rate_plausible (below): the 1.0
+                                                      -- default is only valid for USD.
   category text not null default 'general',           -- 'settlement' marks Settle Up payments
   receipt_path text,                                  -- storage path in bucket 'receipts'
   created_at timestamptz not null default now()
@@ -127,6 +130,18 @@ create table public.account_deletion_attempts (
 -- ───────────────────────────── RLS ─────────────────────────────
 -- RLS is enabled on every table. Policy helpers are SECURITY DEFINER (no RLS recursion) and are
 -- executable by `authenticated` only; definitions are under Functions.
+alter table public.profiles enable row level security;
+alter table public.groups enable row level security;
+alter table public.group_members enable row level security;
+alter table public.expenses enable row level security;
+alter table public.expense_splits enable row level security;
+alter table public.recurring_expenses enable row level security;
+alter table public.friends enable row level security;
+alter table public.notifications enable row level security;
+alter table public.push_tokens enable row level security;
+alter table public.fx_rates enable row level security;
+alter table public.fx_rate_requests enable row level security;
+alter table public.account_deletion_attempts enable row level security;
 
 -- profiles (readable by every signed-in user: needed for friend search)
 create policy "Allow users to read profiles" on public.profiles for select to authenticated using (true);
@@ -612,6 +627,24 @@ as $$
 $$;
 
 -- "1 unit = X USD" estimates, used only for expenses saved without a rate.
+-- Rate guard (migration 20261118120000): CHECK expenses_rate_plausible and
+-- recurring_expenses_rate_plausible use this. Null is allowed (fallback rate).
+create or replace function public._plausible_rate_to_usd(p_code text, p_rate numeric)
+returns boolean language sql immutable set search_path to 'public'
+as $$
+  select p_rate is null or case upper(coalesce(p_code, 'USD'))
+    when 'USD' then p_rate = 1
+    when 'JPY' then p_rate between 0.003 and 0.02
+    when 'EUR' then p_rate between 0.7 and 1.6
+    when 'GBP' then p_rate between 0.9 and 2.0
+    else p_rate > 0
+  end;
+$$;
+alter table public.expenses add constraint expenses_rate_plausible
+  check (public._plausible_rate_to_usd(currency, exchange_rate_to_usd));
+alter table public.recurring_expenses add constraint recurring_expenses_rate_plausible
+  check (public._plausible_rate_to_usd(currency, exchange_rate_to_usd));
+
 create or replace function public._fallback_rate_to_usd(p_code text)
 returns numeric language sql immutable set search_path to 'public'
 as $$

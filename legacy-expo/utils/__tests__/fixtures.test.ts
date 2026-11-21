@@ -33,7 +33,11 @@ describe('fixtures: balances', () => {
   const f = fx('balances');
   const key = (d: any) => `${d.groupId}|${d.debtorId}|${d.creditorId}`;
 
-  f.computePairDebts.forEach((c: any) => {
+  // Cases marked legacy:false describe behavior the native apps changed on purpose (see the
+  // case's note); the legacy implementation is kept as it shipped.
+  const legacyCases = (cases: any[]) => cases.filter((c) => c.legacy !== false);
+
+  legacyCases(f.computePairDebts).forEach((c: any) => {
     it(c.name, () => {
       const debts = computePairDebts(expenses(c.expenses), splits(c.splits));
       expect(debts.map(key).sort()).toEqual(c.expected.map(key).sort());
@@ -46,7 +50,7 @@ describe('fixtures: balances', () => {
     });
   });
 
-  f.summarizeForUser.forEach((c: any) => {
+  legacyCases(f.summarizeForUser).forEach((c: any) => {
     it(c.name, () => {
       const rates = numMap(c.homeRates);
       const toHome = (amount: number, currency: string | null) => amount * ((currency && rates[currency]) || 1);

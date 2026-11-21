@@ -24,8 +24,22 @@ Description, amount, currency, payer (default: me), category, who is involved, s
 4. **Custom**: `splitUnitsByWeight(totalUnits, entered amounts as weights)`, so shares scale
    with tax and always sum exactly.
 5. Send a split row for **every** group member; members not involved get 0.
-6. Exchange rate: today's rate for the chosen currency, saved on the expense. If unknown,
-   use the fallback rate.
+6. Exchange rate, saved on the expense as `exchange_rate_to_usd` (1 unit = X USD):
+   1. When the expense currency differs from the user's home currency, show **"Charged to your
+      card"** in the home currency, pre-filled with amount × today's rate (rounded to the home
+      currency), with the hint "Paid by card? Enter the amount on your statement."
+      (decided 2026-11-18). Hidden when the currency is the home currency.
+   2. Until the user edits it, the field follows the amount and currency. Once edited, it
+      stays as typed. Clearing it, or changing the currency, goes back to following.
+   3. On save, the rate is charged ÷ amount (both pre-tax-inclusive totals, i.e. the total
+      units), converted to USD with today's home → USD rate (exact when home is USD). With the
+      field hidden or untouched, the rate is today's rate for the currency (fallback if
+      unknown).
+   4. Validation: the charged amount must be a positive number, and the resulting rate must
+      pass the database's plausibility band (JPY 0.003-0.02, EUR 0.7-1.6, GBP 0.9-2.0 USD per
+      unit). Otherwise: "That conversion looks off. Check the charged amount."
+   5. Edit: the field starts from the saved rate (amount × saved rate), so reopening an
+      expense shows what was charged.
 7. Category auto-picks from the description (`guessCategory`) until the user picks one
    manually.
 8. Save with `create_expense_with_splits(p_expense, p_splits, p_frequency)`; edit with
@@ -44,7 +58,7 @@ Description, amount, currency, payer (default: me), category, who is involved, s
 RPCs `create_expense_with_splits`, `update_expense_with_splits`.
 
 ## Accessibility IDs
-`expense_description_field`, `expense_amount_field`, `currency_picker`, `payer_picker`,
+`expense_description_field`, `expense_amount_field`, `currency_picker`, `charged_amount_field`, `payer_picker`,
 `category_picker`, `member_toggle_<userId>`, `split_mode_equal`, `split_mode_custom`,
 `custom_amount_field_<userId>`, `tax_field`, `repeat_picker`, `scan_receipt_button`,
 `save_expense_button`, `remaining_balance_text`, `category_<categoryId>`,

@@ -68,3 +68,24 @@ supabase db pull          # writes a baseline migration from the live schema
 | `20261117090000_tighten_rls.sql` | Row-level security on core tables | `tests/rls_tighten_test.sql` | applied 2026-11-17 |
 | `20261117140000_get_pair_debts.sql` | Balances RPC used by Home, Groups, group detail | `tests/get_pair_debts_test.sql` | applied (verified 2026-11-18) |
 | `20261117160000_reminder_limit.sql` | One reminder per sender/recipient/group per 24h; `notifications.group_id` | `tests/reminder_limit_test.sql` | applied (verified 2026-11-18) |
+| `20261118120000_remove_jpy_and_rate_guard.sql` | Delete the 8 JPY expenses (backup in schema `backup`); CHECK that saved rates are plausible per currency | `tests/remove_jpy_rate_guard_test.sql` | applied 2026-11-18 (verified: 0 JPY left, 8 expenses + 18 splits backed up) |
+| `20261118150000_pair_debts_open_usd.sql` | `get_pair_debts.amount_usd` counts only open currencies (no settled-currency drift); apps convert debts from it | `tests/get_pair_debts_test.sql` | **not applied** |
+
+### Currency data fix (2026-11-18)
+
+`expenses.exchange_rate_to_usd` defaults to 1.0, and the Expo app only began sending a real rate
+on 2026-05-29. Every non-USD expense saved before then had rate 1.0, so ¥ counted as $ wherever
+currencies were combined in USD (`get_pair_debts` mixed-currency debts and Home totals). Example:
+a ¥25 debt displayed as $25 and was settled with $25 (the you ↔ cruh pair).
+
+Affected rows: JPY 32, 37, 40, 49, 51 and EUR 39, 45 (all rate 1.0). JPY 54, 55, 61 had real
+rates. The owner chose to delete all eight JPY expenses rather than correct their rates. The
+two EUR rows net to zero between their pair, so they don't change any balance and stay.
+
+Known effects after deletion (accepted by the owner): the test-reviewer ↔ tester2 pair shows a
+$1.26 debt (its yen expense is gone, its USD settlement stays), and real yen debts in group
+33742d51 (e.g. ¥1067 owed to misterpika) are gone. The cruh overpayment remains as
+"you owe cruh $25.00".
+
+Restore if needed: `insert into public.expenses select * from backup.jpy_expenses_20261118;`
+then the same for `expense_splits` (drop the rate CHECK first: those rows have rate 1.0).

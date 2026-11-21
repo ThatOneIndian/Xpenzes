@@ -252,7 +252,7 @@ private fun Balances(data: GroupDetailData, me: String?, prefs: Prefs, onTap: (c
             val color = when (me) { d.creditorId -> XpenzesColors.success; d.debtorId -> XpenzesColors.danger; else -> XpenzesColors.text }
             val detail = when {
                 d.currency == null -> GroupDetailLogic.formula(d.breakdown)
-                d.currency != prefs.homeCurrency -> "≈ ${Money.format(prefs.toHome(d.amount, d.currency), prefs.homeCurrency)} ${prefs.homeCurrency.code}"
+                d.currency != prefs.homeCurrency -> "≈ ${Money.format(prefs.converter.value(d), prefs.homeCurrency)} ${prefs.homeCurrency.code}"
                 else -> null
             }
             Row(

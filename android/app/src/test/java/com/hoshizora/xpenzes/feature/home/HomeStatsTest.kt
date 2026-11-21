@@ -48,7 +48,7 @@ class HomeStatsTest {
     )
 
     /** EUR counts double in "home" for these tests. */
-    private val toHome = { a: BigDecimal, c: Currency -> if (c == Currency.EUR) a * BigDecimal(2) else a }
+    private val toHome = { a: BigDecimal, c: Currency, _: BigDecimal? -> if (c == Currency.EUR) a * BigDecimal(2) else a }
 
     private fun eq(expected: String, actual: BigDecimal) = assertEquals(0, BigDecimal(expected).compareTo(actual))
 

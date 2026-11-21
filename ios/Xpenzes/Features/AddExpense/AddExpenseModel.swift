@@ -138,7 +138,16 @@ final class AddExpenseModel {
 
     var description = "" { didSet { autoPickCategory(); saveDraft() } }
     var amountText = "" { didSet { saveDraft() } }
-    var currency: Currency = .usd { didSet { saveDraft() } }
+    var currency: Currency = .usd {
+        didSet {
+            // A charged amount typed for another currency means nothing for this one.
+            if currency != oldValue { chargedEdited = false; chargedText = "" }
+            saveDraft()
+        }
+    }
+    /// "Charged to card" as typed (rule 6). Only used once `chargedEdited`.
+    private(set) var chargedText = ""
+    private(set) var chargedEdited = false
     var paidBy: UUID? { didSet { saveDraft() } }
     var category = "general" { didSet { saveDraft() } }
     private(set) var isCategoryPicked = false
@@ -298,10 +307,48 @@ final class AddExpenseModel {
         return today.rate(for: currency)
     }
 
-    func save(today: RatesToUSD) async {
+    // MARK: Charged to card (rule 6)
+
+    /// Shown only for a currency other than the home currency.
+    func showsCharged(home: Currency) -> Bool { currency != home }
+
+    /// What the field shows: the typed value, or the pre-fill that follows amount and currency.
+    func chargedDisplay(home: Currency, today: RatesToUSD) -> String {
+        if chargedEdited { return chargedText }
+        guard total > 0 else { return "" }
+        return ExpenseMath.text(ChargedAmount.prefill(total: total, rateToUSD: rateToUSD(today: today), home: home, today: today), home)
+    }
+
+    /// Typing sets the value; clearing the field goes back to following the amount.
+    func setCharged(_ text: String) {
+        chargedText = text
+        chargedEdited = !text.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    /// The rate to save, or an alert when the typed charged amount doesn't make sense.
+    func rateForSave(home: Currency, today: RatesToUSD) -> Result<Decimal, AlertMessage> {
+        guard chargedEdited, showsCharged(home: home) else { return .success(rateToUSD(today: today)) }
+        let offMessage = AlertMessage(title: "Check the Amount", message: "That conversion looks off. Check the charged amount.")
+        guard let charged = Money.parse(chargedText),
+              let rate = ChargedAmount.rateToUSD(charged: charged, total: total, home: home, today: today) else {
+            return .failure(offMessage)
+        }
+        return ChargedAmount.isPlausible(rateToUSD: rate, for: currency) ? .success(rate) : .failure(offMessage)
+    }
+
+    struct AlertMessage: Error, Equatable { let title: String; let message: String }
+
+    func save(today: RatesToUSD, home: Currency) async {
         if let error = ExpenseMath.validate(description: description, amountText: amountText, involved: involvedInOrder,
                                             mode: mode, customAmounts: customByString, currency: currency) {
             alert = (error.title, error.message)
+            return
+        }
+        let rate: Decimal
+        switch rateForSave(home: home, today: today) {
+        case .success(let value): rate = value
+        case .failure(let message):
+            alert = (message.title, message.message)
             return
         }
         guard let paidBy else {
@@ -322,7 +369,7 @@ final class AddExpenseModel {
         let payload = AddExpenseAPI.ExpensePayload(
             group_id: groupID, paid_by: paidBy, description: description.trimmingCharacters(in: .whitespacesAndNewlines),
             amount: ExpenseMath.text(total, currency), currency: currency.code,
-            exchange_rate_to_usd: "\(rateToUSD(today: today))", category: category,
+            exchange_rate_to_usd: "\(rate)", category: category,
             receipt_path: newReceiptPath) // nil keeps an edited expense's existing photo (server coalesces)
         let splitPayload = splits.compactMap { row in
             UUID(uuidString: row.id).map { AddExpenseAPI.SplitPayload(user_id: $0, amount_owed: ExpenseMath.text(row.amount, currency)) }

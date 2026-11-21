@@ -70,13 +70,19 @@ class BalancesFixtureTest {
                     debtorId = d.getValue("debtorId").jsonPrimitive.content,
                     creditorId = d.getValue("creditorId").jsonPrimitive.content,
                     currency = d["currency"]?.takeIf { it != JsonNull }?.jsonPrimitive?.content?.let(Currency::of),
-                    amount = amount, amountUsd = amount, breakdown = emptyMap(),
+                    amount = amount,
+                    amountUsd = d["amountUsd"]?.jsonPrimitive?.content?.let(Money::parse) ?: amount,
+                    breakdown = emptyMap(),
                 )
             }
+            // homeRates multiply into the home currency; HomeConverter wants "1 unit = X USD", so
+            // the home currency's rate to USD is 1 / homeRates.USD.
             val homeRates = c.getValue("homeRates").jsonObject.mapValues { BigDecimal(it.value.jsonPrimitive.content) }
-            val summary = BalanceSummary.summarize(debts, c.getValue("userId").jsonPrimitive.content) { amount, currency ->
-                amount * (currency?.let { homeRates[it.code] } ?: BigDecimal.ONE)
-            }
+            val home = Currency.of(c["homeCurrency"]?.jsonPrimitive?.content ?: "USD")
+            val rates = homeRates["USD"]?.takeIf { home != Currency.USD }
+                ?.let { RatesToUsd.FALLBACK.with(home, BigDecimal.ONE.divide(it, java.math.MathContext.DECIMAL128)) }
+                ?: RatesToUsd.FALLBACK
+            val summary = BalanceSummary.summarize(debts, c.getValue("userId").jsonPrimitive.content, HomeConverter(home, rates)::value)
             val expected = c.getValue("expected").jsonObject
             val name = c.getValue("name").jsonPrimitive.content
             assertMoney(expected.getValue("owed").jsonPrimitive.content, summary.owed, name)
