@@ -1,118 +1,115 @@
 # Xpenzes
 
-> **Native migration in progress** (branch `native-migration`). The app is moving from Expo to
-> two native codebases: `ios/` (SwiftUI) and `android/` (Jetpack Compose), on the same Supabase
-> backend. Start with [`CLAUDE.md`](CLAUDE.md) and [`specs/README.md`](specs/README.md).
-> The Expo app below now lives in `legacy-expo/` (last Expo-only commit: tag `expo-final`).
+A shared-expense app for tracking group spending, splitting bills and settling up, across
+currencies. It has two native clients on one Supabase backend:
 
-A React Native mobile app for tracking shared expenses, managing groups, and splitting bills. Built with Expo, TypeScript, and Supabase.
+- **iOS**: Swift + SwiftUI (`ios/`)
+- **Android**: Kotlin + Jetpack Compose (`android/`)
+
+The original Expo / React Native app is kept read-only in `legacy-expo/` as a reference
+(tag `expo-final` is the last Expo-only commit).
 
 ## Features
 
-* **Authentication & Profiles**
-  * Google OAuth via Supabase with deep linking.
-  * Protected routing that redirects based on auth and profile state.
-  * Session tokens stored in the device keychain/keystore (`expo-secure-store`).
-* **Friends**
-  * Search users by username and send friend requests.
-  * Add a one-on-one expense with any friend, no group needed.
-* **Groups & Expenses**
-  * Create groups and invite friends, or share an **invite link / QR code** anyone can use to join.
-  * Split bills equally or by custom amounts, with optional tax. Shares always add up to the exact total, with leftover cents assigned deterministically.
-  * **Edit or delete** any expense (payer or group owner). Saves and deletes are all-or-nothing.
-  * **Categories** (food, groceries, travel, rent…), auto-picked from the description or receipt.
-  * **Recurring expenses**: repeat weekly or monthly; stop anytime from the group page.
-  * **Multi-currency**: USD, EUR, GBP, and JPY. Each expense stores the exchange rate from when it was added, so balances stay consistent over time.
-  * **Receipt scanning**: snap or pick a receipt photo, then assign line items to members. The photo is saved with the expense.
-  * **Search, filter by category, and export to CSV.**
-  * Draft autosave, so a half-entered expense survives leaving the screen.
-* **Balances & Settling Up**: balances shown in your **home currency**, a "Settle Up" flow, and a **Remind** button for people who owe you.
+* **Accounts**: email and password sign-in, Google sign-in (native on both platforms), and password reset.
+  Sign in with Apple is coming on iOS. Account deletion is in Settings.
+* **Friends**: search by username, send friend requests, and add a one-on-one expense without a group.
+* **Groups**: create groups, invite friends, or share an **invite link / QR code**.
+* **Expenses**:
+  * Split equally or by custom amounts, with optional tax.
+  * Shares always add up to the exact total. Leftover cents are assigned deterministically.
+  * Edit or delete an expense (payer or group owner). Saves go through all-or-nothing database functions.
+  * **Categories**, auto-picked from the description or receipt.
+  * **Recurring expenses**, weekly or monthly.
+  * **Receipt scanning** on the device: assign line items to members, and the photo is saved with the expense.
+  * Search, filter by category, and **CSV export**.
+  * Drafts autosave.
+* **Multi-currency** (USD, EUR, GBP, JPY):
+  * Each expense saves its exchange rate, and debts and past spending always convert at that saved rate.
+  * For foreign purchases, enter **what your card was actually charged**. The app saves the real rate your card used.
+* **Balances and settling up**: balances in your **home currency**, a "Settle Up" flow, and **Remind** for people who owe you.
 * **Home dashboard**: what you owe and are owed, plus this month's spending by category.
-* **Notifications**: push notifications for new expenses, reminders and settlements; live updates without pull-to-refresh.
+* **Notifications**: an in-app feed with live updates. Native push notifications are in progress.
 
-## Tech Stack
-
-* **Framework**: React Native 0.86 with [Expo SDK 57](https://expo.dev/) and a development build (`expo-dev-client`)
-* **Routing**: Expo Router (file-based, under `legacy-expo/app/`)
-* **Backend**: [Supabase](https://supabase.com/): PostgreSQL, Auth, RLS, Realtime, Storage, pg_cron, pg_net
-* **Push**: `expo-notifications` via Expo's push service
-* **State**: [Zustand](https://github.com/pmndrs/zustand)
-* **Testing**: Jest (`jest-expo`)
-* **Receipt scanning**: on-device OCR with Google ML Kit (`@react-native-ml-kit/text-recognition`). Photos are read on the phone and never sent to an OCR service.
-* **External services**: [open.er-api.com](https://www.exchangerate-api.com/docs/free) for live exchange rates
-
-## Project Structure
+## Repository layout
 
 ```
-legacy-expo/
-├── app/                 # Screens (Expo Router)
-│   ├── (auth)/          # Sign-in and account creation
-│   └── (app)/           # Tabs, groups, expenses, friends, profile
-├── components/          # Shared UI (Google sign-in, receipt scanner, starfield)
-└── utils/               # Supabase client, auth store, balances, split math, receipt OCR + parser
+ios/               SwiftUI app (Xcode project, unit + UI tests)
+android/           Jetpack Compose app (Gradle, JUnit tests)
+supabase/          Schema snapshot, migrations (with RLS), SQL tests, edge functions
+specs/             One markdown spec per feature — the source of truth for behavior
+shared/fixtures/   JSON golden tests that both apps' logic must pass
+shared/design/     Design tokens (colors, fonts, radii)
+legacy-expo/       The old Expo app (read-only reference)
 ```
 
-## Getting Started
+How work is done here (spec first, backend first, then iOS, then Android) is described in
+[`CLAUDE.md`](CLAUDE.md). The feature list and status are in [`specs/README.md`](specs/README.md).
 
-All commands run from the `legacy-expo/` folder.
+## Getting started
 
-1. **Install dependencies**
-   ```bash
-   cd legacy-expo
-   npm install
-   ```
+Both apps read the Supabase URL and publishable key from a git-ignored file. **Never commit secrets.**
 
-2. **Add environment variables** in `legacy-expo/.env.local`:
-   ```env
-   EXPO_PUBLIC_SUPABASE_URL=your_supabase_url_here
-   EXPO_PUBLIC_SUPABASE_KEY=your_supabase_anon_key_here
-   ```
+### iOS
 
-3. **Set up Supabase** (see [Backend Setup](#backend-setup) below).
+Requires Xcode 26+. Runs on iOS 18 and later.
 
-4. **Run the app.** It uses native modules (camera, secure storage), so it needs a development build, not Expo Go:
-   ```bash
-   npx expo run:ios       # or: npx expo run:android
-   ```
-   Or build one in the cloud with `eas build --profile development`, install it, then run `npx expo start --dev-client`.
-   *(If a physical device can't reach your dev server, try `npx expo start --dev-client --tunnel`.)*
+```bash
+cd ios
+cp Secrets.example.xcconfig Secrets.xcconfig   # fill in SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY
+open Xpenzes.xcodeproj
+```
 
-## Backend Setup
+Run the `Xpenzes` scheme. From the command line, tests run with:
 
-The app expects these tables in your Supabase project, with RLS enabled:
-`profiles`, `groups`, `group_members`, `expenses`, `expense_splits`, `notifications`.
+```bash
+xcodebuild test -project Xpenzes.xcodeproj -scheme Xpenzes \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+```
 
-1. **Run the SQL setup.** Open Supabase → SQL Editor, paste in `legacy-expo/supabase/migrations/20261025000000_app_features.sql`, and click Run. It only adds things (columns, tables, functions, a `receipts` storage bucket, realtime, and a daily job for recurring expenses) and is safe to run again.
+More commands, conventions and release steps are in [`ios/CLAUDE.md`](ios/CLAUDE.md).
 
-2. **Configure Google sign-in**: enable the Google provider under Auth → Providers, and add `hoshizora-xpenzes://auth/callback` to Auth → URL Configuration → Redirect URLs.
+### Android
 
-3. **Push notifications** only work on real devices (not simulators) and need credentials:
-   * **iOS**: run `eas credentials` and let EAS create a push key (needs an Apple Developer account).
-   * **Android**: add Firebase Cloud Messaging: put `google-services.json` in `legacy-expo/`, set `"android.googleServicesFile": "./google-services.json"` in `app.json`, and upload the FCM key with `eas credentials`.
+Requires JDK 17 and the Android SDK (compileSdk 37). Runs on Android 8.0 (API 26) and later.
+
+```bash
+cd android
+cp local.properties.example local.properties   # fill in SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY
+./gradlew test assembleDebug
+```
+
+Debug builds install as **Xpenzes Dev** (`com.hoshizora.xpenzes.dev`), so they run alongside
+the store app. Push notifications also need `android/app/google-services.json` from Firebase
+(git-ignored). More in [`android/CLAUDE.md`](android/CLAUDE.md).
+
+### Backend
+
+The Supabase project's schema is in [`supabase/schema.sql`](supabase/schema.sql), and
+every change is a migration in [`supabase/migrations/`](supabase/migrations/) with RLS. Expense
+writes go through the RPCs `create_expense_with_splits`, `update_expense_with_splits` and
+`delete_expense`, never direct inserts. See [`supabase/README.md`](supabase/README.md) for which
+migrations are applied and for the SQL tests.
 
 ## Testing
 
-```bash
-cd legacy-expo
-npm test
-```
+| What | Command |
+| --- | --- |
+| iOS unit + UI tests | `xcodebuild test …` (see above) |
+| Android unit tests + lint | `cd android && ./gradlew test lint` |
+| Shared fixtures (legacy logic) | `cd legacy-expo && npm test` |
 
-Tests cover split math, receipt parsing, CSV export, categories, currency formatting and invite links in `legacy-expo/utils/__tests__/`.
+CI (`.github/workflows/`) runs all three on every pull request.
 
-## Building & Releasing
+## Releasing
 
-EAS profiles are defined in `legacy-expo/eas.json`:
-
-| Profile       | Use                                 |
-| ------------- | ----------------------------------- |
-| `development` | Dev client for local development    |
-| `preview`     | Internal test builds                |
-| `production`  | Store builds (auto-incrementing)    |
-
-```bash
-eas build --profile production --platform all
-eas update --channel production   # over-the-air JS updates
-```
+- **App identity**:
+  - iOS bundle ID and Android `applicationId`: `com.hoshizora.xpenzes`
+  - URL scheme: `hoshizora-xpenzes`
+- **iOS**: Archive in Xcode and upload to App Store Connect. Steps are in [`ios/CLAUDE.md`](ios/CLAUDE.md#release-builds-app-store--testflight).
+- **Android**:
+  - Run `./gradlew bundleRelease`, signed with the Play upload key configured in `local.properties`. Then upload the `.aab` to Play Console.
+  - `versionCode` must increase with every upload.
 
 ## License
 
