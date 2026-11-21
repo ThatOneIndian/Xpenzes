@@ -53,9 +53,23 @@ struct TabBarAccessibilityIDs: UIViewRepresentable {
 
         func apply() {
             guard let tabBar = tabBar() else { return }
-            for (item, id) in zip(tabBar.items ?? [], ids)
-            where item.accessibilityIdentifier != id {
-                item.accessibilityIdentifier = id
+            var idsByTitle: [String: String] = [:]
+            for (item, id) in zip(tabBar.items ?? [], ids) {
+                if item.accessibilityIdentifier != id { item.accessibilityIdentifier = id }
+                if let title = item.title { idsByTitle[title] = id }
+            }
+            // Some iOS versions (CI's 26.5 simulator) build the tab buttons without reading the
+            // item's identifier, so also set it on each button view, matched by its label.
+            Self.tagButtons(in: tabBar, idsByTitle: idsByTitle)
+        }
+
+        private static func tagButtons(in view: UIView, idsByTitle: [String: String]) {
+            for subview in view.subviews {
+                if subview.isAccessibilityElement, let label = subview.accessibilityLabel,
+                   let id = idsByTitle[label], subview.accessibilityIdentifier != id {
+                    subview.accessibilityIdentifier = id
+                }
+                tagButtons(in: subview, idsByTitle: idsByTitle)
             }
         }
 

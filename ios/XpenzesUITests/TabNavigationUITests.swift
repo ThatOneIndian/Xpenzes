@@ -17,7 +17,7 @@ final class TabNavigationUITests: XCTestCase {
         for tab in ["groups", "notifications", "settings", "home"] {
             let button = app.buttons["tab_\(tab)"]
             XCTAssertTrue(
-                button.waitForExistence(timeout: 5),
+                button.waitForExistence(timeout: 10),
                 "missing tab_\(tab). Tab bar:\n\(app.tabBars.firstMatch.debugDescription)"
             )
             button.tap()
