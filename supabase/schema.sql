@@ -219,10 +219,13 @@ create policy "Group members stop recurring expenses" on public.recurring_expens
 
 -- ───────────────────────────── Storage ─────────────────────────────
 -- Bucket 'receipts' (private). Object path: <group_id>/<uuid>.jpg
+-- Limits (migration 20261123120000): file_size_limit 5 MB, allowed_mime_types {image/jpeg}.
 create policy "Group members read receipts" on storage.objects for select to authenticated
   using (bucket_id = 'receipts' and exists (select 1 from group_members gm where gm.group_id::text = (storage.foldername(objects.name))[1] and gm.user_id = auth.uid() and gm.status = 'accepted'));
 create policy "Group members upload receipts" on storage.objects for insert to authenticated
-  with check (bucket_id = 'receipts' and exists (select 1 from group_members gm where gm.group_id::text = (storage.foldername(objects.name))[1] and gm.user_id = auth.uid() and gm.status = 'accepted'));
+  with check (bucket_id = 'receipts'
+    and name ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'
+    and exists (select 1 from group_members gm where gm.group_id::text = (storage.foldername(objects.name))[1] and gm.user_id = auth.uid() and gm.status = 'accepted'));
 create policy "Group members delete receipts" on storage.objects for delete to authenticated
   using (bucket_id = 'receipts' and exists (select 1 from group_members gm where gm.group_id::text = (storage.foldername(objects.name))[1] and gm.user_id = auth.uid() and gm.status = 'accepted'));
 

@@ -26,6 +26,11 @@
 --      an invite), the group's invite code is reset, so the removed person can't rejoin with
 --      the link they already had. Leaving or declining yourself doesn't reset it.
 --
+-- 4. Receipt uploads are limited to what the apps actually send: JPEG, at most 5 MB, named
+--    `<group-id>/<uuid>.jpg`. All three clients resize to <= 2000 px at quality 0.7 (well under
+--    1 MB) and use that path; the bucket's one existing object (137 KB) already matches. The
+--    MIME check trusts the declared Content-Type, but it still stops HTML/SVG being stored.
+--
 -- Also: revoke EXECUTE on the push trigger function from anon/authenticated (advisor warning;
 -- it can only run as a trigger anyway).
 --
@@ -142,6 +147,24 @@ create trigger group_members_rotate_invite
   for each row execute function public.rotate_invite_on_member_removal();
 
 revoke execute on function public.rotate_invite_on_member_removal() from public, anon, authenticated;
+
+-- ───────────────────────── 4. Receipt uploads ─────────────────────────
+
+update storage.buckets
+set file_size_limit = 5242880, allowed_mime_types = array['image/jpeg']
+where id = 'receipts';
+
+drop policy if exists "Group members upload receipts" on storage.objects;
+create policy "Group members upload receipts" on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'receipts'
+    and name ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'
+    and exists (
+      select 1 from public.group_members gm
+      where gm.group_id::text = (storage.foldername(objects.name))[1]
+        and gm.user_id = auth.uid() and gm.status = 'accepted'
+    )
+  );
 
 -- ───────────────────────── Hygiene ─────────────────────────
 

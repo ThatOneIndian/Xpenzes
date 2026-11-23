@@ -148,6 +148,23 @@ select public.delete_expense((select v::bigint from sec_test.vals where k = 'E')
 reset role;
 select sec_test.check(not exists (select 1 from public.expenses where id = (select v::bigint from sec_test.vals where k = 'E')), 'owner deleted it');
 
+-- ───────── 4. Receipt uploads ─────────
+-- (The storage API enforces the bucket's size and MIME limits; here we check they're set,
+-- and test the path rule through RLS directly.)
+select sec_test.check((select file_size_limit = 5242880 and allowed_mime_types = array['image/jpeg']
+  from storage.buckets where id = 'receipts'), 'bucket limits set');
+select sec_test.act_as('A');
+insert into storage.objects (bucket_id, name) values ('receipts', sec_test.id('G3') || '/' || gen_random_uuid() || '.jpg');
+select sec_test.check(sec_test.must_fail(format('insert into storage.objects (bucket_id, name) values (%L, %L)',
+  'receipts', sec_test.id('G3') || '/evil.html'), 'upload a non-receipt name') = 'rls', 'path rule enforced');
+select sec_test.check(sec_test.must_fail(format('insert into storage.objects (bucket_id, name) values (%L, %L)',
+  'receipts', sec_test.id('G3') || '/' || gen_random_uuid() || '.jpg/x.jpg'), 'upload a nested path') = 'rls', 'nested path blocked');
+reset role;
+select sec_test.act_as('C');
+select sec_test.check(sec_test.must_fail(format('insert into storage.objects (bucket_id, name) values (%L, %L)',
+  'receipts', sec_test.id('G1') || '/' || gen_random_uuid() || '.jpg'), 'upload into a group C is not in') = 'rls', 'membership still required');
+reset role;
+
 -- ───────── Privileges ─────────
 select sec_test.check(not has_function_privilege('authenticated', 'public._last_settlement_notice_at(uuid, uuid)', 'execute'), 'cap helper not callable');
 select sec_test.check(not has_function_privilege('authenticated', 'public.enforce_settlement_notice_limit()', 'execute'), 'cap trigger not callable');
