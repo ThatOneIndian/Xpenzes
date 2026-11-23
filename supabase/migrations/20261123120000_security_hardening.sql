@@ -3,10 +3,10 @@
 -- 1. Settlement notifications are capped: one per sender -> recipient per 8 hours, in any group.
 --    Before this, anyone sharing a group with you could insert unlimited "settlement"
 --    notifications with up to 500 characters of their own text, and each one sent a real push.
---    The cap is per pair, not per group, because the Expo app sends no group_id and a per-group
---    key would give a spammer a fresh allowance in every shared group. A blocked insert raises
---    P0001; all three clients already ignore a failed settlement notice (the payment is saved
---    first), so Settle Up keeps working.
+--    The cap is per pair, not per group: a per-group key would give a spammer a fresh
+--    allowance in every group they share with you. A blocked insert raises P0001; both native
+--    apps ignore a failed settlement notice (the payment is saved first), so Settle Up keeps
+--    working.
 --
 -- 2. Policy helpers no longer answer questions about other people. They are SECURITY DEFINER
 --    and callable over /rest/v1/rpc, and profiles are readable by every signed-in user, so
@@ -27,7 +27,7 @@
 --      the link they already had. Leaving or declining yourself doesn't reset it.
 --
 -- 4. Receipt uploads are limited to what the apps actually send: JPEG, at most 5 MB, named
---    `<group-id>/<uuid>.jpg`. All three clients resize to <= 2000 px at quality 0.7 (well under
+--    `<group-id>/<uuid>.jpg`. Both native apps resize to <= 2000 px at quality 0.7 (well under
 --    1 MB) and use that path; the bucket's one existing object (137 KB) already matches. The
 --    MIME check trusts the declared Content-Type, but it still stops HTML/SVG being stored.
 --
