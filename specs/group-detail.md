@@ -15,15 +15,17 @@ Everything about one group: balances, expenses, members, invites and group setti
 3. **Search + category filter** over the expense list.
 4. **Expense actions**: edit (opens add-expense with `expenseId`), delete, view receipt photo.
 5. **Members**: list accepted members; owner can remove a member; invite friends
-   (adds them as `pending`).
+   (adds them as `pending`). Removing a member (or withdrawing an invite) resets the invite
+   link on the server, so reload the group afterwards to show the new link.
 6. **Invite link + QR**: show link `hoshizora-xpenzes://join/<invite_code>` and its QR; copy;
    owner can reset (confirm first: "The current link and QR code will stop working").
 7. **Group settings**: owner can rename/edit description and delete the group.
 8. **Recurring list + CSV export**: see `recurring-and-export.md`.
 
 ## Behavior
-1. Only the payer or the group owner can edit/delete an expense (server enforces via
-   `_can_manage_expense`). Hide the actions for everyone else.
+1. Only the payer or the group owner can edit/delete an expense, and only while they are an
+   accepted member of the group (server enforces via `_can_manage_expense`). Hide the actions
+   for everyone else.
 2. Delete expense: confirm, call `delete_expense`, then delete the returned receipt photo
    from storage (best effort).
 3. Delete group: owner only, confirm, call `delete_group`, remove returned receipt photos,

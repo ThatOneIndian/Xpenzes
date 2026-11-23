@@ -199,9 +199,8 @@ create policy "Users can read own notifications" on public.notifications for sel
 create policy "Users notify people they share a group with" on public.notifications for insert to authenticated
   with check (sender_id = (select auth.uid()) and user_id <> (select auth.uid())
     and type in ('settlement', 'reminder') and char_length(message) <= 500
-    and public._shares_group_with(user_id)
-    and (group_id is null
-         or (public._is_group_member(group_id, (select auth.uid())) and public._is_group_member(group_id, user_id))));
+    and group_id is not null   -- required since 20261123130000
+    and public._is_group_member(group_id, (select auth.uid())) and public._is_group_member(group_id, user_id));
 create policy "Users update own notifications" on public.notifications for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "Users can delete own notifications" on public.notifications for delete to authenticated using (auth.uid() = user_id);
 
@@ -219,10 +218,13 @@ create policy "Group members stop recurring expenses" on public.recurring_expens
 
 -- ───────────────────────────── Storage ─────────────────────────────
 -- Bucket 'receipts' (private). Object path: <group_id>/<uuid>.jpg
+-- Limits (migration 20261123120000): file_size_limit 5 MB, allowed_mime_types {image/jpeg}.
 create policy "Group members read receipts" on storage.objects for select to authenticated
   using (bucket_id = 'receipts' and exists (select 1 from group_members gm where gm.group_id::text = (storage.foldername(objects.name))[1] and gm.user_id = auth.uid() and gm.status = 'accepted'));
 create policy "Group members upload receipts" on storage.objects for insert to authenticated
-  with check (bucket_id = 'receipts' and exists (select 1 from group_members gm where gm.group_id::text = (storage.foldername(objects.name))[1] and gm.user_id = auth.uid() and gm.status = 'accepted'));
+  with check (bucket_id = 'receipts'
+    and name ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'
+    and exists (select 1 from group_members gm where gm.group_id::text = (storage.foldername(objects.name))[1] and gm.user_id = auth.uid() and gm.status = 'accepted'));
 create policy "Group members delete receipts" on storage.objects for delete to authenticated
   using (bucket_id = 'receipts' and exists (select 1 from group_members gm where gm.group_id::text = (storage.foldername(objects.name))[1] and gm.user_id = auth.uid() and gm.status = 'accepted'));
 
@@ -238,25 +240,45 @@ create policy "Group members delete receipts" on storage.objects for delete to a
 --   for each row execute function send_push_for_notification();
 -- create trigger notifications_reminder_limit before insert on public.notifications
 --   for each row execute function enforce_reminder_limit();   -- one reminder / sender / recipient / group / 24h
+-- create trigger notifications_settlement_limit before insert on public.notifications
+--   for each row execute function enforce_settlement_notice_limit();  -- one settlement notice / sender / recipient / 8h
+-- create trigger group_members_rotate_invite after delete on public.group_members
+--   for each row execute function rotate_invite_on_member_removal();  -- removed by someone else -> new invite code
 
 -- ───────────────────────────── Functions (RPC) ─────────────────────────────
 
+-- Policy helpers answer only what the caller could already read (migration 20261123120000):
+-- they are callable over /rest/v1/rpc, so they must not reveal other people's friendships or
+-- memberships.
+
+-- Payer or owner, and still an accepted member of the group.
 create or replace function public._can_manage_expense(p_expense_id bigint)
  returns boolean language sql stable security definer set search_path to 'public'
 as $function$
   select exists (
     select 1 from public.expenses e
     join public.groups g on g.id = e.group_id
-    where e.id = p_expense_id and (e.paid_by = auth.uid() or g.created_by = auth.uid())
+    where e.id = p_expense_id
+      and (e.paid_by = auth.uid() or g.created_by = auth.uid())
+      and public._is_group_member(e.group_id, auth.uid())
   );
 $function$;
 
+-- p_user is an accepted member of p_group. Answers only for the caller themself or for groups
+-- the caller is an accepted member of; false otherwise.
 create or replace function public._is_group_member(p_group uuid, p_user uuid)
  returns boolean language sql stable security definer set search_path to 'public'
 as $function$
   select exists (
     select 1 from public.group_members
     where group_id = p_group and user_id = p_user and status = 'accepted'
+  )
+  and (
+    p_user = auth.uid()
+    or exists (
+      select 1 from public.group_members
+      where group_id = p_group and user_id = auth.uid() and status = 'accepted'
+    )
   );
 $function$;
 
@@ -276,17 +298,26 @@ as $$
   select exists (select 1 from public.groups where id = p_group and created_by = auth.uid());
 $$;
 
+-- Answers only for the owner or someone with a membership row; false otherwise.
 create or replace function public._is_direct_group(p_group uuid)
 returns boolean language sql stable security definer set search_path to 'public'
 as $$
-  select coalesce((select is_direct from public.groups where id = p_group), false);
+  select coalesce((
+    select g.is_direct from public.groups g
+    where g.id = p_group
+      and (g.created_by = auth.uid()
+           or exists (select 1 from public.group_members m where m.group_id = g.id and m.user_id = auth.uid()))
+  ), false);
 $$;
 
--- Status of the friends row p_from -> p_to, or null if there is none.
+-- Status of the friends row p_from -> p_to, or null if there is none. Answers only when the
+-- caller is p_from or p_to.
 create or replace function public._friend_status(p_from uuid, p_to uuid)
 returns text language sql stable security definer set search_path to 'public'
 as $$
-  select status from public.friends where user_id = p_from and friend_id = p_to;
+  select status from public.friends
+  where user_id = p_from and friend_id = p_to
+    and auth.uid() in (p_from, p_to);
 $$;
 
 -- Caller and p_other are both accepted members of at least one group.
@@ -778,6 +809,54 @@ begin
     return null;
   end if;
   return v_last + interval '24 hours';
+end;
+$$;
+
+-- join_group_by_invite, get_or_create_direct_group, register_push_token: EXECUTE for
+-- authenticated only (anon revoked in 20261123130000).
+
+-- Settlement notification cap (migrations/20261123120000_security_hardening.sql):
+-- one per sender -> recipient per 8 hours, in any group. Helpers not executable by clients.
+create index idx_notifications_settlements on public.notifications (sender_id, user_id, created_at desc)
+  where type = 'settlement';
+
+create or replace function public._last_settlement_notice_at(p_sender uuid, p_recipient uuid)
+returns timestamptz language sql stable security definer set search_path to 'public'
+as $$
+  select max(created_at) from public.notifications
+  where type = 'settlement' and sender_id = p_sender and user_id = p_recipient;
+$$;
+
+create or replace function public.enforce_settlement_notice_limit()
+returns trigger language plpgsql security definer set search_path to 'public'
+as $$
+declare
+  v_last timestamptz;
+begin
+  if new.type <> 'settlement' then
+    return new;
+  end if;
+  v_last := public._last_settlement_notice_at(new.sender_id, new.user_id);
+  if v_last is not null and v_last > now() - interval '8 hours' then
+    raise exception 'You already sent this person a payment notification in the last 8 hours.'
+      using errcode = 'P0001', hint = 'next_allowed_at=' || (v_last + interval '8 hours')::text;
+  end if;
+  return new;
+end;
+$$;
+
+-- Removing someone else (owner removes a member or withdraws an invite) resets the invite code,
+-- so the removed person can't rejoin with the link they had. Leaving/declining keeps it.
+create or replace function public.rotate_invite_on_member_removal()
+returns trigger language plpgsql security definer set search_path to 'public'
+as $$
+begin
+  if old.user_id is distinct from auth.uid() then
+    update public.groups
+    set invite_code = substr(md5(gen_random_uuid()::text), 1, 10)
+    where id = old.group_id and not is_direct;
+  end if;
+  return null;
 end;
 $$;
 
