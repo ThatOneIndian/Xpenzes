@@ -58,11 +58,10 @@ select rem_test.check(rem_test.must_fail($$select rem_test.remind('A', 'B', 'G1'
   = 'You already sent a reminder in the last 24 hours.', 'limit message');
 -- Another group is a separate allowance.
 select rem_test.remind('A', 'B', 'G2');
--- Settlement notices aren't limited.
+-- Settlement notices don't count against the reminder limit. (They have their own 8-hour cap
+-- since 20261123120000; see tests/security_hardening_test.sql.)
 insert into public.notifications (user_id, sender_id, type, message, group_id)
 values (rem_test.id('B'), rem_test.id('A'), 'settlement', 'paid', rem_test.id('G1'));
-insert into public.notifications (user_id, sender_id, type, message, group_id)
-values (rem_test.id('B'), rem_test.id('A'), 'settlement', 'paid again', rem_test.id('G1'));
 -- Legacy clients send no group: limited per sender + recipient.
 select rem_test.remind('A', 'B', null);
 select rem_test.check(rem_test.must_fail($$select rem_test.remind('A', 'B', null)$$, 'legacy second reminder') like 'You already sent%', 'legacy limit');
