@@ -199,9 +199,8 @@ create policy "Users can read own notifications" on public.notifications for sel
 create policy "Users notify people they share a group with" on public.notifications for insert to authenticated
   with check (sender_id = (select auth.uid()) and user_id <> (select auth.uid())
     and type in ('settlement', 'reminder') and char_length(message) <= 500
-    and public._shares_group_with(user_id)
-    and (group_id is null
-         or (public._is_group_member(group_id, (select auth.uid())) and public._is_group_member(group_id, user_id))));
+    and group_id is not null   -- required since 20261123130000
+    and public._is_group_member(group_id, (select auth.uid())) and public._is_group_member(group_id, user_id));
 create policy "Users update own notifications" on public.notifications for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "Users can delete own notifications" on public.notifications for delete to authenticated using (auth.uid() = user_id);
 
@@ -812,6 +811,9 @@ begin
   return v_last + interval '24 hours';
 end;
 $$;
+
+-- join_group_by_invite, get_or_create_direct_group, register_push_token: EXECUTE for
+-- authenticated only (anon revoked in 20261123130000).
 
 -- Settlement notification cap (migrations/20261123120000_security_hardening.sql):
 -- one per sender -> recipient per 8 hours, in any group. Helpers not executable by clients.

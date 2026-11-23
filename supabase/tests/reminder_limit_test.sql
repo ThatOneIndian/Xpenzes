@@ -62,9 +62,8 @@ select rem_test.remind('A', 'B', 'G2');
 -- since 20261123120000; see tests/security_hardening_test.sql.)
 insert into public.notifications (user_id, sender_id, type, message, group_id)
 values (rem_test.id('B'), rem_test.id('A'), 'settlement', 'paid', rem_test.id('G1'));
--- Legacy clients send no group: limited per sender + recipient.
-select rem_test.remind('A', 'B', null);
-select rem_test.check(rem_test.must_fail($$select rem_test.remind('A', 'B', null)$$, 'legacy second reminder') like 'You already sent%', 'legacy limit');
+-- A reminder without a group is rejected (group_id required since 20261123130000).
+select rem_test.check(rem_test.must_fail($$select rem_test.remind('A', 'B', null)$$, 'reminder without group') = 'rls', 'group required');
 -- group_id must be a group both people are in (A and B share no G3).
 select rem_test.check(rem_test.must_fail($$select rem_test.remind('A', 'B', 'G3')$$, 'reminder tagged with a group B is not in') = 'rls', 'group check');
 -- B reminding A is its own allowance.

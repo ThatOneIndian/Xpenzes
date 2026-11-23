@@ -13,7 +13,8 @@ Legacy reference: `app/(app)/group/[id].tsx` (settle + reminder handlers)
    currency (USD for a mixed-currency debt, whose amount is already USD) at today's rate
    (verified in legacy). Description: "💸 Settle: <debtor> ➔ <creditor>". Up to one minor unit
    over the debt is accepted as rounding slack (legacy).
-5. After saving, insert a notification for the other person (with `group_id`). The server does
+5. After saving, insert a notification for the other person (with `group_id`, which the
+   database requires for settlement and reminder notifications). The server does
    not auto-notify for settlements. The database allows one settlement notification per sender
    and recipient per 8 hours, across all groups (migration `20261123120000_security_hardening.sql`);
    a blocked one is ignored silently. The payment is already saved, so never show an error for it.
