@@ -50,3 +50,6 @@ supabase/.branches/
 
 # Throwaway test account for UI acceptance tests (never commit)
 ios/TestAccount.local
+
+# full-app-tester run reports
+test-reports/

@@ -30,6 +30,13 @@ Supabase backend:
    save screenshots.
 4. Android: fresh session. Implement from the spec, run the same flow on the emulator.
 5. Tick the parity checklist at the bottom of the spec.
+6. **After any big change, run the `full-app-tester` subagent** (`.claude/agents/full-app-tester.md`)
+   before committing or opening the PR, without waiting to be asked. "Big" is defined in that
+   file's description (new/reworked feature, shared Core/navigation/theme, migrations/RPCs,
+   fixtures, dependency bumps, ~300+ changed lines). Fix every ❌ it reports, then run it again.
+   Put its verdict and matrix in the PR description. Its logs and screenshots land in
+   `test-reports/<timestamp>/` (git-ignored); save the report it returns there as `REPORT.md`.
+   UI flows that need sign-in only run when `XPENZES_TEST_EMAIL` / `XPENZES_TEST_PASSWORD` are set.
 
 ## Hard rules
 
