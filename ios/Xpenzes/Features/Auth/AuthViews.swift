@@ -58,6 +58,7 @@ struct SignInView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .screenBackground()
+            .screenIdentifier("sign_in_screen")
             .navigationDestination(isPresented: $showForgotPassword) {
                 ForgotPasswordView(email: model.email)
             }
@@ -175,6 +176,7 @@ struct ForgotPasswordView: View {
             .padding(.horizontal, 30)
         }
         .screenBackground()
+        .screenIdentifier("forgot_password_screen")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -203,6 +205,7 @@ struct SetNewPasswordView: View {
             .padding(.horizontal, 30)
         }
         .screenBackground()
+        .screenIdentifier("set_new_password_screen")
         .onChange(of: model.saved) { _, saved in
             if saved { session.passwordUpdated() }
         }
@@ -260,6 +263,7 @@ struct CreateProfileView: View {
             .padding(.horizontal, 30)
         }
         .screenBackground()
+        .screenIdentifier("create_profile_screen")
         .onChange(of: model.created) { _, created in
             if created { session.profileCreated() }
         }
@@ -293,5 +297,6 @@ struct ProfileErrorView: View {
         }
         .padding(.horizontal, 30)
         .screenBackground()
+        .screenIdentifier("profile_error_screen")
     }
 }
