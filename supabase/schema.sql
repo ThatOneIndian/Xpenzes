@@ -58,8 +58,9 @@ create table public.expenses (
                                                       -- CHECK expenses_rate_plausible (below): the 1.0
                                                       -- default is only valid for USD.
   category text not null default 'general',           -- 'settlement' marks Settle Up payments
-  receipt_path text,                                  -- storage path in bucket 'receipts'
-  created_at timestamptz not null default now()
+  receipt_path text,                                  -- storage path in bucket 'receipts' (<group_id>/<uuid>.jpg)
+  created_at timestamptz not null default now(),
+  constraint expenses_receipt_path_matches_group check (public._valid_receipt_path(group_id, receipt_path))
 );
 
 create table public.expense_splits (
@@ -220,8 +221,18 @@ create policy "Group members stop recurring expenses" on public.recurring_expens
 -- ───────────────────────────── Storage ─────────────────────────────
 -- Bucket 'receipts' (private). Object path: <group_id>/<uuid>.jpg
 -- Limits (migration 20261123120000): file_size_limit 5 MB, allowed_mime_types {image/jpeg}.
+-- Members, or the caller of delete_group for that group's photos: Storage's delete needs the row
+-- visible too (migrations/20261126130000).
 create policy "Group members read receipts" on storage.objects for select to authenticated
-  using (bucket_id = 'receipts' and exists (select 1 from group_members gm where gm.group_id::text = (storage.foldername(objects.name))[1] and gm.user_id = auth.uid() and gm.status = 'accepted'));
+  using (
+    bucket_id = 'receipts'
+    and (
+      exists (select 1 from public.group_members gm
+              where gm.group_id::text = (storage.foldername(objects.name))[1]
+                and gm.user_id = auth.uid() and gm.status = 'accepted')
+      or public._may_delete_receipt(objects.name)
+    )
+  );
 create policy "Group members upload receipts" on storage.objects for insert to authenticated
   with check (bucket_id = 'receipts'
     and name ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'
@@ -355,6 +366,19 @@ $$;
 
 -- Rejects null/non-positive amounts, split rows without a person, negative splits and the same
 -- person twice (migrations/20261126120000). Called by the two expense RPCs.
+create or replace function public._valid_receipt_path(p_group uuid, p_path text)
+returns boolean
+language sql
+immutable
+set search_path to 'public'
+as $$
+  select p_path is null
+    or (
+      p_group is not null
+      and p_path ~* ('^' || p_group::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$')
+    );
+$$;
+
 create or replace function public._check_expense_input(p_amount numeric, p_splits jsonb)
 returns void
 language plpgsql
@@ -415,6 +439,9 @@ begin
     where not public._is_group_member(v_new.group_id, s.user_id)
   ) then
     raise exception 'Everyone in the split must be a member of this group';
+  end if;
+  if not public._valid_receipt_path(v_new.group_id, v_new.receipt_path) then
+    raise exception 'Receipt path must belong to this group';
   end if;
 
   insert into public.expenses (group_id, paid_by, description, amount, currency, exchange_rate_to_usd, category, receipt_path)
@@ -496,6 +523,9 @@ begin
   ) then
     raise exception 'Everyone in the split must be a member of this group';
   end if;
+  if not public._valid_receipt_path(v_group, v_new.receipt_path) then
+    raise exception 'Receipt path must belong to this group';
+  end if;
 
   update public.expenses set
     paid_by = v_new.paid_by,
@@ -549,6 +579,7 @@ create table if not exists public.receipt_deletions (
   user_id uuid not null references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
 );
+create index if not exists idx_receipt_deletions_user on public.receipt_deletions (user_id);
 alter table public.receipt_deletions enable row level security;
 revoke all on public.receipt_deletions from anon, authenticated;
 
@@ -586,7 +617,10 @@ begin
     raise exception 'Only the group owner can delete this group';
   end if;
 
-  select coalesce(array_agg(receipt_path) filter (where receipt_path is not null), '{}')
+  select coalesce(
+    array_agg(receipt_path) filter (where receipt_path is not null and public._valid_receipt_path(p_group_id, receipt_path)),
+    '{}'
+  )
   into v_receipts
   from public.expenses where group_id = p_group_id;
 
@@ -1056,7 +1090,8 @@ begin
   if coalesce(v_user.encrypted_password, '') <> '' then
     v_ok := v_user.encrypted_password = crypt(coalesce(p_confirmation, ''), v_user.encrypted_password);
   else
-    v_ok := lower(trim(coalesce(p_confirmation, ''))) = lower(coalesce(v_user.email, ''));
+    v_ok := coalesce(v_user.email, '') <> ''
+            and lower(trim(coalesce(p_confirmation, ''))) = lower(v_user.email);
   end if;
 
   if not v_ok then
@@ -1068,19 +1103,26 @@ begin
   delete from public.push_tokens where user_id = v_me;
   delete from public.recurring_expenses
   where created_by = v_me or paid_by = v_me
-     or splits @> jsonb_build_array(jsonb_build_object('user_id', v_me::text));
+     or exists (
+       select 1 from jsonb_array_elements(splits) s
+       where lower(s->>'user_id') = lower(v_me::text)
+     );
   delete from public.friends where user_id = v_me or friend_id = v_me;
   delete from public.notifications where user_id = v_me;
   delete from public.group_members where user_id = v_me and coalesce(status, 'pending') <> 'accepted';
 
-  -- 2. Delete groups where nobody else is left
+  -- 2. Delete groups where no other living accepted member is left
   for v_group in
     select g.id from public.groups g
     where (g.created_by = v_me or exists (
             select 1 from public.group_members m where m.group_id = g.id and m.user_id = v_me))
       and not exists (
             select 1 from public.group_members m
-            where m.group_id = g.id and m.user_id <> v_me and m.status = 'accepted')
+            join auth.users u on u.id = m.user_id
+            where m.group_id = g.id
+              and m.user_id <> v_me
+              and m.status = 'accepted'
+              and u.deleted_at is null)
   loop
     delete from public.expense_splits
     where expenses_id in (select id from public.expenses where group_id = v_group);
@@ -1090,11 +1132,15 @@ begin
     delete from public.groups where id = v_group;
   end loop;
 
-  -- 3. Hand remaining owned groups to the longest-standing other member
+  -- 3. Hand remaining owned groups to the longest-standing other living member
   update public.groups g
   set created_by = (
     select m.user_id from public.group_members m
-    where m.group_id = g.id and m.user_id <> v_me and m.status = 'accepted'
+    join auth.users u on u.id = m.user_id
+    where m.group_id = g.id
+      and m.user_id <> v_me
+      and m.status = 'accepted'
+      and u.deleted_at is null
     order by m.id limit 1)
   where g.created_by = v_me;
 
