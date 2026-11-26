@@ -12,6 +12,7 @@ final class AuthUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         XCTAssertTrue(app.textFields["email_field"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["sign_in_screen"].exists)
         XCTAssertTrue(app.secureTextFields["password_field"].exists)
         XCTAssertTrue(app.buttons["sign_in_button"].exists)
 
@@ -36,6 +37,7 @@ final class AuthUITests: XCTestCase {
 
         let field = app.textFields["reset_email_field"]
         XCTAssertTrue(field.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.descendants(matching: .any)["forgot_password_screen"].exists)
         field.tap()
         field.typeText("not-an-email")
         app.buttons["send_reset_link_button"].tap()
