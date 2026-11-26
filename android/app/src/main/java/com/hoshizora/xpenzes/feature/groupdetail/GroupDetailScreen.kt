@@ -149,7 +149,7 @@ fun GroupDetailScreen(
                 GroupDetailUiState.Phase.Loaded -> if (data != null) LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 96.dp),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().testTag("expense_list"),
                 ) {
                     item {
                         Text(title, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, color = XpenzesColors.text,

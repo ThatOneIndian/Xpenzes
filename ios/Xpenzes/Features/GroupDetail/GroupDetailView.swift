@@ -266,13 +266,14 @@ struct GroupDetailView: View {
                     }
                 }
             }
-            if data.expenses.isEmpty {
-                Text("No expenses yet. Add the first one!")
-                    .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
-            } else if model.visibleExpenses.isEmpty {
-                Text("No expenses match.").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
-            }
+            // The empty text sits inside the list so expense_list exists when empty too (as on Android).
             LazyVStack(spacing: 8) {
+                if data.expenses.isEmpty {
+                    Text("No expenses yet. Add the first one!")
+                        .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                } else if model.visibleExpenses.isEmpty {
+                    Text("No expenses match.").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                }
                 ForEach(model.visibleExpenses) { expense in
                     Button { selectedExpense = expense } label: { ExpenseRow(expense: expense, members: data.members, me: me) }
                         .accessibilityIdentifier("expense_row_\(expense.id)")

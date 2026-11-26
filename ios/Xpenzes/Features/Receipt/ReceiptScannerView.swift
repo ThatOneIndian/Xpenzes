@@ -254,7 +254,8 @@ struct ReceiptScannerView: View {
                     }
                     .padding(12)
                     .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
-                    .accessibilityIdentifier("receipt_item_row_\(index)")
+                    // A container, so the name, price and assign controls keep their own IDs.
+                    .screenIdentifier("receipt_item_row_\(index)")
                 }
                 Button {
                     let item = ReceiptItem(name: "", price: 0, assigned: me.map { [$0.uuidString] } ?? [])

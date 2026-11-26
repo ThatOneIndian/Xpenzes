@@ -251,6 +251,7 @@ struct CreateGroupView: View {
             .padding(20)
         }
         .screenBackground()
+        .screenIdentifier("create_group_screen")
         .navigationTitle("New group")
         .navigationBarTitleDisplayMode(.inline)
         .task { if let id = session.userID { await model.loadFriends(userID: id) } }
@@ -280,6 +281,7 @@ struct JoinGroupView: View {
         }
         .padding(28)
         .screenBackground()
+        .screenIdentifier("join_screen")
         .navigationBarBackButtonHidden(error == nil)
         .task(id: code) {
             do {
