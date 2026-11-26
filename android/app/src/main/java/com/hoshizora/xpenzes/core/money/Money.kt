@@ -18,8 +18,24 @@ enum class Currency(val code: String, val symbol: String, val decimals: Int, val
 }
 
 object Money {
-    /** Exact parse of "14.50" / "-3". Never goes through Double. */
+    /** Exact parse of a server value ("14.50" / "-3"). Never goes through Double. */
     fun parse(text: String?): BigDecimal? = text?.trim()?.takeIf { it.isNotEmpty() }?.toBigDecimalOrNull()
+
+    /** Most digits a typed amount may have before the decimal point; keeps minor units in Long range. */
+    const val MAX_INTEGER_DIGITS = 12
+    private val INPUT = Regex("-?(\\d+(\\.\\d*)?|\\.\\d+)")
+
+    /**
+     * Parses what the user typed. "." or "," is the decimal point (comma keyboards in DE/FR/…);
+     * anything else (letters, grouping separators, a second separator, more than
+     * [MAX_INTEGER_DIGITS] whole digits) is not a number.
+     */
+    fun parseInput(text: String?): BigDecimal? {
+        val normalized = text?.trim()?.takeIf { it.isNotEmpty() }?.replace(',', '.') ?: return null
+        if (!INPUT.matches(normalized)) return null
+        if (normalized.trimStart('-').substringBefore('.').length > MAX_INTEGER_DIGITS) return null
+        return normalized.toBigDecimalOrNull()
+    }
 
     /** Half away from zero, to the currency's minor unit. */
     fun round(value: BigDecimal, currency: Currency): BigDecimal = value.setScale(currency.decimals, RoundingMode.HALF_UP)

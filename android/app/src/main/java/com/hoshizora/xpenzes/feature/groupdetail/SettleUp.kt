@@ -59,7 +59,7 @@ object SettleLogic {
 
     /** Rule 3: positive, rounded to the currency, at most the debt plus one minor unit. */
     fun validate(text: String, debt: BigDecimal, currency: Currency): Result<BigDecimal> {
-        val raw = Money.parse(text) ?: return Result.failure(SettleError(Failure.INVALID))
+        val raw = Money.parseInput(text) ?: return Result.failure(SettleError(Failure.INVALID))
         val amount = Money.round(raw, currency)
         if (amount.signum() <= 0) return Result.failure(SettleError(Failure.INVALID))
         val oneUnit = BigDecimal.ONE.movePointLeft(currency.decimals)

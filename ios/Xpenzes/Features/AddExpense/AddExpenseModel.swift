@@ -208,10 +208,11 @@ final class AddExpenseModel {
         Dictionary(uniqueKeysWithValues: customAmounts.map { ($0.key.uuidString, $0.value) })
     }
 
-    var taxPercent: Decimal? { taxEnabled ? Money.parse(taxText) : nil }
+    /// Invalid tax counts as none in the preview; saving reports it.
+    var taxPercent: Decimal? { taxEnabled ? (ExpenseMath.taxPercent(taxText) ?? nil) : nil }
 
     var totalUnits: Int {
-        ExpenseMath.totalUnits(amount: Money.parse(amountText) ?? 0, taxPercent: taxPercent, currency: currency)
+        ExpenseMath.totalUnits(amount: Money.parseInput(amountText) ?? 0, taxPercent: taxPercent, currency: currency)
     }
 
     var total: Decimal { ExpenseMath.decimal(units: totalUnits, currency: currency) }
@@ -309,8 +310,9 @@ final class AddExpenseModel {
 
     // MARK: Charged to card (rule 6)
 
-    /// Shown only for a currency other than the home currency.
-    func showsCharged(home: Currency) -> Bool { currency != home }
+    /// Shown only for a currency other than the home currency, and never for USD: a USD expense's
+    /// rate is always 1, so a charged amount could only fail the plausibility check.
+    func showsCharged(home: Currency) -> Bool { currency != home && currency != .usd }
 
     /// What the field shows: the typed value, or the pre-fill that follows amount and currency.
     func chargedDisplay(home: Currency, today: RatesToUSD) -> String {
@@ -329,7 +331,7 @@ final class AddExpenseModel {
     func rateForSave(home: Currency, today: RatesToUSD) -> Result<Decimal, AlertMessage> {
         guard chargedEdited, showsCharged(home: home) else { return .success(rateToUSD(today: today)) }
         let offMessage = AlertMessage(title: "Check the Amount", message: "That conversion looks off. Check the charged amount.")
-        guard let charged = Money.parse(chargedText),
+        guard let charged = Money.parseInput(chargedText),
               let rate = ChargedAmount.rateToUSD(charged: charged, total: total, home: home, today: today) else {
             return .failure(offMessage)
         }
@@ -340,7 +342,8 @@ final class AddExpenseModel {
 
     func save(today: RatesToUSD, home: Currency) async {
         if let error = ExpenseMath.validate(description: description, amountText: amountText, involved: involvedInOrder,
-                                            mode: mode, customAmounts: customByString, currency: currency) {
+                                            mode: mode, customAmounts: customByString, currency: currency,
+                                            taxText: taxEnabled ? taxText : nil) {
             alert = (error.title, error.message)
             return
         }

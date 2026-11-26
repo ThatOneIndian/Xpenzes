@@ -36,7 +36,8 @@ object ChargedAmount {
         return usd.divide(total, MathContext.DECIMAL128)
     }
 
-    fun shows(state: AddExpenseUiState, home: Currency) = state.currency != home
+    /** Not for the home currency, and never for USD: a USD expense's rate is always 1. */
+    fun shows(state: AddExpenseUiState, home: Currency) = state.currency != home && state.currency != Currency.USD
 
     /** What the field shows: the typed value, or the pre-fill that follows amount and currency. */
     fun display(state: AddExpenseUiState, autoRate: BigDecimal, home: Currency, today: RatesToUsd): String = when {
@@ -48,7 +49,7 @@ object ChargedAmount {
     /** The rate to save, or null when the typed amount doesn't make sense. */
     fun rateForSave(state: AddExpenseUiState, autoRate: BigDecimal, home: Currency, today: RatesToUsd): BigDecimal? {
         if (!state.chargedEdited || !shows(state, home)) return autoRate
-        val charged = Money.parse(state.charged) ?: return null
+        val charged = Money.parseInput(state.charged) ?: return null
         val rate = rateToUsd(charged, state.total, home, today) ?: return null
         return rate.takeIf { isPlausible(it, state.currency) }
     }

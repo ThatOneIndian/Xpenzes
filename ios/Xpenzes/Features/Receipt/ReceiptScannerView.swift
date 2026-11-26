@@ -200,13 +200,13 @@ struct ReceiptScannerView: View {
     private var currentItems: [ReceiptItem] {
         receipt.items.map { item in
             var copy = item
-            copy.price = Money.parse(priceTexts[item.id]) ?? 0
+            copy.price = Money.parseInput(priceTexts[item.id]) ?? 0
             return copy
         }
     }
 
     private var preview: ReceiptLogic.Split {
-        ReceiptLogic.split(items: currentItems, tax: Money.parse(taxText) ?? 0, tip: Money.parse(tipText) ?? 0,
+        ReceiptLogic.split(items: currentItems, tax: Money.parseInput(taxText) ?? 0, tip: Money.parseInput(tipText) ?? 0,
                            distribution: equalExtras ? .equal : .proportional, currency: receipt.currency)
     }
 
