@@ -112,6 +112,7 @@ struct ReceiptScannerView: View {
             .navigationTitle("Scan receipt")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } } }
+            .keyboardDoneButton()
             .alert(alert?.title ?? "", isPresented: .constant(alert != nil)) { Button("OK") { alert = nil } } message: { Text(alert?.message ?? "") }
             .sheet(isPresented: $showCamera) {
                 CameraPicker { image in Task { await read(image) } }.ignoresSafeArea()
@@ -132,7 +133,8 @@ struct ReceiptScannerView: View {
     // MARK: (b) capture
 
     private var chooser: some View {
-        VStack(spacing: 14) {
+        // Scrolls (and drops the keyboard) so "Read text" is reachable once the editor is open.
+        ScrollView { VStack(spacing: 14) {
             Image(systemName: "doc.text.viewfinder").font(.system(size: 48)).foregroundStyle(Theme.Colors.accent)
             Text("Read a receipt on this device, then assign items to people.")
                 .multilineTextAlignment(.center).foregroundStyle(Theme.Colors.textMuted)
@@ -162,7 +164,8 @@ struct ReceiptScannerView: View {
                 PrimaryButton(title: "Read text", id: "receipt_read_text_button") { load(text: pastedText, photo: nil) }
             }
         }
-        .padding(20)
+        .padding(20) }
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private func read(_ image: UIImage) async {

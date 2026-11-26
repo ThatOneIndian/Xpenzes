@@ -92,6 +92,7 @@ struct AddExpenseView: View {
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneButton()
     }
 
     // Rule 2: the entered amount is the subtotal before tax.
