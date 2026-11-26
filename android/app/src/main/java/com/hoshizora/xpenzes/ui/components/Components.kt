@@ -18,6 +18,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
@@ -143,3 +145,9 @@ fun LogoMark() {
             .border(1.dp, XpenzesColors.accent.copy(alpha = 0.2f), RoundedCornerShape(Radii.lg)),
     ) { Text("💸", fontSize = 32.sp) }
 }
+
+/**
+ * Makes testTags inside a popup (bottom sheet, dialog, dropdown) visible to UiAutomator as
+ * resource-ids. Popups open their own window, so the flag on AppRoot's root doesn't reach them.
+ */
+fun Modifier.exposeTestTags(): Modifier = semantics { testTagsAsResourceId = true }

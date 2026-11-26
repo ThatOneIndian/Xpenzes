@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.groupdetail
 
+import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -146,7 +147,7 @@ fun RecurringSection(groupId: String, refreshKey: Any?) {
         error?.let { MessageText(it, isError = true) }
     }
     toStop?.let { item ->
-        AlertDialog(
+        AlertDialog(modifier = Modifier.exposeTestTags(), 
             onDismissRequest = { toStop = null },
             title = { Text("Stop Repeating") },
             text = { Text("Stop adding \"${item.description}\" every ${item.frequencyWord}? Past expenses stay.") },

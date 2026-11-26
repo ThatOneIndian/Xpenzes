@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.groupdetail
 
+import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -126,7 +127,7 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
         if (debt.creditorId == me) nextReminder = runCatching { SettleApi.reminderAvailableAt(groupId, debt.debtorId) }.getOrNull()
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
+    ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
             val debtor = if (debt.debtorId == me) "You" else member(debt.debtorId)?.firstName ?: "Someone"
             val creditor = if (debt.creditorId == me) "you" else member(debt.creditorId)?.firstName ?: "someone"
@@ -188,6 +189,6 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
             }
         }
     }
-    alert?.let { (t, m) -> AlertDialog(onDismissRequest = { alert = null }, title = { Text(t) }, text = { Text(m) },
+    alert?.let { (t, m) -> AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { alert = null }, title = { Text(t) }, text = { Text(m) },
         confirmButton = { TextButton(onClick = { alert = null }) { Text("OK") } }) }
 }
