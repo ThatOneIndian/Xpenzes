@@ -57,7 +57,11 @@ Pipe `xcodebuild` output to a log and grep it; it is very long. Gate commits on 
    App Store Connect for this `MARKETING_VERSION`, or the upload is rejected.
 3. Sign in with Apple is on (`APPLE_SIGN_IN_ENABLED = YES`). If a build ever turns it off, also set
    `GOOGLE_SIGN_IN_ENABLED = NO` for App Store submission (rule 4.8: Google needs Apple too).
-4. Xcode → Product → Archive (device destination "Any iOS Device") → Distribute App →
+4. Release device builds sign manually (`Config/Base.xcconfig`): identity "Apple Distribution" and
+   the App Store profile **Xpenzes App Store** for `com.hoshizora.xpenzes.app`. Both must be on this
+   Mac (certificate in Keychain; profile via Xcode → Settings → Accounts → Download Manual Profiles).
+   The team has no registered devices, so automatic signing can't archive.
+5. Xcode → Product → Archive (device destination "Any iOS Device") → Distribute App →
    App Store Connect. `Xpenzes/Resources/PrivacyInfo.xcprivacy` declares the UserDefaults use;
    add an entry there if new required-reason APIs are used.
 

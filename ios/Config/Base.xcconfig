@@ -16,6 +16,16 @@ GOOGLE_SIGN_IN_ENABLED = YES
 // Apple developer team (Xcode → Settings → Accounts must be signed in to it for device builds).
 DEVELOPMENT_TEAM = 3N3U6U7U32
 
+// Signing. Debug (simulator / Run) is automatic. Release device builds (Archive) sign manually with
+// the Apple Distribution certificate and the App Store profile below, because the team has no
+// registered devices and automatic signing would need a development profile to archive.
+// The profile is made in the developer portal: Profiles → + → App Store Connect →
+// com.hoshizora.xpenzes.app → the Apple Distribution certificate → named exactly this.
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_STYLE[config=Release][sdk=iphoneos*] = Manual
+CODE_SIGN_IDENTITY[config=Release][sdk=iphoneos*] = Apple Distribution
+PROVISIONING_PROFILE_SPECIFIER[config=Release][sdk=iphoneos*] = Xpenzes App Store
+
 // Sign in with Apple: the App ID `com.hoshizora.xpenzes.app` is registered in this team with the
 // capability enabled. Someone building under another team without it sets both off in Secrets.xcconfig.
 APPLE_SIGN_IN_ENABLED = YES
