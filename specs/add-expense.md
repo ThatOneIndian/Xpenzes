@@ -12,8 +12,16 @@ Description, amount, currency, payer (default: me), category, who is involved, s
 
 ## Behavior
 1. Validation, in order, each with its own message:
-   description and amount present → amount is a positive number → at least one member
-   involved → in custom mode, entered amounts match the total (within 0.01).
+   description and amount present → amount is a positive number → tax (when on) is blank or
+   a number from 0 to 100 ("Tax must be a number from 0 to 100.") → the total is at least one
+   minor unit ("That amount rounds to ¥0. Enter a larger amount.") → at least one member
+   involved → in custom mode, no negative amounts ("Custom amounts can't be negative."), at
+   least one amount entered, and entered amounts match the total (within 0.01).
+   Typed numbers (amount, tax, custom amounts, charged amount, settle-up and receipt fields)
+   accept "." or "," as the decimal point and nothing else: no letters, grouping separators or
+   second separator, and at most 12 digits before the decimal point. Anything else is not a
+   number (never silently truncated: "12,50" is 12.50, "12.50abc" is invalid). The preview
+   treats an invalid tax as no tax.
 2. Work in integer minor units: `factor` = 100 (or 1 for JPY). The entered amount is the
    subtotal before tax: total units = round((amount × (1 + tax% / 100)) × factor), half away
    from zero (verified in legacy). Custom amounts are entered pre-tax and checked against the
@@ -28,7 +36,9 @@ Description, amount, currency, payer (default: me), category, who is involved, s
    1. When the expense currency differs from the user's home currency, show **"Charged to your
       card"** in the home currency, pre-filled with amount × today's rate (rounded to the home
       currency), with the hint "Paid by card? Enter the amount on your statement."
-      (decided 2026-11-18). Hidden when the currency is the home currency.
+      (decided 2026-11-18). Hidden when the currency is the home currency, and for USD
+      expenses: the saved rate is always 1 for USD (database CHECK), so a charged amount can't
+      change anything.
    2. Until the user edits it, the field follows the amount and currency. Once edited, it
       stays as typed. Clearing it, or changing the currency, goes back to following.
    3. On save, the rate is charged ÷ amount (both pre-tax-inclusive totals, i.e. the total

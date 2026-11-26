@@ -59,15 +59,19 @@ enum ExpenseMath {
     enum ValidationError: Equatable {
         case missingInfo
         case invalidAmount
+        case invalidTax
+        case roundsToZero(Currency)
         case noMembers
+        case negativeShare
         case unbalanced(remaining: Decimal, currency: Currency)
 
         var title: String {
             switch self {
             case .missingInfo: "Missing Info"
-            case .invalidAmount: "Invalid Amount"
+            case .invalidAmount, .roundsToZero: "Invalid Amount"
+            case .invalidTax: "Invalid Tax"
             case .noMembers: "No Members Selected"
-            case .unbalanced: "Unbalanced Split"
+            case .negativeShare, .unbalanced: "Unbalanced Split"
             }
         }
 
@@ -75,6 +79,9 @@ enum ExpenseMath {
             switch self {
             case .missingInfo: "Please enter a description and an amount."
             case .invalidAmount: "Please enter a valid positive number for the expense amount."
+            case .invalidTax: "Tax must be a number from 0 to 100."
+            case .roundsToZero(let currency): "That amount rounds to \(Money.format(0, currency)). Enter a larger amount."
+            case .negativeShare: "Custom amounts can't be negative."
             case .noMembers: "At least one group member must be included to split the bill."
             case .unbalanced(let remaining, let currency):
                 "The custom amounts don't add up to the total. Remaining: \(Money.format(remaining, currency))"
@@ -84,21 +91,35 @@ enum ExpenseMath {
 
     /// What's left to allocate in custom mode: subtotal minus entered amounts (blank = 0).
     static func remaining(amountText: String, customAmounts: [String: String], involved: [String]) -> Decimal {
-        let total = Money.parse(amountText) ?? 0
-        let allocated = involved.reduce(Decimal(0)) { $0 + (Money.parse(customAmounts[$1]) ?? 0) }
+        let total = Money.parseInput(amountText) ?? 0
+        let allocated = involved.reduce(Decimal(0)) { $0 + (Money.parseInput(customAmounts[$1]) ?? 0) }
         return total - allocated
     }
 
-    /// Rule 1, in order, each with its own message.
+    /// Tax % for the total: blank is 0; a number from 0 to 100 is used; anything else is invalid (nil).
+    static func taxPercent(_ taxText: String?) -> Decimal?? {
+        guard let taxText, !taxText.trimmingCharacters(in: .whitespaces).isEmpty else { return .some(nil) }
+        guard let tax = Money.parseInput(taxText), tax >= 0, tax <= 100 else { return nil }
+        return .some(tax)
+    }
+
+    /// Rule 1, in order, each with its own message. `taxText` is nil when tax is off.
     static func validate(description: String, amountText: String, involved: [String], mode: SplitMode,
-                         customAmounts: [String: String], currency: Currency) -> ValidationError? {
+                         customAmounts: [String: String], currency: Currency, taxText: String? = nil) -> ValidationError? {
         if description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || amountText.trimmingCharacters(in: .whitespaces).isEmpty { return .missingInfo }
-        guard let amount = Money.parse(amountText), amount > 0 else { return .invalidAmount }
+        guard let amount = Money.parseInput(amountText), amount > 0 else { return .invalidAmount }
+        guard let tax = taxPercent(taxText) else { return .invalidTax }
+        if totalUnits(amount: amount, taxPercent: tax, currency: currency) < 1 { return .roundsToZero(currency) }
         if involved.isEmpty { return .noMembers }
         if mode == .custom {
+            let entered = involved.compactMap { Money.parseInput(customAmounts[$0]) }
+            if entered.contains(where: { $0 < 0 }) { return .negativeShare }
             let left = remaining(amountText: amountText, customAmounts: customAmounts, involved: involved)
-            if abs(left) > Decimal(string: "0.01")! { return .unbalanced(remaining: left, currency: currency) }
+            // Nothing entered can't be split, even when the total is within the 0.01 tolerance.
+            if abs(left) > Decimal(string: "0.01")! || !entered.contains(where: { $0 > 0 }) {
+                return .unbalanced(remaining: left, currency: currency)
+            }
         }
         return nil
     }
@@ -109,7 +130,7 @@ enum ExpenseMath {
         let involvedInOrder = memberIDs.filter(involved.contains)
         let units: [String: Int] = mode == .equal
             ? equalShares(totalUnits: totalUnits, involved: involvedInOrder)
-            : splitUnitsByWeight(totalUnits, involvedInOrder.map { ($0, Money.parse(customAmounts[$0]) ?? 0) })
+            : splitUnitsByWeight(totalUnits, involvedInOrder.map { ($0, Money.parseInput(customAmounts[$0]) ?? 0) })
         return memberIDs.map { ($0, decimal(units: units[$0] ?? 0, currency: currency)) }
     }
 

@@ -79,6 +79,54 @@ struct ExpenseMathTests {
                                      customAmounts: ["a": "5", "b": "4.99"], currency: .usd) == nil)
     }
 
+    @Test("typed amounts: comma or dot decimal; garbage and huge numbers are rejected, not truncated")
+    func parseInput() {
+        #expect(Money.parseInput("12,50") == Decimal(string: "12.5"))
+        #expect(Money.parseInput(" 12.50 ") == Decimal(string: "12.5"))
+        #expect(Money.parseInput(".5") == Decimal(string: "0.5"))
+        #expect(Money.parseInput("7.") == 7)
+        #expect(Money.parseInput("-3") == -3)
+        #expect(Money.parseInput("999999999999.99") == Decimal(string: "999999999999.99"))
+        for bad in ["12.50abc", "1,234.50", "1.2.3", "abc", "", "-", ".", "1e5", "9999999999999"] {
+            #expect(Money.parseInput(bad) == nil, "\(bad)")
+        }
+        // Server values keep the plain parser.
+        #expect(Money.parse("14.50") == Decimal(string: "14.5"))
+    }
+
+    @Test("rule 1: tax, rounding to zero, negative and empty custom amounts")
+    func newValidation() {
+        func v(_ amount: String, _ currency: Currency = .usd, tax: String? = nil, mode: ExpenseMath.SplitMode = .equal,
+               custom: [String: String] = [:]) -> ExpenseMath.ValidationError? {
+            ExpenseMath.validate(description: "x", amountText: amount, involved: ["a", "b"], mode: mode,
+                                 customAmounts: custom, currency: currency, taxText: tax)
+        }
+        #expect(v("12,50") == nil)
+        #expect(v("10", tax: "-5") == .invalidTax)
+        #expect(v("10", tax: "150") == .invalidTax)
+        #expect(v("10", tax: "abc") == .invalidTax)
+        #expect(v("10", tax: "") == nil)
+        #expect(v("10", tax: "8,875") == nil)
+        #expect(v("0.4", .jpy) == .roundsToZero(.jpy))
+        #expect(v("0.001") == .roundsToZero(.usd))
+        #expect(v("0.4", .jpy)?.message == "That amount rounds to ¥0. Enter a larger amount.")
+        #expect(v("10", mode: .custom, custom: ["a": "12", "b": "-2"]) == .negativeShare)
+        // $0.01 with nothing entered is within 0.01 of the total but can't be split.
+        #expect(v("0.01", mode: .custom, custom: [:]) == .unbalanced(remaining: Decimal(string: "0.01")!, currency: .usd))
+        #expect(v("0.01", mode: .custom, custom: ["a": "0.01"]) == nil)
+    }
+
+    @Test("huge input doesn't overflow the total") @MainActor
+    func hugeInputIsBounded() {
+        let model = AddExpenseModel(groupID: UUID(), expenseID: nil)
+        model.amountText = "99999999999999999999"
+        #expect(model.totalUnits == 0)
+        model.amountText = "999999999999"
+        model.taxEnabled = true
+        model.taxText = "1000000"
+        #expect(model.totalUnits == 99_999_999_999_900) // invalid tax counts as none in the preview
+    }
+
     @Test("rule 5: every member gets a row; uninvolved get 0; extra cent follows member order")
     func everyMember() {
         let total = ExpenseMath.totalUnits(amount: Decimal(string: "0.05")!, taxPercent: nil, currency: .usd)

@@ -174,8 +174,8 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, onDone: (Rec
         if (granted) takePhoto.launch(cameraUri) else alert = "Camera Access Needed" to "Allow camera access in Settings to photograph receipts."
     }
 
-    fun current() = items.map { it.copy(price = Money.parse(priceTexts[it.id]) ?: BigDecimal.ZERO) }
-    fun split() = ReceiptLogic.split(current(), Money.parse(tax) ?: BigDecimal.ZERO, Money.parse(tip) ?: BigDecimal.ZERO,
+    fun current() = items.map { it.copy(price = Money.parseInput(priceTexts[it.id]) ?: BigDecimal.ZERO) }
+    fun split() = ReceiptLogic.split(current(), Money.parseInput(tax) ?: BigDecimal.ZERO, Money.parseInput(tip) ?: BigDecimal.ZERO,
         if (equalExtras) ReceiptLogic.ExtraDistribution.EQUAL else ReceiptLogic.ExtraDistribution.PROPORTIONAL, currency)
     fun name(id: String) = if (id == me) "You" else members.firstOrNull { it.id == id }?.fullName ?: "Someone"
 
