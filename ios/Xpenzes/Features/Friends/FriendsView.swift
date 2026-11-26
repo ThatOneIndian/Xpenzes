@@ -93,7 +93,8 @@ struct FriendsView: View {
                     }
                 }
                 .listRowBackground(Theme.Colors.surface)
-                .accessibilityIdentifier("friend_row_\(friend.id.uuidString.lowercased())")
+                // A container, so the add-expense and remove buttons keep their own IDs.
+                .screenIdentifier("friend_row_\(friend.id.uuidString.lowercased())")
                 .swipeActions {
                     Button("Remove", role: .destructive) { toRemove = friend }
                         .accessibilityIdentifier("friend_remove_button_\(friend.id.uuidString.lowercased())")
