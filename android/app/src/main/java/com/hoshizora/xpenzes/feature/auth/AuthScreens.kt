@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.hoshizora.xpenzes.ui.ScreenViewModelScope
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.LogoMark
 import com.hoshizora.xpenzes.ui.components.MessageText
@@ -85,7 +86,7 @@ fun SignInFlow(session: SessionViewModel) {
 
     if (showForgot) {
         BackHandler { showForgot = false }
-        ForgotPasswordScreen(initialEmail = state.email)
+        ScreenViewModelScope { ForgotPasswordScreen(initialEmail = state.email) }
     } else {
         SignInScreen(signIn, state, onForgotPassword = { showForgot = true })
     }
