@@ -129,7 +129,8 @@ struct RecurringSection: View {
                 }
                 .padding(12)
                 .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
-                .accessibilityIdentifier("recurring_row_\(item.id)")
+                // A container, so the Stop button keeps recurring_stop_button_<id>.
+                .screenIdentifier("recurring_row_\(item.id)")
             }
             if let error { MessageText(text: error, kind: .error) }
         }
