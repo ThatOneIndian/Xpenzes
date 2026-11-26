@@ -294,7 +294,7 @@ fun DeleteAccountScreen(session: SessionViewModel, onBack: () -> Unit) {
         Header("Delete account", onBack)
         Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(20.dp)) {
             Text("This can't be undone", fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text)
-            Text("Your profile is anonymized, you leave all groups and friendships, and groups with nobody else left are deleted. Groups you own pass to their longest-standing member.",
+            Text("Your profile is anonymized and stays in your groups as \"Deleted user\" so their balances stay complete. Your friendships end, groups with nobody else left are deleted, and groups you own pass to their longest-standing member.",
                 color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
             Text(if (hasPassword) "Enter your password to confirm" else "Type ${email ?: "your email"} to confirm", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
             XTextField(confirmation, { confirmation = it }, if (hasPassword) "Password" else (email ?: "Email"), "delete_confirmation_field", isPassword = hasPassword)

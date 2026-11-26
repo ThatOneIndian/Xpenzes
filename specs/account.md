@@ -24,8 +24,10 @@ Delete Account, and Sign Out.
 5. Final "are you sure" confirmation, then `delete_my_account(confirmation)`:
    `deleted` → sign out locally, go to Sign in, show "Account Deleted";
    `wrong_confirmation` → error, stay; `too_many_attempts` → "Please wait 15 minutes".
-6. The server anonymizes the profile, removes memberships/friends/tokens, deletes groups
-   with nobody else left, and hands owned groups to the longest-standing member.
+6. The server anonymizes the profile, removes friends, push tokens and pending invites,
+   deletes groups with nobody else left, and hands owned groups to the longest-standing member.
+   Accepted memberships stay: the account shows as "Deleted user" in those groups so their
+   expenses and balances stay complete (decided 2026-11-26).
 
 ## Data
 `profiles`; `auth.updateUser`; RPC `delete_my_account`.
