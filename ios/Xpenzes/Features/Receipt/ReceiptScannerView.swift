@@ -48,18 +48,31 @@ enum ReceiptOCR {
     }
 }
 
-private extension UIImage {
-    /// Bakes in the orientation so Vision boxes line up with what the user sees.
+// UIGraphicsImageRenderer(size:) renders at the *screen* scale (3x on recent iPhones), so every
+// renderer here passes an explicit format: sizes below are pixels, not points.
+extension UIImage {
+    /// Bakes in the orientation so Vision boxes line up with what the user sees. Keeps the
+    /// photo's own pixel count instead of multiplying it by the screen scale.
     func normalizedUp() -> UIImage {
         guard imageOrientation != .up else { return self }
-        return UIGraphicsImageRenderer(size: size).image { _ in draw(in: CGRect(origin: .zero, size: size)) }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in draw(in: CGRect(origin: .zero, size: size)) }
     }
 
-    /// At most 2000 px on the long side, JPEG ~0.7 (legacy receiptImage.ts kept uploads small).
+    /// At most 2000 px on the long side, JPEG ~0.7 (legacy receiptImage.ts kept uploads small,
+    /// and the receipts bucket rejects files over 5 MB).
     func receiptJPEG() -> Data? {
-        let scale = min(1, 2000 / max(size.width, size.height))
-        let target = CGSize(width: size.width * scale, height: size.height * scale)
-        let resized = UIGraphicsImageRenderer(size: target).image { _ in draw(in: CGRect(origin: .zero, size: target)) }
+        let pixels = CGSize(width: size.width * scale, height: size.height * scale)
+        let longSide = max(pixels.width, pixels.height)
+        guard longSide > 0 else { return nil }
+        let factor = min(1, 2000 / longSide)
+        let target = CGSize(width: (pixels.width * factor).rounded(), height: (pixels.height * factor).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let resized = UIGraphicsImageRenderer(size: target, format: format).image { _ in
+            draw(in: CGRect(origin: .zero, size: target))
+        }
         return resized.jpegData(compressionQuality: 0.7)
     }
 }
