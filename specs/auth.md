@@ -8,7 +8,9 @@ Legacy reference: `app/_layout.tsx`, `app/(auth)/sign-in.tsx`, `app/(auth)/creat
 Sign in, create a profile on first login, and route the user to the right place.
 
 ## Screens & states
-- **Splash / loading** until the session and profile check finish.
+- **Splash / loading** until the session and profile check finish. If a saved session can't be
+  refreshed (offline, server error), show the profile error ("Couldn't reach the server…",
+  Try again / Sign out) instead of loading forever.
 - **Sign in**: email + password (sign in or sign up), "Continue with Google", and a
   "Forgot password?" link.
 - **Forgot password**: email field (pre-filled from Sign in) + "Send reset link". After
@@ -37,12 +39,16 @@ Sign in, create a profile on first login, and route the user to the right place.
       this device."). A Supabase rejection shows the server's text (rule 3).
    4. Apple sends the user's name only on the first authorization. Save it to user metadata
       (`full_name`).
-   5. Create account pre-fills Full name from user metadata (`full_name`, else `name`).
+   5. Create account pre-fills Full name from user metadata (`full_name`, else `name`). The
+      Apple name can arrive after the screen appears; fill it in then, unless the user has
+      already typed a name.
    6. While one sign-in is running, the other buttons are disabled.
 5. Create account: username must be unique (`profiles.username`). Show "username taken" if
    it exists. Insert the profile with `id = auth.uid()`.
 6. Sign out: unregister this device's push token first (needs the session), then sign out.
-   If the server call fails (offline), still clear the local session.
+   If the server call fails (offline), still clear the local session. Sign in, Forgot password
+   and Set new password start clean on every visit (no previous email, password, cooldown or
+   saved state).
 7. Invite links opened while signed out: remember the code, and after sign-in + profile, open
    Join for that code once. Each opened link is handled only once per launch.
 8. After full sign-in: load preferences (home currency + FX rates), register for push, then

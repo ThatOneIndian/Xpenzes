@@ -25,6 +25,18 @@ class AuthGateTest {
         assertEquals(AppRoute.ResetLinkInvalid, route(session = false, recovery = RecoveryState.INVALID_LINK))
         assertEquals(AppRoute.ResetLinkInvalid, route(recovery = RecoveryState.INVALID_LINK))
     }
+
+    @Test fun refreshFailureBeforeProfileShowsErrorInsteadOfLoading() {
+        val failed = AuthGate.profileAfterRefreshFailure(ProfileState.Unknown)
+        assertEquals(ProfileState.Failed(AuthApiError.Network.userMessage), failed)
+        assertEquals(AuthGate.profileAfterRefreshFailure(ProfileState.Checking), failed)
+        assertEquals(AppRoute.ProfileError(AuthApiError.Network.userMessage), route(true, true, failed))
+    }
+
+    @Test fun refreshFailureKeepsAKnownProfile() {
+        assertEquals(ProfileState.Exists, AuthGate.profileAfterRefreshFailure(ProfileState.Exists))
+        assertEquals(ProfileState.Missing, AuthGate.profileAfterRefreshFailure(ProfileState.Missing))
+    }
 }
 
 class AuthLinkTest {

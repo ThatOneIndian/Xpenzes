@@ -84,7 +84,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                         _email.value = null
                         profile.value = ProfileState.Unknown
                     }
-                    else -> Unit
+                    is SessionStatus.RefreshFailure -> profile.value = AuthGate.profileAfterRefreshFailure(profile.value)
+                    is SessionStatus.Initializing -> Unit
                 }
             }
         }
@@ -98,7 +99,18 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun retryProfile() {
-        viewModelScope.launch { checkProfile() }
+        viewModelScope.launch {
+            if (_userId.value != null) return@launch checkProfile()
+            // After a refresh failure there's no user yet: refresh again. Success arrives as
+            // Authenticated, which checks the profile.
+            profile.value = ProfileState.Checking
+            try {
+                client.auth.refreshCurrentSession()
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                profile.value = ProfileState.Failed(AuthApiError.from(e).userMessage)
+            }
+        }
     }
 
     private suspend fun checkProfile() {

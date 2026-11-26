@@ -103,9 +103,11 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
     Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         when (val r = if (forceSignedIn) AppRoute.Main else route) {
             AppRoute.Loading -> LoadingScreen()
-            AppRoute.SignIn -> SignInFlow(session)
+            // Screen-scoped ViewModels: each visit starts clean (no old email/password after sign-out,
+            // no finished state from an earlier reset link).
+            AppRoute.SignIn -> ScreenViewModelScope { SignInFlow(session) }
             AppRoute.CreateProfile -> userId?.let { CreateProfileScreen(session, it) } ?: LoadingScreen()
-            AppRoute.SetNewPassword -> SetNewPasswordScreen(session)
+            AppRoute.SetNewPassword -> ScreenViewModelScope { SetNewPasswordScreen(session) }
             AppRoute.ResetLinkInvalid -> ResetLinkInvalidScreen(session)
             is AppRoute.ProfileError -> ProfileErrorScreen(session, r.message)
             AppRoute.Main -> MainTabs(session, prefs, invites, badge)

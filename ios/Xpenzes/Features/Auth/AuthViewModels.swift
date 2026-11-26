@@ -234,6 +234,13 @@ final class CreateProfileModel {
         self.fullName = suggestedName
     }
 
+    /// Apple sends the name once, and it's saved to the account just after sign-in, which can be
+    /// after this screen appeared. Fill it in when it arrives, unless the user already typed a name.
+    func adoptSuggestedName(_ name: String) {
+        guard fullName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !name.isEmpty else { return }
+        fullName = name
+    }
+
     func save() async {
         errorMessage = nil
         let username = AuthValidation.normalizedUsername(username)
