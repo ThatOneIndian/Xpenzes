@@ -260,6 +260,8 @@ struct CreateProfileView: View {
             .padding(.horizontal, 30)
         }
         .screenBackground()
+        .onAppear { model.adoptSuggestedName(session.suggestedName) }
+        .onChange(of: session.suggestedName) { _, name in model.adoptSuggestedName(name) }
         .onChange(of: model.created) { _, created in
             if created { session.profileCreated() }
         }

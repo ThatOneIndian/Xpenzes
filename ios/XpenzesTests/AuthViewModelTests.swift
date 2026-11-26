@@ -165,6 +165,23 @@ struct SetNewPasswordModelTests {
 struct CreateProfileModelTests {
     let userID = UUID()
 
+    @Test func appleNameArrivingLateIsFilledIn() {
+        // Apple's one-time name is saved just after sign-in, possibly after this screen appeared.
+        let model = CreateProfileModel(userID: userID, suggestedName: "", api: FakeAuthAPI())
+        model.adoptSuggestedName("Darshan Patel")
+        #expect(model.fullName == "Darshan Patel")
+    }
+
+    @Test func lateNameDoesNotOverwriteTypedName() {
+        let model = CreateProfileModel(userID: userID, suggestedName: "", api: FakeAuthAPI())
+        model.fullName = "D. Patel"
+        model.adoptSuggestedName("Darshan Patel")
+        #expect(model.fullName == "D. Patel")
+        model.fullName = "   "
+        model.adoptSuggestedName("")
+        #expect(model.fullName == "   ")
+    }
+
     @Test func requiresUsername() async {
         let model = CreateProfileModel(userID: userID, api: FakeAuthAPI())
         model.username = "   "
