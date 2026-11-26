@@ -10,7 +10,7 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>com.hoshizora.xpenzes</string>
+			<string>com.hoshizora.xpenzes.app</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>hoshizora-xpenzes</string>

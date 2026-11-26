@@ -30,8 +30,8 @@ The current trigger sends only through Expo's push service. Before this slice:
 3. Store APNs/FCM credentials as edge-function secrets, never in git.
 
 ## Push: what's blocking it (2026-11-17)
-- **iOS (APNs):** needs an Apple Developer account for the Push Notifications capability and
-  an APNs .p8 key. Not available yet (same blocker as Sign in with Apple).
+- **iOS (APNs):** needs the Push Notifications capability on App ID `com.hoshizora.xpenzes.app`
+  and an APNs .p8 key from team 3N3U6U7U32.
 - **Android (FCM):** needs a Firebase project with the app `com.hoshizora.xpenzes` (and
   `.dev` for debug builds), its `google-services.json` (git-ignored), and a service account
   key for the HTTP v1 API stored as an edge-function secret.

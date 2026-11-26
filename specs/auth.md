@@ -115,18 +115,16 @@ Screens: `sign_in_screen`, `forgot_password_screen`, `set_new_password_screen`,
 - Google / Apple setup (2026-11-18), Google Cloud project with four OAuth clients:
   - Web "Supabase Auth" (`73670165122-ns5dm…`, redirect = Supabase callback). This is Android's
     `serverClientId`.
-  - iOS (`…-mr1gj…`, bundle `com.hoshizora.xpenzes`).
+  - iOS (`…-mr1gj…`, bundle `com.hoshizora.xpenzes.app` since 2026-11-26).
   - Android for `com.hoshizora.xpenzes.dev` (debug key SHA-1) and for `com.hoshizora.xpenzes`
     (Play app-signing SHA-1).
   - Supabase Google provider: Client IDs = web,ios. Skip nonce checks is on.
   - Client IDs are public and committed (`ios/Config/Base.xcconfig`, `android/app/build.gradle.kts`).
     The web client secret lives only in Supabase.
 - Sign in with Apple:
-  - Code and the entitlements file are in place but off (`APPLE_SIGN_IN_ENABLED = NO`), because
-    the App ID `com.hoshizora.xpenzes` is still registered under another team.
-  - To turn it on: register the App ID in team 3N3U6U7U32 with "Sign In with Apple", then set
-    `APPLE_SIGN_IN_ENABLED = YES` and uncomment `CODE_SIGN_ENTITLEMENTS` in `Base.xcconfig`.
-  - Supabase Apple provider: Client IDs = `com.hoshizora.xpenzes`, no secret (native only).
+  - On since 2026-11-26: App ID `com.hoshizora.xpenzes.app` in team 3N3U6U7U32 with
+    "Sign In with Apple"; `APPLE_SIGN_IN_ENABLED = YES` and `CODE_SIGN_ENTITLEMENTS` in `Base.xcconfig`.
+  - Supabase Apple provider: Client IDs = `com.hoshizora.xpenzes.app`, no secret (native only).
 - iOS `GOOGLE_SIGN_IN_ENABLED` (default YES) hides "Continue with Google" when NO. An App Store
   build without Sign in with Apple must set it to NO (App Store rule 4.8); see `ios/CLAUDE.md`.
 - Android stores the session encrypted with an Android Keystore key (supabase-kt's default is

@@ -7,7 +7,7 @@ import UIKit
 struct AppSetupTests {
     @Test("identity matches the shipped app")
     func identity() {
-        #expect(Bundle.main.bundleIdentifier == "com.hoshizora.xpenzes")
+        #expect(Bundle.main.bundleIdentifier == "com.hoshizora.xpenzes.app")
         let urlTypes = Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]]
         let schemes = urlTypes?.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
         // The app's own scheme, plus the reversed iOS client ID the Google sign-in sheet returns to.
