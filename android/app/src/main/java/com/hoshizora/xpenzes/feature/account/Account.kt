@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.account
 
+import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -147,7 +148,7 @@ private fun RowButton(text: String, tag: String, danger: Boolean = false, onClic
 
 @Composable
 private fun Notice(alert: Triple<String, String, Boolean>?, onDismiss: (done: Boolean) -> Unit) {
-    alert?.let { (t, m, done) -> AlertDialog(onDismissRequest = { onDismiss(done) }, title = { Text(t) }, text = { Text(m) },
+    alert?.let { (t, m, done) -> AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { onDismiss(done) }, title = { Text(t) }, text = { Text(m) },
         confirmButton = { TextButton(onClick = { onDismiss(done) }) { Text("OK") } }) }
 }
 
@@ -178,7 +179,7 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
                     Text("Home currency", color = XpenzesColors.text, modifier = Modifier.weight(1f))
                     Text("${prefs.homeCurrency.symbol} ${prefs.homeCurrency.code}", color = XpenzesColors.accent)
                 }
-                DropdownMenu(expanded = currencyOpen, onDismissRequest = { currencyOpen = false }) {
+                DropdownMenu(modifier = Modifier.exposeTestTags(), expanded = currencyOpen, onDismissRequest = { currencyOpen = false }) {
                     Currency.entries.forEach { c ->
                         DropdownMenuItem(text = { Text("${c.symbol} ${c.code}") }, onClick = {
                             currencyOpen = false
@@ -195,7 +196,7 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
             RowButton("Sign out", "sign_out_button", danger = true, onClick = session::signOut)
         }
     }
-    error?.let { AlertDialog(onDismissRequest = { error = null }, title = { Text("Error") }, text = { Text(it) },
+    error?.let { AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { error = null }, title = { Text("Error") }, text = { Text(it) },
         confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } }) }
 }
 
@@ -309,7 +310,7 @@ fun DeleteAccountScreen(session: SessionViewModel, onBack: () -> Unit) {
             ) { Text(if (deleting) "Deleting…" else "Delete my account", fontWeight = FontWeight.SemiBold) }
         }
     }
-    if (askFinal) AlertDialog(
+    if (askFinal) AlertDialog(modifier = Modifier.exposeTestTags(), 
         onDismissRequest = { askFinal = false },
         title = { Text("Delete your account?") }, text = { Text("This is permanent.") },
         confirmButton = { TextButton(onClick = {

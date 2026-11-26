@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.receipt
 
+import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -174,13 +175,13 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, onDone: (Rec
         if (granted) takePhoto.launch(cameraUri) else alert = "Camera Access Needed" to "Allow camera access in Settings to photograph receipts."
     }
 
-    fun current() = items.map { it.copy(price = Money.parse(priceTexts[it.id]) ?: BigDecimal.ZERO) }
-    fun split() = ReceiptLogic.split(current(), Money.parse(tax) ?: BigDecimal.ZERO, Money.parse(tip) ?: BigDecimal.ZERO,
+    fun current() = items.map { it.copy(price = Money.parseInput(priceTexts[it.id]) ?: BigDecimal.ZERO) }
+    fun split() = ReceiptLogic.split(current(), Money.parseInput(tax) ?: BigDecimal.ZERO, Money.parseInput(tip) ?: BigDecimal.ZERO,
         if (equalExtras) ReceiptLogic.ExtraDistribution.EQUAL else ReceiptLogic.ExtraDistribution.PROPORTIONAL, currency)
     fun name(id: String) = if (id == me) "You" else members.firstOrNull { it.id == id }?.fullName ?: "Someone"
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(XpenzesColors.background).imePadding().testTag("receipt_scanner")) {
+        Column(Modifier.fillMaxSize().exposeTestTags().background(XpenzesColors.background).imePadding().testTag("receipt_scanner")) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
                 IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Cancel", tint = XpenzesColors.text) }
                 Text("Scan receipt", fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = XpenzesColors.text)
@@ -262,6 +263,6 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, onDone: (Rec
             }
         }
     }
-    alert?.let { (t, m) -> AlertDialog(onDismissRequest = { alert = null }, title = { Text(t) }, text = { Text(m) },
+    alert?.let { (t, m) -> AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { alert = null }, title = { Text(t) }, text = { Text(m) },
         confirmButton = { TextButton(onClick = { alert = null }) { Text("OK") } }) }
 }

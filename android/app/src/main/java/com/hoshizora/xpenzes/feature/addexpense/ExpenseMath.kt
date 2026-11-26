@@ -65,6 +65,11 @@ object ExpenseMath {
         abstract val message: String
         data object MissingInfo : ValidationError("Missing Info") { override val message = "Please enter a description and an amount." }
         data object InvalidAmount : ValidationError("Invalid Amount") { override val message = "Please enter a valid positive number for the expense amount." }
+        data object InvalidTax : ValidationError("Invalid Tax") { override val message = "Tax must be a number from 0 to 100." }
+        data class RoundsToZero(val currency: Currency) : ValidationError("Invalid Amount") {
+            override val message get() = "That amount rounds to ${Money.format(BigDecimal.ZERO, currency)}. Enter a larger amount."
+        }
+        data object NegativeShare : ValidationError("Unbalanced Split") { override val message = "Custom amounts can't be negative." }
         data object NoMembers : ValidationError("No Members Selected") { override val message = "At least one group member must be included to split the bill." }
         data class Unbalanced(val remaining: BigDecimal, val currency: Currency) : ValidationError("Unbalanced Split") {
             override val message get() = "The custom amounts don't add up to the total. Remaining: ${Money.format(remaining, currency)}"
@@ -73,18 +78,31 @@ object ExpenseMath {
 
     /** Subtotal minus entered custom amounts (blank = 0). */
     fun remaining(amountText: String, custom: Map<String, String>, involved: List<String>): BigDecimal =
-        (Money.parse(amountText) ?: BigDecimal.ZERO) - involved.fold(BigDecimal.ZERO) { acc, id -> acc + (Money.parse(custom[id]) ?: BigDecimal.ZERO) }
+        (Money.parseInput(amountText) ?: BigDecimal.ZERO) - involved.fold(BigDecimal.ZERO) { acc, id -> acc + (Money.parseInput(custom[id]) ?: BigDecimal.ZERO) }
 
-    /** Rule 1, in order. */
+    /** Tax % for the total: blank is 0 (null); 0..100 is used; anything else is invalid. */
+    sealed interface Tax { data class Ok(val percent: BigDecimal?) : Tax; data object Invalid : Tax }
+    fun taxPercent(taxText: String?): Tax {
+        if (taxText.isNullOrBlank()) return Tax.Ok(null)
+        val tax = Money.parseInput(taxText) ?: return Tax.Invalid
+        return if (tax.signum() >= 0 && tax <= BigDecimal(100)) Tax.Ok(tax) else Tax.Invalid
+    }
+
+    /** Rule 1, in order. [taxText] is null when tax is off. */
     fun validate(description: String, amountText: String, involved: List<String>, mode: SplitMode,
-                 custom: Map<String, String>, currency: Currency): ValidationError? {
+                 custom: Map<String, String>, currency: Currency, taxText: String? = null): ValidationError? {
         if (description.isBlank() || amountText.isBlank()) return ValidationError.MissingInfo
-        val amount = Money.parse(amountText)
+        val amount = Money.parseInput(amountText)
         if (amount == null || amount.signum() <= 0) return ValidationError.InvalidAmount
+        val tax = taxPercent(taxText) as? Tax.Ok ?: return ValidationError.InvalidTax
+        if (totalUnits(amount, tax.percent, currency) < 1) return ValidationError.RoundsToZero(currency)
         if (involved.isEmpty()) return ValidationError.NoMembers
         if (mode == SplitMode.CUSTOM) {
+            val entered = involved.mapNotNull { Money.parseInput(custom[it]) }
+            if (entered.any { it.signum() < 0 }) return ValidationError.NegativeShare
             val left = remaining(amountText, custom, involved)
-            if (left.abs() > BigDecimal("0.01")) return ValidationError.Unbalanced(left, currency)
+            // Nothing entered can't be split, even when the total is within the 0.01 tolerance.
+            if (left.abs() > BigDecimal("0.01") || entered.none { it.signum() > 0 }) return ValidationError.Unbalanced(left, currency)
         }
         return null
     }
@@ -94,7 +112,7 @@ object ExpenseMath {
                       totalUnits: Long, currency: Currency): List<Pair<String, BigDecimal>> {
         val inOrder = memberIds.filter { it in involved }
         val units = if (mode == SplitMode.EQUAL) equalShares(totalUnits, inOrder)
-        else splitUnitsByWeight(totalUnits, inOrder.map { it to (Money.parse(custom[it]) ?: BigDecimal.ZERO) })
+        else splitUnitsByWeight(totalUnits, inOrder.map { it to (Money.parseInput(custom[it]) ?: BigDecimal.ZERO) })
         return memberIds.map { it to decimal(units[it] ?: 0, currency) }
     }
 

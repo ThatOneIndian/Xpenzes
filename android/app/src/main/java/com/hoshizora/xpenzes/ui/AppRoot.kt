@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.ui
 
+import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,7 +95,7 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
 
     val notice by session.notice.collectAsStateWithLifecycle()
     notice?.let { (title, message) ->
-        androidx.compose.material3.AlertDialog(onDismissRequest = { session.notice.value = null }, title = { Text(title) }, text = { Text(message) },
+        androidx.compose.material3.AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { session.notice.value = null }, title = { Text(title) }, text = { Text(message) },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { session.notice.value = null }) { Text("OK") } })
     }
 
@@ -103,9 +104,11 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
     Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         when (val r = if (forceSignedIn) AppRoute.Main else route) {
             AppRoute.Loading -> LoadingScreen()
-            AppRoute.SignIn -> SignInFlow(session)
+            // Screen-scoped ViewModels: each visit starts clean (no old email/password after sign-out,
+            // no finished state from an earlier reset link).
+            AppRoute.SignIn -> ScreenViewModelScope { SignInFlow(session) }
             AppRoute.CreateProfile -> userId?.let { CreateProfileScreen(session, it) } ?: LoadingScreen()
-            AppRoute.SetNewPassword -> SetNewPasswordScreen(session)
+            AppRoute.SetNewPassword -> ScreenViewModelScope { SetNewPasswordScreen(session) }
             AppRoute.ResetLinkInvalid -> ResetLinkInvalidScreen(session)
             is AppRoute.ProfileError -> ProfileErrorScreen(session, r.message)
             AppRoute.Main -> MainTabs(session, prefs, invites, badge)

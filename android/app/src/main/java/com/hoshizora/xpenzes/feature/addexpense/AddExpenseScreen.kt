@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.addexpense
 
+import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -120,7 +121,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
                         keyboardType = if (home.decimals == 0) KeyboardType.Number else KeyboardType.Decimal)
                 }
                 val hint = if (s.chargedEdited) {
-                    val perUnit = Money.parse(s.charged)?.takeIf { s.total.signum() > 0 }
+                    val perUnit = Money.parseInput(s.charged)?.takeIf { s.total.signum() > 0 }
                         ?.divide(s.total, java.math.MathContext.DECIMAL64)
                         ?.setScale(if (s.currency == Currency.JPY) 5 else 4, java.math.RoundingMode.HALF_UP)
                     "Saved rate: 1 ${s.currency.code} = ${perUnit?.toPlainString() ?: "–"} ${home.code}"
@@ -157,10 +158,10 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
     }
 
     s.alert?.let { (title, message) ->
-        AlertDialog(onDismissRequest = vm::dismissAlert, title = { Text(title) }, text = { Text(message) },
+        AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = vm::dismissAlert, title = { Text(title) }, text = { Text(message) },
             confirmButton = { TextButton(onClick = vm::dismissAlert) { Text("OK") } })
     }
-    if (s.notFound) AlertDialog(onDismissRequest = onDone, title = { Text("Not Found") }, text = { Text("This expense could not be loaded.") },
+    if (s.notFound) AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = onDone, title = { Text("Not Found") }, text = { Text("This expense could not be loaded.") },
         confirmButton = { TextButton(onClick = onDone) { Text("OK") } })
 }
 
@@ -171,7 +172,7 @@ private fun CurrencyPicker(current: Currency, onPick: (Currency) -> Unit) {
         Text("${current.symbol} ${current.code}", color = XpenzesColors.text, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.background(XpenzesColors.fill, RoundedCornerShape(Radii.md)).clickable { open = true }
                 .padding(horizontal = 14.dp, vertical = 16.dp).testTag("currency_picker"))
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(modifier = Modifier.exposeTestTags(), expanded = open, onDismissRequest = { open = false }) {
             Currency.entries.forEach { c -> DropdownMenuItem(text = { Text("${c.symbol} ${c.code}") }, onClick = { onPick(c); open = false }) }
         }
     }
@@ -187,7 +188,7 @@ private fun PayerPicker(s: AddExpenseUiState, me: String?, onPick: (String) -> U
             Text("Paid by", color = XpenzesColors.textMuted, modifier = Modifier.weight(1f))
             Text(name(s.paidBy), color = XpenzesColors.text)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(modifier = Modifier.exposeTestTags(), expanded = open, onDismissRequest = { open = false }) {
             s.members.forEach { m -> DropdownMenuItem(text = { Text(name(m.id)) }, onClick = { onPick(m.id); open = false }) }
         }
     }

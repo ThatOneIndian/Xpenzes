@@ -84,7 +84,10 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
     }
 
     private fun startLive() {
-        val ch = Backend.client.channel("group-$groupId")
+        // A name per ViewModel: supabase-kt hands back an existing channel with the same name, and a
+        // second detail screen for this group (e.g. reopened from its invite link) then crashed with
+        // "You cannot call postgresChangeFlow after joining the channel".
+        val ch = Backend.client.channel("group-$groupId-${java.util.UUID.randomUUID()}")
         ch.postgresChangeFlow<PostgresAction>(schema = "public") {
             table = "expenses"
             filter("group_id", FilterOperator.EQ, groupId)

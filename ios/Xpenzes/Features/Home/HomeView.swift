@@ -32,7 +32,10 @@ struct HomeView: View {
                     Text("Xpenzes")
                         .font(Theme.display(28, .semibold))
                         .foregroundStyle(Theme.Colors.text)
+                        .fixedSize()
                 }
+                // iOS 26 wraps bar items in Liquid Glass and squeezed the title to "…".
+                .withoutGlassBackground()
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
                         FriendsView()

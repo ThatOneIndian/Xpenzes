@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.groupdetail
 
+import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -111,6 +112,7 @@ fun GroupDetailScreen(
     var memberToRemove by remember { mutableStateOf<GroupMember?>(null) }
     var settling by remember { mutableStateOf<com.hoshizora.xpenzes.feature.balances.PairDebt?>(null) }
     var notInvolved by remember { mutableStateOf(false) }
+    var nothingToExport by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().testTag("group_detail_screen")) {
         Column(Modifier.fillMaxSize()) {
@@ -123,7 +125,7 @@ fun GroupDetailScreen(
                     val ctx = LocalContext.current
                     TextButton(onClick = {
                         // Rule 4: nothing to export, or the CSV in the share sheet.
-                        if (data.expenses.isEmpty()) vm.showError("This group has no expenses yet.")
+                        if (data.expenses.isEmpty()) nothingToExport = true
                         else runCatching { GroupCsv.share(ctx, GroupCsv.build(data.expenses, data.members, data.shares), GroupCsv.fileName(title)) }
                             .onFailure { vm.showError("Could not create the CSV file.") }
                     }, modifier = Modifier.testTag("export_csv_button")) { Text("Export", color = XpenzesColors.accent) }
@@ -192,11 +194,11 @@ fun GroupDetailScreen(
         if (data != null) SettleUpSheet(d, groupId, title, data, me, prefs.rates,
             onSaved = { settling = null; vm.load() }, onDismiss = { settling = null })
     }
-    if (notInvolved) AlertDialog(onDismissRequest = { notInvolved = false }, title = { Text("Permission Denied") },
+    if (notInvolved) AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { notInvolved = false }, title = { Text("Permission Denied") },
         text = { Text("Only the two people in this debt can settle it.") },
         confirmButton = { TextButton(onClick = { notInvolved = false }) { Text("OK") } })
     memberToRemove?.let { m ->
-        AlertDialog(
+        AlertDialog(modifier = Modifier.exposeTestTags(), 
             onDismissRequest = { memberToRemove = null },
             title = { Text("Remove member") },
             text = { Text("Remove ${m.fullName} from the group?") },
@@ -204,8 +206,11 @@ fun GroupDetailScreen(
             dismissButton = { TextButton(onClick = { memberToRemove = null }) { Text("Cancel") } },
         )
     }
+    if (nothingToExport) AlertDialog(onDismissRequest = { nothingToExport = false },
+        title = { Text("Nothing to Export") }, text = { Text("This group has no expenses yet.") },
+        confirmButton = { TextButton(onClick = { nothingToExport = false }) { Text("OK") } })
     state.actionError?.let { msg ->
-        AlertDialog(onDismissRequest = vm::clearError, title = { Text("Something went wrong") }, text = { Text(msg) },
+        AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = vm::clearError, title = { Text("Something went wrong") }, text = { Text(msg) },
             confirmButton = { TextButton(onClick = vm::clearError) { Text("OK") } })
     }
 }
@@ -332,7 +337,7 @@ private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, o
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
+    ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState())) {
             Text("${category.emoji} ${category.label}", color = category.color, style = MaterialTheme.typography.bodySmall)
             Text(e.description, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text)
@@ -357,7 +362,7 @@ private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, o
             }
         }
     }
-    if (confirmDelete) AlertDialog(
+    if (confirmDelete) AlertDialog(modifier = Modifier.exposeTestTags(), 
         onDismissRequest = { confirmDelete = false },
         title = { Text("Delete this expense?") }, text = { Text("This can't be undone.") },
         confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Delete", color = XpenzesColors.danger) } },
@@ -371,7 +376,7 @@ private fun InviteFriendsSheet(userId: String, groupId: String, vm: GroupDetailV
     var friends by remember { mutableStateOf<List<FriendProfile>?>(null) }
     var invited by remember { mutableStateOf(setOf<String>()) }
     LaunchedEffect(Unit) { friends = runCatching { GroupDetailApi.friendsToInvite(userId, groupId) }.getOrDefault(emptyList()) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
+    ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
             Text("Invite friends", color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
             when {
@@ -400,7 +405,7 @@ private fun InviteLinkSheet(data: GroupDetailData, isOwner: Boolean, vm: GroupDe
     var copied by remember(url) { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
     val qr = remember(url) { url?.let { GroupDetailLogic.qrBitmap(it) } }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
+    ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             if (url == null) {
@@ -429,7 +434,7 @@ private fun InviteLinkSheet(data: GroupDetailData, isOwner: Boolean, vm: GroupDe
             }
         }
     }
-    if (confirmReset) AlertDialog(
+    if (confirmReset) AlertDialog(modifier = Modifier.exposeTestTags(), 
         onDismissRequest = { confirmReset = false },
         title = { Text("Reset invite link?") }, text = { Text("The current link and QR code will stop working.") },
         confirmButton = { TextButton(onClick = { confirmReset = false; vm.resetInvite() }) { Text("Reset", color = XpenzesColors.danger) } },
@@ -443,7 +448,7 @@ private fun EditGroupSheet(data: GroupDetailData, vm: GroupDetailViewModel, user
     var name by rememberSaveable { mutableStateOf(data.info.name) }
     var description by rememberSaveable { mutableStateOf(data.info.description.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
+    ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
             Text("Edit group", color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
             XTextField(name, { name = it }, "Group name", "group_name_field")
@@ -454,7 +459,7 @@ private fun EditGroupSheet(data: GroupDetailData, vm: GroupDetailViewModel, user
             }
         }
     }
-    if (confirmDelete) AlertDialog(
+    if (confirmDelete) AlertDialog(modifier = Modifier.exposeTestTags(), 
         onDismissRequest = { confirmDelete = false },
         title = { Text("Delete this group?") },
         text = { Text("All of its expenses and receipt photos are deleted for everyone. This can't be undone.") },

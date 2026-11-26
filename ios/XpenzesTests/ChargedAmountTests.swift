@@ -27,6 +27,12 @@ struct ChargedAmountTests {
         #expect(!model("1000", .jpy).showsCharged(home: .jpy))
     }
 
+    @Test func hiddenForUSDWhateverTheHomeCurrency() {
+        // A USD expense's rate must be exactly 1, so a typed charged amount could only fail.
+        for home in [Currency.eur, .gbp, .jpy] { #expect(!model("10", .usd).showsCharged(home: home)) }
+        #expect(model("10", .eur).showsCharged(home: .gbp))
+    }
+
     @Test func prefillFollowsAmountAtTodaysRate() throws {
         let m = model("10000", .jpy)
         #expect(m.chargedDisplay(home: .usd, today: today) == "62.00")

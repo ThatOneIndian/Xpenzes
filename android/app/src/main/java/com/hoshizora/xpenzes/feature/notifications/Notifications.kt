@@ -152,7 +152,8 @@ class NotificationBadgeViewModel : ViewModel() {
         stop()
         userId = me ?: return
         refresh()
-        val ch = Backend.client.channel("notifications-$me")
+        // Unique per subscription, so restarting (sign out / in) never reuses a joined channel.
+        val ch = Backend.client.channel("notifications-$me-${java.util.UUID.randomUUID()}")
         listener = ch.postgresChangeFlow<PostgresAction>(schema = "public") {
             table = "notifications"; filter("user_id", FilterOperator.EQ, me)
         }.onEach { refresh() }.launchIn(viewModelScope)

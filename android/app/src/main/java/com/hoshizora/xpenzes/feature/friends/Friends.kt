@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.friends
 
+import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -164,7 +165,7 @@ fun FriendsScreen(userId: String?, onBack: () -> Unit, onAddFriend: () -> Unit, 
         }
     }
     toRemove?.let { f ->
-        AlertDialog(
+        AlertDialog(modifier = Modifier.exposeTestTags(), 
             onDismissRequest = { toRemove = null },
             title = { Text("Remove friend?") },
             text = { Text("Your shared expenses stay; you just won't be friends with ${f.displayName} any more.") },
@@ -230,6 +231,6 @@ fun AddFriendScreen(userId: String?, onBack: () -> Unit) {
             }
         }
     }
-    notice?.let { (t, m) -> AlertDialog(onDismissRequest = { notice = null }, title = { Text(t) }, text = { Text(m) },
+    notice?.let { (t, m) -> AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { notice = null }, title = { Text(t) }, text = { Text(m) },
         confirmButton = { TextButton(onClick = { notice = null }) { Text("OK") } }) }
 }

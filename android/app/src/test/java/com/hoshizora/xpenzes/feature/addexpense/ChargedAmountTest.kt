@@ -24,6 +24,12 @@ class ChargedAmountTest {
         assertFalse(ChargedAmount.shows(state("1000", Currency.JPY), Currency.JPY))
     }
 
+    @Test fun hiddenForUsdWhateverTheHomeCurrency() {
+        // A USD expense's rate must be exactly 1, so a typed charged amount could only fail.
+        for (home in listOf(Currency.EUR, Currency.GBP, Currency.JPY)) assertFalse(ChargedAmount.shows(state("10", Currency.USD), home))
+        assertTrue(ChargedAmount.shows(state("10", Currency.EUR), Currency.GBP))
+    }
+
     @Test fun prefillFollowsAmountAtTodaysRate() {
         val s = state("10000", Currency.JPY)
         assertEquals("62.00", ChargedAmount.display(s, auto(s), Currency.USD, today))

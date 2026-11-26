@@ -16,7 +16,7 @@ enum SettleLogic {
     /// Rule 3: positive, rounded to the currency, and no more than the debt plus one minor unit
     /// (rounding slack, as in legacy).
     static func validate(_ text: String, debt: Decimal, currency: Currency) -> Result<Decimal, Failure> {
-        guard let raw = Money.parse(text) else { return .failure(.invalid) }
+        guard let raw = Money.parseInput(text) else { return .failure(.invalid) }
         let amount = Money.round(raw, to: currency)
         guard amount > 0 else { return .failure(.invalid) }
         let oneUnit = 1 / ExpenseMath.unitFactor(currency)

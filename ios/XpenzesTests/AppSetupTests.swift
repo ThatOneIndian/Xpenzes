@@ -1,3 +1,4 @@
+import CoreText
 import Foundation
 import Testing
 import UIKit
@@ -26,5 +27,13 @@ struct AppSetupTests {
         + Theme.DisplayWeight.allCases.map(\.rawValue))
     func fontRegistered(postScriptName: String) {
         #expect(UIFont(name: postScriptName, size: 12) != nil)
+    }
+
+    @Test("subtitle font is slanted (Outfit has no italic)")
+    func obliqueBodyFont() throws {
+        let font = try #require(Theme.obliqueUIFont(16, .light))
+        let matrix = CTFontGetMatrix(font as CTFont)
+        #expect(font.fontName == "Outfit-Light", "name: \(font.fontName)")
+        #expect(matrix.c > 0, "matrix: \(matrix), descriptor: \(font.fontDescriptor.matrix)")
     }
 }

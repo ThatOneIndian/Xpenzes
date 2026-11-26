@@ -18,6 +18,19 @@ extension View {
     func screenIdentifier(_ id: String) -> some View {
         accessibilityElement(children: .contain).accessibilityIdentifier(id)
     }
+
+    /// A "Done" button above the keyboard. The decimal and number pads have no return key, so
+    /// without it the keyboard can't be closed and covers the buttons below the field.
+    func keyboardDoneButton() -> some View {
+        toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+            }
+        }
+    }
 }
 
 struct XTextField: View {
@@ -119,8 +132,7 @@ struct ScreenTitle: View {
                 .multilineTextAlignment(.center)
             if let subtitle {
                 Text(subtitle)
-                    .font(Theme.body(Theme.FontSize.bodyLarge, .light))
-                    .italic()
+                    .font(Theme.bodyOblique(Theme.FontSize.bodyLarge, .light))
                     .foregroundStyle(Theme.Colors.textMuted)
                     .multilineTextAlignment(.center)
             }

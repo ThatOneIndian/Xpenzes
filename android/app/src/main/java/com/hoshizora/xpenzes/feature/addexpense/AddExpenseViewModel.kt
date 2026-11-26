@@ -89,8 +89,9 @@ data class AddExpenseUiState(
 ) {
     val memberIds get() = members.map { it.id }
     val involvedInOrder get() = memberIds.filter { it in involved }
-    val totalUnits: Long get() = ExpenseMath.totalUnits(Money.parse(amount) ?: BigDecimal.ZERO,
-        if (taxEnabled) Money.parse(tax) else null, currency)
+    /** Invalid tax counts as none in the preview; saving reports it. */
+    val totalUnits: Long get() = ExpenseMath.totalUnits(Money.parseInput(amount) ?: BigDecimal.ZERO,
+        if (taxEnabled) (ExpenseMath.taxPercent(tax) as? ExpenseMath.Tax.Ok)?.percent else null, currency)
     val total: BigDecimal get() = ExpenseMath.decimal(totalUnits, currency)
     val remaining: BigDecimal get() = ExpenseMath.remaining(amount, custom, involvedInOrder)
     val preview: Map<String, BigDecimal> get() =
@@ -246,7 +247,8 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
 
     fun save(today: RatesToUsd, home: Currency) {
         val s = _state.value
-        ExpenseMath.validate(s.description, s.amount, s.involvedInOrder, s.mode, s.custom, s.currency)?.let {
+        ExpenseMath.validate(s.description, s.amount, s.involvedInOrder, s.mode, s.custom, s.currency,
+            taxText = if (s.taxEnabled) s.tax else null)?.let {
             _state.update { st -> st.copy(alert = it.title to it.message) }
             return
         }

@@ -92,6 +92,7 @@ struct AddExpenseView: View {
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneButton()
     }
 
     // Rule 2: the entered amount is the subtotal before tax.
@@ -138,7 +139,7 @@ struct AddExpenseView: View {
 
     /// Home-currency value of one unit of the expense currency at the typed charged amount.
     private var rateCaption: String {
-        guard let charged = Money.parse(model.chargedText), model.total > 0 else { return "–" }
+        guard let charged = Money.parseInput(model.chargedText), model.total > 0 else { return "–" }
         let perUnit = charged / model.total
         return "\(Money.round(perUnit, scale: model.currency == .jpy ? 5 : 4))"
     }

@@ -44,6 +44,16 @@ object AuthGate {
             ProfileState.Unknown, ProfileState.Checking -> AppRoute.Loading
         }
     }
+
+    /**
+     * The stored session couldn't be refreshed (offline or a server error), so there's no user ID
+     * to check the profile with. If the profile isn't known yet, show the error screen (Try again /
+     * Sign out) instead of loading forever. A known profile stays as it is.
+     */
+    fun profileAfterRefreshFailure(current: ProfileState): ProfileState = when (current) {
+        ProfileState.Unknown, ProfileState.Checking -> ProfileState.Failed(AuthApiError.Network.userMessage)
+        else -> current
+    }
 }
 
 /** Deep links the auth flow handles. Pure JVM (java.net.URI) so it unit-tests without Android. */

@@ -112,6 +112,7 @@ struct ReceiptScannerView: View {
             .navigationTitle("Scan receipt")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } } }
+            .keyboardDoneButton()
             .alert(alert?.title ?? "", isPresented: .constant(alert != nil)) { Button("OK") { alert = nil } } message: { Text(alert?.message ?? "") }
             .sheet(isPresented: $showCamera) {
                 CameraPicker { image in Task { await read(image) } }.ignoresSafeArea()
@@ -132,7 +133,8 @@ struct ReceiptScannerView: View {
     // MARK: (b) capture
 
     private var chooser: some View {
-        VStack(spacing: 14) {
+        // Scrolls (and drops the keyboard) so "Read text" is reachable once the editor is open.
+        ScrollView { VStack(spacing: 14) {
             Image(systemName: "doc.text.viewfinder").font(.system(size: 48)).foregroundStyle(Theme.Colors.accent)
             Text("Read a receipt on this device, then assign items to people.")
                 .multilineTextAlignment(.center).foregroundStyle(Theme.Colors.textMuted)
@@ -162,7 +164,8 @@ struct ReceiptScannerView: View {
                 PrimaryButton(title: "Read text", id: "receipt_read_text_button") { load(text: pastedText, photo: nil) }
             }
         }
-        .padding(20)
+        .padding(20) }
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private func read(_ image: UIImage) async {
@@ -200,13 +203,13 @@ struct ReceiptScannerView: View {
     private var currentItems: [ReceiptItem] {
         receipt.items.map { item in
             var copy = item
-            copy.price = Money.parse(priceTexts[item.id]) ?? 0
+            copy.price = Money.parseInput(priceTexts[item.id]) ?? 0
             return copy
         }
     }
 
     private var preview: ReceiptLogic.Split {
-        ReceiptLogic.split(items: currentItems, tax: Money.parse(taxText) ?? 0, tip: Money.parse(tipText) ?? 0,
+        ReceiptLogic.split(items: currentItems, tax: Money.parseInput(taxText) ?? 0, tip: Money.parseInput(tipText) ?? 0,
                            distribution: equalExtras ? .equal : .proportional, currency: receipt.currency)
     }
 
@@ -219,13 +222,19 @@ struct ReceiptScannerView: View {
                 ForEach(Array(receipt.items.enumerated()), id: \.element.id) { index, item in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            TextField("Item", text: $receipt.items[index].name)
+                            // Bound by id, not index: deleting an earlier row while SwiftUI diffs would
+                            // read a stale index (Index out of range).
+                            TextField("Item", text: Binding(
+                                get: { receipt.items.first { $0.id == item.id }?.name ?? "" },
+                                set: { name in
+                                    if let i = receipt.items.firstIndex(where: { $0.id == item.id }) { receipt.items[i].name = name }
+                                }))
                                 .accessibilityIdentifier("receipt_item_name_\(index)")
                             TextField("0.00", text: Binding(get: { priceTexts[item.id] ?? "" }, set: { priceTexts[item.id] = $0 }))
                                 .keyboardType(receipt.currency.decimals == 0 ? .numberPad : .decimalPad)
                                 .multilineTextAlignment(.trailing).frame(width: 90)
                                 .accessibilityIdentifier("receipt_item_price_\(index)")
-                            Button { receipt.items.remove(at: index) } label: { Image(systemName: "minus.circle").foregroundStyle(Theme.Colors.danger) }
+                            Button { receipt.items.removeAll { $0.id == item.id } } label: { Image(systemName: "minus.circle").foregroundStyle(Theme.Colors.danger) }
                                 .accessibilityLabel("Remove item")
                         }
                         .foregroundStyle(Theme.Colors.text)
@@ -233,10 +242,11 @@ struct ReceiptScannerView: View {
                             HStack(spacing: 6) {
                                 ForEach(members) { m in
                                     let id = m.id.uuidString
-                                    let on = receipt.items[index].assigned.contains(id)
+                                    let on = item.assigned.contains(id)
                                     Button {
-                                        if on { receipt.items[index].assigned.removeAll { $0 == id } }
-                                        else { receipt.items[index].assigned.append(id) }
+                                        guard let i = receipt.items.firstIndex(where: { $0.id == item.id }) else { return }
+                                        if on { receipt.items[i].assigned.removeAll { $0 == id } }
+                                        else { receipt.items[i].assigned.append(id) }
                                     } label: {
                                         Text(m.id == me ? "You" : String(m.fullName.split(separator: " ").first ?? ""))
                                             .font(Theme.body(Theme.FontSize.small, .medium))

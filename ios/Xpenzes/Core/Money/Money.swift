@@ -39,10 +39,26 @@ enum Currency: String, CaseIterable, Codable, Sendable, Identifiable {
 }
 
 enum Money {
-    /// Parses a money string ("14.50", "-3") exactly. Never goes through Double.
+    /// Parses a money string from the server ("14.50", "-3") exactly. Never goes through Double.
     static func parse(_ text: String?) -> Decimal? {
         guard let text = text?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
         return Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    /// Most digits a typed amount may have before the decimal point. Keeps minor units (with up
+    /// to 100% tax) far inside Int range.
+    static let maxIntegerDigits = 12
+
+    /// Parses what the user typed. "." or "," is the decimal point (comma keyboards in DE/FR/…);
+    /// anything else (letters, grouping separators, a second separator, more than
+    /// `maxIntegerDigits` whole digits) is not a number, rather than a silently truncated one.
+    static func parseInput(_ text: String?) -> Decimal? {
+        guard let trimmed = text?.trimmingCharacters(in: .whitespaces), !trimmed.isEmpty else { return nil }
+        let normalized = trimmed.replacingOccurrences(of: ",", with: ".")
+        guard normalized.wholeMatch(of: /-?(\d+(\.\d*)?|\.\d+)/) != nil else { return nil }
+        let wholeDigits = normalized.drop { $0 == "-" }.prefix { $0 != "." }.count
+        guard wholeDigits <= maxIntegerDigits else { return nil }
+        return Decimal(string: normalized, locale: Locale(identifier: "en_US_POSIX"))
     }
 
     /// Rounds half away from zero to the currency's minor unit.
