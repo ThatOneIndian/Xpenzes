@@ -21,6 +21,7 @@ final class GroupsUITests: XCTestCase {
         let back = app.buttons["join_back_button"]
         XCTAssertTrue(back.waitForExistence(timeout: 15), "Screen:\n\(app.debugDescription)")
         XCTAssertTrue(app.staticTexts["join_status_text"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["join_screen"].exists)
         back.tap()
         XCTAssertTrue(app.buttons["create_group_button"].waitForExistence(timeout: 5))
     }
@@ -38,6 +39,7 @@ final class GroupsUITests: XCTestCase {
         create.tap()
         let submit = app.buttons["create_group_submit"]
         XCTAssertTrue(submit.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["create_group_screen"].exists)
         submit.tap()
         XCTAssertTrue(app.staticTexts["Group name is required."].waitForExistence(timeout: 5), "Screen:\n\(app.debugDescription)")
     }

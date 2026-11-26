@@ -102,6 +102,7 @@ struct FriendsView: View {
         }
         .scrollContentBackground(.hidden)
         .overlay { if friends == nil && error == nil { ProgressView() } }
+        .accessibilityIdentifier("friends_list")
         .screenBackground()
         .navigationTitle("Friends")
         .toolbar {
@@ -118,7 +119,10 @@ struct FriendsView: View {
             Button("Remove \(friend.fullName)", role: .destructive) { Task { await remove(friend) } }
             Button("Cancel", role: .cancel) { toRemove = nil }
         } message: { _ in Text("Your shared expenses stay; you just won't be friends any more.") }
-        .screenIdentifier("friends_screen")
+        // A one-child wrapper collapses into the List, so the screen ID can't sit on a container
+        // around friends_list; a full-size marker behind the list carries it instead. It's a
+        // container (not a leaf element) so VoiceOver doesn't stop on it.
+        .background { Color.clear.accessibilityElement(children: .contain).accessibilityIdentifier("friends_screen") }
     }
 
     private func load() async {
