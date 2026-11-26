@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.ui
 
+import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,7 +95,7 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
 
     val notice by session.notice.collectAsStateWithLifecycle()
     notice?.let { (title, message) ->
-        androidx.compose.material3.AlertDialog(onDismissRequest = { session.notice.value = null }, title = { Text(title) }, text = { Text(message) },
+        androidx.compose.material3.AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { session.notice.value = null }, title = { Text(title) }, text = { Text(message) },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { session.notice.value = null }) { Text("OK") } })
     }
 
