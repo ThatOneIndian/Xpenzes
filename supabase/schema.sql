@@ -617,10 +617,11 @@ begin
     raise exception 'Only the group owner can delete this group';
   end if;
 
-  select coalesce(
-    array_agg(receipt_path) filter (where receipt_path is not null and public._valid_receipt_path(p_group_id, receipt_path)),
-    '{}'
-  )
+  -- Only this group's own photos: a receipt_path pointing into another group's folder must never
+  -- become deletable by this caller.
+  select coalesce(array_agg(receipt_path) filter (
+           where receipt_path is not null
+             and (storage.foldername(receipt_path))[1] = p_group_id::text), '{}')
   into v_receipts
   from public.expenses where group_id = p_group_id;
 
