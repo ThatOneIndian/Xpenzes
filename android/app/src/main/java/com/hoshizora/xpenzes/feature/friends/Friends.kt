@@ -134,8 +134,11 @@ fun FriendsScreen(userId: String?, onBack: () -> Unit, onAddFriend: () -> Unit, 
         error?.let { MessageText(it, isError = true, modifier = Modifier.padding(20.dp)) }
         when {
             friends == null && error == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = XpenzesColors.accent) }
-            friends?.isEmpty() == true -> Text("No friends yet. Add someone by their username.", color = XpenzesColors.textMuted, modifier = Modifier.padding(20.dp))
+            // The list (friends_list) is shown even when empty, with the empty text as its only row, as on iOS.
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(20.dp), modifier = Modifier.testTag("friends_list")) {
+                if (friends?.isEmpty() == true) item {
+                    Text("No friends yet. Add someone by their username.", color = XpenzesColors.textMuted)
+                }
                 items(friends.orEmpty(), key = { it.id }) { f ->
                     Row(verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).padding(start = 14.dp).testTag("friend_row_${f.id}")) {
