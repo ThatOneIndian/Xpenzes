@@ -239,7 +239,7 @@ struct DeleteAccountView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("This can't be undone").font(Theme.display(28, .semibold)).foregroundStyle(Theme.Colors.text)
-                Text("Your profile is anonymized, you leave all groups and friendships, and groups with nobody else left are deleted. Groups you own pass to their longest-standing member.")
+                Text("Your profile is anonymized and stays in your groups as \"Deleted user\" so their balances stay complete. Your friendships end, groups with nobody else left are deleted, and groups you own pass to their longest-standing member.")
                     .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
                 Text(hasPassword ? "Enter your password to confirm" : "Type \(session.email ?? "your email") to confirm")
                     .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
