@@ -70,6 +70,30 @@ enum Theme {
     static func display(_ size: CGFloat = FontSize.display, _ weight: DisplayWeight = .regular) -> Font {
         .custom(weight.rawValue, size: size)
     }
+
+    /// Outfit has no italic and iOS doesn't synthesize one for custom fonts (`.italic()` does
+    /// nothing), so slant it with a font matrix, like Android's synthetic italic.
+    static func bodyOblique(_ size: CGFloat = FontSize.body, _ weight: BodyWeight = .regular) -> Font {
+        guard let font = obliqueUIFont(size, weight) else { return body(size, weight) }
+        return Font(font)
+    }
+
+    static func obliqueUIFont(_ size: CGFloat, _ weight: BodyWeight) -> UIFont? {
+        guard let base = UIFont(name: weight.rawValue, size: size) else { return nil }
+        let slant = CGAffineTransform(a: 1, b: 0, c: 0.21, d: 1, tx: 0, ty: 0) // about 12°
+        return UIFont(descriptor: base.fontDescriptor.withMatrix(slant), size: size)
+    }
+}
+
+extension ToolbarContent {
+    /// Hides the iOS 26 Liquid Glass capsule behind a toolbar item (no-op before iOS 26).
+    @ToolbarContentBuilder func withoutGlassBackground() -> some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+    }
 }
 
 extension Color {

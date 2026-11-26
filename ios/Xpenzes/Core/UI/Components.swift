@@ -119,8 +119,7 @@ struct ScreenTitle: View {
                 .multilineTextAlignment(.center)
             if let subtitle {
                 Text(subtitle)
-                    .font(Theme.body(Theme.FontSize.bodyLarge, .light))
-                    .italic()
+                    .font(Theme.bodyOblique(Theme.FontSize.bodyLarge, .light))
                     .foregroundStyle(Theme.Colors.textMuted)
                     .multilineTextAlignment(.center)
             }
