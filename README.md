@@ -104,7 +104,8 @@ CI (`.github/workflows/`) runs all three on every pull request.
 ## Releasing
 
 - **App identity**:
-  - iOS bundle ID and Android `applicationId`: `com.hoshizora.xpenzes`
+  - iOS bundle ID: `com.hoshizora.xpenzes.app`
+  - Android `applicationId`: `com.hoshizora.xpenzes`
   - URL scheme: `hoshizora-xpenzes`
 - **iOS**: Archive in Xcode and upload to App Store Connect. Steps are in [`ios/CLAUDE.md`](ios/CLAUDE.md#release-builds-app-store--testflight).
 - **Android**:

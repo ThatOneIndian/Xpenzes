@@ -48,8 +48,9 @@ Supabase backend:
   `update_expense_with_splits`, `delete_expense`), never direct table inserts.
 - Same accessibility identifiers on both platforms, snake_case
   (`.accessibilityIdentifier("add_expense_button")` / `Modifier.testTag("add_expense_button")`).
-- App identity must not change: bundle ID / applicationId `com.hoshizora.xpenzes`,
-  URL scheme `hoshizora-xpenzes`.
+- App identity must not change: iOS bundle ID `com.hoshizora.xpenzes.app`, Android applicationId
+  `com.hoshizora.xpenzes`, URL scheme `hoshizora-xpenzes`. (iOS differs because the old App ID is
+  held by another Apple team; the stores don't require the two to match.)
 - No secrets in git. Supabase URL + publishable key come from `ios/Secrets.xcconfig` and
   `android/local.properties` (both git-ignored).
 - One feature slice per PR. Keep diffs small.

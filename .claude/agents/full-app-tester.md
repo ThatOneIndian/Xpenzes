@@ -63,7 +63,8 @@ specs in `specs/*.md` are the source of truth; each has an "Accessibility IDs" a
 
 - Money is never `Double`/`Float`: grep money/amount/total/balance/split code in `ios/Xpenzes`
   and `android/app/src/main` for `Double`, `Float`, `toDouble()`, `.doubleValue`.
-- Identity unchanged: bundle ID / `applicationId` `com.hoshizora.xpenzes`, URL scheme
+- Identity unchanged: iOS bundle ID `com.hoshizora.xpenzes.app`, Android `applicationId`
+  `com.hoshizora.xpenzes`, URL scheme
   `hoshizora-xpenzes`.
 - Accessibility-ID parity: for each spec's "Accessibility IDs" list, check that every ID appears
   as `.accessibilityIdentifier("…")` in iOS and `testTag("…")` in Android. Report missing ones

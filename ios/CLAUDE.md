@@ -27,7 +27,7 @@ xcodebuild build -project Xpenzes.xcodeproj -scheme Xpenzes -destination "$DEST"
 # Run + screenshot without XcodeBuildMCP
 SIM=0F22A31E-2BEE-459C-ABC2-F62645EAD1E4   # iPhone 17 Pro, iOS 26.4 (xcrun simctl list devices)
 xcrun simctl boot $SIM; xcrun simctl install $SIM build/Build/Products/Debug-iphonesimulator/Xpenzes.app
-xcrun simctl launch $SIM com.hoshizora.xpenzes
+xcrun simctl launch $SIM com.hoshizora.xpenzes.app
 xcrun simctl io $SIM screenshot screenshots/<name>.png
 xcrun simctl openurl $SIM "hoshizora-xpenzes://join/test"
 ```
@@ -55,8 +55,8 @@ Pipe `xcodebuild` output to a log and grep it; it is very long. Gate commits on 
    Someone uploading from another Apple team sets `DEVELOPMENT_TEAM = <their team>` there.
 2. Raise `CURRENT_PROJECT_VERSION` (target build settings) above the highest build already in
    App Store Connect for this `MARKETING_VERSION`, or the upload is rejected.
-3. App Store submission while `APPLE_SIGN_IN_ENABLED = NO`: set `GOOGLE_SIGN_IN_ENABLED = NO`
-   (App Store rule 4.8: Google sign-in requires Sign in with Apple too).
+3. Sign in with Apple is on (`APPLE_SIGN_IN_ENABLED = YES`). If a build ever turns it off, also set
+   `GOOGLE_SIGN_IN_ENABLED = NO` for App Store submission (rule 4.8: Google needs Apple too).
 4. Xcode → Product → Archive (device destination "Any iOS Device") → Distribute App →
    App Store Connect. `Xpenzes/Resources/PrivacyInfo.xcprivacy` declares the UserDefaults use;
    add an entry there if new required-reason APIs are used.

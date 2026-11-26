@@ -9,7 +9,9 @@ Create empty but runnable iOS and Android apps with the right identity, the Supa
 wired up, the theme, and fixture tests passing. No features yet.
 
 ## Identity (must match the shipped Expo app exactly)
-- Bundle ID / applicationId: `com.hoshizora.xpenzes`
+- iOS bundle ID: `com.hoshizora.xpenzes.app` (changed 2026-11-26: the Expo app's App ID
+  `com.hoshizora.xpenzes` is held by another Apple team, so the native iOS app is a new App Store app)
+- Android applicationId: `com.hoshizora.xpenzes` (same as the Expo app, so it ships as an update)
 - Display name: `Xpenzes`
 - URL scheme: `hoshizora-xpenzes` (auth callback `hoshizora-xpenzes://auth/callback`,
   invites `hoshizora-xpenzes://join/<code>`)

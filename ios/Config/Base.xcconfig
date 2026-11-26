@@ -16,9 +16,9 @@ GOOGLE_SIGN_IN_ENABLED = YES
 // Apple developer team (Xcode → Settings → Accounts must be signed in to it for device builds).
 DEVELOPMENT_TEAM = 3N3U6U7U32
 
-// Sign in with Apple needs the App ID `com.hoshizora.xpenzes` registered in this team with the
-// capability enabled. Until then both lines stay off; to turn on, set YES and uncomment.
-APPLE_SIGN_IN_ENABLED = NO
-// CODE_SIGN_ENTITLEMENTS = Config/AppleSignIn.entitlements
+// Sign in with Apple: the App ID `com.hoshizora.xpenzes.app` is registered in this team with the
+// capability enabled. Someone building under another team without it sets both off in Secrets.xcconfig.
+APPLE_SIGN_IN_ENABLED = YES
+CODE_SIGN_ENTITLEMENTS = Config/AppleSignIn.entitlements
 
 #include? "../Secrets.xcconfig"
