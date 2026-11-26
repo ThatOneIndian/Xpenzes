@@ -382,6 +382,9 @@ final class AddExpenseModel {
                 try await AddExpenseAPI.update(id: expenseID, payload, splits: splitPayload)
             } else {
                 try await AddExpenseAPI.create(payload, splits: splitPayload, frequency: frequency)
+                // Stop saving first: a field committing as the screen closes (e.g. the focused
+                // amount) would otherwise write the draft straight back after it's cleared.
+                draftReady = false
                 ExpenseDraft.clear(groupID)
             }
             // An edit that replaced the photo: remove the old one (best effort).

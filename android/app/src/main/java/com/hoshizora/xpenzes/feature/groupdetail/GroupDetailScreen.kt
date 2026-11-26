@@ -112,6 +112,7 @@ fun GroupDetailScreen(
     var memberToRemove by remember { mutableStateOf<GroupMember?>(null) }
     var settling by remember { mutableStateOf<com.hoshizora.xpenzes.feature.balances.PairDebt?>(null) }
     var notInvolved by remember { mutableStateOf(false) }
+    var nothingToExport by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().testTag("group_detail_screen")) {
         Column(Modifier.fillMaxSize()) {
@@ -124,7 +125,7 @@ fun GroupDetailScreen(
                     val ctx = LocalContext.current
                     TextButton(onClick = {
                         // Rule 4: nothing to export, or the CSV in the share sheet.
-                        if (data.expenses.isEmpty()) vm.showError("This group has no expenses yet.")
+                        if (data.expenses.isEmpty()) nothingToExport = true
                         else runCatching { GroupCsv.share(ctx, GroupCsv.build(data.expenses, data.members, data.shares), GroupCsv.fileName(title)) }
                             .onFailure { vm.showError("Could not create the CSV file.") }
                     }, modifier = Modifier.testTag("export_csv_button")) { Text("Export", color = XpenzesColors.accent) }
@@ -205,6 +206,9 @@ fun GroupDetailScreen(
             dismissButton = { TextButton(onClick = { memberToRemove = null }) { Text("Cancel") } },
         )
     }
+    if (nothingToExport) AlertDialog(onDismissRequest = { nothingToExport = false },
+        title = { Text("Nothing to Export") }, text = { Text("This group has no expenses yet.") },
+        confirmButton = { TextButton(onClick = { nothingToExport = false }) { Text("OK") } })
     state.actionError?.let { msg ->
         AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = vm::clearError, title = { Text("Something went wrong") }, text = { Text(msg) },
             confirmButton = { TextButton(onClick = vm::clearError) { Text("OK") } })
