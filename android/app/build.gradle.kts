@@ -22,9 +22,10 @@ android {
         applicationId = "com.hoshizora.xpenzes"
         minSdk = 26
         targetSdk = 36
-        // Must stay above every versionCode Play has seen. EAS auto-incremented remotely, so the
-        // native app starts at 10 to clear the Expo builds (last known: 3).
-        versionCode = 10
+        // Must stay above every versionCode Play has seen. EAS auto-incremented remotely and Play
+        // rejected 10 as already used (2026-11-26), so the native app starts at 100. Raise by 1
+        // for every upload.
+        versionCode = 100
         versionName = "1.0.0"
 
         buildConfigField("String", "SUPABASE_URL", "\"${secret("SUPABASE_URL")}\"")
