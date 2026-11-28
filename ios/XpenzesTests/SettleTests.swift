@@ -46,6 +46,13 @@ struct SettleBreakdownTests {
         #expect(totals.map(\.amount) == [13, 1000])
     }
 
+    @Test func groupedByCurrencyNewestFirstWithTotals() {
+        let groups = SettleLogic.grouped(SettleLogic.visibleRows(rows, showAll: false))
+        #expect(groups.map(\.currency) == [.usd, .jpy])
+        #expect(groups[0].rows.map(\.id) == [4, 3])
+        #expect(groups.map(\.total) == [13, 1000])
+    }
+
     @Test func showAllKeepsEveryRowAndTheSameTotal() {
         let all = SettleLogic.visibleRows(rows, showAll: true)
         #expect(all.count == 5)

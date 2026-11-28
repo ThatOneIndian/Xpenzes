@@ -20,6 +20,14 @@ enum SettleLogic {
         showAll ? rows : rows.filter(\.sinceEven)
     }
 
+    /// Rule 8: rows grouped by currency (app's currency order), newest first within each, with the total.
+    static func grouped(_ rows: [BreakdownRow]) -> [(currency: Currency, rows: [BreakdownRow], total: Decimal)] {
+        Currency.allCases.compactMap { code in
+            let inCode = rows.filter { $0.currency == code }
+            return inCode.isEmpty ? nil : (code, inCode, inCode.reduce(Decimal(0)) { $0 + $1.amount })
+        }
+    }
+
     /// Rule 8: total per currency, in the app's currency order.
     static func totals(_ rows: [BreakdownRow]) -> [(currency: Currency, amount: Decimal)] {
         Currency.allCases.compactMap { code in
@@ -158,21 +166,22 @@ struct SettleUpSheet: View {
                 if let breakdownError {
                     MessageText(text: breakdownError, kind: .error)
                 } else if let rows = breakdown {
-                    let visible = SettleLogic.visibleRows(rows, showAll: showAllRows)
-                    let totals = SettleLogic.totals(visible)
+                    let groups = SettleLogic.grouped(SettleLogic.visibleRows(rows, showAll: showAllRows))
                     VStack(spacing: 0) {
-                        ForEach(visible) { row in breakdownRow(row) }
-                        if totals.count > 1 {
-                            ForEach(totals, id: \.currency) { total in
+                        ForEach(groups, id: \.currency) { group in
+                            ForEach(group.rows) { row in breakdownRow(row) }
+                            if groups.count > 1 {
+                                let total = group
                                 HStack {
                                     Text("Total \(total.currency.rawValue)").font(Theme.body(Theme.FontSize.small, .medium))
                                     Spacer()
-                                    Text(SettleLogic.signedText(total.amount, total.currency)).font(Theme.body(Theme.FontSize.small, .semibold))
+                                    Text(SettleLogic.signedText(total.total, total.currency)).font(Theme.body(Theme.FontSize.small, .semibold))
                                 }
                                 .foregroundStyle(Theme.Colors.text)
                                 .padding(.vertical, 6)
                                 .accessibilityElement(children: .combine)
                                 .accessibilityIdentifier("settle_breakdown_total_\(total.currency.rawValue)")
+                                if group.currency != groups.last?.currency { Divider().overlay(Theme.Colors.border) }
                             }
                         }
                     }

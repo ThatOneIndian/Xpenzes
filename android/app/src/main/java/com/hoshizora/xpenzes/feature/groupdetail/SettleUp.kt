@@ -77,6 +77,12 @@ object SettleLogic {
     /** Rule 8: "since last even" by default, everything with Show all. */
     fun visibleRows(rows: List<BreakdownRow>, showAll: Boolean): List<BreakdownRow> = if (showAll) rows else rows.filter { it.sinceEven }
 
+    /** Rule 8: rows grouped by currency (app's currency order), newest first within each, with the total. */
+    data class CurrencyGroup(val currency: Currency, val rows: List<BreakdownRow>, val total: BigDecimal)
+    fun grouped(rows: List<BreakdownRow>): List<CurrencyGroup> = Currency.entries.mapNotNull { c ->
+        rows.filter { it.currency == c }.takeIf { it.isNotEmpty() }?.let { r -> CurrencyGroup(c, r, r.fold(BigDecimal.ZERO) { a, x -> a + x.amount }) }
+    }
+
     /** Rule 8: total per currency, in the app's currency order. */
     fun totals(rows: List<BreakdownRow>): List<Pair<Currency, BigDecimal>> =
         Currency.entries.mapNotNull { c -> rows.filter { it.currency == c }.takeIf { it.isNotEmpty() }?.let { r -> c to r.fold(BigDecimal.ZERO) { a, x -> a + x.amount } } }
@@ -209,11 +215,10 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
                     err != null -> Text(err, color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall)
                     rows == null -> CircularProgressIndicator(color = XpenzesColors.accent, modifier = Modifier.size(20.dp))
                     else -> {
-                        val visible = SettleLogic.visibleRows(rows, showAllRows)
-                        val totals = SettleLogic.totals(visible)
+                        val groups = SettleLogic.grouped(SettleLogic.visibleRows(rows, showAllRows))
                         Column(Modifier.fillMaxWidth().background(XpenzesColors.fill, RoundedCornerShape(Radii.md))
                             .padding(horizontal = 12.dp, vertical = 4.dp).testTag("settle_breakdown_list")) {
-                            visible.forEach { r ->
+                            groups.forEach { g -> g.rows.forEach { r ->
                                 val payer = if (r.paidBy == me) "You" else r.paidBy?.let { member(it)?.firstName } ?: "Someone"
                                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("settle_breakdown_row_${r.id}"),
                                     verticalAlignment = Alignment.CenterVertically) {
@@ -225,11 +230,13 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
                                         color = if (r.amount.signum() < 0) XpenzesColors.success else XpenzesColors.text)
                                 }
                             }
-                            if (totals.size > 1) totals.forEach { (c, total) ->
-                                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("settle_breakdown_total_${c.code}")) {
-                                    Text("Total ${c.code}", color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                                    Text(SettleLogic.signedText(total, c), color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                            if (groups.size > 1) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("settle_breakdown_total_${g.currency.code}")) {
+                                    Text("Total ${g.currency.code}", color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                    Text(SettleLogic.signedText(g.total, g.currency), color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                                 }
+                                if (g != groups.last()) HorizontalDivider(color = XpenzesColors.border)
+                            }
                             }
                         }
                         if (rows.any { !it.sinceEven }) TextButton(onClick = { showAllRows = !showAllRows }, modifier = Modifier.testTag("settle_breakdown_show_all")) {

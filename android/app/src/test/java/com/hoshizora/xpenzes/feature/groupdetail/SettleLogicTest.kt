@@ -52,6 +52,14 @@ class SettleLogicTest {
         assertEquals(0, BigDecimal("1000").compareTo(totals[1].second))
     }
 
+    @Test fun breakdownGroupedByCurrencyNewestFirst() {
+        val groups = SettleLogic.grouped(SettleLogic.visibleRows(bd, showAll = false))
+        assertEquals(listOf(Currency.USD, Currency.JPY), groups.map { it.currency })
+        assertEquals(listOf(4L, 3L), groups[0].rows.map { it.id })
+        assertEquals(0, BigDecimal("13").compareTo(groups[0].total))
+        assertEquals(0, BigDecimal("1000").compareTo(groups[1].total))
+    }
+
     @Test fun breakdownShowAllKeepsTheSameTotal() {
         val all = SettleLogic.visibleRows(bd, showAll = true)
         assertEquals(5, all.size)
