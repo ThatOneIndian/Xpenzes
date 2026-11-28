@@ -23,9 +23,12 @@ Everything about one group: balances, expenses, members, invites and group setti
 8. **Recurring list + CSV export**: see `recurring-and-export.md`.
 
 ## Behavior
-1. Only the payer or the group owner can edit/delete an expense, and only while they are an
-   accepted member of the group (server enforces via `_can_manage_expense`). Hide the actions
-   for everyone else.
+1. The person who added the expense (`expenses.created_by`), the payer, or the group owner can
+   edit/delete it, and only while they are an accepted member of the group (server enforces via
+   `_can_manage_expense`). Hide the actions for everyone else. Expenses saved before
+   2026-11-27 count the payer as the creator. Recurring runs are created by the person who set
+   up the recurring expense. When the creator isn't the payer, the expense sheet shows
+   "Added by <first name>" (`expense_added_by_text`).
 2. Delete expense: confirm, call `delete_expense`, then delete the returned receipt photo
    from storage (best effort).
 3. Delete group: owner only, confirm, call `delete_group`, remove returned receipt photos,
@@ -47,7 +50,7 @@ RPCs `delete_expense`, `delete_group`, `reset_group_invite`.
 ## Accessibility IDs
 `group_title`, `expense_list`, `expense_row_<expenseId>`, `expense_search_field`,
 `category_filter_<categoryId>`, `add_expense_button`, `expense_edit_button`,
-`expense_delete_button`, `view_receipt_button`, `members_button`, `invite_friend_button`,
+`expense_delete_button`, `expense_added_by_text`, `view_receipt_button`, `members_button`, `invite_friend_button`,
 `remove_member_button_<userId>`, `invite_link_text`, `invite_copy_button`,
 `invite_reset_button`, `invite_qr`, `group_edit_button`, `group_delete_button`, `invite_link_button`,
 `group_save_button`, `receipt_image`, `debt_row_<debtorId>_<creditorId>`, `member_<userId>`,
