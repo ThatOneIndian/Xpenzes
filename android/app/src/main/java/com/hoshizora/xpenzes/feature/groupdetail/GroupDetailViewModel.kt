@@ -35,6 +35,8 @@ data class GroupDetailUiState(
     val actionError: String? = null,
     /** My friendships/requests, for the member chips' friend buttons. */
     val friendLinks: List<FriendLink> = emptyList(),
+    /** False until friendships first load, so the controls stay hidden. */
+    val friendLinksLoaded: Boolean = false,
 ) {
     sealed interface Phase {
         data object Loading : Phase
@@ -134,7 +136,7 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
     fun loadFriendLinks(me: String?) {
         if (me == null) return
         viewModelScope.launch {
-            runCatching { GroupDetailApi.friendLinks(me) }.onSuccess { links -> _state.update { it.copy(friendLinks = links) } }
+            runCatching { GroupDetailApi.friendLinks(me) }.onSuccess { links -> _state.update { it.copy(friendLinks = links, friendLinksLoaded = true) } }
         }
     }
 

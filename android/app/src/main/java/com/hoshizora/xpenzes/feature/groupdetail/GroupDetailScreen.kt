@@ -94,7 +94,10 @@ fun GroupDetailScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     // Coming back from add/edit: show the change right away (realtime also catches it).
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        if (vm.state.value.phase == GroupDetailUiState.Phase.Loaded) vm.load()
+        if (vm.state.value.phase == GroupDetailUiState.Phase.Loaded) {
+            vm.load()
+            vm.loadFriendLinks(userId) // friendships may have changed in Notifications/Friends
+        }
         onPauseOrDispose { }
     }
     val data = state.data
@@ -166,7 +169,8 @@ fun GroupDetailScreen(
                     item {
                         Members(
                             data, me, isOwner, isDirect, onInvite = { showInviteFriends = true }, onRemove = { memberToRemove = it },
-                            friendState = { GroupDetailLogic.friendState(me, it.userId, state.friendLinks) },
+                            // Nothing until my friendships have loaded, so existing friends never flash "+ Friend".
+                            friendState = { if (state.friendLinksLoaded) GroupDetailLogic.friendState(me, it.userId, state.friendLinks) else null },
                             onAddFriend = { vm.sendFriendRequest(it, me) },
                             onAcceptFriend = { id, m -> vm.acceptFriendRequest(id, m, me) },
                             showJoinHint = showJoinHint, onDismissJoinHint = { showJoinHint = false },
@@ -260,6 +264,8 @@ private fun Members(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("members_button")) {
             data.members.forEach { m ->
                 val removable = isOwner && !isDirect && m.userId != me
+                // Chip and its friend control stay together (and centred), so it's clear whose button it is.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.background(XpenzesColors.fill, CircleShape)
@@ -272,6 +278,7 @@ private fun Members(
                     if (removable) Icon(Icons.Filled.Close, contentDescription = "Remove", tint = XpenzesColors.textMuted, modifier = Modifier.size(14.dp))
                 }
                 if (!isDirect) MemberFriendControl(m, friendState(m), onAddFriend, onAcceptFriend)
+                }
             }
         }
     }

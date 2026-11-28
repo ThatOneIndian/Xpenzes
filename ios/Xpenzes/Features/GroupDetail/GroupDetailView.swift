@@ -56,7 +56,9 @@ struct GroupDetailView: View {
                 await model.startLive()
             }
             // Coming back from add/edit: show the change right away (realtime also catches it).
-            .onAppear { if model.phase == .loaded { Task { await model.load() } } }
+            .onAppear {
+                if model.phase == .loaded { Task { await model.load(); await model.loadFriendLinks(me: me) } }
+            }
             .onDisappear { Task { await model.stopLive() } }
             .refreshable {
                 await model.load()
@@ -168,7 +170,8 @@ struct GroupDetailView: View {
 
     private func membersSection(_ data: GroupDetailData) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            if showJoinHint && !isDirect && data.members.contains(where: { model.friendState(of: $0, me: me) == MemberFriendState.notFriends }) {
+            if showJoinHint && !isDirect && model.friendLinksLoaded
+                && data.members.contains(where: { model.friendState(of: $0, me: me) == MemberFriendState.notFriends }) {
                 joinFriendsHint
             }
             HStack {
@@ -184,25 +187,28 @@ struct GroupDetailView: View {
                 HStack(spacing: 10) {
                     ForEach(data.members) { member in
                         let removable = isOwner && !isDirect && member.userID != me
-                        Button {
-                            if removable { memberToRemove = member }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Text(member.userID == me ? "You" : member.firstName)
-                                    .font(Theme.body(Theme.FontSize.small, .medium)).foregroundStyle(Theme.Colors.text)
-                                if member.userID == data.info.createdBy && !isDirect {
-                                    Image(systemName: "crown.fill").font(.caption2).foregroundStyle(Theme.Colors.warning)
+                        // Chip and its friend control stay together, so it's clear whose button it is.
+                        HStack(spacing: 4) {
+                            Button {
+                                if removable { memberToRemove = member }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(member.userID == me ? "You" : member.firstName)
+                                        .font(Theme.body(Theme.FontSize.small, .medium)).foregroundStyle(Theme.Colors.text)
+                                    if member.userID == data.info.createdBy && !isDirect {
+                                        Image(systemName: "crown.fill").font(.caption2).foregroundStyle(Theme.Colors.warning)
+                                    }
+                                    if removable {
+                                        Image(systemName: "xmark.circle.fill").font(.caption).foregroundStyle(Theme.Colors.textMuted)
+                                    }
                                 }
-                                if removable {
-                                    Image(systemName: "xmark.circle.fill").font(.caption).foregroundStyle(Theme.Colors.textMuted)
-                                }
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(Theme.Colors.fill, in: Capsule())
                             }
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(Theme.Colors.fill, in: Capsule())
+                            .disabled(!removable)
+                            .accessibilityIdentifier(removable ? "remove_member_button_\(member.userID.uuidString.lowercased())" : "member_\(member.userID.uuidString.lowercased())")
+                            if !isDirect { friendControl(for: member) }
                         }
-                        .disabled(!removable)
-                        .accessibilityIdentifier(removable ? "remove_member_button_\(member.userID.uuidString.lowercased())" : "member_\(member.userID.uuidString.lowercased())")
-                        if !isDirect { friendControl(for: member) }
                     }
                 }
             }
@@ -213,7 +219,8 @@ struct GroupDetailView: View {
     /// Rule 5: add / accept / pending next to each member who isn't already a friend.
     @ViewBuilder private func friendControl(for member: GroupMember) -> some View {
         let id = member.userID.uuidString.lowercased()
-        switch model.friendState(of: member, me: me) {
+        // Nothing until my friendships have loaded, so existing friends never flash "+ Friend".
+        switch model.friendLinksLoaded ? model.friendState(of: member, me: me) : nil {
         case .notFriends:
             Button { Task { await model.sendFriendRequest(to: member, me: me) } } label: {
                 friendPill("+ Friend")

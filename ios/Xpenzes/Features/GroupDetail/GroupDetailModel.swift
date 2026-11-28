@@ -15,6 +15,8 @@ final class GroupDetailModel {
     var actionError: String?
     /// My friendships/requests, for the member chips' friend buttons.
     private(set) var friendLinks: [FriendLink] = []
+    /// False until friendships first load (or after a failed load), so the controls stay hidden.
+    private(set) var friendLinksLoaded = false
 
     private var refreshTask: Task<Void, Never>?
     private var channel: RealtimeChannelV2?
@@ -101,7 +103,10 @@ final class GroupDetailModel {
 
     func loadFriendLinks(me: UUID?) async {
         guard let me else { return }
-        if let links = try? await GroupDetailAPI.friendLinks(me: me) { friendLinks = links }
+        if let links = try? await GroupDetailAPI.friendLinks(me: me) {
+            friendLinks = links
+            friendLinksLoaded = true
+        }
     }
 
     func friendState(of member: GroupMember, me: UUID?) -> MemberFriendState? {
