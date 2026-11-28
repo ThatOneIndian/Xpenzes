@@ -1,23 +1,23 @@
--- Follow-up to 20261126120000_expense_checks_and_group_receipts.sql (audit 2026-11-26).
+-- Hardening from the 2026-11-26/27 external test reports. Replaces the never-applied
+-- 20261126130000_receipt_path_guard_and_account_deletion.sql (removed: duplicate version number,
+-- and its delete_group predated 20261126140000), built on the live definitions.
 --
--- 1. Lock receipt_path to the expense's own group (<group_id>/<uuid>.jpg).
---    20261126120000 lets delete_group record an expense's receipt_path in receipt_deletions so the
---    owner can remove it from Storage after memberships are gone. Without a group-prefix check on
---    receipt_path, an attacker could save another group's receipt path on an expense in their own
---    throwaway group, delete that group, and then delete the other group's photo via
---    _may_delete_receipt. Both expense RPCs, a CHECK constraint on expenses, and delete_group now
---    enforce that receipt_path belongs to the expense's group.
---    Also add the covering index on receipt_deletions(user_id) (FK advisor).
+-- 1. receipt_path must be "<expense's group id>/<uuid>.jpg" (or null): _valid_receipt_path, a
+--    CHECK on expenses, and both expense RPCs. delete_group already only frees its own folder
+--    (20261126140000); this stops a mismatched path being saved at all. Index receipt_deletions(user_id).
+-- 2. Expense notifications: the share uses the currency's decimals ("750 JPY", not "750.00 JPY")
+--    and carries group_id.
+-- 3. Edit/delete errors name everyone allowed: the person who added it, the payer, or the owner
+--    (matches _can_manage_expense since 20261127120000).
+-- 4. delete_my_account: deleted accounts stay in groups as "Deleted user" (decided 2026-11-26), so
+--    "nobody else left" and the ownership hand-off now only count members whose account isn't
+--    deleted. Recurring splits match the user id case-insensitively.
+-- 5. get_pair_breakdown returns nothing when debtor = creditor.
 --
--- 2. delete_my_account excludes already-deleted users when deciding whether a group still has
---    living members and when handing off ownership. Accepted memberships stay as "Deleted user" so
---    balances stay complete, so checking only status = 'accepted' could transfer ownership to an
---    already-deleted account or keep an all-deleted group alive forever. Also match recurring
---    splits case-insensitively on user_id (uppercase UUIDs from clients).
---
--- Test: tests/receipt_path_guard_and_account_deletion_test.sql
+-- Production data checked first (2026-11-28): no receipt paths, no uppercase recurring ids.
+-- Test: tests/expense_hardening_test.sql
 
--- 1. Lock receipt_path to its group ------------------------------------------------------------
+-- 1. Receipt path belongs to the expense's group ------------------------------------------------
 
 create or replace function public._valid_receipt_path(p_group uuid, p_path text)
 returns boolean
@@ -26,18 +26,18 @@ immutable
 set search_path to 'public'
 as $$
   select p_path is null
-    or (
-      p_group is not null
-      and p_path ~* ('^' || p_group::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$')
-    );
+    or (p_group is not null
+        and p_path ~* ('^' || p_group::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'));
 $$;
+revoke execute on function public._valid_receipt_path(uuid, text) from public, anon, authenticated;
 
+alter table public.expenses drop constraint if exists expenses_receipt_path_matches_group;
 alter table public.expenses
-  add constraint expenses_receipt_path_matches_group
-  check (public._valid_receipt_path(group_id, receipt_path));
+  add constraint expenses_receipt_path_matches_group check (public._valid_receipt_path(group_id, receipt_path));
 
-create index if not exists idx_receipt_deletions_user
-  on public.receipt_deletions (user_id);
+create index if not exists idx_receipt_deletions_user on public.receipt_deletions (user_id);
+
+-- 2 + 1. create_expense_with_splits ----------------------------------------------------------------
 
 create or replace function public.create_expense_with_splits(p_expense jsonb, p_splits jsonb, p_frequency text default null::text)
 returns jsonb
@@ -74,7 +74,7 @@ begin
     raise exception 'Everyone in the split must be a member of this group';
   end if;
   if not public._valid_receipt_path(v_new.group_id, v_new.receipt_path) then
-    raise exception 'Receipt path must belong to this group';
+    raise exception 'The receipt photo must belong to this group';
   end if;
 
   insert into public.expenses (group_id, paid_by, description, amount, currency, exchange_rate_to_usd, category, receipt_path)
@@ -107,11 +107,15 @@ begin
   if v_expense.category <> 'settlement' then
     begin
       select full_name into v_sender_name from public.profiles where id = auth.uid();
-      insert into public.notifications (user_id, sender_id, type, message)
+      insert into public.notifications (user_id, sender_id, type, message, group_id)
       select s.user_id, auth.uid(), 'expense',
              format('%s added "%s" — your share is %s %s',
                     coalesce(v_sender_name, 'Someone'), v_expense.description,
-                    trim(to_char(s.amount_owed, 'FM999999990.00')), v_expense.currency)
+                    trim(to_char(round(s.amount_owed, public._currency_decimals(v_expense.currency)),
+                                 case when public._currency_decimals(v_expense.currency) = 0
+                                      then 'FM999999999990' else 'FM999999990.00' end)),
+                    upper(coalesce(v_expense.currency, 'USD'))),
+             v_expense.group_id
       from jsonb_populate_recordset(null::public.expense_splits, p_splits) s
       where s.user_id <> auth.uid() and s.amount_owed > 0;
     exception when others then
@@ -122,6 +126,8 @@ begin
   return to_jsonb(v_expense);
 end;
 $function$;
+
+-- 3 + 1. update_expense_with_splits ----------------------------------------------------------------
 
 create or replace function public.update_expense_with_splits(p_expense_id bigint, p_expense jsonb, p_splits jsonb)
 returns jsonb
@@ -136,7 +142,7 @@ declare
   v_split_total numeric;
 begin
   if auth.uid() is null or not public._can_manage_expense(p_expense_id) then
-    raise exception 'Only the person who paid or the group owner can edit this expense';
+    raise exception 'Only the person who added it, the person who paid, or the group owner can edit this expense';
   end if;
   if p_splits is null or jsonb_typeof(p_splits) <> 'array' or jsonb_array_length(p_splits) = 0 then
     raise exception 'An expense needs at least one split';
@@ -146,7 +152,6 @@ begin
   select * into v_new from jsonb_populate_record(null::public.expenses, p_expense);
   perform public._check_expense_input(v_new.amount, p_splits);
 
-  -- The payer and everyone in the split must belong to this group
   if not public._is_group_member(v_group, v_new.paid_by) then
     raise exception 'The payer must be a member of this group';
   end if;
@@ -157,7 +162,7 @@ begin
     raise exception 'Everyone in the split must be a member of this group';
   end if;
   if not public._valid_receipt_path(v_group, v_new.receipt_path) then
-    raise exception 'Receipt path must belong to this group';
+    raise exception 'The receipt photo must belong to this group';
   end if;
 
   update public.expenses set
@@ -188,46 +193,28 @@ begin
 end;
 $function$;
 
-create or replace function public.delete_group(p_group_id uuid)
-returns text[]
+-- 3. delete_expense --------------------------------------------------------------------------------
+
+create or replace function public.delete_expense(p_expense_id bigint)
+returns text
 language plpgsql
 security definer
 set search_path to 'public'
 as $function$
 declare
-  v_receipts text[];
+  v_receipt text;
 begin
-  if auth.uid() is null or not exists (
-    select 1 from public.groups where id = p_group_id and created_by = auth.uid()
-  ) then
-    raise exception 'Only the group owner can delete this group';
+  if auth.uid() is null or not public._can_manage_expense(p_expense_id) then
+    raise exception 'Only the person who added it, the person who paid, or the group owner can delete this expense';
   end if;
 
-  select coalesce(
-    array_agg(receipt_path) filter (where receipt_path is not null and public._valid_receipt_path(p_group_id, receipt_path)),
-    '{}'
-  )
-  into v_receipts
-  from public.expenses where group_id = p_group_id;
-
-  -- Let the caller remove these photos once the memberships below are gone.
-  delete from public.receipt_deletions where created_at < now() - interval '1 day';
-  insert into public.receipt_deletions (path, user_id)
-  select r, auth.uid() from unnest(v_receipts) r
-  on conflict (path) do update set user_id = excluded.user_id, created_at = now();
-
-  delete from public.expense_splits
-  where expenses_id in (select id from public.expenses where group_id = p_group_id);
-  delete from public.expenses where group_id = p_group_id;
-  delete from public.recurring_expenses where group_id = p_group_id;
-  delete from public.group_members where group_id = p_group_id;
-  delete from public.groups where id = p_group_id;
-
-  return v_receipts;
+  delete from public.expense_splits where expenses_id = p_expense_id;
+  delete from public.expenses where id = p_expense_id returning receipt_path into v_receipt;
+  return v_receipt;
 end;
 $function$;
 
--- 2. delete_my_account: exclude already-deleted users & case-insensitive recurring splits ------
+-- 4. delete_my_account -----------------------------------------------------------------------------
 
 create or replace function public.delete_my_account(p_confirmation text)
 returns text
@@ -256,8 +243,7 @@ begin
   if coalesce(v_user.encrypted_password, '') <> '' then
     v_ok := v_user.encrypted_password = crypt(coalesce(p_confirmation, ''), v_user.encrypted_password);
   else
-    v_ok := coalesce(v_user.email, '') <> ''
-            and lower(trim(coalesce(p_confirmation, ''))) = lower(v_user.email);
+    v_ok := lower(trim(coalesce(p_confirmation, ''))) = lower(coalesce(v_user.email, ''));
   end if;
 
   if not v_ok then
@@ -267,17 +253,15 @@ begin
 
   -- 1. Stop future charges, pushes and social links
   delete from public.push_tokens where user_id = v_me;
-  delete from public.recurring_expenses
-  where created_by = v_me or paid_by = v_me
-     or exists (
-       select 1 from jsonb_array_elements(splits) s
-       where lower(s->>'user_id') = lower(v_me::text)
-     );
+  delete from public.recurring_expenses r
+  where r.created_by = v_me or r.paid_by = v_me
+     or exists (select 1 from jsonb_array_elements(r.splits) s where lower(s ->> 'user_id') = v_me::text);
   delete from public.friends where user_id = v_me or friend_id = v_me;
   delete from public.notifications where user_id = v_me;
   delete from public.group_members where user_id = v_me and coalesce(status, 'pending') <> 'accepted';
 
-  -- 2. Delete groups where no other living accepted member is left
+  -- 2. Delete groups where nobody else is left. Deleted accounts stay as "Deleted user"
+  --    members, so only count members whose account still exists.
   for v_group in
     select g.id from public.groups g
     where (g.created_by = v_me or exists (
@@ -285,9 +269,7 @@ begin
       and not exists (
             select 1 from public.group_members m
             join auth.users u on u.id = m.user_id
-            where m.group_id = g.id
-              and m.user_id <> v_me
-              and m.status = 'accepted'
+            where m.group_id = g.id and m.user_id <> v_me and m.status = 'accepted'
               and u.deleted_at is null)
   loop
     delete from public.expense_splits
@@ -298,14 +280,12 @@ begin
     delete from public.groups where id = v_group;
   end loop;
 
-  -- 3. Hand remaining owned groups to the longest-standing other living member
+  -- 3. Hand remaining owned groups to the longest-standing other member who isn't deleted
   update public.groups g
   set created_by = (
     select m.user_id from public.group_members m
     join auth.users u on u.id = m.user_id
-    where m.group_id = g.id
-      and m.user_id <> v_me
-      and m.status = 'accepted'
+    where m.group_id = g.id and m.user_id <> v_me and m.status = 'accepted'
       and u.deleted_at is null
     order by m.id limit 1)
   where g.created_by = v_me;
@@ -334,3 +314,50 @@ begin
   return 'deleted';
 end;
 $function$;
+
+-- 5. get_pair_breakdown: not between a person and themselves -----------------------------------------
+
+create or replace function public.get_pair_breakdown(p_group_id uuid, p_debtor uuid, p_creditor uuid)
+returns table (
+  expense_id bigint,
+  created_at timestamptz,
+  description text,
+  category text,
+  paid_by uuid,
+  currency text,
+  amount text,
+  since_even boolean
+)
+language sql stable security invoker set search_path to 'public'
+as $$
+  with pair_rows as (
+    select e.id, e.created_at, e.description, e.category, e.paid_by,
+           upper(coalesce(e.currency, 'USD')) as code,
+           case when e.paid_by = p_creditor then sp.amount_owed else -sp.amount_owed end as signed
+    from public.expenses e
+    join public.expense_splits sp on sp.expenses_id = e.id
+    where e.group_id = p_group_id
+      and p_debtor <> p_creditor
+      and coalesce(sp.amount_owed, 0) <> 0
+      and ((e.paid_by = p_creditor and sp.user_id = p_debtor)
+        or (e.paid_by = p_debtor and sp.user_id = p_creditor))
+  ),
+  running as (
+    select r.*,
+           row_number() over w as pos,
+           abs(sum(r.signed) over (w rows between unbounded preceding and current row))
+             < 0.5 / power(10::numeric, public._currency_decimals(r.code)) as even_after
+    from pair_rows r
+    window w as (partition by r.code order by r.created_at, r.id)
+  ),
+  marked as (
+    select r.*, coalesce(max(case when r.even_after then r.pos end) over (partition by r.code), 0) as last_even
+    from running r
+  )
+  select m.id, m.created_at, m.description, m.category, m.paid_by, m.code, m.signed::text, m.pos > m.last_even
+  from marked m
+  order by m.created_at desc, m.id desc;
+$$;
+
+revoke execute on function public.get_pair_breakdown(uuid, uuid, uuid) from public, anon;
+grant execute on function public.get_pair_breakdown(uuid, uuid, uuid) to authenticated;
