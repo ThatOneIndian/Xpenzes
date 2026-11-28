@@ -236,8 +236,15 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, onDone: (Rec
                         TextButton(onClick = { val i = ReceiptItem(name = "", price = BigDecimal.ZERO, assigned = listOfNotNull(me)); items += i; priceTexts[i.id] = "" },
                             modifier = Modifier.testTag("receipt_add_item_button")) { Text("+ Add item", color = XpenzesColors.accent) }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            XTextField(tax, { tax = it }, "Tax", "receipt_tax_field", modifier = Modifier.weight(1f))
-                            XTextField(tip, { tip = it }, "Tip", "receipt_tip_field", modifier = Modifier.weight(1f))
+                            // Visible labels: once filled ("0.00") the placeholders disappear (matches iOS).
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Tax", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+                                XTextField(tax, { tax = it }, "Tax", "receipt_tax_field")
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Tip", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+                                XTextField(tip, { tip = it }, "Tip", "receipt_tip_field")
+                            }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Split tax and tip equally", color = XpenzesColors.text, modifier = Modifier.weight(1f))

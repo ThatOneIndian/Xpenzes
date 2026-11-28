@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.groupdetail
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import android.app.Application
 import android.content.ClipData
@@ -468,7 +469,9 @@ private fun InviteLinkSheet(data: GroupDetailData, isOwner: Boolean, vm: GroupDe
     val qr = remember(url) { url?.let { GroupDetailLogic.qrBitmap(it) } }
     ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+            // Scrolls, and clears the gesture bar (edge-to-edge): Reset link sat on the nav pill.
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
+                .padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             if (url == null) {
                 Text("This group has no invite link.", color = XpenzesColors.textMuted)
                 return@Column
