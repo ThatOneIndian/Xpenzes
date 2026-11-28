@@ -129,7 +129,7 @@ Screens: `sign_in_screen`, `forgot_password_screen`, `set_new_password_screen`,
     The web client secret lives only in Supabase.
 - Sign in with Apple:
   - On since 2026-11-26: App ID `com.hoshizora.xpenzes.app` in team 3N3U6U7U32 with
-    "Sign In with Apple"; `APPLE_SIGN_IN_ENABLED = YES` and `CODE_SIGN_ENTITLEMENTS` in `Base.xcconfig`.
+    "Sign In with Apple"; `APPLE_SIGN_IN_ENABLED = YES` and `CODE_SIGN_ENTITLEMENTS` (`Config/Xpenzes.entitlements`) in `Base.xcconfig`.
   - Supabase Apple provider: Client IDs = `com.hoshizora.xpenzes.app`, no secret (native only).
 - iOS `GOOGLE_SIGN_IN_ENABLED` (default YES) hides "Continue with Google" when NO. An App Store
   build without Sign in with Apple must set it to NO (App Store rule 4.8); see `ios/CLAUDE.md`.

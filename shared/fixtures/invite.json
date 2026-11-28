@@ -1,9 +1,15 @@
 {
   "scheme": "hoshizora-xpenzes",
+  "shareHost": "https://hoshizora.app/xpenzes",
+  "buildShareUrl": [
+    { "code": "a1b2c3d4e5", "expected": "https://hoshizora.app/xpenzes/join/a1b2c3d4e5" }
+  ],
   "buildInviteUrl": [
     { "code": "a1b2c3d4e5", "expected": "hoshizora-xpenzes://join/a1b2c3d4e5" }
   ],
   "parseInviteCode": [
+    { "url": "https://hoshizora.app/xpenzes/join/a1b2c3d4e5", "expected": "a1b2c3d4e5" },
+    { "url": "https://hoshizora.app/xpenzes/join/", "expected": null },
     { "url": "hoshizora-xpenzes://join/a1b2c3d4e5", "expected": "a1b2c3d4e5" },
     { "url": "https://example.com/join/XyZ123?ref=1", "expected": "XyZ123" },
     { "url": "exp+xpenzes://expo-development-client/?url=x", "expected": null },

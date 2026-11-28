@@ -23,7 +23,8 @@ Everything about one group: balances, expenses, members, invites and group setti
    nothing once we're friends. Right after joining by invite link/QR, a one-time hint
    ("You joined this group. Tap + next to someone to send them a friend request.", dismissable)
    shows while any member isn't a friend yet.
-6. **Invite link + QR**: show link `hoshizora-xpenzes://join/<invite_code>` and its QR; copy;
+6. **Invite link + QR**: show link `https://hoshizora.app/xpenzes/join/<invite_code>` (`invite-links.md`)
+   and its QR; copy;
    owner can reset (confirm first: "The current link and QR code will stop working").
 7. **Group settings**: owner can rename/edit description and delete the group.
 8. **Recurring list + CSV export**: see `recurring-and-export.md`.
@@ -67,7 +68,7 @@ RPCs `delete_expense`, `delete_group`, `reset_group_invite`.
 2. B adds an expense on another device → it appears on A's screen without refreshing.
 3. Search "ramen" → only matching expenses. Tap the Food filter → only food.
 4. A deletes B's expense (allowed: A is owner). B cannot see delete on A's expense.
-5. Copy invite link → clipboard holds `hoshizora-xpenzes://join/<code>`.
+5. Copy invite link → clipboard holds `https://hoshizora.app/xpenzes/join/<code>`.
 
 ## Parity checklist
 - [x] iOS: built; logic tests (search, chips, formula, permissions, QR) pass

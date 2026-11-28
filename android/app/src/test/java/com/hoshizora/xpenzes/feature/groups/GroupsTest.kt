@@ -14,7 +14,7 @@ class InviteFixtureTest {
     private val file = Fixtures.load("invite.json")
     private fun nullable(v: JsonElement?) = v?.takeIf { it != JsonNull }?.jsonPrimitive?.content
 
-    @Test fun build() = file.getValue("buildInviteUrl").jsonArray.map { it.jsonObject }.forEach {
+    @Test fun build() = file.getValue("buildShareUrl").jsonArray.map { it.jsonObject }.forEach {
         assertEquals(it.getValue("expected").jsonPrimitive.content, Invite.url(it.getValue("code").jsonPrimitive.content))
     }
 

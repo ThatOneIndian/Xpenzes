@@ -26,9 +26,12 @@ CODE_SIGN_STYLE[config=Release][sdk=iphoneos*] = Manual
 CODE_SIGN_IDENTITY[config=Release][sdk=iphoneos*] = Apple Distribution
 PROVISIONING_PROFILE_SPECIFIER[config=Release][sdk=iphoneos*] = Xpenzes App Store
 
-// Sign in with Apple: the App ID `com.hoshizora.xpenzes.app` is registered in this team with the
-// capability enabled. Someone building under another team without it sets both off in Secrets.xcconfig.
+// Entitlements: Sign in with Apple and the associated domain `applinks:hoshizora.app` (invite links,
+// specs/invite-links.md). The App ID `com.hoshizora.xpenzes.app` has both capabilities enabled in this
+// team, and the "Xpenzes App Store" profile must be regenerated after a capability is added, or the
+// archive fails. Someone building under another team without them sets APPLE_SIGN_IN_ENABLED = NO and
+// CODE_SIGN_ENTITLEMENTS = (empty) in Secrets.xcconfig.
 APPLE_SIGN_IN_ENABLED = YES
-CODE_SIGN_ENTITLEMENTS = Config/AppleSignIn.entitlements
+CODE_SIGN_ENTITLEMENTS = Config/Xpenzes.entitlements
 
 #include? "../Secrets.xcconfig"
