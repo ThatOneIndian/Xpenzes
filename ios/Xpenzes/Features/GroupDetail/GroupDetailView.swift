@@ -350,6 +350,11 @@ private struct ExpenseDetailSheet: View {
                     Text(expense.description).font(Theme.display(28, .semibold)).foregroundStyle(Theme.Colors.text)
                     Text("Paid by \(payer) · \(expense.createdAt.formatted(date: .abbreviated, time: .omitted))")
                         .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                    if let addedBy = GroupDetailLogic.addedByText(expense, members: members, me: me) {
+                        Text(addedBy)
+                            .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                            .accessibilityIdentifier("expense_added_by_text")
+                    }
                     Text(Money.format(expense.amount, expense.currency))
                         .font(Theme.body(Theme.FontSize.heading, .semibold)).foregroundStyle(Theme.Colors.text)
 
