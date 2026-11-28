@@ -111,6 +111,8 @@ struct ExpenseMathTests {
         #expect(v("0.001") == .roundsToZero(.usd))
         #expect(v("0.4", .jpy)?.message == "That amount rounds to ¥0. Enter a larger amount.")
         #expect(v("10", mode: .custom, custom: ["a": "12", "b": "-2"]) == .negativeShare)
+        #expect(v("10", mode: .custom, custom: ["a": "10", "b": "abc"]) == .invalidShare)
+        #expect(v("10", mode: .custom, custom: ["a": "10", "b": "1,234.50"]) == .invalidShare)
         // $0.01 with nothing entered is within 0.01 of the total but can't be split.
         #expect(v("0.01", mode: .custom, custom: [:]) == .unbalanced(remaining: Decimal(string: "0.01")!, currency: .usd))
         #expect(v("0.01", mode: .custom, custom: ["a": "0.01"]) == nil)

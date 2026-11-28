@@ -15,7 +15,8 @@ Description, amount, currency, payer (default: me), category, who is involved, s
    description and amount present → amount is a positive number → tax (when on) is blank or
    a number from 0 to 100 ("Tax must be a number from 0 to 100.") → the total is at least one
    minor unit ("That amount rounds to ¥0. Enter a larger amount.") → at least one member
-   involved → in custom mode, no negative amounts ("Custom amounts can't be negative."), at
+   involved → in custom mode, every non-blank custom amount is a valid number ("Custom amounts
+   must be valid numbers."), no negative amounts ("Custom amounts can't be negative."), at
    least one amount entered, and entered amounts match the total (within 0.01).
    Typed numbers (amount, tax, custom amounts, charged amount, settle-up and receipt fields)
    accept "." or "," as the decimal point and nothing else: no letters, grouping separators or

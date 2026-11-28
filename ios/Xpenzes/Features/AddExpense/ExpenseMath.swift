@@ -62,13 +62,14 @@ enum ExpenseMath {
         case invalidTax
         case roundsToZero(Currency)
         case noMembers
+        case invalidShare
         case negativeShare
         case unbalanced(remaining: Decimal, currency: Currency)
 
         var title: String {
             switch self {
             case .missingInfo: "Missing Info"
-            case .invalidAmount, .roundsToZero: "Invalid Amount"
+            case .invalidAmount, .roundsToZero, .invalidShare: "Invalid Amount"
             case .invalidTax: "Invalid Tax"
             case .noMembers: "No Members Selected"
             case .negativeShare, .unbalanced: "Unbalanced Split"
@@ -81,6 +82,7 @@ enum ExpenseMath {
             case .invalidAmount: "Please enter a valid positive number for the expense amount."
             case .invalidTax: "Tax must be a number from 0 to 100."
             case .roundsToZero(let currency): "That amount rounds to \(Money.format(0, currency)). Enter a larger amount."
+            case .invalidShare: "Custom amounts must be valid numbers."
             case .negativeShare: "Custom amounts can't be negative."
             case .noMembers: "At least one group member must be included to split the bill."
             case .unbalanced(let remaining, let currency):
@@ -113,7 +115,13 @@ enum ExpenseMath {
         if totalUnits(amount: amount, taxPercent: tax, currency: currency) < 1 { return .roundsToZero(currency) }
         if involved.isEmpty { return .noMembers }
         if mode == .custom {
-            let entered = involved.compactMap { Money.parseInput(customAmounts[$0]) }
+            var entered: [Decimal] = []
+            for id in involved {
+                let raw = (customAmounts[id] ?? "").trimmingCharacters(in: .whitespaces)
+                if raw.isEmpty { continue }
+                guard let value = Money.parseInput(raw) else { return .invalidShare }
+                entered.append(value)
+            }
             if entered.contains(where: { $0 < 0 }) { return .negativeShare }
             let left = remaining(amountText: amountText, customAmounts: customAmounts, involved: involved)
             // Nothing entered can't be split, even when the total is within the 0.01 tolerance.

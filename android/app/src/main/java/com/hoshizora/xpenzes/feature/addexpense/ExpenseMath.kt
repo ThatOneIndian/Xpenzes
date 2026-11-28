@@ -70,6 +70,7 @@ object ExpenseMath {
             override val message get() = "That amount rounds to ${Money.format(BigDecimal.ZERO, currency)}. Enter a larger amount."
         }
         data object NegativeShare : ValidationError("Unbalanced Split") { override val message = "Custom amounts can't be negative." }
+        data object InvalidShare : ValidationError("Invalid Amount") { override val message = "Custom amounts must be valid numbers." }
         data object NoMembers : ValidationError("No Members Selected") { override val message = "At least one group member must be included to split the bill." }
         data class Unbalanced(val remaining: BigDecimal, val currency: Currency) : ValidationError("Unbalanced Split") {
             override val message get() = "The custom amounts don't add up to the total. Remaining: ${Money.format(remaining, currency)}"
@@ -98,7 +99,8 @@ object ExpenseMath {
         if (totalUnits(amount, tax.percent, currency) < 1) return ValidationError.RoundsToZero(currency)
         if (involved.isEmpty()) return ValidationError.NoMembers
         if (mode == SplitMode.CUSTOM) {
-            val entered = involved.mapNotNull { Money.parseInput(custom[it]) }
+            val nonBlank = involved.mapNotNull { custom[it]?.takeIf { t -> t.isNotBlank() } }
+            val entered = nonBlank.map { Money.parseInput(it) ?: return ValidationError.InvalidShare }
             if (entered.any { it.signum() < 0 }) return ValidationError.NegativeShare
             val left = remaining(amountText, custom, involved)
             // Nothing entered can't be split, even when the total is within the 0.01 tolerance.

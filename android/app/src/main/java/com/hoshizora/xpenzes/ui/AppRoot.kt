@@ -107,7 +107,7 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
             // Screen-scoped ViewModels: each visit starts clean (no old email/password after sign-out,
             // no finished state from an earlier reset link).
             AppRoute.SignIn -> ScreenViewModelScope { SignInFlow(session) }
-            AppRoute.CreateProfile -> userId?.let { CreateProfileScreen(session, it) } ?: LoadingScreen()
+            AppRoute.CreateProfile -> userId?.let { ScreenViewModelScope { CreateProfileScreen(session, it) } } ?: LoadingScreen()
             AppRoute.SetNewPassword -> ScreenViewModelScope { SetNewPasswordScreen(session) }
             AppRoute.ResetLinkInvalid -> ResetLinkInvalidScreen(session)
             is AppRoute.ProfileError -> ProfileErrorScreen(session, r.message)
