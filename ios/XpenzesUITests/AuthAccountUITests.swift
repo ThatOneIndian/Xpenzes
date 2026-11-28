@@ -62,6 +62,13 @@ final class AuthAccountUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["home_screen"].waitForExistence(timeout: 20),
                       "Did not land on Home after signing back in. Screen:\n\(app.debugDescription)")
         XCTAssertTrue(app.buttons["tab_home"].isSelected)
+
+        // Leave the app signed out for the tests that run after this one. Relaunch first: right
+        // after signing in, the keyboard / password prompt can still cover the tab bar.
+        app.terminate()
+        app.launch()
+        signOutIfNeeded(app)
+        XCTAssertTrue(app.textFields["email_field"].waitForExistence(timeout: 10))
     }
 
     @MainActor
@@ -69,6 +76,8 @@ final class AuthAccountUITests: XCTestCase {
         let settings = app.buttons["tab_settings"]
         guard settings.waitForExistence(timeout: 5) else { return }
         settings.tap()
-        app.buttons["sign_out_button"].tap()
+        let signOut = app.buttons["sign_out_button"]
+        XCTAssertTrue(signOut.waitForExistence(timeout: 10))
+        signOut.tap()
     }
 }
