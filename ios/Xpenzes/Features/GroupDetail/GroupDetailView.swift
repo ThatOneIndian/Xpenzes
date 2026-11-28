@@ -216,13 +216,13 @@ struct GroupDetailView: View {
         switch model.friendState(of: member, me: me) {
         case .notFriends:
             Button { Task { await model.sendFriendRequest(to: member, me: me) } } label: {
-                Image(systemName: "person.badge.plus").font(.caption).foregroundStyle(Theme.Colors.accent)
+                friendPill("+ Friend")
             }
             .accessibilityLabel("Add \(member.firstName) as a friend")
             .accessibilityIdentifier("member_add_friend_button_\(id)")
         case .incoming(let requestID):
             Button { Task { await model.acceptFriendRequest(requestID, from: member, me: me) } } label: {
-                Text("Accept").font(Theme.body(Theme.FontSize.caption, .semibold)).foregroundStyle(Theme.Colors.accent)
+                friendPill("Accept")
             }
             .accessibilityLabel("Accept \(member.firstName)'s friend request")
             .accessibilityIdentifier("member_accept_friend_button_\(id)")
@@ -234,10 +234,20 @@ struct GroupDetailView: View {
         }
     }
 
+    /// Text button sized for a 44 pt tap target (the visible pill is smaller).
+    private func friendPill(_ title: String) -> some View {
+        Text(title)
+            .font(Theme.body(Theme.FontSize.small, .semibold)).foregroundStyle(Theme.Colors.accent)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Theme.Colors.accent.opacity(0.12), in: Capsule())
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+    }
+
     private var joinFriendsHint: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "person.2.fill").foregroundStyle(Theme.Colors.accent)
-            Text("You joined this group. Tap \(Image(systemName: "person.badge.plus")) next to someone to send them a friend request.")
+            Text("You joined this group. Tap + Friend next to someone to send them a friend request.")
                 .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.text)
             Spacer(minLength: 0)
             Button { showJoinHint = false } label: { Image(systemName: "xmark").font(.caption).foregroundStyle(Theme.Colors.textMuted) }
