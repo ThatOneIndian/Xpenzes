@@ -343,6 +343,10 @@ private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, o
             Text(e.description, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text)
             Text("Paid by ${members.firstOrNull { it.userId == e.paidBy }?.fullName ?: "Unknown member"} · ${dateFormat.format(e.createdAt)}",
                 color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+            GroupDetailLogic.addedByText(e, members, me)?.let {
+                Text(it, color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("expense_added_by_text"))
+            }
             Text(Money.format(e.amount, e.currency), color = XpenzesColors.text, fontSize = FontSizes.heading, fontWeight = FontWeight.SemiBold)
             shares.forEach { s ->
                 Row {
