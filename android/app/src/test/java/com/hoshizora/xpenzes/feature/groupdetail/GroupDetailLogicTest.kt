@@ -3,6 +3,7 @@ package com.hoshizora.xpenzes.feature.groupdetail
 import com.hoshizora.xpenzes.core.money.Currency
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
@@ -43,4 +44,19 @@ class GroupDetailLogicTest {
         assertFalse(GroupDetailLogic.canManage(x, "kai", "sam"))
         assertFalse(GroupDetailLogic.canManage(x, null, "sam"))
     }
+
+    @Test fun memberFriendStates() {
+        fun l(id: Long, from: String, to: String, s: String) = FriendLink(id, from, to, s)
+        fun st(links: List<FriendLink>) = GroupDetailLogic.friendState("me", "other", links)
+        assertEquals(MemberFriendState.NotFriends, st(emptyList()))
+        assertEquals(MemberFriendState.Requested, st(listOf(l(1, "me", "other", "pending"))))
+        assertEquals(MemberFriendState.Incoming(2), st(listOf(l(2, "other", "me", "pending"))))
+        assertEquals(MemberFriendState.Friends, st(listOf(l(3, "me", "other", "accepted"), l(4, "other", "me", "accepted"))))
+        // Both sent requests: accepting theirs is the useful action.
+        assertEquals(MemberFriendState.Incoming(6), st(listOf(l(5, "me", "other", "pending"), l(6, "other", "me", "pending"))))
+        assertEquals(MemberFriendState.NotFriends, st(listOf(l(7, "me", "third", "accepted"))))
+        assertNull(GroupDetailLogic.friendState("me", "me", emptyList()))
+        assertNull(GroupDetailLogic.friendState(null, "other", emptyList()))
+    }
+
 }

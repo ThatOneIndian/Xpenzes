@@ -33,6 +33,8 @@ data class GroupDetailUiState(
     val query: String = "",
     val categoryFilter: String? = null,
     val actionError: String? = null,
+    /** My friendships/requests, for the member chips' friend buttons. */
+    val friendLinks: List<FriendLink> = emptyList(),
 ) {
     sealed interface Phase {
         data object Loading : Phase
@@ -128,6 +130,26 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
 
     fun deleteExpense(expense: GroupExpense) = perform { GroupDetailApi.deleteExpense(expense.id) }
     fun removeMember(member: GroupMember) = perform { GroupDetailApi.removeMember(member.rowId) }
+
+    fun loadFriendLinks(me: String?) {
+        if (me == null) return
+        viewModelScope.launch {
+            runCatching { GroupDetailApi.friendLinks(me) }.onSuccess { links -> _state.update { it.copy(friendLinks = links) } }
+        }
+    }
+
+    /** Rule 5: send a friend request to another member (friends.md rule 2). */
+    fun sendFriendRequest(member: GroupMember, me: String?) {
+        if (me == null) return
+        perform(after = { loadFriendLinks(me) }) { com.hoshizora.xpenzes.feature.friends.FriendsApi.sendRequest(member.userId, me) }
+    }
+
+    /** Rule 5: accept their pending request (friends.md rule 3). */
+    fun acceptFriendRequest(requestId: Long, member: GroupMember, me: String?) {
+        if (me == null) return
+        val request = com.hoshizora.xpenzes.feature.notifications.NotificationsApi.FriendRequest(requestId, member.userId, member.fullName, null)
+        perform(after = { loadFriendLinks(me) }) { com.hoshizora.xpenzes.feature.notifications.NotificationsApi.acceptFriend(request, me) }
+    }
     fun invite(friend: FriendProfile, onDone: () -> Unit) = perform(after = onDone) { GroupDetailApi.invite(friend.id, groupId) }
 
     fun resetInvite() = perform {

@@ -46,7 +46,31 @@ struct GroupDetailData: Equatable, Sendable {
     var debts: [PairDebt] = []
 }
 
+/// A `friends` row involving me (either direction).
+struct FriendLink: Equatable, Sendable {
+    let id: Int
+    let userID: UUID
+    let friendID: UUID
+    let status: String
+}
+
+/// Where I stand with another group member (group-detail rule 5, friends.md).
+enum MemberFriendState: Equatable, Sendable {
+    case notFriends
+    case requested                 // I sent a request that's still pending
+    case incoming(requestID: Int)  // they sent me one; I can accept it here
+    case friends
+}
+
 enum GroupDetailAPI {
+    /// My friendships and requests, both directions, to show each member's friend state.
+    static func friendLinks(me: UUID) async throws -> [FriendLink] {
+        struct Row: Decodable { let id: Int; let user_id: UUID; let friend_id: UUID; let status: String? }
+        let rows: [Row] = try await Backend.client.from("friends").select("id, user_id, friend_id, status")
+            .or("user_id.eq.\(me),friend_id.eq.\(me)").execute().value
+        return rows.map { FriendLink(id: $0.id, userID: $0.user_id, friendID: $0.friend_id, status: $0.status ?? "pending") }
+    }
+
     static func load(groupID: UUID) async throws -> GroupDetailData {
         struct InfoRow: Decodable {
             let name: String?
@@ -167,6 +191,17 @@ enum GroupDetailAPI {
 
 /// Pure helpers for the group screen.
 enum GroupDetailLogic {
+    /// Rule 5: friends win; then a request they sent me (acceptable here); then one I sent.
+    /// nil for me (or when signed out).
+    static func friendState(me: UUID?, other: UUID, links: [FriendLink]) -> MemberFriendState? {
+        guard let me, other != me else { return nil }
+        let between = links.filter { ($0.userID == me && $0.friendID == other) || ($0.userID == other && $0.friendID == me) }
+        if between.contains(where: { $0.status == "accepted" }) { return .friends }
+        if let incoming = between.first(where: { $0.userID == other }) { return .incoming(requestID: incoming.id) }
+        if between.contains(where: { $0.userID == me }) { return .requested }
+        return .notFriends
+    }
+
     /// Search matches description, payer name or category label; the chip narrows by category.
     static func filter(_ expenses: [GroupExpense], members: [GroupMember], query: String, category: String?) -> [GroupExpense] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

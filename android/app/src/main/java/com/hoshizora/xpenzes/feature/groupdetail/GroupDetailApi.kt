@@ -72,7 +72,29 @@ data class GroupDetailData(
     val debts: List<PairDebt> = emptyList(),
 )
 
+/** A `friends` row involving me (either direction). */
+data class FriendLink(val id: Long, val userId: String, val friendId: String, val status: String)
+
+/** Where I stand with another group member (group-detail rule 5, friends.md). */
+sealed interface MemberFriendState {
+    data object NotFriends : MemberFriendState
+    /** I sent a request that's still pending. */
+    data object Requested : MemberFriendState
+    /** They sent me one; I can accept it here. */
+    data class Incoming(val requestId: Long) : MemberFriendState
+    data object Friends : MemberFriendState
+}
+
 object GroupDetailApi {
+    @Serializable private data class FriendLinkRow(val id: Long, @SerialName("user_id") val userId: String,
+                                                   @SerialName("friend_id") val friendId: String, val status: String? = null)
+
+    /** My friendships and requests, both directions, to show each member's friend state. */
+    suspend fun friendLinks(me: String): List<FriendLink> =
+        Backend.client.from("friends").select(Columns.list("id", "user_id", "friend_id", "status")) {
+            filter { or { eq("user_id", me); eq("friend_id", me) } }
+        }.decodeList<FriendLinkRow>().map { FriendLink(it.id, it.userId, it.friendId, it.status ?: "pending") }
+
     @Serializable private data class InfoRow(
         val name: String? = null, val description: String? = null,
         @SerialName("created_by") val createdBy: String? = null,
@@ -188,6 +210,16 @@ object GroupDetailApi {
 
 /** Pure helpers for the group screen. */
 object GroupDetailLogic {
+    /** Rule 5: friends win; then a request they sent me (acceptable here); then one I sent. Null for me. */
+    fun friendState(me: String?, other: String, links: List<FriendLink>): MemberFriendState? {
+        if (me == null || other == me) return null
+        val between = links.filter { (it.userId == me && it.friendId == other) || (it.userId == other && it.friendId == me) }
+        if (between.any { it.status == "accepted" }) return MemberFriendState.Friends
+        between.firstOrNull { it.userId == other }?.let { return MemberFriendState.Incoming(it.id) }
+        if (between.any { it.userId == me }) return MemberFriendState.Requested
+        return MemberFriendState.NotFriends
+    }
+
     /** Search matches description, payer name or category label; the chip narrows by category. */
     fun filter(expenses: List<GroupExpense>, members: List<GroupMember>, query: String, category: String?): List<GroupExpense> {
         val q = query.trim().lowercase()

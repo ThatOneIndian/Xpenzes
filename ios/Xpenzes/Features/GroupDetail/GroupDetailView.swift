@@ -18,6 +18,8 @@ struct GroupDetailView: View {
     @State private var exportFile: ShareFile?
     @State private var nothingToExport = false
     @State private var notInvolved = false
+    /// Rule 5: right after joining by invite, suggest adding the members as friends (once).
+    @State private var showJoinHint = false
 
     init(groupID: UUID, name: String?) {
         _model = State(initialValue: GroupDetailModel(groupID: groupID))
@@ -45,13 +47,21 @@ struct GroupDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .task {
+                if router.justJoinedGroupID == model.groupID {
+                    showJoinHint = true
+                    router.justJoinedGroupID = nil
+                }
                 await model.load()
+                await model.loadFriendLinks(me: me)
                 await model.startLive()
             }
             // Coming back from add/edit: show the change right away (realtime also catches it).
             .onAppear { if model.phase == .loaded { Task { await model.load() } } }
             .onDisappear { Task { await model.stopLive() } }
-            .refreshable { await model.load() }
+            .refreshable {
+                await model.load()
+                await model.loadFriendLinks(me: me)
+            }
             .sheet(item: $selectedExpense) { expense in
                 ExpenseDetailSheet(expense: expense, model: model, me: me, owner: info?.createdBy) {
                     router.groupsPath.append(.addExpense(groupID: model.groupID, expenseID: expense.id))
@@ -158,6 +168,9 @@ struct GroupDetailView: View {
 
     private func membersSection(_ data: GroupDetailData) -> some View {
         VStack(alignment: .leading, spacing: 10) {
+            if showJoinHint && !isDirect && data.members.contains(where: { model.friendState(of: $0, me: me) == MemberFriendState.notFriends }) {
+                joinFriendsHint
+            }
             HStack {
                 SectionTitle("Members")
                 Spacer()
@@ -189,11 +202,51 @@ struct GroupDetailView: View {
                         }
                         .disabled(!removable)
                         .accessibilityIdentifier(removable ? "remove_member_button_\(member.userID.uuidString.lowercased())" : "member_\(member.userID.uuidString.lowercased())")
+                        if !isDirect { friendControl(for: member) }
                     }
                 }
             }
             .accessibilityIdentifier("members_button")
         }
+    }
+
+    /// Rule 5: add / accept / pending next to each member who isn't already a friend.
+    @ViewBuilder private func friendControl(for member: GroupMember) -> some View {
+        let id = member.userID.uuidString.lowercased()
+        switch model.friendState(of: member, me: me) {
+        case .notFriends:
+            Button { Task { await model.sendFriendRequest(to: member, me: me) } } label: {
+                Image(systemName: "person.badge.plus").font(.caption).foregroundStyle(Theme.Colors.accent)
+            }
+            .accessibilityLabel("Add \(member.firstName) as a friend")
+            .accessibilityIdentifier("member_add_friend_button_\(id)")
+        case .incoming(let requestID):
+            Button { Task { await model.acceptFriendRequest(requestID, from: member, me: me) } } label: {
+                Text("Accept").font(Theme.body(Theme.FontSize.caption, .semibold)).foregroundStyle(Theme.Colors.accent)
+            }
+            .accessibilityLabel("Accept \(member.firstName)'s friend request")
+            .accessibilityIdentifier("member_accept_friend_button_\(id)")
+        case .requested:
+            Text("Requested").font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+                .accessibilityIdentifier("member_friend_status_\(id)")
+        case .friends, nil:
+            EmptyView()
+        }
+    }
+
+    private var joinFriendsHint: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "person.2.fill").foregroundStyle(Theme.Colors.accent)
+            Text("You joined this group. Tap \(Image(systemName: "person.badge.plus")) next to someone to send them a friend request.")
+                .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.text)
+            Spacer(minLength: 0)
+            Button { showJoinHint = false } label: { Image(systemName: "xmark").font(.caption).foregroundStyle(Theme.Colors.textMuted) }
+                .accessibilityLabel("Dismiss")
+                .accessibilityIdentifier("join_friends_hint_dismiss")
+        }
+        .padding(12)
+        .background(Theme.Colors.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+        .screenIdentifier("join_friends_hint")
     }
 
     // MARK: Balances (sub-slice 2; Settle Up and Remind come with settle-up)
