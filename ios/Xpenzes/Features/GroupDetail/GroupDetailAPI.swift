@@ -28,6 +28,8 @@ struct GroupExpense: Identifiable, Equatable, Sendable {
     let receiptPath: String?
     let createdAt: Date
     var rateToUSD: Decimal? = nil
+    /// Who added it (`expenses.created_by`); the payer for expenses saved before it existed.
+    var createdBy: UUID? = nil
 
     var isSettlement: Bool { HomeStats.isSettlement(category: category, description: description) }
 }
@@ -88,6 +90,7 @@ enum GroupDetailAPI {
         struct ExpenseRow: Decodable {
             let id: Int
             let paid_by: UUID?
+            let created_by: UUID?
             let description: String?
             let amount: String?
             let currency: String?
@@ -104,7 +107,7 @@ enum GroupDetailAPI {
             .select("id, user_id, profiles(full_name)").eq("group_id", value: groupID).eq("status", value: "accepted")
             .execute().value
         async let expenses: [ExpenseRow] = client.from("expenses")
-            .select("id, paid_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text")
+            .select("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text")
             .eq("group_id", value: groupID).order("created_at", ascending: false)
             .execute().value
         async let debts = BalancesAPI.pairDebts(groupIDs: [groupID])
@@ -121,7 +124,7 @@ enum GroupDetailAPI {
             return GroupExpense(id: row.id, paidBy: row.paid_by, description: row.description ?? "", amount: amount,
                                 currency: Currency(code: row.currency), category: row.category,
                                 receiptPath: row.receipt_path, createdAt: row.created_at,
-                                rateToUSD: Money.parse(row.exchange_rate_to_usd))
+                                rateToUSD: Money.parse(row.exchange_rate_to_usd), createdBy: row.created_by)
         }
         // Only debts between current members (legacy behavior).
         let memberIDs = Set(data.members.map(\.userID))
@@ -230,9 +233,16 @@ enum GroupDetailLogic {
         .joined(separator: " + ")
     }
 
-    /// Rule 1: payer or group owner.
+    /// Rule 1: the person who added it, the payer, or the group owner.
     static func canManage(_ expense: GroupExpense, me: UUID?, owner: UUID?) -> Bool {
         guard let me else { return false }
-        return expense.paidBy == me || owner == me
+        return expense.createdBy == me || expense.paidBy == me || owner == me
+    }
+
+    /// Rule 1: "Added by <first name>" when someone other than the payer added it.
+    static func addedByText(_ expense: GroupExpense, members: [GroupMember], me: UUID?) -> String? {
+        guard let creator = expense.createdBy, creator != expense.paidBy else { return nil }
+        if creator == me { return "Added by you" }
+        return "Added by \(members.first { $0.userID == creator }?.firstName ?? "a former member")"
     }
 }

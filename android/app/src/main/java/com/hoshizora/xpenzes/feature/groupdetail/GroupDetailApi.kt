@@ -58,6 +58,8 @@ data class GroupExpense(
     val receiptPath: String?,
     val createdAt: Instant,
     val rateToUsd: BigDecimal? = null,
+    /** Who added it (`expenses.created_by`); the payer for expenses saved before it existed. */
+    val createdBy: String? = null,
 ) {
     val isSettlement: Boolean get() = HomeStats.isSettlement(category, description)
 }
@@ -108,6 +110,7 @@ object GroupDetailApi {
         val amount: String? = null, val currency: String? = null, val category: String? = null,
         @SerialName("receipt_path") val receiptPath: String? = null, @SerialName("created_at") val createdAt: String,
         @SerialName("exchange_rate_to_usd") val rate: String? = null,
+        @SerialName("created_by") val createdBy: String? = null,
     )
     @Serializable private data class ShareRow(@SerialName("expenses_id") val expenseId: Long, @SerialName("user_id") val userId: String,
                                               @SerialName("amount_owed") val amountOwed: String? = null)
@@ -131,7 +134,7 @@ object GroupDetailApi {
         }
         val expenses = async {
             client.from("expenses")
-                .select(Columns.raw("id, paid_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text")) {
+                .select(Columns.raw("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text")) {
                     filter { eq("group_id", groupId) }
                     order("created_at", Order.DESCENDING)
                 }.decodeList<ExpenseRow>()
@@ -143,7 +146,7 @@ object GroupDetailApi {
         val expenseList = expenses.await().mapNotNull { r ->
             Money.parse(r.amount)?.let {
                 GroupExpense(r.id, r.paidBy, r.description ?: "", it, Currency.of(r.currency), r.category, r.receiptPath,
-                    OffsetDateTime.parse(r.createdAt).toInstant(), Money.parse(r.rate))
+                    OffsetDateTime.parse(r.createdAt).toInstant(), Money.parse(r.rate), r.createdBy)
             }
         }
         val memberIds = memberList.map { it.userId }.toSet()
@@ -244,9 +247,17 @@ object GroupDetailLogic {
         if (amount.abs() < minUnit) null else "${Money.format(amount, c)} ${c.code}"
     }.joinToString(" + ")
 
-    /** Rule 1: payer or group owner. */
+    /** Rule 1: the person who added it, the payer, or the group owner. */
     fun canManage(expense: GroupExpense, me: String?, owner: String?): Boolean =
-        me != null && (expense.paidBy == me || owner == me)
+        me != null && (expense.createdBy == me || expense.paidBy == me || owner == me)
+
+    /** Rule 1: "Added by <first name>" when someone other than the payer added it. */
+    fun addedByText(expense: GroupExpense, members: List<GroupMember>, me: String?): String? {
+        val creator = expense.createdBy ?: return null
+        if (creator == expense.paidBy) return null
+        if (creator == me) return "Added by you"
+        return "Added by ${members.firstOrNull { it.userId == creator }?.firstName ?: "a former member"}"
+    }
 
     fun qrBitmap(text: String, size: Int = 512): Bitmap {
         val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, mapOf(EncodeHintType.MARGIN to 1))

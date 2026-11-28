@@ -59,4 +59,16 @@ class GroupDetailLogicTest {
         assertNull(GroupDetailLogic.friendState(null, "other", emptyList()))
     }
 
+    @Test fun creatorAlsoManagesAndIsShown() {
+        val jo = GroupMember(3, "jo", "Jo Park")
+        val x = e(1, "x", "alex", null).copy(createdBy = "jo")
+        // Rule 1: the creator manages it even though they didn't pay and don't own the group.
+        assertTrue(GroupDetailLogic.canManage(x, "jo", "sam"))
+        assertTrue(GroupDetailLogic.canManage(x, "alex", "sam"))
+        assertFalse(GroupDetailLogic.canManage(x, "kai", "sam"))
+        assertEquals("Added by Jo", GroupDetailLogic.addedByText(x, listOf(alex, sam, jo), "alex"))
+        assertEquals("Added by you", GroupDetailLogic.addedByText(x, listOf(alex, sam, jo), "jo"))
+        assertEquals("Added by a former member", GroupDetailLogic.addedByText(x, listOf(alex, sam), "alex"))
+        assertNull(GroupDetailLogic.addedByText(x.copy(createdBy = "alex"), listOf(alex, sam, jo), "sam"))
+    }
 }
