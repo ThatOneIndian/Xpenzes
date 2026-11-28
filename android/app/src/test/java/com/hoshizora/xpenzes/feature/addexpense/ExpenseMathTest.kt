@@ -95,6 +95,8 @@ class ExpenseMathTest {
         assertEquals(ValidationError.RoundsToZero(Currency.USD), v("0.001"))
         assertEquals("That amount rounds to ¥0. Enter a larger amount.", v("0.4", Currency.JPY)!!.message)
         assertEquals(ValidationError.NegativeShare, v("10", mode = SplitMode.CUSTOM, custom = mapOf("a" to "12", "b" to "-2")))
+        assertEquals(ValidationError.InvalidShare, v("10", mode = SplitMode.CUSTOM, custom = mapOf("a" to "10", "b" to "abc")))
+        assertEquals(ValidationError.InvalidShare, v("10", mode = SplitMode.CUSTOM, custom = mapOf("a" to "10", "b" to "1,234.50")))
         // $0.01 with nothing entered is within 0.01 of the total but can't be split.
         assertTrue(v("0.01", mode = SplitMode.CUSTOM) is ValidationError.Unbalanced)
         assertNull(v("0.01", mode = SplitMode.CUSTOM, custom = mapOf("a" to "0.01")))

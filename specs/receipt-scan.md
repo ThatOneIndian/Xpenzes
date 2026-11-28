@@ -24,6 +24,7 @@ expense.
    photo with good lighting."
 6. Review: user can edit, add and remove items, tax and tip, then assign each item to one or
    more members. At least one item and at least one assignee are required.
+   Item prices, tax and tip that aren't a positive number count as 0 (never negative).
 7. Shares (`calculateMemberSplits`): shared items split equally among their assignees;
    tax and tip spread proportionally to item spend (or equally if chosen); leftover minor
    units distributed so shares sum exactly; unassigned items are ignored.
