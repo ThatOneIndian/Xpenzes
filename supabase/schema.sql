@@ -27,6 +27,15 @@ create unique index expense_splits_expense_user_key on public.expense_splits (ex
 create index idx_friends_friend on public.friends (friend_id);
 create index idx_recurring_expenses_group on public.recurring_expenses (group_id);
 create index idx_notifications_user on public.notifications (user_id);
+-- Foreign-key covering indexes (migrations/20261128130000_performance.sql)
+create index idx_expense_splits_user on public.expense_splits (user_id);
+create index idx_expenses_paid_by on public.expenses (paid_by);
+create index idx_groups_created_by on public.groups (created_by);
+create index idx_notifications_group on public.notifications (group_id);
+create index idx_push_tokens_user on public.push_tokens (user_id);
+create index idx_recurring_expenses_created_by on public.recurring_expenses (created_by);
+create index idx_recurring_expenses_paid_by on public.recurring_expenses (paid_by);
+create index idx_account_deletion_attempts_user_time on public.account_deletion_attempts (user_id, attempted_at);
 create index idx_notifications_reminders on public.notifications (sender_id, user_id, created_at desc) where type = 'reminder';
 
 create table public.groups (
@@ -127,6 +136,7 @@ create table public.fx_rate_requests (
 );
 
 create table public.account_deletion_attempts (
+  id bigint generated always as identity primary key,
   user_id uuid not null,
   attempted_at timestamptz not null default now()
 );
@@ -149,8 +159,8 @@ alter table public.account_deletion_attempts enable row level security;
 
 -- profiles (readable by every signed-in user: needed for friend search)
 create policy "Allow users to read profiles" on public.profiles for select to authenticated using (true);
-create policy "Users update own profile" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
-create policy "userauth" on public.profiles for insert to public with check (auth.uid() = id);
+create policy "Users update own profile" on public.profiles for update to authenticated using (id = (select auth.uid())) with check (id = (select auth.uid()));
+create policy "userauth" on public.profiles for insert to authenticated with check ((select auth.uid()) = id);
 
 -- groups: creator or anyone with a membership row (pending invitees see the name)
 create policy "Members and invitees read groups" on public.groups for select to authenticated
@@ -199,17 +209,17 @@ create policy "Either side removes a friendship" on public.friends for delete to
 -- column grant: authenticated may UPDATE only (status)
 
 -- notifications
-create policy "Users can read own notifications" on public.notifications for select to authenticated using (auth.uid() = user_id);
+create policy "Users can read own notifications" on public.notifications for select to authenticated using ((select auth.uid()) = user_id);
 create policy "Users notify people they share a group with" on public.notifications for insert to authenticated
   with check (sender_id = (select auth.uid()) and user_id <> (select auth.uid())
     and type in ('settlement', 'reminder') and char_length(message) <= 500
     and group_id is not null   -- required since 20261123130000
     and public._is_group_member(group_id, (select auth.uid())) and public._is_group_member(group_id, user_id));
-create policy "Users update own notifications" on public.notifications for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
-create policy "Users can delete own notifications" on public.notifications for delete to authenticated using (auth.uid() = user_id);
+create policy "Users update own notifications" on public.notifications for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "Users can delete own notifications" on public.notifications for delete to authenticated using ((select auth.uid()) = user_id);
 
 -- push_tokens, fx_rates
-create policy "Users manage their own push tokens" on public.push_tokens for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "Users manage their own push tokens" on public.push_tokens for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "Signed-in users read exchange rates" on public.fx_rates for select to authenticated using (true);
 
 -- recurring_expenses: members read and stop them; created only by create_expense_with_splits
