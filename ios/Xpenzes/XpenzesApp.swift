@@ -60,6 +60,7 @@ struct AppRootView: View {
         // Rule 8: once fully signed in, load the home currency and today's rates.
         .task(id: session.route == .main ? session.userID : nil) {
             guard session.route == .main, let id = session.userID else {
+                router.resetForSignedOut()
                 await badge.stop()
                 return
             }

@@ -254,7 +254,7 @@ struct GroupDetailView: View {
     private var joinFriendsHint: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "person.2.fill").foregroundStyle(Theme.Colors.accent)
-            Text("You joined this group. Tap + Friend next to someone to send them a friend request.")
+            Text("You joined this group. Tap + next to someone to send them a friend request.")
                 .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.text)
             Spacer(minLength: 0)
             Button { showJoinHint = false } label: { Image(systemName: "xmark").font(.caption).foregroundStyle(Theme.Colors.textMuted) }

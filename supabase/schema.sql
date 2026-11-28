@@ -489,7 +489,7 @@ begin
       select full_name into v_sender_name from public.profiles where id = auth.uid();
       insert into public.notifications (user_id, sender_id, type, message, group_id)
       select s.user_id, auth.uid(), 'expense',
-             format('%s added "%s" — your share is %s %s',
+             format('%s added "%s" ' || chr(8212) || ' your share is %s %s',
                     coalesce(v_sender_name, 'Someone'), v_expense.description,
                     trim(to_char(round(s.amount_owed, public._currency_decimals(v_expense.currency)),
                                  case when public._currency_decimals(v_expense.currency) = 0

@@ -15,7 +15,9 @@ Legacy reference: `app/(app)/(tabs)/notifications.tsx`, `app/(app)/(tabs)/_layou
    of my unread rows read and clears the badge (verified in legacy). Titles follow legacy:
    "New Expense", "Payment Received" (settlement), "Payment Reminder", otherwise "Update".
 5. Tab badge = unread count, kept live with a realtime subscription on my `notifications`
-   rows (legacy channel `notifications-<userId>`).
+   rows (legacy channel `notifications-<userId>`). While the Notifications tab is showing, a new
+   row reloads the list instead (so it appears, and rule 4 marks it read). iOS: the `.badge` goes on
+   the `Tab`, not its content, or it is silently ignored (fixed 2026-11-28).
 6. **Push**: ask permission once after full sign-in; save the device token with
    `register_push_token`; delete it on sign-out. Tapping a push opens the Notifications tab.
    Show banners while the app is in the foreground. Simulators/emulators can't receive push.

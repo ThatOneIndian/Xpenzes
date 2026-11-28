@@ -10,7 +10,7 @@ final class AuthUITests: XCTestCase {
     @MainActor
     func testFreshLaunchShowsSignIn() {
         let app = XCUIApplication()
-        app.launch()
+        app.launchSignedOut()
         XCTAssertTrue(app.textFields["email_field"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["sign_in_screen"].exists)
         XCTAssertTrue(app.secureTextFields["password_field"].exists)
@@ -31,7 +31,7 @@ final class AuthUITests: XCTestCase {
     @MainActor
     func testForgotPasswordValidatesEmail() {
         let app = XCUIApplication()
-        app.launch()
+        app.launchSignedOut()
         XCTAssertTrue(app.buttons["forgot_password_button"].waitForExistence(timeout: 10))
         app.buttons["forgot_password_button"].tap()
 
@@ -47,7 +47,7 @@ final class AuthUITests: XCTestCase {
     @MainActor
     func testExpiredResetLinkOffersANewOne() {
         let app = XCUIApplication()
-        app.launch()
+        app.launchSignedOut()
         XCTAssertTrue(app.textFields["email_field"].waitForExistence(timeout: 10))
 
         app.open(URL(string: "hoshizora-xpenzes://auth/reset?error=access_denied&error_code=otp_expired")!)

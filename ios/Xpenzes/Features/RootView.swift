@@ -37,10 +37,11 @@ struct RootView: View {
             ForEach(AppTab.allCases) { tab in
                 Tab(tab.title, systemImage: tab.systemImage, value: tab) {
                     screen(for: tab)
-                        .badge(tab == .notifications ? badge.unread : 0)
                         // Inside a tab so it can find the UITabBarController above it.
                         .background(TabBarAccessibilityIDs(ids: AppTab.allCases.map(\.accessibilityID)))
                 }
+                // On the Tab itself: a .badge on the tab's content is ignored by the Tab API.
+                .badge(tab == .notifications ? badge.unread : 0)
             }
         }
     }

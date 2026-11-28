@@ -6,7 +6,7 @@ final class GoogleSignInUITests: XCTestCase {
     @MainActor
     func testGoogleButtonOpensGoogleSheet() {
         let app = XCUIApplication()
-        app.launch()
+        app.launchSignedOut()
         let button = app.buttons["google_sign_in_button"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         button.tap()

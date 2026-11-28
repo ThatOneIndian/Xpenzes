@@ -58,6 +58,14 @@ final class AppRouter {
         groupsPath = [.group(id: id, name: nil)]
     }
 
+    /// The main tabs went away (sign out, account deleted): the next sign-in starts on Home with
+    /// an empty Groups stack (specs/auth.md acceptance step 2). A remembered invite is kept.
+    func resetForSignedOut() {
+        selectedTab = .home
+        groupsPath = []
+        justJoinedGroupID = nil
+    }
+
     func backToGroups() {
         selectedTab = .groups
         groupsPath = []
