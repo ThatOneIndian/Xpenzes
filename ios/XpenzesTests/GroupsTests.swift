@@ -76,4 +76,19 @@ struct AppRouterTests {
         router.replaceJoin(withGroup: id)
         #expect(router.groupsPath == [.group(id: id, name: nil)])
     }
+
+    @Test("signing out resets to Home but keeps a remembered invite")
+    func signOutResetsTabsKeepsPendingInvite() {
+        let router = AppRouter(defaults: UserDefaults(suiteName: "router-\(UUID())")!)
+        router.selectedTab = .settings
+        router.openJoin(code: "x")
+        router.replaceJoin(withGroup: UUID())
+        router.handleInvite(code: "later", signedIn: false)
+        router.resetForSignedOut()
+        #expect(router.selectedTab == .home)
+        #expect(router.groupsPath.isEmpty)
+        #expect(router.justJoinedGroupID == nil)
+        router.openPendingInviteIfAny()
+        #expect(router.groupsPath == [.join(code: "later")])
+    }
 }

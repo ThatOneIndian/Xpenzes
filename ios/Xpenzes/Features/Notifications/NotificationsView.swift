@@ -163,6 +163,7 @@ final class NotificationBadge {
 struct NotificationsView: View {
     @Environment(SessionStore.self) private var session
     @Environment(NotificationBadge.self) private var badge
+    @Environment(AppRouter.self) private var router
     @State private var inbox = NotificationsAPI.Inbox()
     @State private var loaded = false
     @State private var error: String?
@@ -216,6 +217,11 @@ struct NotificationsView: View {
             .accessibilityIdentifier("notifications_list")
         }
         .onAppear { Task { await load() } }
+        // A new notification while this tab is showing: reload so the row appears (and is marked read).
+        // Only while selected: the tab stays alive behind the others, and loading marks rows read.
+        .onChange(of: badge.unread) { _, unread in
+            if unread > 0 && router.selectedTab == .notifications { Task { await load() } }
+        }
         .screenIdentifier("notifications_screen")
     }
 

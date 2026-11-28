@@ -53,6 +53,15 @@ final class AuthAccountUITests: XCTestCase {
         app.buttons["sign_in_button"].tap()
         XCTAssertTrue(app.staticTexts["error_message"].waitForExistence(timeout: 15))
         XCTAssertFalse(app.descendants(matching: .any)["home_screen"].exists)
+
+        // Signing back in within the same launch lands on Home, not the Settings tab we left from.
+        let secure = app.secureTextFields["password_field"]
+        secure.tap()
+        secure.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: password.count + 10) + password)
+        app.buttons["sign_in_button"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["home_screen"].waitForExistence(timeout: 20),
+                      "Did not land on Home after signing back in. Screen:\n\(app.debugDescription)")
+        XCTAssertTrue(app.buttons["tab_home"].isSelected)
     }
 
     @MainActor

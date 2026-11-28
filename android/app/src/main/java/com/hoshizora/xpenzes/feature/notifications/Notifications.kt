@@ -25,6 +25,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -210,6 +212,9 @@ fun NotificationsScreen(userId: String?, badge: NotificationBadgeViewModel) {
         load()
     }
     LifecycleResumeEffect(userId) { val job = scope.launch { load() }; onPauseOrDispose { job.cancel() } }
+    // Rule 5: a new notification while this screen is showing reloads the list (and marks it read).
+    val unread by badge.unread.collectAsState()
+    LaunchedEffect(unread) { if (unread > 0 && inbox != null) load() }
 
     Column(Modifier.fillMaxSize().testTag("notifications_screen")) {
         Text("Notifications", fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text,
