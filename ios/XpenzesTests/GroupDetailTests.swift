@@ -49,6 +49,21 @@ struct GroupDetailLogicTests {
         #expect(!GroupDetailLogic.canManage(e, me: nil, owner: sam.userID))
     }
 
+    @Test func creatorAlsoManagesAndIsShown() {
+        let jo = GroupMember(id: 3, userID: UUID(), fullName: "Jo Park")
+        var e = expense(1, "x", paidBy: alex.userID, category: nil)
+        e.createdBy = jo.userID
+        // Rule 1: the creator manages it even though they didn't pay and don't own the group.
+        #expect(GroupDetailLogic.canManage(e, me: jo.userID, owner: sam.userID))
+        #expect(GroupDetailLogic.canManage(e, me: alex.userID, owner: sam.userID))
+        #expect(!GroupDetailLogic.canManage(e, me: UUID(), owner: sam.userID))
+        #expect(GroupDetailLogic.addedByText(e, members: [alex, sam, jo], me: alex.userID) == "Added by Jo")
+        #expect(GroupDetailLogic.addedByText(e, members: [alex, sam, jo], me: jo.userID) == "Added by you")
+        #expect(GroupDetailLogic.addedByText(e, members: [alex, sam], me: alex.userID) == "Added by a former member")
+        e.createdBy = alex.userID
+        #expect(GroupDetailLogic.addedByText(e, members: [alex, sam, jo], me: sam.userID) == nil) // payer added it
+    }
+
     @Test func qrCodeRenders() {
         #expect(QRCode.image(for: Invite.url(code: "abc123")) != nil)
     }
