@@ -1,5 +1,18 @@
 package com.hoshizora.xpenzes.feature.groupdetail
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
+import com.hoshizora.xpenzes.ui.theme.Radii
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,6 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,7 +66,32 @@ import java.time.Instant
 import java.time.OffsetDateTime
 
 /** specs/settle-up.md */
+/** One expense behind a pair debt (rule 8), signed from the debtor's side. */
+data class BreakdownRow(
+    val id: Long, val createdAt: Instant, val description: String, val paidBy: String?,
+    val currency: Currency, val amount: BigDecimal,
+    /** After the pair was last even in this currency; these add up to the debt. */
+    val sinceEven: Boolean,
+)
+
 object SettleLogic {
+    /** Rule 8: "since last even" by default, everything with Show all. */
+    fun visibleRows(rows: List<BreakdownRow>, showAll: Boolean): List<BreakdownRow> = if (showAll) rows else rows.filter { it.sinceEven }
+
+    /** Rule 8: rows grouped by currency (app's currency order), newest first within each, with the total. */
+    data class CurrencyGroup(val currency: Currency, val rows: List<BreakdownRow>, val total: BigDecimal)
+    fun grouped(rows: List<BreakdownRow>): List<CurrencyGroup> = Currency.entries.mapNotNull { c ->
+        rows.filter { it.currency == c }.takeIf { it.isNotEmpty() }?.let { r -> CurrencyGroup(c, r, r.fold(BigDecimal.ZERO) { a, x -> a + x.amount }) }
+    }
+
+    /** Rule 8: total per currency, in the app's currency order. */
+    fun totals(rows: List<BreakdownRow>): List<Pair<Currency, BigDecimal>> =
+        Currency.entries.mapNotNull { c -> rows.filter { it.currency == c }.takeIf { it.isNotEmpty() }?.let { r -> c to r.fold(BigDecimal.ZERO) { a, x -> a + x.amount } } }
+
+    /** "+$80.00" adds to what the debtor owes, "−$7.25" reduces it. */
+    fun signedText(amount: BigDecimal, currency: Currency): String =
+        (if (amount.signum() < 0) "−" else "+") + Money.format(amount.abs(), currency)
+
     enum class Failure(val title: String, val message: String) {
         INVALID("Invalid Amount", "Please enter a valid positive amount."),
         OVERPAYMENT("Overpayment Error", "You can't settle more than what's owed."),
@@ -102,6 +141,23 @@ object SettleApi {
         Backend.client.from("notifications").insert(row)
     }
 
+    @Serializable private data class BreakdownDto(
+        @SerialName("expense_id") val expenseId: Long, @SerialName("created_at") val createdAt: String,
+        val description: String? = null, @SerialName("paid_by") val paidBy: String? = null,
+        val currency: String? = null, val amount: String, @SerialName("since_even") val sinceEven: Boolean,
+    )
+
+    /** Rule 8: the expenses behind the debt (`get_pair_breakdown`), newest first. */
+    suspend fun breakdown(groupId: String, debtor: String, creditor: String): List<BreakdownRow> =
+        Backend.client.postgrest.rpc("get_pair_breakdown", buildJsonObject {
+            put("p_group_id", groupId); put("p_debtor", debtor); put("p_creditor", creditor)
+        }).decodeList<BreakdownDto>().mapNotNull { r ->
+            Money.parse(r.amount)?.let {
+                BreakdownRow(r.expenseId, OffsetDateTime.parse(r.createdAt.replace(" ", "T")).toInstant(), r.description ?: "",
+                    r.paidBy, Currency.of(r.currency), it, r.sinceEven)
+            }
+        }
+
     /** null = a reminder can be sent now. */
     suspend fun reminderAvailableAt(groupId: String, debtor: String): Instant? {
         val result = Backend.client.postgrest.rpc("reminder_available_at", buildJsonObject {
@@ -122,19 +178,76 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
     var alert by remember { mutableStateOf<Pair<String, String>?>(null) }
     var nextReminder by remember { mutableStateOf<Instant?>(null) }
     var reminded by remember { mutableStateOf(false) }
+    var showBreakdown by remember { mutableStateOf(false) }
+    var showAllRows by remember { mutableStateOf(false) }
+    var breakdown by remember { mutableStateOf<List<BreakdownRow>?>(null) }
+    var breakdownError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(debt) {
         if (debt.creditorId == me) nextReminder = runCatching { SettleApi.reminderAvailableAt(groupId, debt.debtorId) }.getOrNull()
     }
 
-    ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
+    // Full height: the "What's this for?" list would otherwise push Record payment below the fold.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(modifier = Modifier.exposeTestTags(), sheetState = sheetState, onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
             val debtor = if (debt.debtorId == me) "You" else member(debt.debtorId)?.firstName ?: "Someone"
             val creditor = if (debt.creditorId == me) "you" else member(debt.creditorId)?.firstName ?: "someone"
             Text("$debtor ${if (debt.debtorId == me) "owe" else "owes"} $creditor", color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium)
             Text(Money.format(debt.amount, currency), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 36.sp, color = XpenzesColors.text)
             if (debt.currency == null) Text("Mixed currencies, settled in USD: ${GroupDetailLogic.formula(debt.breakdown)}",
                 color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+            // Rule 8: what's this for?
+            TextButton(onClick = {
+                showBreakdown = !showBreakdown
+                if (showBreakdown && breakdown == null) scope.launch {
+                    breakdownError = null
+                    try { breakdown = SettleApi.breakdown(groupId, debt.debtorId, debt.creditorId) } catch (e: Throwable) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        breakdownError = AuthApiError.from(e).userMessage
+                    }
+                }
+            }, modifier = Modifier.testTag("settle_breakdown_toggle")) {
+                Text("What's this for? ${if (showBreakdown) "▴" else "▾"}", color = XpenzesColors.accent, style = MaterialTheme.typography.bodySmall)
+            }
+            if (showBreakdown) {
+                val rows = breakdown
+                val err = breakdownError
+                when {
+                    err != null -> Text(err, color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall)
+                    rows == null -> CircularProgressIndicator(color = XpenzesColors.accent, modifier = Modifier.size(20.dp))
+                    else -> {
+                        val groups = SettleLogic.grouped(SettleLogic.visibleRows(rows, showAllRows))
+                        Column(Modifier.fillMaxWidth().background(XpenzesColors.fill, RoundedCornerShape(Radii.md))
+                            .padding(horizontal = 12.dp, vertical = 4.dp).testTag("settle_breakdown_list")) {
+                            groups.forEach { g -> g.rows.forEach { r ->
+                                val payer = if (r.paidBy == me) "You" else r.paidBy?.let { member(it)?.firstName } ?: "Someone"
+                                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("settle_breakdown_row_${r.id}"),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(r.description, color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1)
+                                        Text("${breakdownDate.format(r.createdAt)} · $payer paid", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text(SettleLogic.signedText(r.amount, r.currency), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall,
+                                        color = if (r.amount.signum() < 0) XpenzesColors.success else XpenzesColors.text)
+                                }
+                            }
+                            if (groups.size > 1) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("settle_breakdown_total_${g.currency.code}")) {
+                                    Text("Total ${g.currency.code}", color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                    Text(SettleLogic.signedText(g.total, g.currency), color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                }
+                                if (g != groups.last()) HorizontalDivider(color = XpenzesColors.border)
+                            }
+                            }
+                        }
+                        if (rows.any { !it.sinceEven }) TextButton(onClick = { showAllRows = !showAllRows }, modifier = Modifier.testTag("settle_breakdown_show_all")) {
+                            Text(if (showAllRows) "Show only since you were last even" else "Show all", color = XpenzesColors.accent, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
             XTextField(amount, { amount = it }, "0", "settle_amount_field",
                 keyboardType = if (currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal)
             PrimaryButton("Record payment", "settle_confirm_button", {
@@ -192,3 +305,6 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
     alert?.let { (t, m) -> AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { alert = null }, title = { Text(t) }, text = { Text(m) },
         confirmButton = { TextButton(onClick = { alert = null }) { Text("OK") } }) }
 }
+
+private val breakdownDate: DateTimeFormatter =
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault())

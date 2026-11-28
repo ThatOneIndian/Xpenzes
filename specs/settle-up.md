@@ -23,13 +23,22 @@ Legacy reference: `app/(app)/group/[id].tsx` (settle + reminder handlers)
    recipient and group per 24 hours (migration `20261117160000_reminder_limit.sql`); the
    sheet shows when the next one is allowed via `reminder_available_at`.
 7. Settlement expenses are excluded from spending-by-category.
+8. **What's this for?** (decided 2026-11-27): the settle-up sheet lists the expenses behind the
+   debt, from `get_pair_breakdown(group, debtor, creditor)`. One row per expense or settlement
+   between the two (date, description, who paid, signed amount: `+` adds to what the debtor owes,
+   `−` reduces it). By default only rows since the two were last even in that currency
+   (`since_even`); per currency these add up exactly to the debt's amount (its `breakdown` for a
+   mixed-currency debt). A **Show all** toggle lists every row. Grouped by currency with a total
+   per currency when there's more than one. Collapsed until tapped.
 
 ## Data
-RPC `create_expense_with_splits`; table `notifications` (insert).
+RPCs `create_expense_with_splits`, `get_pair_breakdown`; table `notifications` (insert).
 
 ## Accessibility IDs
 `debt_row_<debtorId>_<creditorId>`, `settle_up_button`, `settle_amount_field`,
-`settle_confirm_button`, `remind_button`, `remind_next_text`. The debt row itself opens Settle
+`settle_confirm_button`, `remind_button`, `remind_next_text`, `settle_breakdown_toggle`,
+`settle_breakdown_list`, `settle_breakdown_row_<expenseId>`, `settle_breakdown_show_all`,
+`settle_breakdown_total_<currency>`. The debt row itself opens Settle
 up (there is no separate `settle_up_button`).
 
 ## Acceptance flow

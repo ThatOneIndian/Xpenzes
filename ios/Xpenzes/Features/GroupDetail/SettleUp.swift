@@ -2,7 +2,45 @@ import SwiftUI
 import Supabase
 
 /// specs/settle-up.md
+/// One expense behind a pair debt (rule 8), signed from the debtor's side.
+struct BreakdownRow: Identifiable, Equatable, Sendable {
+    let id: Int
+    let createdAt: Date
+    let description: String
+    let paidBy: UUID?
+    let currency: Currency
+    let amount: Decimal
+    /// After the pair was last even in this currency; these add up to the debt.
+    let sinceEven: Bool
+}
+
 enum SettleLogic {
+    /// Rule 8: "since last even" by default, everything with Show all.
+    static func visibleRows(_ rows: [BreakdownRow], showAll: Bool) -> [BreakdownRow] {
+        showAll ? rows : rows.filter(\.sinceEven)
+    }
+
+    /// Rule 8: rows grouped by currency (app's currency order), newest first within each, with the total.
+    static func grouped(_ rows: [BreakdownRow]) -> [(currency: Currency, rows: [BreakdownRow], total: Decimal)] {
+        Currency.allCases.compactMap { code in
+            let inCode = rows.filter { $0.currency == code }
+            return inCode.isEmpty ? nil : (code, inCode, inCode.reduce(Decimal(0)) { $0 + $1.amount })
+        }
+    }
+
+    /// Rule 8: total per currency, in the app's currency order.
+    static func totals(_ rows: [BreakdownRow]) -> [(currency: Currency, amount: Decimal)] {
+        Currency.allCases.compactMap { code in
+            let inCode = rows.filter { $0.currency == code }
+            return inCode.isEmpty ? nil : (code, inCode.reduce(Decimal(0)) { $0 + $1.amount })
+        }
+    }
+
+    /// "+$80.00" adds to what the debtor owes, "−$7.25" reduces it.
+    static func signedText(_ amount: Decimal, _ currency: Currency) -> String {
+        (amount < 0 ? "−" : "+") + Money.format(abs(amount), currency)
+    }
+
     enum Failure: Error, Equatable {
         case invalid
         case overpayment
@@ -61,6 +99,24 @@ enum SettleAPI {
     }
 
     /// nil = a reminder can be sent now.
+    /// Rule 8: the expenses behind the debt (`get_pair_breakdown`), newest first.
+    static func breakdown(groupID: UUID, debtor: UUID, creditor: UUID) async throws -> [BreakdownRow] {
+        struct Params: Encodable { let p_group_id: UUID; let p_debtor: UUID; let p_creditor: UUID }
+        struct Row: Decodable {
+            let expense_id: Int; let created_at: Date; let description: String?; let paid_by: UUID?
+            let currency: String?; let amount: String; let since_even: Bool
+        }
+        let rows: [Row] = try await Backend.client
+            .rpc("get_pair_breakdown", params: Params(p_group_id: groupID, p_debtor: debtor, p_creditor: creditor))
+            .execute().value
+        return rows.compactMap { r in
+            Money.parse(r.amount).map {
+                BreakdownRow(id: r.expense_id, createdAt: r.created_at, description: r.description ?? "", paidBy: r.paid_by,
+                             currency: Currency(code: r.currency), amount: $0, sinceEven: r.since_even)
+            }
+        }
+    }
+
     static func reminderAvailableAt(groupID: UUID, debtor: UUID) async throws -> Date? {
         try await Backend.client.rpc("reminder_available_at", params: ["p_group_id": groupID, "p_debtor": debtor])
             .execute().value
@@ -80,15 +136,100 @@ struct SettleUpSheet: View {
     @State private var remindAvailableAt: Date?
     @State private var reminding = false
     @State private var reminded = false
+    @State private var showBreakdown = false
+    @State private var showAllRows = false
+    @State private var breakdown: [BreakdownRow]?
+    @State private var breakdownError: String?
 
     private var members: [GroupMember] { model.data?.members ?? [] }
     private func fullName(_ id: UUID) -> String { members.first { $0.userID == id }?.fullName ?? "Someone" }
     private func firstName(_ id: UUID) -> String { members.first { $0.userID == id }?.firstName ?? "Someone" }
     private var currency: Currency { debt.amountCurrency }
 
+    // MARK: What's this for? (rule 8)
+
+    @ViewBuilder private var breakdownSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button {
+                showBreakdown.toggle()
+                if showBreakdown && breakdown == nil { Task { await loadBreakdown() } }
+            } label: {
+                HStack {
+                    Text("What's this for?").font(Theme.body(Theme.FontSize.small, .medium))
+                    Image(systemName: showBreakdown ? "chevron.up" : "chevron.down").font(.caption)
+                }
+                .foregroundStyle(Theme.Colors.accent)
+            }
+            .accessibilityIdentifier("settle_breakdown_toggle")
+
+            if showBreakdown {
+                if let breakdownError {
+                    MessageText(text: breakdownError, kind: .error)
+                } else if let rows = breakdown {
+                    let groups = SettleLogic.grouped(SettleLogic.visibleRows(rows, showAll: showAllRows))
+                    VStack(spacing: 0) {
+                        ForEach(groups, id: \.currency) { group in
+                            ForEach(group.rows) { row in breakdownRow(row) }
+                            if groups.count > 1 {
+                                let total = group
+                                HStack {
+                                    Text("Total \(total.currency.rawValue)").font(Theme.body(Theme.FontSize.small, .medium))
+                                    Spacer()
+                                    Text(SettleLogic.signedText(total.total, total.currency)).font(Theme.body(Theme.FontSize.small, .semibold))
+                                }
+                                .foregroundStyle(Theme.Colors.text)
+                                .padding(.vertical, 6)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("settle_breakdown_total_\(total.currency.rawValue)")
+                                if group.currency != groups.last?.currency { Divider().overlay(Theme.Colors.border) }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 4)
+                    .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                    .screenIdentifier("settle_breakdown_list")
+                    if rows.contains(where: { !$0.sinceEven }) {
+                        Button(showAllRows ? "Show only since you were last even" : "Show all") { showAllRows.toggle() }
+                            .font(Theme.body(Theme.FontSize.caption, .medium)).foregroundStyle(Theme.Colors.accent)
+                            .accessibilityIdentifier("settle_breakdown_show_all")
+                    }
+                } else {
+                    ProgressView().tint(Theme.Colors.accent)
+                }
+            }
+        }
+    }
+
+    private func breakdownRow(_ row: BreakdownRow) -> some View {
+        let payer = row.paidBy == me ? "You" : (row.paidBy.map(firstName) ?? "Someone")
+        return HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.description).font(Theme.body(Theme.FontSize.small, .medium)).foregroundStyle(Theme.Colors.text).lineLimit(1)
+                Text("\(row.createdAt.formatted(date: .abbreviated, time: .omitted)) · \(payer) paid")
+                    .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+            }
+            Spacer()
+            Text(SettleLogic.signedText(row.amount, row.currency))
+                .font(Theme.body(Theme.FontSize.small, .semibold))
+                .foregroundStyle(row.amount < 0 ? Theme.Colors.success : Theme.Colors.text)
+        }
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("settle_breakdown_row_\(row.id)")
+    }
+
+    private func loadBreakdown() async {
+        breakdownError = nil
+        do {
+            breakdown = try await SettleAPI.breakdown(groupID: model.groupID, debtor: debt.debtorID, creditor: debt.creditorID)
+        } catch {
+            breakdownError = AuthAPIError.from(error).userMessage
+        }
+    }
+
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
+            ScrollView { VStack(alignment: .leading, spacing: 16) {
                 Text("\(debt.debtorID == me ? "You" : firstName(debt.debtorID)) \(debt.debtorID == me ? "owe" : "owes") \(debt.creditorID == me ? "you" : firstName(debt.creditorID))")
                     .font(Theme.body(Theme.FontSize.title, .medium)).foregroundStyle(Theme.Colors.text)
                 Text(Money.format(debt.amount, currency)).font(Theme.display(36, .semibold)).foregroundStyle(Theme.Colors.text)
@@ -96,6 +237,7 @@ struct SettleUpSheet: View {
                     Text("Mixed currencies, settled in USD: \(GroupDetailLogic.formula(debt.breakdown))")
                         .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
                 }
+                breakdownSection
 
                 Text("Amount paid").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
                 XTextField(placeholder: "0", text: $amountText, id: "settle_amount_field",
@@ -120,10 +262,10 @@ struct SettleUpSheet: View {
                         .accessibilityIdentifier("remind_button")
                     }
                 }
-                Spacer()
             }
             .font(Theme.body())
-            .padding(20)
+            .padding(20) }
+            .scrollDismissesKeyboard(.interactively)
             .screenBackground()
             .navigationTitle("Settle up")
             .navigationBarTitleDisplayMode(.inline)
