@@ -262,7 +262,7 @@ private fun Members(
             Spacer(Modifier.weight(1f))
             if (!isDirect) TextButton(onClick = onInvite, modifier = Modifier.testTag("invite_friend_button")) { Text("+ Invite", color = XpenzesColors.accent) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("members_button")) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("members_button")) {
             data.members.forEach { m ->
                 val removable = isOwner && !isDirect && m.userId != me
                 // Chip and its friend control stay together (and centred), so it's clear whose button it is.
