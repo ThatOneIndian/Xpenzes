@@ -8,13 +8,13 @@ struct InviteFixtureTests {
     struct File: Decodable {
         struct Build: Decodable { let code: String; let expected: String }
         struct Parse: Decodable { let url: String?; let expected: String? }
-        let buildInviteUrl: [Build]
+        let buildShareUrl: [Build]
         let parseInviteCode: [Parse]
     }
     let file: File = try! Fixtures.decode(File.self, from: "invite.json")
 
     @Test func build() {
-        for c in file.buildInviteUrl { #expect(Invite.url(code: c.code) == c.expected) }
+        for c in file.buildShareUrl { #expect(Invite.url(code: c.code) == c.expected) }
     }
 
     @Test func parse() {

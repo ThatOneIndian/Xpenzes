@@ -3,9 +3,11 @@ import Supabase
 
 /// Invite links (legacy utils/invite.ts, shared/fixtures/invite.json).
 enum Invite {
-    static func url(code: String) -> String { "\(AppConfig.urlScheme)://join/\(code)" }
+    /// The link people share: https, so it works without the app (specs/invite-links.md).
+    static func url(code: String) -> String { "\(AppConfig.inviteBaseURL)/join/\(code)" }
 
-    /// The alphanumeric segment after `/join/` in any URL.
+    /// The alphanumeric segment after `/join/` in any URL: the https link or the older
+    /// `hoshizora-xpenzes://join/<code>`.
     static func code(from url: String?) -> String? {
         guard let url, let match = url.firstMatch(of: /\/join\/([A-Za-z0-9]+)/) else { return nil }
         return String(match.1)

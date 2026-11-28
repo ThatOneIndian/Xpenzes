@@ -3,6 +3,9 @@ import Foundation
 /// Build-time configuration. Values flow Secrets.xcconfig -> Info.plist -> here.
 enum AppConfig {
     static let urlScheme = "hoshizora-xpenzes"
+    /// Shared invite links live here (specs/invite-links.md). The app opens them through the
+    /// associated domain in Config/Xpenzes.entitlements; the website serves the fallback page.
+    static let inviteBaseURL = "https://hoshizora.app/xpenzes"
     static let authCallbackURL = URL(string: "\(urlScheme)://auth/callback")!
     static let passwordResetURL = URL(string: "\(urlScheme)://auth/reset")!
 

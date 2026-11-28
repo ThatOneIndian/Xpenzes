@@ -36,6 +36,17 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="hoshizora-xpenzes" />
             </intent-filter>
+
+            <!-- https://hoshizora.app/xpenzes/join/<code> (specs/invite-links.md). Verified against
+                 https://hoshizora.app/.well-known/assetlinks.json; unverified, it opens the web page. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="hoshizora.app" />
+                <data android:pathPrefix="/xpenzes/join/" />
+            </intent-filter>
         </activity>
 
         <provider
