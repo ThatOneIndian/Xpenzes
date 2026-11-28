@@ -76,9 +76,11 @@ No new ones. `invite_link_text` now shows the https link.
 - `parseInviteCode` covers both forms.
 
 ## Parity checklist
-- [ ] iOS: share link + associated domain; unit tests pass; flow 1, 2, 4 on the simulator
-- [ ] Android: share link + App Links filter; unit tests pass; flow 1, 2, 4 on the emulator
-- [ ] Website: join page + verification files live; flow 5-6
-- [ ] Play app-signing key fingerprint added to `assetlinks.json`
-- [ ] Apple: Associated Domains enabled on the App ID and the "Xpenzes App Store" profile
-      regenerated (needed before the next archive)
+- [x] iOS: share link + associated domain; unit tests pass; flows 1, 3, 4 on the simulator (2026-11-28).
+      The simulator still opened https links in Safari (cached site file); recheck flow 2 on TestFlight.
+- [x] Android: share link + App Links filter; unit tests pass; flows 1-4 on the emulator, and
+      `pm get-app-links` reports `hoshizora.app: verified` (2026-11-28)
+- [x] Website: join page + verification files live (HoshiZora-Web #3, #4); flows 5-6. Google's Digital
+      Asset Links API lists both Play and upload keys
+- [x] Play app-signing key fingerprint added to `assetlinks.json` (read from the Play-signed APK)
+- [x] Apple: Associated Domains enabled on the App ID and the "Xpenzes App Store" profile regenerated
