@@ -50,7 +50,11 @@ final class AppRouter {
     }
 
     /// Join succeeded: replace the Join screen with the group.
+    /// Set when an invite link opens a group, so it can offer adding its members as friends once.
+    var justJoinedGroupID: UUID?
+
     func replaceJoin(withGroup id: UUID) {
+        justJoinedGroupID = id
         groupsPath = [.group(id: id, name: nil)]
     }
 

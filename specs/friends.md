@@ -10,8 +10,9 @@ Legacy reference: `app/(app)/friends.tsx`, `app/(app)/add-friend.tsx`
    PostgREST filter (legacy interpolated it raw). If a row already exists between us, say
    "already friends" (accepted) or "request already pending". Otherwise insert a `pending`
    row (me → them).
-3. Accepting a request (in Notifications) sets it to `accepted` and makes sure the reverse
-   row exists as `accepted` too. A friendship is two rows.
+3. Accepting a request (in Notifications, or from a group's member list) sets it to `accepted`
+   and makes sure the reverse row exists as `accepted` too. A friendship is two rows. Group
+   members can send each other requests from the member list (`group-detail.md` rule 5).
 4. **Add expense with a friend**: call `get_or_create_direct_group(friendId)` and open Add
    Expense for that group. Server rejects non-friends.
 5. **Remove friend**: confirm, then delete both rows.

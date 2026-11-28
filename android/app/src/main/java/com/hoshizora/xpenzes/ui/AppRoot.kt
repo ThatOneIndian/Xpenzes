@@ -135,9 +135,9 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
         }
     }
 
-    fun openGroup(id: String, name: String?, replacing: String? = null) {
+    fun openGroup(id: String, name: String?, replacing: String? = null, joined: Boolean = false) {
         val encoded = java.net.URLEncoder.encode(name ?: "", "UTF-8")
-        navController.navigate("groups/group/$id?name=$encoded") {
+        navController.navigate("groups/group/$id?name=$encoded&joined=$joined") {
             if (replacing != null) popUpTo(replacing) { inclusive = true }
         }
     }
@@ -194,7 +194,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                 composable("groups/join/{code}") { entry ->
                     val code = entry.arguments?.getString("code").orEmpty()
                     JoinGroupScreen(code,
-                        onJoined = { id -> openGroup(id, null, replacing = "groups/join/{code}") },
+                        onJoined = { id -> openGroup(id, null, replacing = "groups/join/{code}", joined = true) },
                         // Join was opened directly, so the list isn't on the back stack: go to it.
                         onBackToGroups = {
                             navController.navigate("groups/list") { popUpTo("groups/join/{code}") { inclusive = true } }
@@ -213,8 +213,8 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                     )
                 }
                 composable(
-                    "groups/group/{id}?name={name}",
-                    arguments = listOf(navArgument("name") { defaultValue = "" }),
+                    "groups/group/{id}?name={name}&joined={joined}",
+                    arguments = listOf(navArgument("name") { defaultValue = "" }, navArgument("joined") { defaultValue = "false" }),
                 ) { entry ->
                     GroupDetailScreen(
                         groupId = entry.arguments?.getString("id").orEmpty(),
@@ -224,6 +224,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                         onBack = { navController.popBackStack() },
                         onDeleted = { navController.navigate("groups/list") { popUpTo("groups/list") { inclusive = true } } },
                         onAddExpense = { gid, eid -> navController.navigate("groups/addExpense/$gid" + (eid?.let { "?expenseId=$it" } ?: "")) },
+                        justJoined = entry.arguments?.getString("joined") == "true",
                     )
                 }
             }

@@ -17,6 +17,12 @@ Everything about one group: balances, expenses, members, invites and group setti
 5. **Members**: list accepted members; owner can remove a member; invite friends
    (adds them as `pending`). Removing a member (or withdrawing an invite) resets the invite
    link on the server, so reload the group afterwards to show the new link.
+   Next to each other member (not in direct groups), a friend control (decided 2026-11-27, no
+   automatic friendships): **+ Friend** sends a friend request (`friends.md` rule 2),
+   **Accept** accepts the request they sent me (rule 3), **Requested** while mine is pending,
+   nothing once we're friends. Right after joining by invite link/QR, a one-time hint
+   ("You joined this group. Tap + next to someone to send them a friend request.", dismissable)
+   shows while any member isn't a friend yet.
 6. **Invite link + QR**: show link `hoshizora-xpenzes://join/<invite_code>` and its QR; copy;
    owner can reset (confirm first: "The current link and QR code will stop working").
 7. **Group settings**: owner can rename/edit description and delete the group.
@@ -51,7 +57,7 @@ RPCs `delete_expense`, `delete_group`, `reset_group_invite`.
 `group_title`, `expense_list`, `expense_row_<expenseId>`, `expense_search_field`,
 `category_filter_<categoryId>`, `add_expense_button`, `expense_edit_button`,
 `expense_delete_button`, `expense_added_by_text`, `view_receipt_button`, `members_button`, `invite_friend_button`,
-`remove_member_button_<userId>`, `invite_link_text`, `invite_copy_button`,
+`remove_member_button_<userId>`, `member_add_friend_button_<userId>`, `member_accept_friend_button_<userId>`, `member_friend_status_<userId>`, `join_friends_hint`, `join_friends_hint_dismiss`, `invite_link_text`, `invite_copy_button`,
 `invite_reset_button`, `invite_qr`, `group_edit_button`, `group_delete_button`, `invite_link_button`,
 `group_save_button`, `receipt_image`, `debt_row_<debtorId>_<creditorId>`, `member_<userId>`,
 `invite_<userId>` (in the invite-friends sheet)

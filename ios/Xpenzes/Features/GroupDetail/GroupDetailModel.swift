@@ -13,6 +13,10 @@ final class GroupDetailModel {
     var categoryFilter: String?
     /// Shown as an alert.
     var actionError: String?
+    /// My friendships/requests, for the member chips' friend buttons.
+    private(set) var friendLinks: [FriendLink] = []
+    /// False until friendships first load (or after a failed load), so the controls stay hidden.
+    private(set) var friendLinksLoaded = false
 
     private var refreshTask: Task<Void, Never>?
     private var channel: RealtimeChannelV2?
@@ -95,6 +99,31 @@ final class GroupDetailModel {
 
     func deleteExpense(_ expense: GroupExpense) async {
         if await perform({ try await GroupDetailAPI.deleteExpense(id: expense.id) }) { await load() }
+    }
+
+    func loadFriendLinks(me: UUID?) async {
+        guard let me else { return }
+        if let links = try? await GroupDetailAPI.friendLinks(me: me) {
+            friendLinks = links
+            friendLinksLoaded = true
+        }
+    }
+
+    func friendState(of member: GroupMember, me: UUID?) -> MemberFriendState? {
+        GroupDetailLogic.friendState(me: me, other: member.userID, links: friendLinks)
+    }
+
+    /// Rule 5: send a friend request to another member (friends.md rule 2).
+    func sendFriendRequest(to member: GroupMember, me: UUID?) async {
+        guard let me else { return }
+        if await perform({ _ = try await FriendsAPI.sendRequest(to: member.userID, me: me) }) { await loadFriendLinks(me: me) }
+    }
+
+    /// Rule 5: accept their pending request (friends.md rule 3).
+    func acceptFriendRequest(_ requestID: Int, from member: GroupMember, me: UUID?) async {
+        guard let me else { return }
+        let request = NotificationsAPI.FriendRequest(id: requestID, senderID: member.userID, name: member.fullName, username: nil)
+        if await perform({ try await NotificationsAPI.acceptFriend(request, me: me) }) { await loadFriendLinks(me: me) }
     }
 
     func removeMember(_ member: GroupMember) async {

@@ -86,17 +86,24 @@ private val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).w
 fun GroupDetailScreen(
     groupId: String, initialName: String?, userId: String?, prefs: Prefs, onBack: () -> Unit, onDeleted: () -> Unit,
     onAddExpense: (groupId: String, expenseId: Long?) -> Unit,
+    /** Opened right after joining by invite: suggest adding the members as friends (rule 5). */
+    justJoined: Boolean = false,
 ) {
     val app = LocalContext.current.applicationContext as Application
     val vm: GroupDetailViewModel = viewModel(key = "group-$groupId") { GroupDetailViewModel(app, groupId) }
     val state by vm.state.collectAsStateWithLifecycle()
     // Coming back from add/edit: show the change right away (realtime also catches it).
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        if (vm.state.value.phase == GroupDetailUiState.Phase.Loaded) vm.load()
+        if (vm.state.value.phase == GroupDetailUiState.Phase.Loaded) {
+            vm.load()
+            vm.loadFriendLinks(userId) // friendships may have changed in Notifications/Friends
+        }
         onPauseOrDispose { }
     }
     val data = state.data
     val me = userId
+    var showJoinHint by rememberSaveable { mutableStateOf(justJoined) }
+    LaunchedEffect(me) { vm.loadFriendLinks(me) }
     val isOwner = data?.info?.createdBy != null && data.info.createdBy == me
     val isDirect = data?.info?.isDirect == true
     val title = when {
@@ -159,7 +166,16 @@ fun GroupDetailScreen(
                             Text(data.info.description, color = XpenzesColors.textMuted, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
-                    item { Members(data, me, isOwner, isDirect, onInvite = { showInviteFriends = true }, onRemove = { memberToRemove = it }) }
+                    item {
+                        Members(
+                            data, me, isOwner, isDirect, onInvite = { showInviteFriends = true }, onRemove = { memberToRemove = it },
+                            // Nothing until my friendships have loaded, so existing friends never flash "+ Friend".
+                            friendState = { if (state.friendLinksLoaded) GroupDetailLogic.friendState(me, it.userId, state.friendLinks) else null },
+                            onAddFriend = { vm.sendFriendRequest(it, me) },
+                            onAcceptFriend = { id, m -> vm.acceptFriendRequest(id, m, me) },
+                            showJoinHint = showJoinHint, onDismissJoinHint = { showJoinHint = false },
+                        )
+                    }
                     item {
                         Balances(data, me, prefs) { d ->
                             // Rule 2: only the two people in the debt.
@@ -220,8 +236,26 @@ private fun SectionTitle(text: String) =
     Text(text, color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
 
 @Composable
-private fun Members(data: GroupDetailData, me: String?, isOwner: Boolean, isDirect: Boolean, onInvite: () -> Unit, onRemove: (GroupMember) -> Unit) {
+private fun Members(
+    data: GroupDetailData, me: String?, isOwner: Boolean, isDirect: Boolean, onInvite: () -> Unit, onRemove: (GroupMember) -> Unit,
+    friendState: (GroupMember) -> MemberFriendState?, onAddFriend: (GroupMember) -> Unit,
+    onAcceptFriend: (requestId: Long, GroupMember) -> Unit, showJoinHint: Boolean, onDismissJoinHint: () -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (showJoinHint && !isDirect && data.members.any { friendState(it) == MemberFriendState.NotFriends }) {
+            Row(
+                verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().background(XpenzesColors.accent.copy(alpha = 0.1f), RoundedCornerShape(Radii.md))
+                    .padding(12.dp).testTag("join_friends_hint"),
+            ) {
+                Text("👥", fontSize = 16.sp)
+                Text("You joined this group. Tap + next to someone to send them a friend request.",
+                    color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                IconButton(onClick = onDismissJoinHint, modifier = Modifier.size(24.dp).testTag("join_friends_hint_dismiss")) {
+                    Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = XpenzesColors.textMuted, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle("Members")
             Spacer(Modifier.weight(1f))
@@ -230,6 +264,8 @@ private fun Members(data: GroupDetailData, me: String?, isOwner: Boolean, isDire
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("members_button")) {
             data.members.forEach { m ->
                 val removable = isOwner && !isDirect && m.userId != me
+                // Chip and its friend control stay together (and centred), so it's clear whose button it is.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.background(XpenzesColors.fill, CircleShape)
@@ -241,8 +277,29 @@ private fun Members(data: GroupDetailData, me: String?, isOwner: Boolean, isDire
                     if (m.userId == data.info.createdBy && !isDirect) Text("👑", fontSize = 10.sp)
                     if (removable) Icon(Icons.Filled.Close, contentDescription = "Remove", tint = XpenzesColors.textMuted, modifier = Modifier.size(14.dp))
                 }
+                if (!isDirect) MemberFriendControl(m, friendState(m), onAddFriend, onAcceptFriend)
+                }
             }
         }
+    }
+}
+
+/** Rule 5: add / accept / pending next to each member who isn't already a friend. */
+@Composable
+private fun MemberFriendControl(
+    m: GroupMember, state: MemberFriendState?, onAdd: (GroupMember) -> Unit, onAccept: (Long, GroupMember) -> Unit,
+) {
+    when (state) {
+        MemberFriendState.NotFriends -> TextButton(onClick = { onAdd(m) }, modifier = Modifier.testTag("member_add_friend_button_${m.userId}")) {
+            Text("+ Friend", color = XpenzesColors.accent, style = MaterialTheme.typography.labelSmall)
+        }
+        is MemberFriendState.Incoming -> TextButton(onClick = { onAccept(state.requestId, m) },
+            modifier = Modifier.testTag("member_accept_friend_button_${m.userId}")) {
+            Text("Accept", color = XpenzesColors.accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+        }
+        MemberFriendState.Requested -> Text("Requested", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 8.dp).testTag("member_friend_status_${m.userId}"))
+        MemberFriendState.Friends, null -> Unit
     }
 }
 

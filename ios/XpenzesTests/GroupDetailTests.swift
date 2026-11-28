@@ -68,3 +68,26 @@ struct GroupDetailLogicTests {
         #expect(QRCode.image(for: Invite.url(code: "abc123")) != nil)
     }
 }
+
+@Suite("Member friend state")
+struct MemberFriendStateTests {
+    let me = UUID(), other = UUID(), third = UUID()
+
+    func link(_ id: Int, _ from: UUID, _ to: UUID, _ status: String) -> FriendLink {
+        FriendLink(id: id, userID: from, friendID: to, status: status)
+    }
+
+    @Test func states() {
+        let state = { (links: [FriendLink]) in GroupDetailLogic.friendState(me: me, other: other, links: links) }
+        #expect(state([]) == MemberFriendState.notFriends)
+        #expect(state([link(1, me, other, "pending")]) == .requested)
+        #expect(state([link(2, other, me, "pending")]) == .incoming(requestID: 2))
+        #expect(state([link(3, me, other, "accepted"), link(4, other, me, "accepted")]) == .friends)
+        // Both sent requests: accepting theirs is the useful action.
+        #expect(state([link(5, me, other, "pending"), link(6, other, me, "pending")]) == .incoming(requestID: 6))
+        // Rows with someone else don't count.
+        #expect(state([link(7, me, third, "accepted")]) == MemberFriendState.notFriends)
+        #expect(GroupDetailLogic.friendState(me: me, other: me, links: []) == nil)
+        #expect(GroupDetailLogic.friendState(me: nil, other: other, links: []) == nil)
+    }
+}
