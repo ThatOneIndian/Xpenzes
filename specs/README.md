@@ -22,5 +22,6 @@ Build order (each is one vertical slice, iOS then Android):
 | 10 | [receipt-scan](receipt-scan.md) | `components/ReceiptScannerModal.tsx`, `utils/receipt*.ts` | ☑ | ☑ |
 | 11 | [recurring-and-export](recurring-and-export.md) | `group/[id].tsx`, `utils/csv.ts` | ☑ | ☑ |
 | 12 | [account](account.md) | `(tabs)/settings.tsx`, `profile.tsx`, `change-password.tsx`, `delete-account.tsx` | ☑ | ☑ |
+| 13 | [invite-links](invite-links.md) (https links + web fallback) | `utils/invite.ts` | ☐ | ☐ |
 
 Legacy paths are relative to `legacy-expo/`.

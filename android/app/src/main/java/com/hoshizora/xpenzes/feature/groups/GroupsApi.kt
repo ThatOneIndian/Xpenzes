@@ -3,7 +3,7 @@ package com.hoshizora.xpenzes.feature.groups
 import android.content.Context
 import androidx.core.content.edit
 import com.hoshizora.xpenzes.core.Backend
-import com.hoshizora.xpenzes.core.URL_SCHEME
+import com.hoshizora.xpenzes.core.INVITE_BASE_URL
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
@@ -16,9 +16,10 @@ import kotlinx.serialization.json.put
 object Invite {
     private val CODE = Regex("/join/([A-Za-z0-9]+)")
 
-    fun url(code: String) = "$URL_SCHEME://join/$code"
+    /** The link people share: https, so it works without the app (specs/invite-links.md). */
+    fun url(code: String) = "$INVITE_BASE_URL/join/$code"
 
-    /** The alphanumeric segment after `/join/` in any URL. */
+    /** The alphanumeric segment after `/join/` in any URL: the https link or the older `hoshizora-xpenzes://join/<code>`. */
     fun code(url: String?): String? = url?.let { CODE.find(it)?.groupValues?.get(1) }
 }
 
