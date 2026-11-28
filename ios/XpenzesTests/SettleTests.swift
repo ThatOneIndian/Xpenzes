@@ -26,3 +26,35 @@ struct SettleLogicTests {
                 == "Alex sent a friendly reminder: you owe ¥1200 in Tokyo trip.")
     }
 }
+
+@Suite("Settle-up breakdown")
+struct SettleBreakdownTests {
+    // The same pair history as supabase/tests/pair_breakdown_test.sql (debtor's side).
+    let rows: [BreakdownRow] = [
+        .init(id: 5, createdAt: .now, description: "t5", paidBy: nil, currency: .jpy, amount: 1000, sinceEven: true),
+        .init(id: 4, createdAt: .now, description: "t4", paidBy: nil, currency: .usd, amount: -7, sinceEven: true),
+        .init(id: 3, createdAt: .now, description: "t3", paidBy: nil, currency: .usd, amount: 20, sinceEven: true),
+        .init(id: 2, createdAt: .now, description: "t2", paidBy: nil, currency: .usd, amount: -10, sinceEven: false),
+        .init(id: 1, createdAt: .now, description: "t1", paidBy: nil, currency: .usd, amount: 10, sinceEven: false),
+    ]
+
+    @Test func sinceLastEvenAddsUpToTheDebt() {
+        let visible = SettleLogic.visibleRows(rows, showAll: false)
+        #expect(visible.map(\.id) == [5, 4, 3])
+        let totals = SettleLogic.totals(visible)
+        #expect(totals.map(\.currency) == [.usd, .jpy])
+        #expect(totals.map(\.amount) == [13, 1000])
+    }
+
+    @Test func showAllKeepsEveryRowAndTheSameTotal() {
+        let all = SettleLogic.visibleRows(rows, showAll: true)
+        #expect(all.count == 5)
+        #expect(SettleLogic.totals(all).first { $0.currency == .usd }?.amount == 13)
+    }
+
+    @Test func signedText() {
+        #expect(SettleLogic.signedText(Decimal(string: "80")!, .usd) == "+$80.00")
+        #expect(SettleLogic.signedText(Decimal(string: "-7.25")!, .usd) == "−$7.25")
+        #expect(SettleLogic.signedText(1000, .jpy) == "+¥1000")
+    }
+}

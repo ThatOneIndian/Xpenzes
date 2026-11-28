@@ -33,4 +33,35 @@ class SettleLogicTest {
         assertEquals("Alex sent a friendly reminder: you owe ¥1200 in Tokyo trip.",
             SettleLogic.reminderMessage("Alex", BigDecimal(1200), Currency.JPY, "Tokyo trip"))
     }
+
+    // The same pair history as supabase/tests/pair_breakdown_test.sql (debtor's side).
+    private val bd = listOf(
+        BreakdownRow(5, java.time.Instant.EPOCH, "t5", null, Currency.JPY, BigDecimal("1000"), true),
+        BreakdownRow(4, java.time.Instant.EPOCH, "t4", null, Currency.USD, BigDecimal("-7"), true),
+        BreakdownRow(3, java.time.Instant.EPOCH, "t3", null, Currency.USD, BigDecimal("20"), true),
+        BreakdownRow(2, java.time.Instant.EPOCH, "t2", null, Currency.USD, BigDecimal("-10"), false),
+        BreakdownRow(1, java.time.Instant.EPOCH, "t1", null, Currency.USD, BigDecimal("10"), false),
+    )
+
+    @Test fun breakdownSinceLastEvenAddsUpToTheDebt() {
+        val visible = SettleLogic.visibleRows(bd, showAll = false)
+        assertEquals(listOf(5L, 4L, 3L), visible.map { it.id })
+        val totals = SettleLogic.totals(visible)
+        assertEquals(listOf(Currency.USD, Currency.JPY), totals.map { it.first })
+        assertEquals(0, BigDecimal("13").compareTo(totals[0].second))
+        assertEquals(0, BigDecimal("1000").compareTo(totals[1].second))
+    }
+
+    @Test fun breakdownShowAllKeepsTheSameTotal() {
+        val all = SettleLogic.visibleRows(bd, showAll = true)
+        assertEquals(5, all.size)
+        assertEquals(0, BigDecimal("13").compareTo(SettleLogic.totals(all).first { it.first == Currency.USD }.second))
+    }
+
+    @Test fun breakdownSignedText() {
+        assertEquals("+$80.00", SettleLogic.signedText(BigDecimal("80"), Currency.USD))
+        assertEquals("−$7.25", SettleLogic.signedText(BigDecimal("-7.25"), Currency.USD))
+        assertEquals("+¥1000", SettleLogic.signedText(BigDecimal("1000"), Currency.JPY))
+    }
+
 }
