@@ -6,6 +6,7 @@ struct AddExpenseView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: AddExpenseModel
     @State private var showScanner = false
+    @FocusState private var amountFocused: Bool
 
     init(groupID: UUID, expenseID: Int?) {
         _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID))
@@ -65,6 +66,16 @@ struct AddExpenseView: View {
                     .accessibilityIdentifier("currency_picker")
                     XTextField(placeholder: model.currency.decimals == 0 ? "0" : "0.00", text: $model.amountText,
                                id: "expense_amount_field", keyboard: model.currency.decimals == 0 ? .numberPad : .decimalPad)
+                        .focused($amountFocused)
+                }
+                // Rule 13: live result while the amount is an expression (nothing while it's incomplete).
+                if AmountExpression.hasOperator(model.amountText),
+                   let value = ExpenseMath.amount(model.amountText, currency: model.currency) {
+                    Text("= \(Money.format(value, model.currency))")
+                        .font(Theme.body(Theme.FontSize.small, .medium))
+                        .foregroundStyle(Theme.Colors.textMuted)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .accessibilityIdentifier("expense_amount_preview")
                 }
 
                 taxSection
@@ -92,7 +103,29 @@ struct AddExpenseView: View {
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
-        .keyboardDoneButton()
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                // Rule 13: the number pads have no operator keys.
+                if amountFocused {
+                    ForEach(AmountOperator.allCases, id: \.self) { op in
+                        Button(op.symbol) { model.amountText += op.symbol }
+                            .font(Theme.body(Theme.FontSize.title, .semibold))
+                            .accessibilityLabel(op.label)
+                            .accessibilityIdentifier("amount_op_\(op.rawValue)")
+                    }
+                }
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+            }
+        }
+        .onChange(of: amountFocused) { _, focused in
+            // Rule 13: leaving the field replaces a valid expression with its result.
+            if !focused, let result = ExpenseMath.evaluatedText(model.amountText, currency: model.currency) {
+                model.amountText = result
+            }
+        }
     }
 
     // Rule 2: the entered amount is the subtotal before tax.
@@ -246,6 +279,29 @@ struct AddExpenseView: View {
                         .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
                 }
             }
+        }
+    }
+}
+
+/// The operator keys shown above the keyboard while the amount is focused (rule 13).
+enum AmountOperator: String, CaseIterable {
+    case plus, minus, times, divide
+
+    var symbol: String {
+        switch self {
+        case .plus: "+"
+        case .minus: "\u{2212}"
+        case .times: "\u{00D7}"
+        case .divide: "\u{00F7}"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .plus: "Plus"
+        case .minus: "Minus"
+        case .times: "Times"
+        case .divide: "Divided by"
         }
     }
 }

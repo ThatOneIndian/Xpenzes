@@ -212,13 +212,13 @@ final class AddExpenseModel {
     var taxPercent: Decimal? { taxEnabled ? (ExpenseMath.taxPercent(taxText) ?? nil) : nil }
 
     var totalUnits: Int {
-        ExpenseMath.totalUnits(amount: Money.parseInput(amountText) ?? 0, taxPercent: taxPercent, currency: currency)
+        ExpenseMath.totalUnits(amount: ExpenseMath.amount(amountText, currency: currency) ?? 0, taxPercent: taxPercent, currency: currency)
     }
 
     var total: Decimal { ExpenseMath.decimal(units: totalUnits, currency: currency) }
 
     var remaining: Decimal {
-        ExpenseMath.remaining(amountText: amountText, customAmounts: customByString, involved: involvedInOrder)
+        ExpenseMath.remaining(amountText: amountText, customAmounts: customByString, involved: involvedInOrder, currency: currency)
     }
 
     /// Preview of each involved member's share, as it will be saved.

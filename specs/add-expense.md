@@ -63,6 +63,23 @@ Description, amount, currency, payer (default: me), category, who is involved, s
 11. Edit mode: load the expense and its splits; "Not Found" alert then go back if missing.
     No draft, no recurring option.
 12. After saving, go back to the group.
+13. **Maths in the amount** (decided 2026-11-29): the amount field accepts an expression, e.g.
+    `12.50+7.50`, `100/4`, `10+2×5`.
+    1. Keyboard: keep the number pad; while the amount is focused, a bar on top of the keyboard
+       has **+ − × ÷** (and Done). No "=" key. Typing `* / -` (paste, hardware keyboard) works too.
+    2. Grammar: numbers (rule 1's number rules each) joined by + − × ÷, optional parentheses,
+       × and ÷ before + and −. No unary signs ("+5", "12+", "12++3" are invalid). Exact
+       `Decimal` / `BigDecimal` maths (division to 34+ significant digits), never Double or
+       eval. Division by zero, or a result with more than 12 whole digits, is invalid.
+    3. The expression's value is its result rounded half away from zero to the currency's minor
+       unit (`10/3` → 3.33, ¥`1000/3` → 333). A plain number keeps rule 1/2 as before.
+    4. While the text has an operator and is valid, show "= <formatted result>" under the field;
+       while it's incomplete (`12+`) show nothing (no error until Save). The preview, remaining
+       and charged amount all use the result.
+    5. Leaving the field replaces a valid expression with its result ("3.33"); an invalid one
+       stays as typed so it can be fixed. Save validates the same way: anything invalid, or a
+       result ≤ 0 (`5-5`), gives "Please enter a valid positive number for the expense amount."
+    6. Drafts keep whatever text is in the field.
 
 ## Data
 `group_members` (accepted) + `profiles`, `expenses`, `expense_splits`, storage `receipts`;
@@ -74,6 +91,8 @@ RPCs `create_expense_with_splits`, `update_expense_with_splits`.
 `custom_amount_field_<userId>`, `tax_field`, `repeat_picker`, `scan_receipt_button`,
 `save_expense_button`, `remaining_balance_text`, `category_<categoryId>`,
 `repeat_<none|weekly|monthly>` (Android chips; iOS uses one segmented `repeat_picker`),
+`expense_amount_preview`, `amount_op_plus`, `amount_op_minus`, `amount_op_times`, `amount_op_divide`
+(`amount_operator_bar` is the Android bar; on iOS the keys sit in the keyboard toolbar),
 screen `add_expense_screen`
 
 ## Acceptance flow
@@ -83,9 +102,11 @@ screen `add_expense_screen`
 3. Custom 33.33 / 33.33 / 33.34 with 8.25% tax → total 108.25, shares sum to 108.25.
 4. Type a description, leave, come back → draft restored. Save → draft gone.
 5. Custom amounts that don't add up → "Unbalanced Split" with the remaining amount.
+6. Amount `12.50` + `7.50` with the + key → "= $20.00" under the field → tap elsewhere → the field
+   reads 20.00. `10/3` → 3.33. JPY `500+300` → 800. `12+`, `10/0` and `5-10` can't be saved.
 
 ## Fixtures
-`shared/fixtures/splitMath.json`, `shared/fixtures/categories.json`
+`shared/fixtures/splitMath.json`, `shared/fixtures/categories.json`, `shared/fixtures/amountMath.json`
 
 ## Notes from the build
 - Money is sent to the RPCs as text ("3.34"), which Postgres parses into numeric exactly.

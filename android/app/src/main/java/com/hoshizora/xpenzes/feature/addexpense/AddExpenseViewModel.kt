@@ -90,10 +90,10 @@ data class AddExpenseUiState(
     val memberIds get() = members.map { it.id }
     val involvedInOrder get() = memberIds.filter { it in involved }
     /** Invalid tax counts as none in the preview; saving reports it. */
-    val totalUnits: Long get() = ExpenseMath.totalUnits(Money.parseInput(amount) ?: BigDecimal.ZERO,
+    val totalUnits: Long get() = ExpenseMath.totalUnits(ExpenseMath.amount(amount, currency) ?: BigDecimal.ZERO,
         if (taxEnabled) (ExpenseMath.taxPercent(tax) as? ExpenseMath.Tax.Ok)?.percent else null, currency)
     val total: BigDecimal get() = ExpenseMath.decimal(totalUnits, currency)
-    val remaining: BigDecimal get() = ExpenseMath.remaining(amount, custom, involvedInOrder)
+    val remaining: BigDecimal get() = ExpenseMath.remaining(amount, custom, involvedInOrder, currency)
     val preview: Map<String, BigDecimal> get() =
         ExpenseMath.splitsForSave(memberIds, involvedInOrder.toSet(), mode, custom, totalUnits, currency).toMap()
 }
@@ -152,6 +152,8 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         s.copy(description = v, category = guess ?: s.category)
     }
     fun onAmount(v: String) = update { it.copy(amount = v) }
+    /** Rule 13: a valid expression becomes its result when the field loses focus. */
+    fun onAmountFocusLost() = update { s -> ExpenseMath.evaluatedText(s.amount, s.currency)?.let { s.copy(amount = it) } ?: s }
     // A charged amount typed for another currency means nothing for this one.
     fun onCurrency(c: Currency) = update {
         if (c == it.currency) it else it.copy(currency = c, charged = "", chargedEdited = false)
