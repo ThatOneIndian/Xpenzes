@@ -10,6 +10,7 @@ import com.hoshizora.xpenzes.feature.balances.BalancesApi
 import com.hoshizora.xpenzes.feature.balances.PairDebt
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,9 +117,20 @@ class HomeViewModel : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
+    /** The account the state belongs to. */
+    private var userId: String? = null
+    private var loadJob: Job? = null
+
     fun load(userId: String, pullToRefresh: Boolean = false) {
+        if (userId != this.userId) {
+            // Another account: never show the previous one's data, not even while loading.
+            this.userId = userId
+            _state.value = HomeUiState()
+        }
         if (pullToRefresh) _state.update { it.copy(refreshing = true) }
-        viewModelScope.launch {
+        // The newest load wins: an older, slower one can't overwrite it.
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             try {
                 coroutineScope {
                     val name = async { HomeApi.firstName(userId) }

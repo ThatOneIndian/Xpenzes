@@ -50,7 +50,9 @@ Sign in, create a profile on first login, and route the user to the right place.
 6. Sign out: unregister this device's push token first (needs the session), then sign out.
    If the server call fails (offline), still clear the local session. Sign in, Forgot password
    and Set new password start clean on every visit (no previous email, password, cooldown or
-   saved state).
+   saved state). The signed-in screens are rebuilt per account: after signing in as someone
+   else, no screen shows (or finishes loading) the previous account's data (fixed 2026-11-30:
+   iOS Home kept the old name, "Total you've paid" and spending after an account switch).
 7. Invite links opened while signed out: remember the code, and after sign-in + profile, open
    Join for that code once. Each opened link is handled only once per launch.
 8. After full sign-in: load preferences (home currency + FX rates), register for push, then
