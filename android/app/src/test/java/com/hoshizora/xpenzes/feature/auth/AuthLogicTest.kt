@@ -66,6 +66,13 @@ class AuthValidationTest {
     @Test fun usernames() = assertEquals("darsh_01", AuthValidation.normalizedUsername("  Darsh_01 "))
 
     @Test fun newPassword() {
+        assertEquals("123456", AuthValidation.resetCode("123456"))
+        assertEquals("123456", AuthValidation.resetCode(" 123 456 "))
+        assertEquals("12345678", AuthValidation.resetCode("1234-5678"))
+        assertNull(AuthValidation.resetCode("12345"))
+        assertNull(AuthValidation.resetCode("123456789"))
+        assertNull(AuthValidation.resetCode("12345a"))
+        assertNull(AuthValidation.resetCode("\uFF11\uFF12\uFF13\uFF14\uFF15\uFF16"))
         assertNotNull(AuthValidation.newPasswordError("", ""))
         assertEquals("The passwords don't match.", AuthValidation.newPasswordError("abc123", "abc124"))
         assertNull(AuthValidation.newPasswordError("abc123", "abc123"))

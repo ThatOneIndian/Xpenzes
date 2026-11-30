@@ -137,7 +137,9 @@ final class SignInModel {
 @Observable @MainActor
 final class ForgotPasswordModel {
     var email: String
+    var code = ""
     private(set) var isSending = false
+    private(set) var isVerifying = false
     private(set) var sentTo: String?
     private(set) var lastSent: Date?
     private(set) var errorMessage: String?
@@ -184,7 +186,30 @@ final class ForgotPasswordModel {
     }
 
     var confirmationText: String? {
-        sentTo.map { "If an account exists for \($0), we've sent a reset link." }
+        sentTo.map { "If an account exists for \($0), we've sent a code." }
+    }
+
+    /// Rule 9.4: check the emailed code. `begin` enters recovery before the session arrives (so the
+    /// tabs never flash); `cancel` leaves it again if the code is rejected.
+    func verify(begin: () -> Void, cancel: () -> Void) async {
+        errorMessage = nil
+        guard let email = sentTo else { return }
+        guard let code = AuthValidation.resetCode(code) else {
+            errorMessage = "Enter the code from the email."
+            return
+        }
+        isVerifying = true
+        defer { isVerifying = false }
+        begin()
+        do {
+            try await api.verifyRecoveryCode(email: email, code: code)
+        } catch {
+            cancel()
+            switch AuthAPIError.from(error) {
+            case .rateLimited, .network: errorMessage = AuthAPIError.from(error).userMessage
+            case .server, .usernameTaken: errorMessage = "That code is wrong or has expired. Check the email or send a new one."
+            }
+        }
     }
 }
 

@@ -8,6 +8,8 @@ protocol AuthAPI: Sendable {
     /// Returns true if the user is signed in right away, false if they must confirm their email.
     func signUp(email: String, password: String) async throws -> Bool
     func sendPasswordReset(email: String) async throws
+    /// Rule 9.4: the code from the reset email. Signs in on a recovery session.
+    func verifyRecoveryCode(email: String, code: String) async throws
     /// Rule 4: exchanges a Google or Apple ID token for a Supabase session. `nonce` is the raw
     /// nonce whose SHA-256 was given to the provider.
     func signInWithIdToken(provider: SocialProvider, idToken: String, accessToken: String?, nonce: String?) async throws
@@ -80,6 +82,10 @@ struct LiveAuthAPI: AuthAPI {
 
     func sendPasswordReset(email: String) async throws {
         do { try await auth.resetPasswordForEmail(email, redirectTo: AppConfig.passwordResetURL) } catch { throw AuthAPIError.from(error) }
+    }
+
+    func verifyRecoveryCode(email: String, code: String) async throws {
+        do { try await auth.verifyOTP(email: email, token: code, type: .recovery) } catch { throw AuthAPIError.from(error) }
     }
 
     func signInWithIdToken(provider: SocialProvider, idToken: String, accessToken: String?, nonce: String?) async throws {

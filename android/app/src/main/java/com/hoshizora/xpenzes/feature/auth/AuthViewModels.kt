@@ -91,12 +91,14 @@ class SignInViewModel(private val api: AuthApi = LiveAuthApi()) : ViewModel() {
 
 data class ForgotPasswordUiState(
     val email: String = "",
+    val code: String = "",
     val isSending: Boolean = false,
+    val isVerifying: Boolean = false,
     val sentTo: String? = null,
     val lastSentMillis: Long? = null,
     val error: String? = null,
 ) {
-    val confirmation: String? get() = sentTo?.let { "If an account exists for $it, we've sent a reset link." }
+    val confirmation: String? get() = sentTo?.let { "If an account exists for $it, we've sent a code." }
 }
 
 class ForgotPasswordViewModel(
@@ -110,6 +112,36 @@ class ForgotPasswordViewModel(
     fun onEmail(value: String) = _state.update { it.copy(email = value) }
 
     fun secondsUntilResend(): Int = ResendCooldown.secondsRemaining(_state.value.lastSentMillis, clock())
+
+    fun onCode(value: String) = _state.update { it.copy(code = value) }
+
+    /**
+     * Rule 9.4: check the emailed code. [begin] enters recovery before the session arrives (so the
+     * tabs never flash); [cancel] leaves it again if the code is rejected.
+     */
+    fun verify(begin: () -> Unit, cancel: () -> Unit) {
+        val s = _state.value
+        val email = s.sentTo ?: return
+        if (s.isVerifying) return
+        val code = AuthValidation.resetCode(s.code)
+            ?: return _state.update { it.copy(error = "Enter the code from the email.") }
+        _state.update { it.copy(isVerifying = true, error = null) }
+        begin()
+        viewModelScope.launch {
+            val error = attempt { api.verifyRecoveryCode(email, code) }.exceptionOrNull() as? AuthApiError
+            if (error != null) cancel()
+            _state.update {
+                it.copy(
+                    isVerifying = false,
+                    error = when (error) {
+                        null -> null
+                        AuthApiError.RateLimited, AuthApiError.Network -> error.userMessage
+                        else -> "That code is wrong or has expired. Check the email or send a new one."
+                    },
+                )
+            }
+        }
+    }
 
     fun send() {
         val email = _state.value.email.trim()

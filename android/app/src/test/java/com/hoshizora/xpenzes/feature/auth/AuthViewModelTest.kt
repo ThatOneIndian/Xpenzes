@@ -35,6 +35,9 @@ class FakeAuthApi : AuthApi {
     override suspend fun signIn(email: String, password: String) { signInError?.let { throw it } }
     override suspend fun signUp(email: String, password: String) = signUpResult.getOrThrow()
     override suspend fun sendPasswordReset(email: String) { resetEmails += email; resetError?.let { throw it } }
+    var verifyError: Throwable? = null
+    val verifiedCodes = mutableListOf<Pair<String, String>>()
+    override suspend fun verifyRecoveryCode(email: String, code: String) { verifiedCodes += email to code; verifyError?.let { throw it } }
     override suspend fun updatePassword(password: String) { updateError?.let { throw it }; passwords += password }
     override suspend fun isUsernameTaken(username: String) = username in taken
     override suspend fun createProfile(userId: String, username: String, fullName: String) {
@@ -89,7 +92,7 @@ class ForgotPasswordViewModelTest : MainDispatcherTest() {
         val vm = vm(api, " a@b.co ")
         vm.send()
         assertEquals(listOf("a@b.co"), api.resetEmails)
-        assertEquals("If an account exists for a@b.co, we've sent a reset link.", vm.state.value.confirmation)
+        assertEquals("If an account exists for a@b.co, we've sent a code.", vm.state.value.confirmation)
         now = 10_000
         assertEquals(50, vm.secondsUntilResend())
     }
@@ -98,7 +101,7 @@ class ForgotPasswordViewModelTest : MainDispatcherTest() {
         val api = FakeAuthApi().apply { resetError = AuthApiError.Server("User not found") }
         val vm = vm(api, "nobody@b.co")
         vm.send()
-        assertEquals("If an account exists for nobody@b.co, we've sent a reset link.", vm.state.value.confirmation)
+        assertEquals("If an account exists for nobody@b.co, we've sent a code.", vm.state.value.confirmation)
         assertNull(vm.state.value.error)
     }
 
@@ -119,6 +122,41 @@ class ForgotPasswordViewModelTest : MainDispatcherTest() {
         assertEquals(1, api.resetEmails.size)
         now = 61_000; vm.send()
         assertEquals(2, api.resetEmails.size)
+    }
+
+    @Test fun codeVerifiedAgainstSentEmailAndEntersRecoveryFirst() {
+        val api = FakeAuthApi()
+        val vm = vm(api)
+        vm.send()
+        vm.onCode(" 123 456 ")
+        val events = mutableListOf<String>()
+        vm.verify(begin = { events += "begin" }, cancel = { events += "cancel" })
+        assertEquals(listOf("a@b.co" to "123456"), api.verifiedCodes)
+        assertEquals(listOf("begin"), events)
+        assertNull(vm.state.value.error)
+    }
+
+    @Test fun rejectedCodeLeavesRecovery() {
+        val api = FakeAuthApi().apply { verifyError = AuthApiError.Server("Token has expired or is invalid") }
+        val vm = vm(api)
+        vm.send()
+        vm.onCode("654321")
+        val events = mutableListOf<String>()
+        vm.verify(begin = { events += "begin" }, cancel = { events += "cancel" })
+        assertEquals(listOf("begin", "cancel"), events)
+        assertEquals("That code is wrong or has expired. Check the email or send a new one.", vm.state.value.error)
+    }
+
+    @Test fun malformedCodeNeverReachesServer() {
+        val api = FakeAuthApi()
+        val vm = vm(api)
+        vm.send()
+        vm.onCode("12ab")
+        var began = false
+        vm.verify(begin = { began = true }, cancel = {})
+        assertTrue(!began)
+        assertTrue(api.verifiedCodes.isEmpty())
+        assertEquals("Enter the code from the email.", vm.state.value.error)
     }
 }
 

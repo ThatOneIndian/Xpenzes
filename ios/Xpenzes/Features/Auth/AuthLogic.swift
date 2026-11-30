@@ -89,6 +89,13 @@ enum AuthValidation {
         raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
+    /// Rule 9.4: the reset code is 6-8 digits. Spaces and dashes (from copy/paste) are ignored.
+    static func resetCode(_ raw: String) -> String? {
+        let digits = raw.filter { !$0.isWhitespace && $0 != "-" }
+        guard (6...8).contains(digits.count), digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return digits
+    }
+
     static func newPasswordError(_ password: String, confirmation: String) -> String? {
         if password.isEmpty { return "Enter a new password." }
         if password != confirmation { return "The passwords don't match." }

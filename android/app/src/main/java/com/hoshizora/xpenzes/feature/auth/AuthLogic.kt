@@ -100,6 +100,12 @@ object AuthValidation {
     /** Usernames are stored trimmed and lowercased (legacy behavior). */
     fun normalizedUsername(raw: String) = raw.trim().lowercase()
 
+    /** Rule 9.4: the reset code is 6-8 digits. Spaces and dashes (from copy/paste) are ignored. */
+    fun resetCode(raw: String): String? {
+        val digits = raw.filter { !it.isWhitespace() && it != '-' }
+        return digits.takeIf { it.length in 6..8 && it.all { c -> c in '0'..'9' } }
+    }
+
     fun newPasswordError(password: String, confirmation: String): String? = when {
         password.isEmpty() -> "Enter a new password."
         password != confirmation -> "The passwords don't match."

@@ -77,6 +77,13 @@ struct AuthValidationTests {
     }
 
     @Test func newPasswordChecks() {
+        #expect(AuthValidation.resetCode("123456") == "123456")
+        #expect(AuthValidation.resetCode(" 123 456 ") == "123456")
+        #expect(AuthValidation.resetCode("1234-5678") == "12345678")
+        #expect(AuthValidation.resetCode("12345") == nil)
+        #expect(AuthValidation.resetCode("123456789") == nil)
+        #expect(AuthValidation.resetCode("12345a") == nil)
+        #expect(AuthValidation.resetCode("１２３４５６") == nil)
         #expect(AuthValidation.newPasswordError("", confirmation: "") != nil)
         #expect(AuthValidation.newPasswordError("abc123", confirmation: "abc124") == "The passwords don't match.")
         #expect(AuthValidation.newPasswordError("abc123", confirmation: "abc123") == nil)
