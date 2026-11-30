@@ -14,6 +14,14 @@ import java.math.RoundingMode
 object ExpenseMath {
     enum class SplitMode { EQUAL, PERCENT, CUSTOM }
 
+    private val UNSIGNED_INPUT = Regex("[0-9.,]*")
+
+    /**
+     * Keystrokes the share, %, tax and charged fields accept: digits and "." / ",". Android's
+     * decimal keyboard has a "-" key; iOS's decimal pad doesn't, and none of these can be negative.
+     */
+    fun isUnsignedNumberInput(text: String): Boolean = UNSIGNED_INPUT.matches(text)
+
     /**
      * Splits [totalUnits] across ids in proportion to their weights: floor each share, then give
      * leftover units to the largest fractional remainders; ties go to the earlier entry.
