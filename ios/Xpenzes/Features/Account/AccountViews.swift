@@ -68,6 +68,15 @@ struct SettingsView: View {
     @Environment(PrefsStore.self) private var prefs
     @State private var profile: AccountAPI.Profile?
     @State private var error: String?
+    @State private var methodsModel = SignInMethodsModel()
+    @State private var confirmDisconnect: SignInMethods.Method?
+
+    /// Rule 7: from the signed-in user's identities.
+    private var methods: [SignInMethods.Method] {
+        SignInMethods.rows(identities: (session.user?.identities ?? []).map(\.provider),
+                           googleAvailable: SocialAuth.googleSignInConfigured,
+                           appleAvailable: SocialAuth.appleSignInEnabled)
+    }
 
     var body: some View {
         NavigationStack {
@@ -88,6 +97,37 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("home_currency_picker")
                 }
+                Section {
+                    ForEach(methods) { method in
+                        HStack {
+                            Text(method.title).foregroundStyle(Theme.Colors.text)
+                            Spacer()
+                            if methodsModel.busy == method.id {
+                                ProgressView()
+                            } else {
+                                Text(method.connected ? "Connected" : "Not set")
+                                    .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                                if method.canConnect {
+                                    Button("Connect") { Task { await methodsModel.connect(method) } }
+                                        .buttonStyle(.borderless)
+                                        .accessibilityIdentifier("link_\(method.id)_button")
+                                } else if method.canDisconnect {
+                                    Button("Disconnect", role: .destructive) { confirmDisconnect = method }
+                                        .buttonStyle(.borderless)
+                                        .accessibilityIdentifier("unlink_\(method.id)_button")
+                                }
+                            }
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("sign_in_method_\(method.id)")
+                    }
+                } header: {
+                    Text("Sign-in methods")
+                } footer: {
+                    if methods.first(where: { $0.id == "email" })?.connected == false {
+                        Text("To add a password, sign out and use \u{201C}Forgot password?\u{201D}.")
+                    }
+                }
                 Section("Security") {
                     if session.hasPasswordLogin {
                         NavigationLink("Change password") { ChangePasswordView() }.accessibilityIdentifier("change_password_button")
@@ -105,6 +145,18 @@ struct SettingsView: View {
             .screenBackground()
             .navigationTitle("Settings")
             .alert("Error", isPresented: .constant(error != nil)) { Button("OK") { error = nil } } message: { Text(error ?? "") }
+            .alert("Couldn't update sign-in methods", isPresented: .constant(methodsModel.error != nil)) {
+                Button("OK") { methodsModel.error = nil }
+            } message: { Text(methodsModel.error ?? "") }
+            .alert("Disconnect \(confirmDisconnect?.title ?? "")?", isPresented: .constant(confirmDisconnect != nil)) {
+                Button("Disconnect", role: .destructive) {
+                    if let method = confirmDisconnect { Task { await methodsModel.disconnect(method) } }
+                    confirmDisconnect = nil
+                }
+                Button("Cancel", role: .cancel) { confirmDisconnect = nil }
+            } message: {
+                Text("You won't be able to sign in with \(confirmDisconnect?.title ?? "it") any more.")
+            }
         }
         .task { await load() }
         .screenIdentifier("settings_screen")
