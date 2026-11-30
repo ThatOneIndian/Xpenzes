@@ -11,6 +11,7 @@ enum ChargedAmount {
         case .jpy: rate >= Decimal(string: "0.003")! && rate <= Decimal(string: "0.02")!
         case .eur: rate >= Decimal(string: "0.7")! && rate <= Decimal(string: "1.6")!
         case .gbp: rate >= Decimal(string: "0.9")! && rate <= Decimal(string: "2.0")!
+        case .twd: rate >= Decimal(string: "0.015")! && rate <= Decimal(string: "0.06")!
         }
     }
 

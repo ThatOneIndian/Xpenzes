@@ -3,13 +3,16 @@
     { "code": "USD", "symbol": "$", "decimals": 2, "fallbackRateToUSD": "1" },
     { "code": "JPY", "symbol": "¥", "decimals": 0, "fallbackRateToUSD": "0.0064516129" },
     { "code": "EUR", "symbol": "€", "decimals": 2, "fallbackRateToUSD": "1.08" },
-    { "code": "GBP", "symbol": "£", "decimals": 2, "fallbackRateToUSD": "1.25" }
+    { "code": "GBP", "symbol": "£", "decimals": 2, "fallbackRateToUSD": "1.25" },
+    { "code": "TWD", "symbol": "NT$", "decimals": 0, "fallbackRateToUSD": "0.03125" }
   ],
   "formatMoney": [
     { "amount": "12.5", "currency": "USD", "expected": "$12.50" },
     { "amount": "1200.4", "currency": "JPY", "expected": "¥1200" },
     { "amount": "-3", "currency": "EUR", "expected": "-€3.00" },
-    { "amount": "0", "currency": "GBP", "expected": "£0.00" }
+    { "amount": "0", "currency": "GBP", "expected": "£0.00" },
+    { "amount": "350.5", "currency": "TWD", "expected": "NT$351" },
+    { "amount": "-120", "currency": "TWD", "expected": "-NT$120" }
   ],
   "getExpenseRate": [
     { "name": "saved rate wins", "expense": { "exchange_rate_to_usd": "0.9", "currency": "EUR" }, "expected": "0.9" },

@@ -243,7 +243,7 @@ object GroupDetailLogic {
     /** Mixed-currency debt: "-$3.50 USD + €20.00 EUR" (legacy compileFormulaString). */
     fun formula(breakdown: Map<Currency, BigDecimal>): String = Currency.entries.mapNotNull { c ->
         val amount = breakdown[c] ?: return@mapNotNull null
-        val minUnit = if (c == Currency.JPY) BigDecimal.ONE else BigDecimal("0.01")
+        val minUnit = if (c.decimals == 0) BigDecimal.ONE else BigDecimal("0.01")
         if (amount.abs() < minUnit) null else "${Money.format(amount, c)} ${c.code}"
     }.joinToString(" + ")
 

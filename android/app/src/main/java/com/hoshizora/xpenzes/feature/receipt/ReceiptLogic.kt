@@ -28,8 +28,9 @@ object ReceiptLogic {
     private val JPY_PRICE_END = re("""^(.*?)\s+[¥$]?\s*(\d{2,6}(?:,\d{3})*|\d{1,3},\d{3})\s*[A-Z*]?$""")
     private val QTY = re("""^(\d{1,2})\s*[xX@]?\s+(.+)$""")
 
-    /** ¥/JPY/円 -> JPY, € -> EUR, £ -> GBP, else USD. */
+    /** NT$/NTD/TWD/新台幣 -> TWD, ¥/JPY/円 -> JPY, € -> EUR, £ -> GBP, else USD. */
     fun detectCurrency(text: String): Currency = when {
+        re("""NT\$|\bNTD\b|\bTWD\b|新[台臺]幣""", false).containsMatchIn(text) -> Currency.TWD
         re("""¥|\bJPY\b|円""", false).containsMatchIn(text) -> Currency.JPY
         re("""€|\bEUR\b""", false).containsMatchIn(text) -> Currency.EUR
         re("""£|\bGBP\b""", false).containsMatchIn(text) -> Currency.GBP
@@ -47,8 +48,10 @@ object ReceiptLogic {
 
     fun parse(rawText: String): ScannedReceipt {
         val currency = detectCurrency(rawText)
-        val jpy = currency == Currency.JPY
-        val lines = rawText.split(Regex("\r?\n")).map { it.replace(Regex("\t+"), "   ").trim() }.filter { it.isNotEmpty() }
+        // Whole-unit currencies (JPY, TWD) also accept prices without decimals.
+        val jpy = currency.decimals == 0
+        // "NT$250" -> "$250", so the price patterns read Taiwan prices.
+        val lines = rawText.split(Regex("\r?\n")).map { it.replace(Regex("\t+"), "   ").replace("NT$", "$").trim() }.filter { it.isNotEmpty() }
 
         var merchant = ""
         for (line in lines.take(6)) {

@@ -6,6 +6,7 @@ enum Currency: String, CaseIterable, Codable, Sendable, Identifiable {
     case jpy = "JPY"
     case eur = "EUR"
     case gbp = "GBP"
+    case twd = "TWD"
 
     var id: String { rawValue }
     var code: String { rawValue }
@@ -16,11 +17,17 @@ enum Currency: String, CaseIterable, Codable, Sendable, Identifiable {
         case .jpy: "¥"
         case .eur: "€"
         case .gbp: "£"
+        case .twd: "NT$"
         }
     }
 
-    /// JPY has no minor unit; the others have cents.
-    var decimals: Int { self == .jpy ? 0 : 2 }
+    /// JPY and TWD are counted in whole units (no NT$ coin below 1); the others have cents.
+    var decimals: Int {
+        switch self {
+        case .jpy, .twd: 0
+        case .usd, .eur, .gbp: 2
+        }
+    }
 
     /// Rough "1 unit = X USD", used only when no live or saved rate is available.
     var fallbackRateToUSD: Decimal {
@@ -29,6 +36,7 @@ enum Currency: String, CaseIterable, Codable, Sendable, Identifiable {
         case .jpy: 1 / Decimal(155)
         case .eur: Decimal(string: "1.08")!
         case .gbp: Decimal(string: "1.25")!
+        case .twd: Decimal(string: "0.03125")!
         }
     }
 

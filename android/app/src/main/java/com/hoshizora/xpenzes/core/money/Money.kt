@@ -9,7 +9,10 @@ enum class Currency(val code: String, val symbol: String, val decimals: Int, val
     USD("USD", "$", 2, BigDecimal.ONE),
     JPY("JPY", "¥", 0, BigDecimal.ONE.divide(BigDecimal(155), MathContext.DECIMAL128)),
     EUR("EUR", "€", 2, BigDecimal("1.08")),
-    GBP("GBP", "£", 2, BigDecimal("1.25"));
+    GBP("GBP", "£", 2, BigDecimal("1.25")),
+
+    /** Whole dollars: there is no NT$ coin below 1, and prices are whole numbers. */
+    TWD("TWD", "NT$", 0, BigDecimal("0.03125"));
 
     companion object {
         /** Case-insensitive; unknown or missing codes are treated as USD (legacy behavior). */

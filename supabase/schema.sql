@@ -64,7 +64,7 @@ create table public.expenses (
   created_by uuid references public.profiles(id) default auth.uid(), -- who added it (20261127120000)
   description text,
   amount numeric constraint expenses_amount_positive check (amount > 0),
-  currency text,                                      -- 'USD' | 'EUR' | 'GBP' | 'JPY'
+  currency text,                                      -- 'USD' | 'EUR' | 'GBP' | 'JPY' | 'TWD'
   exchange_rate_to_usd numeric default 1.0,           -- 1 unit of currency = X USD, saved at creation.
                                                       -- CHECK expenses_rate_plausible (below): the 1.0
                                                       -- default is only valid for USD.
@@ -792,7 +792,7 @@ $function$;
 create or replace function public._currency_decimals(p_code text)
 returns integer language sql immutable set search_path to 'public'
 as $$
-  select case when upper(coalesce(p_code, 'USD')) = 'JPY' then 0 else 2 end;
+  select case when upper(coalesce(p_code, 'USD')) in ('JPY', 'TWD') then 0 else 2 end; -- TWD: 20261130120000
 $$;
 
 -- "1 unit = X USD" estimates, used only for expenses saved without a rate.
@@ -806,6 +806,7 @@ as $$
     when 'JPY' then p_rate between 0.003 and 0.02
     when 'EUR' then p_rate between 0.7 and 1.6
     when 'GBP' then p_rate between 0.9 and 2.0
+    when 'TWD' then p_rate between 0.015 and 0.06
     else p_rate > 0
   end;
 $$;
@@ -822,6 +823,7 @@ as $$
     when 'JPY' then 1::numeric / 155
     when 'EUR' then 1.08
     when 'GBP' then 1.25
+    when 'TWD' then 0.03125
     else 1::numeric
   end;
 $$;
@@ -1120,7 +1122,7 @@ begin
     return 0;
   end if;
 
-  foreach v_code in array array['USD', 'EUR', 'GBP', 'JPY'] loop
+  foreach v_code in array array['USD', 'EUR', 'GBP', 'JPY', 'TWD'] loop
     v_per_usd := nullif(v_body->'rates'->>v_code, '')::numeric;
     if v_per_usd > 0 then
       insert into public.fx_rates (currency, rate_to_usd, updated_at)

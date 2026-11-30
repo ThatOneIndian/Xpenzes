@@ -174,7 +174,7 @@ struct AddExpenseView: View {
     private var rateCaption: String {
         guard let charged = Money.parseInput(model.chargedText), model.total > 0 else { return "–" }
         let perUnit = charged / model.total
-        return "\(Money.round(perUnit, scale: model.currency == .jpy ? 5 : 4))"
+        return "\(Money.round(perUnit, scale: model.currency.decimals == 0 ? 5 : 4))"
     }
 
     private var payerAndCategory: some View {
