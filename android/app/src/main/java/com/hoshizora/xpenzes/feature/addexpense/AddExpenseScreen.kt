@@ -52,6 +52,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,6 +81,10 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
     LaunchedEffect(Unit) { vm.load(userId) }
     var showScanner by remember { mutableStateOf(false) }
     var amountFocused by remember { mutableStateOf(false) }
+    // Rule 13: the field keeps its own cursor so an operator key leaves it after the symbol. Text set
+    // from elsewhere (draft, receipt scan, evaluation on blur) puts the cursor at the end.
+    var amountField by remember { mutableStateOf(TextFieldValue(s.amount, TextRange(s.amount.length))) }
+    if (amountField.text != s.amount) amountField = TextFieldValue(s.amount, TextRange(s.amount.length))
     if (showScanner) com.hoshizora.xpenzes.feature.receipt.ReceiptScannerDialog(s.members, userId, onDone = vm::applyScan, onDismiss = { showScanner = false })
     LaunchedEffect(s.saved) { if (s.saved) onDone() }
 
@@ -100,7 +106,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 CurrencyPicker(s.currency, vm::onCurrency)
-                XTextField(s.amount, vm::onAmount, if (s.currency.decimals == 0) "0" else "0.00", "expense_amount_field",
+                XTextField(amountField, { amountField = it; vm.onAmount(it.text) }, if (s.currency.decimals == 0) "0" else "0.00", "expense_amount_field",
                     modifier = Modifier.onFocusChanged { f ->
                         // Rule 13: leaving the field replaces a valid expression with its result.
                         if (amountFocused && !f.isFocused) vm.onAmountFocusLost()
@@ -110,7 +116,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
             }
             // Rule 13: live result while the amount is an expression (nothing while it's incomplete).
             if (AmountExpression.hasOperator(s.amount)) {
-                ExpenseMath.amount(s.amount, s.currency)?.let { value ->
+                ExpenseMath.amount(s.amount, s.currency)?.takeIf { it.signum() > 0 }?.let { value ->
                     Text("= ${Money.format(value, s.currency)}", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().testTag("expense_amount_preview"))
                 }
@@ -172,7 +178,13 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
             Spacer(Modifier.height(24.dp))
         }
         // Rule 13: the number keyboards have no operator keys, so a bar sits on top of the keyboard.
-        if (amountFocused) AmountOperatorBar(onOperator = { vm.onAmount(s.amount + it) })
+        if (amountFocused) AmountOperatorBar(onOperator = { op ->
+            // Insert at the cursor (replacing any selection) and put the cursor after the symbol.
+            val v = amountField
+            val text = v.text.replaceRange(v.selection.min, v.selection.max, op)
+            amountField = TextFieldValue(text, TextRange(v.selection.min + op.length))
+            vm.onAmount(text)
+        })
     }
 
     s.alert?.let { (title, message) ->

@@ -42,6 +42,7 @@ struct AmountExpressionTests {
         #expect(ExpenseMath.evaluatedText("500+300", currency: .jpy) == "800")
         #expect(ExpenseMath.evaluatedText("12.5", currency: .usd) == nil)
         #expect(ExpenseMath.evaluatedText("12+", currency: .usd) == nil)
+        #expect(ExpenseMath.evaluatedText("5-10", currency: .usd) == nil)
         #expect(ExpenseMath.remaining(amountText: "40+20", customAmounts: ["a": "15"], involved: ids, currency: .usd)
                 == Decimal(45))
     }
