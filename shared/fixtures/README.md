@@ -21,3 +21,4 @@ Conventions:
 | `invite.json` | `buildInviteUrl`, `parseInviteCode` | `utils/invite.ts` |
 | `receipt.json` | `parseReceiptText`, `calculateMemberSplits`, `rowsFromOcrLines` | `utils/receiptScanner.ts` |
 | `amountMath.json` | `AmountExpression.evaluate`, `hasOperator` (native only, 2026-11-29) | none (new) |
+| `customSplit.json` | `ExpenseMath.splitRemaining` (native only, 2026-11-29) | none (new) |

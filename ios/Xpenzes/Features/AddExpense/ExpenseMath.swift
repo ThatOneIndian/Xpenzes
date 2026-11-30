@@ -112,6 +112,35 @@ enum ExpenseMath {
         return total - allocated
     }
 
+    /// Rule 14, "Split remaining" in custom mode: what's left of the subtotal (whole minor units) goes
+    /// evenly to the involved members with a blank amount, or, when nobody is blank, on top of
+    /// everyone involved. Odd units go to the earlier members (rule 3). Returns the custom texts it
+    /// sets, or nil when the button isn't offered (amount not valid, an invalid or negative custom
+    /// amount, nobody involved, or less than one minor unit left).
+    static func splitRemaining(amountText: String, customAmounts: [String: String], involved: [String],
+                               currency: Currency) -> [String: String]? {
+        guard !involved.isEmpty, let amount = amount(amountText, currency: currency), amount > 0 else { return nil }
+        var entered: [String: Decimal] = [:]
+        for id in involved {
+            let raw = (customAmounts[id] ?? "").trimmingCharacters(in: .whitespaces)
+            if raw.isEmpty { continue }
+            guard let value = Money.parseInput(raw), value >= 0 else { return nil }
+            entered[id] = value
+        }
+        let left = amount - entered.values.reduce(0, +)
+        let units = NSDecimalNumber(decimal: Money.round(left * unitFactor(currency), scale: 0, mode: .down)).intValue
+        guard units >= 1 else { return nil }
+        let blanks = involved.filter { entered[$0] == nil }
+        let targets = blanks.isEmpty ? involved : blanks
+        let shares = equalShares(totalUnits: units, involved: targets)
+        return Dictionary(uniqueKeysWithValues: targets.map { id in
+            let value = (entered[id] ?? 0) + decimal(units: shares[id] ?? 0, currency: currency)
+            // Keep any extra decimals the user typed rather than rounding their amount away.
+            let fits = Money.round(value, scale: currency.decimals) == value
+            return (id, fits ? text(value, currency) : "\(value)")
+        })
+    }
+
     /// Tax % for the total: blank is 0; a number from 0 to 100 is used; anything else is invalid (nil).
     static func taxPercent(_ taxText: String?) -> Decimal?? {
         guard let taxText, !taxText.trimmingCharacters(in: .whitespaces).isEmpty else { return .some(nil) }

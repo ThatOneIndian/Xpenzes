@@ -270,10 +270,20 @@ struct AddExpenseView: View {
             }
             if model.mode == .custom {
                 let left = model.remaining
-                Text(left == 0 ? "All allocated ✓" : "Remaining: \(Money.format(left, model.currency))")
-                    .font(Theme.body(Theme.FontSize.small, .medium))
-                    .foregroundStyle(left == 0 ? Theme.Colors.success : Theme.Colors.warning)
-                    .accessibilityIdentifier("remaining_balance_text")
+                HStack {
+                    Text(left == 0 ? "All allocated ✓" : "Remaining: \(Money.format(left, model.currency))")
+                        .font(Theme.body(Theme.FontSize.small, .medium))
+                        .foregroundStyle(left == 0 ? Theme.Colors.success : Theme.Colors.warning)
+                        .accessibilityIdentifier("remaining_balance_text")
+                    Spacer()
+                    // Rule 14.
+                    if model.splitRemainingResult != nil {
+                        Button("Split remaining") { model.splitRemaining() }
+                            .font(Theme.body(Theme.FontSize.small, .semibold))
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("split_remaining_button")
+                    }
+                }
                 if model.taxEnabled {
                     Text("Shares scale with tax so they add up to the total.")
                         .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
