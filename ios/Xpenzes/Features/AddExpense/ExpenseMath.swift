@@ -107,7 +107,7 @@ enum ExpenseMath {
     /// Rule 13: what an expression becomes when the field loses focus. nil = leave the text as is
     /// (plain numbers, and expressions that aren't valid yet, so the user can fix them).
     static func evaluatedText(_ text: String, currency: Currency) -> String? {
-        guard AmountExpression.hasOperator(text), let value = amount(text, currency: currency) else { return nil }
+        guard AmountExpression.hasOperator(text), let value = amount(text, currency: currency), value > 0 else { return nil }
         return self.text(value, currency)
     }
 

@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -57,6 +58,40 @@ fun XTextField(
         singleLine = true,
         visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = if (isPassword) KeyboardType.Password else keyboardType),
+        textStyle = MaterialTheme.typography.bodyLarge,
+        shape = RoundedCornerShape(Radii.md),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = XpenzesColors.fill,
+            unfocusedContainerColor = XpenzesColors.fill,
+            focusedBorderColor = XpenzesColors.accent,
+            unfocusedBorderColor = XpenzesColors.border,
+            focusedTextColor = XpenzesColors.text,
+            unfocusedTextColor = XpenzesColors.text,
+            cursorColor = XpenzesColors.accent,
+        ),
+        modifier = modifier.fillMaxWidth().testTag(tag),
+    )
+}
+
+/**
+ * [XTextField] for callers that need the cursor (e.g. a key that inserts text must leave the cursor
+ * after it). Same look.
+ */
+@Composable
+fun XTextField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    placeholder: String,
+    tag: String,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Text,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = { Text(placeholder, color = XpenzesColors.text.copy(alpha = 0.38f)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         textStyle = MaterialTheme.typography.bodyLarge,
         shape = RoundedCornerShape(Radii.md),
         colors = OutlinedTextFieldDefaults.colors(
