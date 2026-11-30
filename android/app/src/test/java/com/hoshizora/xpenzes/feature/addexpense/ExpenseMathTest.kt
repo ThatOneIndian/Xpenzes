@@ -125,3 +125,13 @@ class ExpenseMathTest {
         assertFalse(ExpenseMath.looksEqual(emptyList()))
     }
 }
+
+class UnsignedNumberInputTest {
+    @Test fun acceptsDigitsAndSeparators() {
+        listOf("", "0", "66.67", "12,5", ".5", "100").forEach { assertTrue(it, ExpenseMath.isUnsignedNumberInput(it)) }
+    }
+
+    @Test fun rejectsSignsAndOtherKeys() {
+        listOf("-", "-5", "5-", "+5", "1e3", "5 ", "%", "abc").forEach { assertFalse(it, ExpenseMath.isUnsignedNumberInput(it)) }
+    }
+}

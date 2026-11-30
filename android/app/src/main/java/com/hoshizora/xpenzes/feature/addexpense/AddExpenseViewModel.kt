@@ -172,19 +172,27 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     }
 
     /** Typing sets the value; clearing the field goes back to following the amount (rule 6). */
-    fun onCharged(v: String) = _state.update { it.copy(charged = v, chargedEdited = v.isNotBlank()) }
+    fun onCharged(v: String) {
+        if (ExpenseMath.isUnsignedNumberInput(v)) _state.update { it.copy(charged = v, chargedEdited = v.isNotBlank()) }
+    }
     fun onPayer(id: String) = update { it.copy(paidBy = id) }
     fun onCategory(id: String) = update { it.copy(category = id, categoryPicked = true) }
     fun toggle(id: String) = update { it.copy(involved = if (id in it.involved) it.involved - id else it.involved + id) }
     fun onMode(m: SplitMode) = update { it.copy(mode = m) }
-    fun onCustom(id: String, v: String) = update { it.copy(custom = it.custom + (id to v)) }
-    fun onPercent(id: String, v: String) = update { it.copy(percents = it.percents + (id to v)) }
+    fun onCustom(id: String, v: String) {
+        if (ExpenseMath.isUnsignedNumberInput(v)) update { it.copy(custom = it.custom + (id to v)) }
+    }
+    fun onPercent(id: String, v: String) {
+        if (ExpenseMath.isUnsignedNumberInput(v)) update { it.copy(percents = it.percents + (id to v)) }
+    }
     fun splitRemaining() = update { s ->
         val result = s.splitRemainingResult ?: return@update s
         if (s.mode == SplitMode.PERCENT) s.copy(percents = s.percents + result) else s.copy(custom = s.custom + result)
     }
     fun onTaxEnabled(on: Boolean) = _state.update { it.copy(taxEnabled = on) }
-    fun onTax(v: String) = _state.update { it.copy(tax = v) }
+    fun onTax(v: String) {
+        if (ExpenseMath.isUnsignedNumberInput(v)) _state.update { it.copy(tax = v) }
+    }
     fun onFrequency(f: ExpenseFrequency) = update { it.copy(frequency = f) }
     fun dismissAlert() = _state.update { it.copy(alert = null, saved = it.savedWithNotice) }
 
