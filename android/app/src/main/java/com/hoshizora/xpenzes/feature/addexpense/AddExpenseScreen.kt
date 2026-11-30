@@ -218,7 +218,7 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Split", color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            listOf(SplitMode.EQUAL to "Equal", SplitMode.CUSTOM to "Custom").forEach { (mode, label) ->
+            listOf(SplitMode.EQUAL to "Equal", SplitMode.PERCENT to "%", SplitMode.CUSTOM to "Custom").forEach { (mode, label) ->
                 val on = s.mode == mode
                 Text(label, color = if (on) XpenzesColors.background else XpenzesColors.text, fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.bodySmall,
@@ -243,18 +243,40 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
                         decorationBox = { inner -> Box(contentAlignment = Alignment.CenterEnd) { if ((s.custom[m.id] ?: "").isEmpty()) Text("0", color = XpenzesColors.textMuted); inner() } },
                         modifier = Modifier.width(90.dp).background(XpenzesColors.fill, RoundedCornerShape(Radii.sm)).padding(8.dp).testTag("custom_amount_field_${m.id}"),
                     )
+                } else if (s.mode == SplitMode.PERCENT && on) {
+                    // Rule 15: the percentage, with the share it makes (tax included) beside it.
+                    Text(Money.format(preview[m.id] ?: BigDecimal.ZERO, s.currency), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    BasicTextField(
+                        value = s.percents[m.id] ?: "", onValueChange = { vm.onPercent(m.id, it) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        textStyle = TextStyle(color = XpenzesColors.text, textAlign = TextAlign.End),
+                        cursorBrush = SolidColor(XpenzesColors.accent),
+                        decorationBox = { inner ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { if ((s.percents[m.id] ?: "").isEmpty()) Text("0", color = XpenzesColors.textMuted); inner() }
+                                Text(" %", color = XpenzesColors.textMuted)
+                            }
+                        },
+                        modifier = Modifier.width(80.dp).background(XpenzesColors.fill, RoundedCornerShape(Radii.sm)).padding(8.dp).testTag("percent_field_${m.id}"),
+                    )
                 } else {
                     Text(Money.format(preview[m.id] ?: BigDecimal.ZERO, s.currency), color = if (on) XpenzesColors.text else XpenzesColors.textMuted)
                 }
             }
         }
-        if (s.mode == SplitMode.CUSTOM) {
-            val left = s.remaining
+        if (s.mode != SplitMode.EQUAL) {
+            val isPercent = s.mode == SplitMode.PERCENT
+            val left = if (isPercent) s.remainingPercent else s.remaining
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (left.signum() == 0) "All allocated ✓" else "Remaining: ${Money.format(left, s.currency)}",
+                Text(
+                    when {
+                        left.signum() == 0 -> if (isPercent) "100% allocated ✓" else "All allocated ✓"
+                        isPercent -> "Remaining: ${ExpenseMath.percentText(left)}%"
+                        else -> "Remaining: ${Money.format(left, s.currency)}"
+                    },
                     color = if (left.signum() == 0) XpenzesColors.success else XpenzesColors.warning, fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f).testTag("remaining_balance_text"))
-                // Rule 14.
+                // Rules 14 and 15.4.
                 if (s.splitRemainingResult != null) {
                     TextButton(onClick = vm::splitRemaining, modifier = Modifier.testTag("split_remaining_button")) {
                         Text("Split remaining", color = XpenzesColors.accent, fontWeight = FontWeight.SemiBold)

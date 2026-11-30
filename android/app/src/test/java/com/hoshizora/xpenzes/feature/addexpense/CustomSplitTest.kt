@@ -29,4 +29,40 @@ class CustomSplitTest {
             assertTrue("$name leaves $left", left.abs() < BigDecimal("0.01"))
         }
     }
+
+    @Test fun percentSplit() = file.getValue("percentSplit").jsonArray.map { it.jsonObject }.forEach { c ->
+        val name = c.getValue("name").jsonPrimitive.content
+        val amount = c.getValue("amount").jsonPrimitive.content
+        val currency = Currency.of(c.getValue("currency").jsonPrimitive.content)
+        val tax = c["tax"]?.takeIf { it != JsonNull }?.jsonPrimitive?.content
+        val members = c.getValue("members").jsonArray.map { it.jsonPrimitive.content }
+        val involved = c.getValue("involved").jsonArray.map { it.jsonPrimitive.content }
+        val percents = c.getValue("percents").jsonObject.mapValues { it.value.jsonPrimitive.content }
+        val error = ExpenseMath.validate("x", amount, involved, ExpenseMath.SplitMode.PERCENT, emptyMap(), currency, tax, percents)
+        val expectedError = c["error"]?.takeIf { it != JsonNull }?.jsonObject
+        when (expectedError?.getValue("code")?.jsonPrimitive?.content) {
+            "invalidPercent" -> assertEquals(name, ExpenseMath.ValidationError.InvalidPercent, error)
+            "unbalancedPercent" -> assertEquals(name,
+                ExpenseMath.ValidationError.UnbalancedPercent(BigDecimal(expectedError.getValue("remaining").jsonPrimitive.content)), error)
+            else -> {
+                assertEquals(name, null, error)
+                val taxPct = (ExpenseMath.taxPercent(tax) as ExpenseMath.Tax.Ok).percent
+                val units = ExpenseMath.totalUnits(BigDecimal(amount), taxPct, currency)
+                val rows = ExpenseMath.splitsForSave(members, involved.toSet(), ExpenseMath.SplitMode.PERCENT, emptyMap(), units, currency, percents)
+                val expected = c.getValue("expected").jsonObject.mapValues { it.value.jsonPrimitive.content }
+                assertEquals(name, expected, rows.associate { (id, a) -> id to ExpenseMath.text(a, currency) })
+                assertEquals(name, 0, rows.fold(BigDecimal.ZERO) { acc, r -> acc + r.second }.compareTo(ExpenseMath.decimal(units, currency)))
+            }
+        }
+    }
+
+    @Test fun percentSplitRemaining() = file.getValue("percentSplitRemaining").jsonArray.map { it.jsonObject }.forEach { c ->
+        val name = c.getValue("name").jsonPrimitive.content
+        val involved = c.getValue("involved").jsonArray.map { it.jsonPrimitive.content }
+        val percents = c.getValue("percents").jsonObject.mapValues { it.value.jsonPrimitive.content }
+        val expected = c["expected"]?.takeIf { it != JsonNull }?.jsonObject?.mapValues { it.value.jsonPrimitive.content }
+        val got = ExpenseMath.percentSplitRemaining(percents, involved)
+        assertEquals(name, expected, got)
+        if (got != null) assertTrue("$name leaves", ExpenseMath.remainingPercent(percents + got, involved).abs() < BigDecimal("0.01"))
+    }
 }
