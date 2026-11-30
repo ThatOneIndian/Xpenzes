@@ -43,18 +43,22 @@ Supabase backend:
 ## Builds
 
 A build is a TestFlight / Play upload (a commit like "Beta 2: iOS build 5, Android versionCode
-101"; steps in `ios/CLAUDE.md` and `android/CLAUDE.md`). When the work for a build is finished and
-its version bump is made, **write a full-test handoff** for another AI, without waiting to be
-asked:
+101"; steps in `ios/CLAUDE.md` and `android/CLAUDE.md`). When the features for the next build are
+finished, **before** the version bump and before any archive or upload, **write a full-test
+handoff** for another AI, without waiting to be asked. The build is only made after its report
+comes back and every ❌ is fixed:
 
 1. Copy `.claude/templates/full-test-handoff.md` to
-   `test-reports/build-<ios build>-<android versionCode>/HANDOFF.md` and fill it in.
+   `test-reports/<next build name, e.g. beta-3>/HANDOFF.md` and fill it in. If some of the
+   build's PRs aren't merged yet, push a throwaway `test/<build>` branch (main + those PRs) and
+   point the handoff at it.
 2. "Features in this build" = every PR merged since the previous build commit
    (`git log --merges --oneline <previous build commit>..HEAD`), each with its spec rules, IDs
    and expected results (exact numbers and messages), plus known gaps (unapplied migrations,
    dashboard settings) so they aren't reported as bugs.
 3. Give it to the user (clipboard via `LANG=en_US.UTF-8 pbcopy`, and the path). The other AI
-   runs the full app test on both platforms; fix what its report finds before the upload.
+   runs the full app test on both platforms. Fix what its report finds (each fix through the
+   normal PR flow), then bump the version numbers and make the build.
 
 ## Hard rules
 
