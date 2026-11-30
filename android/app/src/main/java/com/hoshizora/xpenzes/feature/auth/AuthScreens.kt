@@ -86,7 +86,7 @@ fun SignInFlow(session: SessionViewModel) {
 
     if (showForgot) {
         BackHandler { showForgot = false }
-        ScreenViewModelScope { ForgotPasswordScreen(initialEmail = state.email) }
+        ScreenViewModelScope { ForgotPasswordScreen(initialEmail = state.email, session = session) }
     } else {
         SignInScreen(signIn, state, onForgotPassword = { showForgot = true })
     }
@@ -160,7 +160,7 @@ private fun GoogleButton(isLoading: Boolean, enabled: Boolean, onClick: () -> Un
 }
 
 @Composable
-private fun ForgotPasswordScreen(initialEmail: String) {
+private fun ForgotPasswordScreen(initialEmail: String, session: SessionViewModel) {
     val vm: ForgotPasswordViewModel = viewModel { ForgotPasswordViewModel(initialEmail) }
     val state by vm.state.collectAsStateWithLifecycle()
     // Ticks once a second while the resend cooldown runs.
@@ -174,13 +174,19 @@ private fun ForgotPasswordScreen(initialEmail: String) {
 
     AuthColumn("forgot_password_screen") {
         Spacer(Modifier.height(24.dp))
-        ScreenTitle("Reset password", "We'll email you a link to set a new one.")
+        ScreenTitle("Reset password", "We'll email you a code to set a new one.")
         Spacer(Modifier.height(16.dp))
         XTextField(state.email, vm::onEmail, "Email", "reset_email_field", keyboardType = KeyboardType.Email)
         state.error?.let { MessageText(it, isError = true) }
         val confirmation = state.confirmation
         if (confirmation != null) {
             MessageText(confirmation, isError = false, tag = "reset_confirmation")
+            XTextField(state.code, vm::onCode, "Code from the email", "reset_code_field", keyboardType = KeyboardType.NumberPassword)
+            PrimaryButton(
+                "Continue", "verify_reset_code_button",
+                { vm.verify(begin = session::beginCodeRecovery, cancel = session::cancelCodeRecovery) },
+                isLoading = state.isVerifying,
+            )
             PrimaryButton(
                 title = if (wait > 0) "Resend in ${wait}s" else "Resend",
                 tag = "resend_reset_link_button",
@@ -188,9 +194,9 @@ private fun ForgotPasswordScreen(initialEmail: String) {
                 isLoading = state.isSending,
                 enabled = wait == 0,
             )
-            Text("Open the link on this device.", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+            Text("You can also tap the link in the email on this phone.", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
         } else {
-            PrimaryButton("Send reset link", "send_reset_link_button", vm::send, isLoading = state.isSending)
+            PrimaryButton("Send code", "send_reset_link_button", vm::send, isLoading = state.isSending)
         }
     }
 }

@@ -32,6 +32,12 @@ final class FakeAuthAPI: AuthAPI, @unchecked Sendable {
         resetEmails.append(email)
         if let resetError { throw resetError }
     }
+    var verifyError: Error?
+    private(set) var verifiedCodes: [(email: String, code: String)] = []
+    func verifyRecoveryCode(email: String, code: String) async throws {
+        verifiedCodes.append((email, code))
+        if let verifyError { throw verifyError }
+    }
     func updatePassword(_ password: String) async throws {
         if let updateError { throw updateError }
         updatedPasswords.append(password)
@@ -91,7 +97,7 @@ struct ForgotPasswordModelTests {
         let now = Date(timeIntervalSince1970: 0)
         await model.send(now: now)
         #expect(api.resetEmails == ["a@b.co"])
-        #expect(model.confirmationText == "If an account exists for a@b.co, we've sent a reset link.")
+        #expect(model.confirmationText == "If an account exists for a@b.co, we've sent a code.")
         #expect(model.secondsUntilResend(now: now.addingTimeInterval(10)) == 50)
     }
 
@@ -101,7 +107,7 @@ struct ForgotPasswordModelTests {
         api.resetError = AuthAPIError.server("User not found")
         let model = ForgotPasswordModel(email: "nobody@b.co", api: api)
         await model.send()
-        #expect(model.confirmationText == "If an account exists for nobody@b.co, we've sent a reset link.")
+        #expect(model.confirmationText == "If an account exists for nobody@b.co, we've sent a code.")
         #expect(model.errorMessage == nil)
     }
 
@@ -125,6 +131,46 @@ struct ForgotPasswordModelTests {
         #expect(api.resetEmails.count == 1)
         await model.send(now: now.addingTimeInterval(61))
         #expect(api.resetEmails.count == 2)
+    }
+
+    @Test("code: verified against the email it was sent to, recovery entered first")
+    func verifyCodeEntersRecovery() async {
+        let api = FakeAuthAPI()
+        let model = ForgotPasswordModel(email: "a@b.co", api: api)
+        await model.send()
+        model.code = " 123 456 "
+        var events: [String] = []
+        await model.verify(begin: { events.append("begin") }, cancel: { events.append("cancel") })
+        #expect(api.verifiedCodes.map(\.email) == ["a@b.co"])
+        #expect(api.verifiedCodes.map(\.code) == ["123456"])
+        #expect(events == ["begin"])
+        #expect(model.errorMessage == nil)
+    }
+
+    @Test("code: a rejected code leaves recovery and says so")
+    func wrongCodeCancelsRecovery() async {
+        let api = FakeAuthAPI()
+        api.verifyError = AuthAPIError.server("Token has expired or is invalid")
+        let model = ForgotPasswordModel(email: "a@b.co", api: api)
+        await model.send()
+        model.code = "654321"
+        var events: [String] = []
+        await model.verify(begin: { events.append("begin") }, cancel: { events.append("cancel") })
+        #expect(events == ["begin", "cancel"])
+        #expect(model.errorMessage == "That code is wrong or has expired. Check the email or send a new one.")
+    }
+
+    @Test("code: malformed code never reaches the server")
+    func malformedCodeIsLocal() async {
+        let api = FakeAuthAPI()
+        let model = ForgotPasswordModel(email: "a@b.co", api: api)
+        await model.send()
+        model.code = "12ab"
+        var began = false
+        await model.verify(begin: { began = true }, cancel: {})
+        #expect(!began)
+        #expect(api.verifiedCodes.isEmpty)
+        #expect(model.errorMessage == "Enter the code from the email.")
     }
 }
 

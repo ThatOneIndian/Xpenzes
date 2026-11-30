@@ -13,10 +13,12 @@ Sign in, create a profile on first login, and route the user to the right place.
   Try again / Sign out) instead of loading forever.
 - **Sign in**: email + password (sign in or sign up), "Continue with Google", and a
   "Forgot password?" link.
-- **Forgot password**: email field (pre-filled from Sign in) + "Send reset link". After
-  sending: a confirmation message and a "Resend" button that is disabled for 60 seconds.
-- **Set new password**: new password + confirm. Shown when the app opens from a valid reset
-  link. Error state for an expired, used or other-device link, with "Send a new link".
+- **Forgot password**: email field (pre-filled from Sign in) + "Send code". After sending: a
+  confirmation message, a code field + "Continue", and a "Resend" button that is disabled for
+  60 seconds.
+- **Set new password**: new password + confirm. Shown after a valid reset code, or when the app
+  opens from a valid reset link. Error state for an expired, used or other-device link, with
+  "Send a new link".
 - **Create account** (profile setup): full name + username. Shown when signed in with no
   `profiles` row.
 - **Main tabs** once signed in with a profile.
@@ -53,16 +55,22 @@ Sign in, create a profile on first login, and route the user to the right place.
    Join for that code once. Each opened link is handled only once per launch.
 8. After full sign-in: load preferences (home currency + FX rates), register for push, then
    handle any pending invite.
-9. Forgot password (new; the legacy app had none):
-   1. "Send reset link" calls `auth.resetPasswordForEmail(email, redirectTo:
+9. Forgot password (new; the legacy app had none). Since 2026-11-29 the email carries a 6-digit
+   code (works from any device, and mail scanners can't burn it) and the link as a fallback:
+   1. "Send code" calls `auth.resetPasswordForEmail(email, redirectTo:
       "hoshizora-xpenzes://auth/reset")`. Validate the email format locally first.
    2. Always show the same confirmation, "If an account exists for <email>, we've sent a
-      reset link", whether or not the account exists. Never reveal which emails are
+      code", whether or not the account exists. Never reveal which emails are
       registered. Show server errors only for rate limiting ("Try again in a minute") or
       network failure.
    3. "Resend" stays disabled for 60 seconds after each send (Supabase rate-limits per email).
-   4. The link opens `hoshizora-xpenzes://auth/reset?code=...`. Exchange the code for a session
-      (`exchangeCodeForSession`). The client reports a password-recovery auth event.
+   4. **Code:** the user types the code from the email; spaces and dashes are ignored and it must
+      be 6-8 digits ("Enter the code from the email." otherwise, without calling the server).
+      "Continue" enters recovery (rule 9.5), then `auth.verifyOTP(email, token, type: recovery)`
+      for the email the code was sent to. Rejected: leave recovery and show "That code is wrong
+      or has expired. Check the email or send a new one." (rate limit / network show their own
+      text). **Link (fallback):** it opens `hoshizora-xpenzes://auth/reset?code=...`; exchange the
+      code for a session (`exchangeCodeForSession`).
    5. While in recovery, the routing gate (rule 2) shows **Set new password**, not the tabs,
       even though there is a session. Killing the app mid-recovery signs the user out on the
       next launch (don't leave them signed in without having set a password).
@@ -72,23 +80,33 @@ Sign in, create a profile on first login, and route the user to the right place.
    7. Link errors: an expired or already-used link, or one opened on a different device from
       the one that requested it (PKCE: the code verifier lives on the requesting device),
       shows "This reset link is no longer valid. Request a new one on this device." with
-      "Send a new link" → Forgot password.
+      "Send a new link" → Forgot password. If the user is still signed in (an old link opened
+      from a signed-in app), there's no Sign in screen: "Send a new link" closes the error and
+      shows "You're signed in. To change your password, go to Settings → Change password. To
+      reset it instead, sign out first."
    8. Google-only users can use this too. It adds a password to their account.
    9. Rule 7 (pending invite) still applies after a reset completes.
+   10. A reset link that cold-starts the app is handled only after rule 9.5's startup check,
+      so the check can't sign out the session the link creates.
 10. Existing users will have to sign in again once after the native update (the Expo session
    can't be migrated). That is expected.
 
 ## Data
 `auth.*`, `profiles` (select by id, insert own row).
 
-Supabase dashboard setup (not in migrations): Auth → URL Configuration → Redirect URLs must
-allow `hoshizora-xpenzes://auth/callback` and `hoshizora-xpenzes://auth/reset`. Check that the
-"Reset password" email template uses `{{ .ConfirmationURL }}`.
+Supabase dashboard setup (not in migrations):
+- Auth → URL Configuration → **Site URL** `https://hoshizora.app/public/xpenzes/` (it was the old
+  Expo dev URL until 2026-11-29, which broke every reset and confirmation link), and Redirect URLs
+  must allow `hoshizora-xpenzes://auth/callback` and `hoshizora-xpenzes://auth/reset`. A redirect
+  that isn't allowed silently falls back to the Site URL.
+- The "Reset password" email template shows `{{ .Token }}` (the code) and keeps
+  `{{ .ConfirmationURL }}` as the fallback link. Email OTP length: 6-8 digits.
 
 ## Accessibility IDs
 `email_field`, `password_field`, `sign_in_button`, `sign_up_button`, `google_sign_in_button`,
 `apple_sign_in_button`, `full_name_field`, `username_field`, `create_profile_button`, `forgot_password_button`,
-`reset_email_field`, `send_reset_link_button`, `resend_reset_link_button`,
+`reset_email_field`, `send_reset_link_button`, `resend_reset_link_button`, `reset_code_field`,
+`verify_reset_code_button`,
 `new_password_field`, `confirm_password_field`, `save_password_button`,
 `auth_mode_toggle` (sign in <-> sign up link; the primary button is `sign_in_button` or
 `sign_up_button` depending on the mode), `reset_confirmation`, `send_new_link_button`,
@@ -105,8 +123,9 @@ Screens: `sign_in_screen`, `forgot_password_screen`, `set_new_password_screen`,
 6. Sign out → Forgot password → enter test user A's email → Send → confirmation shown,
    Resend disabled.
 7. Enter an unregistered email → Send → the same confirmation (no "not found").
-8. Open the reset link from A's email on the same device → Set new password → mismatched
-   fields show an error → matching fields → Save → Home.
+8. Type the code from A's email (a wrong code first shows the error) → Set new password →
+   mismatched fields show an error → matching fields → Save → Home. Also: the link in the email,
+   opened on the same phone, goes to Set new password too, including when it cold-starts the app.
 9. Sign out → sign in with the new password → Home. The old password fails.
 10. Open the same reset link again → "no longer valid" → Send a new link → Forgot password.
 

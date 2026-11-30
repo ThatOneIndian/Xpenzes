@@ -133,6 +133,7 @@ private struct SocialSignInButtons: View {
 // MARK: - Forgot password
 
 struct ForgotPasswordView: View {
+    @Environment(SessionStore.self) private var session
     @State private var model: ForgotPasswordModel
 
     init(email: String) {
@@ -143,7 +144,7 @@ struct ForgotPasswordView: View {
         ScrollView {
             VStack(spacing: 16) {
                 ScreenTitle(title: "Reset password",
-                            subtitle: "We'll email you a link to set a new one.")
+                            subtitle: "We'll email you a code to set a new one.")
                     .padding(.vertical, 24)
 
                 XTextField(placeholder: "Email", text: $model.email, id: "reset_email_field",
@@ -153,6 +154,11 @@ struct ForgotPasswordView: View {
 
                 if let confirmation = model.confirmationText {
                     MessageText(text: confirmation, kind: .info, id: "reset_confirmation")
+                    XTextField(placeholder: "Code from the email", text: $model.code, id: "reset_code_field",
+                               keyboard: .numberPad, contentType: .oneTimeCode)
+                    PrimaryButton(title: "Continue", id: "verify_reset_code_button", isLoading: model.isVerifying) {
+                        Task { await model.verify(begin: session.beginCodeRecovery, cancel: session.cancelCodeRecovery) }
+                    }
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         let wait = model.secondsUntilResend(now: context.date)
                         PrimaryButton(
@@ -164,11 +170,11 @@ struct ForgotPasswordView: View {
                             Task { await model.send() }
                         }
                     }
-                    Text("Open the link on this device.")
+                    Text("You can also tap the link in the email on this phone.")
                         .font(Theme.body(Theme.FontSize.caption))
                         .foregroundStyle(Theme.Colors.textMuted)
                 } else {
-                    PrimaryButton(title: "Send reset link", id: "send_reset_link_button", isLoading: model.isSending) {
+                    PrimaryButton(title: "Send code", id: "send_reset_link_button", isLoading: model.isSending) {
                         Task { await model.send() }
                     }
                 }

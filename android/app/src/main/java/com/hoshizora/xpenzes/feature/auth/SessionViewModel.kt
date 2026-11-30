@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -137,6 +138,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun handleLink(url: String) {
         viewModelScope.launch {
+            // Rule 9.10: a link that cold-starts the app waits for the startup check, which would
+            // otherwise sign out the recovery session this link is about to create.
+            ready.first { it }
             when (AuthLink.classify(url)) {
                 AuthLink.RESET_PASSWORD -> {
                     val code = AuthLink.params(url)["code"]
@@ -170,9 +174,30 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         recovery.value = RecoveryState.NONE
     }
 
+    /** Rule 9.4 (code): enter recovery before verifying, so the tabs never flash. */
+    fun beginCodeRecovery() {
+        recovery.value = RecoveryState.ACTIVE
+        prefs.edit { putBoolean(RECOVERY_PENDING, true) }
+    }
+
+    /** The code was rejected: leave recovery again. */
+    fun cancelCodeRecovery() {
+        prefs.edit { remove(RECOVERY_PENDING) }
+        recovery.value = RecoveryState.NONE
+    }
+
+    /**
+     * "Send a new link" on the invalid-link screen. Rule 9.7: when still signed in there's no Sign
+     * in screen to open Forgot password on.
+     */
     fun requestNewResetLink() {
         recovery.value = RecoveryState.NONE
-        wantsForgotPassword.value = true
+        if (_userId.value != null) {
+            notice.value = "You're signed in" to
+                "To change your password, go to Settings \u2192 Change password. To reset it instead, sign out first."
+        } else {
+            wantsForgotPassword.value = true
+        }
     }
 
     // Sign out (rule 6)

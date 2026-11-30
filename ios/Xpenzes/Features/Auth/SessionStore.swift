@@ -46,15 +46,26 @@ final class SessionStore {
         self.defaults = defaults
     }
 
+    @ObservationIgnored private var startupCleanup: Task<Void, Never>?
+
+    /// Rule 9.5: the app was killed before a new password was set, so don't leave the user signed
+    /// in on a recovery session. Runs once. `start()` and deep links both wait for it: a reset
+    /// link that cold-starts the app must not be signed out by this cleanup (rule 9.10).
+    private func finishStartupCleanup() async {
+        if startupCleanup == nil {
+            startupCleanup = Task {
+                if defaults.bool(forKey: Self.recoveryPendingKey) {
+                    defaults.removeObject(forKey: Self.recoveryPendingKey)
+                    try? await client.auth.signOut(scope: .local)
+                }
+            }
+        }
+        await startupCleanup?.value
+    }
+
     /// Runs for the life of the app.
     func start() async {
-        // Rule 9.5: the app was killed before a new password was set. Don't leave the user
-        // signed in on a recovery session.
-        if defaults.bool(forKey: Self.recoveryPendingKey) {
-            defaults.removeObject(forKey: Self.recoveryPendingKey)
-            try? await client.auth.signOut(scope: .local)
-        }
-
+        await finishStartupCleanup()
         for await (event, session) in client.auth.authStateChanges {
             await apply(event: event, session: session)
         }
@@ -107,6 +118,7 @@ final class SessionStore {
     // MARK: Deep links
 
     func handle(url: URL) async {
+        await finishStartupCleanup()
         switch AuthLink.classify(url) {
         case .resetPassword:
             guard !AuthLink.hasError(url) else {
@@ -135,10 +147,29 @@ final class SessionStore {
         recovery = .none
     }
 
-    /// "Send a new link" on the invalid-link screen.
+    /// Rule 9.4 (code): enter recovery before verifying, so the tabs never flash when the
+    /// session arrives.
+    func beginCodeRecovery() {
+        recovery = .active
+        defaults.set(true, forKey: Self.recoveryPendingKey)
+    }
+
+    /// The code was rejected: leave recovery again.
+    func cancelCodeRecovery() {
+        defaults.removeObject(forKey: Self.recoveryPendingKey)
+        recovery = .none
+    }
+
+    /// "Send a new link" on the invalid-link screen. Rule 9.7: when still signed in (an old link
+    /// opened from inside the app's session), there's no Sign in screen to open Forgot password on.
     func requestNewResetLink() {
         recovery = .none
-        wantsForgotPassword = true
+        if userID != nil {
+            notice = ("You're signed in",
+                      "To change your password, go to Settings \u{2192} Change password. To reset it instead, sign out first.")
+        } else {
+            wantsForgotPassword = true
+        }
     }
 
     // MARK: Sign out (rule 6)

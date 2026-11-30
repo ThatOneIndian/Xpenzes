@@ -3,6 +3,7 @@ package com.hoshizora.xpenzes.feature.auth
 import com.hoshizora.xpenzes.core.AUTH_CALLBACK_URL
 import com.hoshizora.xpenzes.core.Backend
 import com.hoshizora.xpenzes.core.PASSWORD_RESET_URL
+import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.exception.AuthErrorCode
 import io.github.jan.supabase.auth.exception.AuthRestException
@@ -24,6 +25,8 @@ interface AuthApi {
     /** True if signed in right away, false if the user must confirm their email first. */
     suspend fun signUp(email: String, password: String): Boolean
     suspend fun sendPasswordReset(email: String)
+    /** Rule 9.4: the code from the reset email. Signs in on a recovery session. */
+    suspend fun verifyRecoveryCode(email: String, code: String)
     /** Rule 4: exchanges a Google ID token for a session. `nonce` is the raw nonce Google got hashed. */
     suspend fun signInWithGoogle(idToken: String, nonce: String)
     suspend fun updatePassword(password: String)
@@ -97,6 +100,11 @@ class LiveAuthApi : AuthApi {
 
     override suspend fun sendPasswordReset(email: String) = mapped {
         client.auth.resetPasswordForEmail(email, redirectUrl = PASSWORD_RESET_URL)
+    }
+
+    override suspend fun verifyRecoveryCode(email: String, code: String) = mapped {
+        client.auth.verifyEmailOtp(type = OtpType.Email.RECOVERY, email = email, token = code)
+        Unit
     }
 
     override suspend fun updatePassword(password: String) = mapped {
