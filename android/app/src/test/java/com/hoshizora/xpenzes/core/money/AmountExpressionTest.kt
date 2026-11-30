@@ -42,6 +42,7 @@ class AmountExpressionTest {
         assertEquals("800", ExpenseMath.evaluatedText("500+300", Currency.JPY))
         assertNull(ExpenseMath.evaluatedText("12.5", Currency.USD))
         assertNull(ExpenseMath.evaluatedText("12+", Currency.USD))
+        assertNull(ExpenseMath.evaluatedText("5-10", Currency.USD))
         assertEquals(0, BigDecimal(45).compareTo(ExpenseMath.remaining("40+20", mapOf("a" to "15"), ids, Currency.USD)))
     }
 }

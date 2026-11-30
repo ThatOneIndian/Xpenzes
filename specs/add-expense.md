@@ -73,11 +73,12 @@ Description, amount, currency, payer (default: me), category, who is involved, s
        eval. Division by zero, or a result with more than 12 whole digits, is invalid.
     3. The expression's value is its result rounded half away from zero to the currency's minor
        unit (`10/3` → 3.33, ¥`1000/3` → 333). A plain number keeps rule 1/2 as before.
-    4. While the text has an operator and is valid, show "= <formatted result>" under the field;
-       while it's incomplete (`12+`) show nothing (no error until Save). The preview, remaining
+    4. While the text has an operator and its result is valid and positive, show "= <formatted
+       result>" under the field; otherwise (incomplete `12+`, or `5-10`) show nothing (no error until
+       Save). The preview, remaining
        and charged amount all use the result.
-    5. Leaving the field replaces a valid expression with its result ("3.33"); an invalid one
-       stays as typed so it can be fixed. Save validates the same way: anything invalid, or a
+    5. Leaving the field replaces a valid expression with a positive result by that result ("3.33");
+       anything else stays as typed so it can be fixed. Save validates the same way: anything invalid, or a
        result ≤ 0 (`5-5`), gives "Please enter a valid positive number for the expense amount."
     6. Drafts keep whatever text is in the field.
 

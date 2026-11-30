@@ -89,7 +89,7 @@ object ExpenseMath {
 
     /** Rule 13: what an expression becomes when the field loses focus; null = leave the text as is. */
     fun evaluatedText(text: String, currency: Currency): String? =
-        if (!AmountExpression.hasOperator(text)) null else amount(text, currency)?.let { text(it, currency) }
+        if (!AmountExpression.hasOperator(text)) null else amount(text, currency)?.takeIf { it.signum() > 0 }?.let { text(it, currency) }
 
     fun remaining(amountText: String, custom: Map<String, String>, involved: List<String>, currency: Currency): BigDecimal =
         (amount(amountText, currency) ?: BigDecimal.ZERO) - involved.fold(BigDecimal.ZERO) { acc, id -> acc + (Money.parseInput(custom[id]) ?: BigDecimal.ZERO) }

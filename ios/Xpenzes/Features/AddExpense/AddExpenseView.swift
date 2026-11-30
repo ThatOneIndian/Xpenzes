@@ -70,7 +70,7 @@ struct AddExpenseView: View {
                 }
                 // Rule 13: live result while the amount is an expression (nothing while it's incomplete).
                 if AmountExpression.hasOperator(model.amountText),
-                   let value = ExpenseMath.amount(model.amountText, currency: model.currency) {
+                   let value = ExpenseMath.amount(model.amountText, currency: model.currency), value > 0 {
                     Text("= \(Money.format(value, model.currency))")
                         .font(Theme.body(Theme.FontSize.small, .medium))
                         .foregroundStyle(Theme.Colors.textMuted)
