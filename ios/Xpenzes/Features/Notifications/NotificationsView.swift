@@ -205,7 +205,8 @@ struct NotificationsView: View {
                                 .accessibilityLabel("Dismiss")
                                 .accessibilityIdentifier("notification_dismiss_\(item.id)")
                         }
-                        .accessibilityIdentifier("notification_row_\(item.id)")
+                        // .contain keeps the Dismiss button's own ID (notification_dismiss_<id>) reachable.
+                        .screenIdentifier("notification_row_\(item.id)")
                     }
                 }
             }
