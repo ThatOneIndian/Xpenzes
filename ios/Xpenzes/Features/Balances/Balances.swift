@@ -78,3 +78,38 @@ struct BalanceSummary: Equatable {
         return summary
     }
 }
+
+/// One person's net with the user across every group (specs/home.md rule 5). + = they owe the user.
+struct PersonNet: Identifiable, Equatable, Sendable {
+    let id: UUID
+    let net: Decimal
+    let groupCount: Int
+}
+
+extension BalanceSummary {
+    /// Rule 5: sums each open debt between the user and someone else, whatever the group, at its
+    /// home-currency value (the same `value` as the totals). Rows under half a minor unit of the home
+    /// currency are dropped; biggest first, ties by person id. The totals above stay group-netted.
+    static func byPerson(_ debts: [PairDebt], for userID: UUID, home: Currency,
+                         value: (PairDebt) -> Decimal) -> [PersonNet] {
+        var net: [UUID: Decimal] = [:]
+        var groups: [UUID: Set<UUID>] = [:]
+        for debt in debts where debt.creditorID == userID || debt.debtorID == userID {
+            let other = debt.creditorID == userID ? debt.debtorID : debt.creditorID
+            guard other != userID else { continue }
+            let amount = value(debt)
+            net[other, default: 0] += debt.creditorID == userID ? amount : -amount
+            groups[other, default: []].insert(debt.groupID)
+        }
+        let threshold = Decimal(5) / (currencyFactor(home) * 10)
+        return net.filter { abs($0.value) >= threshold }
+            .map { PersonNet(id: $0.key, net: $0.value, groupCount: groups[$0.key]?.count ?? 0) }
+            .sorted { abs($0.net) != abs($1.net) ? abs($0.net) > abs($1.net) : $0.id.uuidString < $1.id.uuidString }
+    }
+
+    private static func currencyFactor(_ currency: Currency) -> Decimal {
+        var factor = Decimal(1)
+        for _ in 0..<currency.decimals { factor *= 10 }
+        return factor
+    }
+}

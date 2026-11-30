@@ -57,7 +57,13 @@ struct BalancesFixtureTests {
             let name: String; let userId: String; let homeCurrency: String?; let homeRates: [String: String]
             let debts: [Debt]; let expected: Expected
         }
+        struct ByPerson: Decodable {
+            struct Row: Decodable { let otherId: String; let net: String; let groups: Int }
+            let name: String; let userId: String; let homeCurrency: String?; let homeRates: [String: String]
+            let debts: [Debt]; let expected: [Row]
+        }
         let summarizeForUser: [Summarize]
+        let netByPerson: [ByPerson]
     }
 
     /// Fixture names ("alex", "g1") -> stable UUIDs.
@@ -85,6 +91,27 @@ struct BalancesFixtureTests {
             let summary = BalanceSummary.summarize(debts, for: Self.uuid(c.userId), value: converter.value)
             #expect(summary.owed == Money.parse(c.expected.owed)!, "\(c.name)")
             #expect(summary.owe == Money.parse(c.expected.owe)!, "\(c.name)")
+        }
+    }
+
+    @Test func netByPerson() throws {
+        let file = try Fixtures.decode(File.self, from: "balances.json")
+        for c in file.netByPerson {
+            let debts = c.debts.map {
+                PairDebt(groupID: Self.uuid($0.groupId), debtorID: Self.uuid($0.debtorId), creditorID: Self.uuid($0.creditorId),
+                         currency: $0.currency.map { Currency(code: $0) }, amount: Money.parse($0.amount)!,
+                         amountUSD: Money.parse($0.amountUsd ?? $0.amount)!, breakdown: [:])
+            }
+            var rates = RatesToUSD.fallback
+            let home = Currency(code: c.homeCurrency ?? "USD")
+            if home != .usd, let usdToHome = c.homeRates["USD"].flatMap(Money.parse) { rates.set(1 / usdToHome, for: home) }
+            let converter = HomeConverter(home: home, rates: rates)
+            let rows = BalanceSummary.byPerson(debts, for: Self.uuid(c.userId), home: home, value: converter.value)
+            #expect(rows.map(\.id) == c.expected.map { Self.uuid($0.otherId) }, "\(c.name)")
+            for (row, want) in zip(rows, c.expected) {
+                #expect(Money.round(row.net, to: home) == Money.round(Money.parse(want.net)!, to: home), "\(c.name)")
+                #expect(row.groupCount == want.groups, "\(c.name)")
+            }
         }
     }
 

@@ -46,6 +46,18 @@ object HomeApi {
         return name.split(" ").first()
     }
 
+    @Serializable private data class PersonRow(val id: String, @SerialName("full_name") val fullName: String? = null, val username: String? = null)
+
+    /** Display names for the people on the "By person" card (rule 5). Missing rows are left out. */
+    suspend fun names(ids: Collection<String>): Map<String, String> {
+        if (ids.isEmpty()) return emptyMap()
+        return Backend.client.from("profiles").select(Columns.list("id", "full_name", "username")) {
+            filter { isIn("id", ids.toList()) }
+        }.decodeList<PersonRow>().mapNotNull { r ->
+            listOfNotNull(r.fullName, r.username).map { it.trim() }.firstOrNull { it.isNotEmpty() }?.let { r.id to it }
+        }.toMap()
+    }
+
     suspend fun hasAcceptedGroups(userId: String): Boolean =
         Backend.client.from("group_members").select(Columns.list("group_id")) {
             filter { eq("user_id", userId); eq("status", "accepted") }
@@ -90,6 +102,8 @@ data class HomeUiState(
     val debts: List<PairDebt> = emptyList(),
     val activity: MyExpenseActivity = MyExpenseActivity(),
     val refreshing: Boolean = false,
+    /** Names for everyone the user has an open debt with (rule 5). */
+    val names: Map<String, String> = emptyMap(),
 ) {
     sealed interface Phase {
         data object Loading : Phase
@@ -111,8 +125,12 @@ class HomeViewModel : ViewModel() {
                     val groups = async { HomeApi.hasAcceptedGroups(userId) }
                     val debts = async { BalancesApi.pairDebts() }
                     val activity = async { HomeApi.activity(userId) }
+                    val loadedDebts = debts.await()
+                    val others = loadedDebts.flatMap { listOf(it.debtorId, it.creditorId) }.toSet() - userId
+                    // Best effort: a missing name shows "Someone" rather than failing Home.
+                    val names = runCatching { HomeApi.names(others) }.getOrDefault(emptyMap())
                     _state.value = HomeUiState(
-                        HomeUiState.Phase.Loaded, name.await(), groups.await(), debts.await(), activity.await(),
+                        HomeUiState.Phase.Loaded, name.await(), groups.await(), loadedDebts, activity.await(), names = names,
                     )
                 }
             } catch (e: Throwable) {

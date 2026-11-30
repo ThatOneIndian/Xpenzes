@@ -123,6 +123,22 @@ struct HomeView: View {
             }
         }
 
+        // Rule 5: net per person across all groups, above "Balance by currency".
+        let people = session.userID.map { BalanceSummary.byPerson(model.debts, for: $0, home: home, value: prefs.converter.value) } ?? []
+        if !people.isEmpty {
+            Card {
+                Text("By person").font(Theme.body(Theme.FontSize.title, .medium)).foregroundStyle(Theme.Colors.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(spacing: 12) {
+                    ForEach(people) { person in
+                        PersonNetRow(name: model.names[person.id] ?? "Someone", person: person, currency: home)
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("home_people_list")
+            }
+        }
+
         if !stats.currencyNets.isEmpty {
             Card {
                 Text("Balance by currency").font(Theme.body(Theme.FontSize.title, .medium)).foregroundStyle(Theme.Colors.text)
@@ -142,6 +158,32 @@ struct HomeView: View {
 }
 
 // MARK: - Pieces
+
+/// "Sam owes you $15.00 · across 2 groups" / "You owe Kim $30.00".
+private struct PersonNetRow: View {
+    let name: String
+    let person: PersonNet
+    let currency: Currency
+
+    var body: some View {
+        let owesYou = person.net > 0
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(Theme.body(Theme.FontSize.body, .medium)).foregroundStyle(Theme.Colors.text)
+                if person.groupCount > 1 {
+                    Text("across \(person.groupCount) groups")
+                        .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+                }
+            }
+            Spacer()
+            Text("\(owesYou ? "owes you" : "you owe") \(Money.format(abs(person.net), currency))")
+                .font(Theme.body(Theme.FontSize.body, .semibold))
+                .foregroundStyle(owesYou ? Theme.Colors.success : Theme.Colors.danger)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home_person_row_\(person.id.uuidString.lowercased())")
+    }
+}
 
 struct Card<Content: View>: View {
     @ViewBuilder let content: Content

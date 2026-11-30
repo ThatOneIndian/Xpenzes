@@ -93,3 +93,29 @@ data class BalanceSummary(
         }
     }
 }
+
+/** One person's net with the user across every group (specs/home.md rule 5). + = they owe the user. */
+data class PersonNet(val id: String, val net: BigDecimal, val groupCount: Int)
+
+object PeopleNet {
+    /**
+     * Rule 5: sums each open debt between the user and someone else, whatever the group, at its
+     * home-currency value (the same [value] as the totals). Rows under half a minor unit of the home
+     * currency are dropped; biggest first, ties by person id. The totals above stay group-netted.
+     */
+    fun byPerson(debts: List<PairDebt>, userId: String, home: Currency, value: (PairDebt) -> BigDecimal): List<PersonNet> {
+        val net = mutableMapOf<String, BigDecimal>()
+        val groups = mutableMapOf<String, MutableSet<String>>()
+        debts.filter { it.creditorId == userId || it.debtorId == userId }.forEach { d ->
+            val other = if (d.creditorId == userId) d.debtorId else d.creditorId
+            if (other == userId) return@forEach
+            val amount = value(d)
+            net[other] = (net[other] ?: BigDecimal.ZERO) + if (d.creditorId == userId) amount else amount.negate()
+            groups.getOrPut(other) { mutableSetOf() } += d.groupId
+        }
+        val threshold = BigDecimal("0.5").movePointLeft(home.decimals)
+        return net.filter { it.value.abs() >= threshold }
+            .map { PersonNet(it.key, it.value, groups[it.key]?.size ?: 0) }
+            .sortedWith(compareByDescending<PersonNet> { it.net.abs() }.thenBy { it.id })
+    }
+}
