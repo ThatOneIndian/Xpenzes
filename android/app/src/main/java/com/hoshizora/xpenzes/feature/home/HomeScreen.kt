@@ -48,6 +48,8 @@ import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.feature.auth.SessionViewModel
 import com.hoshizora.xpenzes.feature.balances.BalanceSummary
 import com.hoshizora.xpenzes.feature.balances.HomeConverter
+import com.hoshizora.xpenzes.feature.balances.PeopleNet
+import com.hoshizora.xpenzes.feature.balances.PersonNet
 import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
 import com.hoshizora.xpenzes.ui.components.MessageText
 import com.hoshizora.xpenzes.ui.components.PrimaryButton
@@ -161,6 +163,17 @@ private fun HomeContent(
         }
     }
 
+    // Rule 5: net per person across all groups, above "Balance by currency".
+    val people = userId?.let { PeopleNet.byPerson(state.debts, it, home, converter::value) }.orEmpty()
+    if (people.isNotEmpty()) {
+        Card {
+            Text("By person", color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth())
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("home_people_list")) {
+                people.forEach { p -> PersonNetRow(state.names[p.id] ?: "Someone", p, home) }
+            }
+        }
+    }
+
     if (stats.currencyNets.isNotEmpty()) {
         Card {
             Text("Balance by currency", color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth())
@@ -172,6 +185,20 @@ private fun HomeContent(
                 }
             }
         }
+    }
+}
+
+/** "Sam · across 2 groups ... owes you $15.00" / "you owe $30.00". */
+@Composable
+private fun PersonNetRow(name: String, person: PersonNet, currency: Currency) {
+    val owesYou = person.net.signum() > 0
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().testTag("home_person_row_${person.id}")) {
+        Column(Modifier.weight(1f)) {
+            Text(name, color = XpenzesColors.text, fontWeight = FontWeight.Medium)
+            if (person.groupCount > 1) Text("across ${person.groupCount} groups", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+        }
+        Text("${if (owesYou) "owes you" else "you owe"} ${Money.format(person.net.abs(), currency)}",
+            color = if (owesYou) XpenzesColors.success else XpenzesColors.danger, fontWeight = FontWeight.SemiBold)
     }
 }
 

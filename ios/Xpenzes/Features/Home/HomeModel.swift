@@ -13,6 +13,19 @@ enum HomeAPI {
         return String(name.split(separator: " ").first ?? "there")
     }
 
+    /// Display names for the people on the "By person" card (rule 5). Missing rows are left out.
+    static func names(_ ids: [UUID]) async throws -> [UUID: String] {
+        guard !ids.isEmpty else { return [:] }
+        struct Row: Decodable { let id: UUID; let full_name: String?; let username: String? }
+        let rows: [Row] = try await Backend.client.from("profiles")
+            .select("id, full_name, username").in("id", values: ids.map(\.uuidString))
+            .execute().value
+        return Dictionary(uniqueKeysWithValues: rows.compactMap { row in
+            [row.full_name, row.username].compactMap { $0?.trimmingCharacters(in: .whitespaces) }
+                .first { !$0.isEmpty }.map { (row.id, $0) }
+        })
+    }
+
     static func hasAcceptedGroups(userID: UUID) async throws -> Bool {
         struct Row: Decodable { let group_id: UUID }
         let rows: [Row] = try await Backend.client.from("group_members")
@@ -70,6 +83,8 @@ final class HomeModel {
     private(set) var hasGroups = false
     private(set) var debts: [PairDebt] = []
     private(set) var activity = MyExpenseActivity()
+    /// Names for everyone the user has an open debt with (rule 5).
+    private(set) var names: [UUID: String] = [:]
 
     func load(userID: UUID) async {
         if case .failed = phase { phase = .loading }
@@ -79,6 +94,9 @@ final class HomeModel {
             async let debts = BalancesAPI.pairDebts()
             async let activity = HomeAPI.activity(userID: userID)
             (firstName, hasGroups, self.debts, self.activity) = try await (name, groups, debts, activity)
+            let others = Set(self.debts.flatMap { [$0.debtorID, $0.creditorID] }).subtracting([userID])
+            // Best effort: a missing name shows "Someone" rather than failing Home.
+            if let found = try? await HomeAPI.names(Array(others)) { names = found }
             phase = .loaded
         } catch is CancellationError {
             return

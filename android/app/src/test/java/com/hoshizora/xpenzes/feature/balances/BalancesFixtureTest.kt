@@ -90,6 +90,36 @@ class BalancesFixtureTest {
         }
     }
 
+    @Test fun netByPerson() {
+        Fixtures.load("balances.json").getValue("netByPerson").jsonArray.map { it.jsonObject }.forEach { c ->
+            val debts = c.getValue("debts").jsonArray.map { it.jsonObject }.map { d ->
+                val amount = Money.parse(d.getValue("amount").jsonPrimitive.content)!!
+                PairDebt(
+                    groupId = d.getValue("groupId").jsonPrimitive.content,
+                    debtorId = d.getValue("debtorId").jsonPrimitive.content,
+                    creditorId = d.getValue("creditorId").jsonPrimitive.content,
+                    currency = d["currency"]?.takeIf { it != JsonNull }?.jsonPrimitive?.content?.let(Currency::of),
+                    amount = amount,
+                    amountUsd = d["amountUsd"]?.jsonPrimitive?.content?.let(Money::parse) ?: amount,
+                    breakdown = emptyMap(),
+                )
+            }
+            val homeRates = c.getValue("homeRates").jsonObject.mapValues { BigDecimal(it.value.jsonPrimitive.content) }
+            val home = Currency.of(c["homeCurrency"]?.jsonPrimitive?.content ?: "USD")
+            val rates = homeRates["USD"]?.takeIf { home != Currency.USD }
+                ?.let { RatesToUsd.FALLBACK.with(home, BigDecimal.ONE.divide(it, java.math.MathContext.DECIMAL128)) }
+                ?: RatesToUsd.FALLBACK
+            val name = c.getValue("name").jsonPrimitive.content
+            val rows = PeopleNet.byPerson(debts, c.getValue("userId").jsonPrimitive.content, home, HomeConverter(home, rates)::value)
+            val expected = c.getValue("expected").jsonArray.map { it.jsonObject }
+            assertEquals(name, expected.map { it.getValue("otherId").jsonPrimitive.content }, rows.map { it.id })
+            rows.zip(expected).forEach { (row, want) ->
+                assertEquals(name, 0, Money.round(row.net, home).compareTo(Money.round(BigDecimal(want.getValue("net").jsonPrimitive.content), home)))
+                assertEquals(name, want.getValue("groups").jsonPrimitive.content.toInt(), row.groupCount)
+            }
+        }
+    }
+
     @Test fun decodesRpcTextMoneyExactly() {
         val json = """[{"group_id":"g","debtor_id":"d","creditor_id":"c","currency":null,"amount":"32.00",
             "amount_usd":"32.0000000001","breakdown":{"EUR":"20.00","USD":"10.10"}}]"""

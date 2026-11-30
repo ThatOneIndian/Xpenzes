@@ -160,5 +160,13 @@
       ],
       "expected": { "owed": "5000", "owe": "1600" }
     }
+  ],
+  "netByPerson": [
+    {"name": "offsetting debts across two groups net per person", "note": "specs/home.md rule 5. Native only. Each debt counts at its home-currency value (as in summarizeForUser); + = they owe the user. Rows under half a minor unit of the home currency are hidden; sorted by size, then by person id.", "userId": "alex", "homeRates": {}, "debts": [{"groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": "USD", "amount": "20", "amountUsd": "20"}, {"groupId": "g2", "debtorId": "alex", "creditorId": "sam", "currency": "USD", "amount": "5", "amountUsd": "5"}], "expected": [{"otherId": "sam", "net": "15", "groups": 2}]},
+    {"name": "several people, biggest first, ties by id", "userId": "alex", "homeRates": {}, "debts": [{"groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": "USD", "amount": "10", "amountUsd": "10"}, {"groupId": "g1", "debtorId": "alex", "creditorId": "kim", "currency": "USD", "amount": "30", "amountUsd": "30"}, {"groupId": "g2", "debtorId": "lee", "creditorId": "alex", "currency": "USD", "amount": "10", "amountUsd": "10"}], "expected": [{"otherId": "kim", "net": "-30", "groups": 1}, {"otherId": "lee", "net": "10", "groups": 1}, {"otherId": "sam", "net": "10", "groups": 1}]},
+    {"name": "squared out across groups is hidden", "userId": "alex", "homeRates": {}, "debts": [{"groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": "USD", "amount": "10", "amountUsd": "10"}, {"groupId": "g2", "debtorId": "alex", "creditorId": "sam", "currency": "USD", "amount": "10", "amountUsd": "10"}], "expected": []},
+    {"name": "other people's debts are ignored", "userId": "alex", "homeRates": {}, "debts": [{"groupId": "g1", "debtorId": "sam", "creditorId": "kim", "currency": "USD", "amount": "50", "amountUsd": "50"}], "expected": []},
+    {"name": "foreign debt counts at its home value", "userId": "alex", "homeRates": {"EUR": "1.1"}, "debts": [{"groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": "EUR", "amount": "20", "amountUsd": "22"}], "expected": [{"otherId": "sam", "net": "22", "groups": 1}]},
+    {"name": "JPY home: under half a yen is hidden", "userId": "alex", "homeCurrency": "JPY", "homeRates": {"USD": "150"}, "debts": [{"groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": "USD", "amount": "0.002", "amountUsd": "0.002"}, {"groupId": "g1", "debtorId": "kim", "creditorId": "alex", "currency": "USD", "amount": "1", "amountUsd": "1"}], "expected": [{"otherId": "kim", "net": "150", "groups": 1}]}
   ]
 }
