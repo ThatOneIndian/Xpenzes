@@ -50,6 +50,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.core.money.ExpenseCategory
+import com.hoshizora.xpenzes.core.money.AmountExpression
 import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.feature.addexpense.ExpenseMath.SplitMode
 import com.hoshizora.xpenzes.feature.balances.Prefs
@@ -75,6 +80,11 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
     val s by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.load(userId) }
     var showScanner by remember { mutableStateOf(false) }
+    var amountFocused by remember { mutableStateOf(false) }
+    // Rule 13: the field keeps its own cursor so an operator key leaves it after the symbol. Text set
+    // from elsewhere (draft, receipt scan, evaluation on blur) puts the cursor at the end.
+    var amountField by remember { mutableStateOf(TextFieldValue(s.amount, TextRange(s.amount.length))) }
+    if (amountField.text != s.amount) amountField = TextFieldValue(s.amount, TextRange(s.amount.length))
     if (showScanner) com.hoshizora.xpenzes.feature.receipt.ReceiptScannerDialog(s.members, userId, onDone = vm::applyScan, onDismiss = { showScanner = false })
     LaunchedEffect(s.saved) { if (s.saved) onDone() }
 
@@ -87,7 +97,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = XpenzesColors.accent) }
             return@Column
         }
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)) {
             XTextField(s.description, vm::onDescription, "What was it for?", "expense_description_field")
             if (!vm.isEditing) {
                 androidx.compose.material3.TextButton(onClick = { showScanner = true }, modifier = Modifier.testTag("scan_receipt_button")) {
@@ -96,8 +106,20 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 CurrencyPicker(s.currency, vm::onCurrency)
-                XTextField(s.amount, vm::onAmount, if (s.currency.decimals == 0) "0" else "0.00", "expense_amount_field",
+                XTextField(amountField, { amountField = it; vm.onAmount(it.text) }, if (s.currency.decimals == 0) "0" else "0.00", "expense_amount_field",
+                    modifier = Modifier.onFocusChanged { f ->
+                        // Rule 13: leaving the field replaces a valid expression with its result.
+                        if (amountFocused && !f.isFocused) vm.onAmountFocusLost()
+                        amountFocused = f.isFocused
+                    },
                     keyboardType = if (s.currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal)
+            }
+            // Rule 13: live result while the amount is an expression (nothing while it's incomplete).
+            if (AmountExpression.hasOperator(s.amount)) {
+                ExpenseMath.amount(s.amount, s.currency)?.takeIf { it.signum() > 0 }?.let { value ->
+                    Text("= ${Money.format(value, s.currency)}", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().testTag("expense_amount_preview"))
+                }
             }
 
             // Rule 2: the entered amount is the subtotal before tax.
@@ -155,6 +177,14 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
             PrimaryButton(if (vm.isEditing) "Save changes" else "Add expense", "save_expense_button", { vm.save(prefs.rates, prefs.homeCurrency) }, isLoading = s.saving)
             Spacer(Modifier.height(24.dp))
         }
+        // Rule 13: the number keyboards have no operator keys, so a bar sits on top of the keyboard.
+        if (amountFocused) AmountOperatorBar(onOperator = { op ->
+            // Insert at the cursor (replacing any selection) and put the cursor after the symbol.
+            val v = amountField
+            val text = v.text.replaceRange(v.selection.min, v.selection.max, op)
+            amountField = TextFieldValue(text, TextRange(v.selection.min + op.length))
+            vm.onAmount(text)
+        })
     }
 
     s.alert?.let { (title, message) ->
@@ -237,5 +267,23 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
                 modifier = Modifier.testTag("remaining_balance_text"))
             if (s.taxEnabled) Text("Shares scale with tax so they add up to the total.", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
         }
+    }
+}
+
+/** + − × ÷ above the keyboard while the amount is focused (rule 13). Done closes the keyboard. */
+@Composable
+private fun AmountOperatorBar(onOperator: (String) -> Unit) {
+    val focus = LocalFocusManager.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().background(XpenzesColors.surface).padding(horizontal = 8.dp).testTag("amount_operator_bar"),
+    ) {
+        listOf("plus" to "+", "minus" to "\u2212", "times" to "\u00D7", "divide" to "\u00F7").forEach { (name, symbol) ->
+            TextButton(onClick = { onOperator(symbol) }, modifier = Modifier.testTag("amount_op_$name")) {
+                Text(symbol, color = XpenzesColors.text, fontSize = 22.sp)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = { focus.clearFocus() }) { Text("Done", color = XpenzesColors.accent) }
     }
 }

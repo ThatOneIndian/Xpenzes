@@ -91,9 +91,23 @@ enum ExpenseMath {
         }
     }
 
+    /// The amount field's value (rule 13): a plain number as typed, or an expression's result
+    /// rounded to the currency's minor unit (what the field shows once it loses focus).
+    static func amount(_ text: String, currency: Currency) -> Decimal? {
+        guard AmountExpression.hasOperator(text) else { return Money.parseInput(text) }
+        return AmountExpression.evaluate(text).map { Money.round($0, to: currency) }
+    }
+
+    /// Rule 13: what an expression becomes when the field loses focus. nil = leave the text as is
+    /// (plain numbers, and expressions that aren't valid yet, so the user can fix them).
+    static func evaluatedText(_ text: String, currency: Currency) -> String? {
+        guard AmountExpression.hasOperator(text), let value = amount(text, currency: currency), value > 0 else { return nil }
+        return self.text(value, currency)
+    }
+
     /// What's left to allocate in custom mode: subtotal minus entered amounts (blank = 0).
-    static func remaining(amountText: String, customAmounts: [String: String], involved: [String]) -> Decimal {
-        let total = Money.parseInput(amountText) ?? 0
+    static func remaining(amountText: String, customAmounts: [String: String], involved: [String], currency: Currency) -> Decimal {
+        let total = amount(amountText, currency: currency) ?? 0
         let allocated = involved.reduce(Decimal(0)) { $0 + (Money.parseInput(customAmounts[$1]) ?? 0) }
         return total - allocated
     }
@@ -110,7 +124,7 @@ enum ExpenseMath {
                          customAmounts: [String: String], currency: Currency, taxText: String? = nil) -> ValidationError? {
         if description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || amountText.trimmingCharacters(in: .whitespaces).isEmpty { return .missingInfo }
-        guard let amount = Money.parseInput(amountText), amount > 0 else { return .invalidAmount }
+        guard let amount = amount(amountText, currency: currency), amount > 0 else { return .invalidAmount }
         guard let tax = taxPercent(taxText) else { return .invalidTax }
         if totalUnits(amount: amount, taxPercent: tax, currency: currency) < 1 { return .roundsToZero(currency) }
         if involved.isEmpty { return .noMembers }
@@ -123,7 +137,7 @@ enum ExpenseMath {
                 entered.append(value)
             }
             if entered.contains(where: { $0 < 0 }) { return .negativeShare }
-            let left = remaining(amountText: amountText, customAmounts: customAmounts, involved: involved)
+            let left = remaining(amountText: amountText, customAmounts: customAmounts, involved: involved, currency: currency)
             // Nothing entered can't be split, even when the total is within the 0.01 tolerance.
             if abs(left) > Decimal(string: "0.01")! || !entered.contains(where: { $0 > 0 }) {
                 return .unbalanced(remaining: left, currency: currency)

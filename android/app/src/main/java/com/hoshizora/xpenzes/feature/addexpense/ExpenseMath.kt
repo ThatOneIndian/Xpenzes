@@ -1,6 +1,7 @@
 package com.hoshizora.xpenzes.feature.addexpense
 
 import com.hoshizora.xpenzes.core.money.Currency
+import com.hoshizora.xpenzes.core.money.AmountExpression
 import com.hoshizora.xpenzes.core.money.Money
 import java.math.BigDecimal
 import java.math.MathContext
@@ -78,8 +79,20 @@ object ExpenseMath {
     }
 
     /** Subtotal minus entered custom amounts (blank = 0). */
-    fun remaining(amountText: String, custom: Map<String, String>, involved: List<String>): BigDecimal =
-        (Money.parseInput(amountText) ?: BigDecimal.ZERO) - involved.fold(BigDecimal.ZERO) { acc, id -> acc + (Money.parseInput(custom[id]) ?: BigDecimal.ZERO) }
+    /**
+     * The amount field's value (rule 13): a plain number as typed, or an expression's result rounded
+     * to the currency's minor unit (what the field shows once it loses focus).
+     */
+    fun amount(text: String, currency: Currency): BigDecimal? =
+        if (!AmountExpression.hasOperator(text)) Money.parseInput(text)
+        else AmountExpression.evaluate(text)?.let { Money.round(it, currency) }
+
+    /** Rule 13: what an expression becomes when the field loses focus; null = leave the text as is. */
+    fun evaluatedText(text: String, currency: Currency): String? =
+        if (!AmountExpression.hasOperator(text)) null else amount(text, currency)?.takeIf { it.signum() > 0 }?.let { text(it, currency) }
+
+    fun remaining(amountText: String, custom: Map<String, String>, involved: List<String>, currency: Currency): BigDecimal =
+        (amount(amountText, currency) ?: BigDecimal.ZERO) - involved.fold(BigDecimal.ZERO) { acc, id -> acc + (Money.parseInput(custom[id]) ?: BigDecimal.ZERO) }
 
     /** Tax % for the total: blank is 0 (null); 0..100 is used; anything else is invalid. */
     sealed interface Tax { data class Ok(val percent: BigDecimal?) : Tax; data object Invalid : Tax }
@@ -93,7 +106,7 @@ object ExpenseMath {
     fun validate(description: String, amountText: String, involved: List<String>, mode: SplitMode,
                  custom: Map<String, String>, currency: Currency, taxText: String? = null): ValidationError? {
         if (description.isBlank() || amountText.isBlank()) return ValidationError.MissingInfo
-        val amount = Money.parseInput(amountText)
+        val amount = amount(amountText, currency)
         if (amount == null || amount.signum() <= 0) return ValidationError.InvalidAmount
         val tax = taxPercent(taxText) as? Tax.Ok ?: return ValidationError.InvalidTax
         if (totalUnits(amount, tax.percent, currency) < 1) return ValidationError.RoundsToZero(currency)
@@ -102,7 +115,7 @@ object ExpenseMath {
             val nonBlank = involved.mapNotNull { custom[it]?.takeIf { t -> t.isNotBlank() } }
             val entered = nonBlank.map { Money.parseInput(it) ?: return ValidationError.InvalidShare }
             if (entered.any { it.signum() < 0 }) return ValidationError.NegativeShare
-            val left = remaining(amountText, custom, involved)
+            val left = remaining(amountText, custom, involved, currency)
             // Nothing entered can't be split, even when the total is within the 0.01 tolerance.
             if (left.abs() > BigDecimal("0.01") || entered.none { it.signum() > 0 }) return ValidationError.Unbalanced(left, currency)
         }

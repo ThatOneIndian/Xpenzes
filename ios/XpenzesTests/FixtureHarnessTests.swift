@@ -5,7 +5,7 @@ import Testing
 @Suite("Shared fixtures")
 struct FixtureHarnessTests {
     static let expectedFiles = [
-        "balances.json", "categories.json", "csv.json", "currency.json",
+        "amountMath.json", "balances.json", "categories.json", "csv.json", "currency.json",
         "invite.json", "receipt.json", "splitMath.json",
     ]
 
