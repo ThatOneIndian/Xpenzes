@@ -50,7 +50,9 @@ struct AppRootView: View {
             case .setNewPassword: SetNewPasswordView()
             case .resetLinkInvalid: ResetLinkInvalidView()
             case .profileError(let message): ProfileErrorView(message: message)
-            case .main: RootView()
+            // One tab tree per account: signing in as someone else starts every tab fresh, so no
+            // screen can keep (or finish loading) the previous account's data (auth rule 6).
+            case .main: RootView().id(session.userID)
             }
         }
         .animation(.default, value: session.route)

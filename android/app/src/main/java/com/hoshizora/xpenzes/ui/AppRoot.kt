@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -111,7 +112,9 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
             AppRoute.SetNewPassword -> ScreenViewModelScope { SetNewPasswordScreen(session) }
             AppRoute.ResetLinkInvalid -> ResetLinkInvalidScreen(session)
             is AppRoute.ProfileError -> ProfileErrorScreen(session, r.message)
-            AppRoute.Main -> MainTabs(session, prefs, invites, badge)
+            // One tab tree (and one set of ViewModels) per account: signing in as someone else
+            // starts every tab fresh, so no screen keeps the previous account's data (auth rule 6).
+            AppRoute.Main -> key(userId) { ScreenViewModelScope { MainTabs(session, prefs, invites, badge) } }
         }
     }
 }

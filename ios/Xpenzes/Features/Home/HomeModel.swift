@@ -85,22 +85,38 @@ final class HomeModel {
     private(set) var activity = MyExpenseActivity()
     /// Names for everyone the user has an open debt with (rule 5).
     private(set) var names: [UUID: String] = [:]
+    /// The account the data above belongs to.
+    private(set) var userID: UUID?
+    /// Bumped by every load, so a slower, older load can't overwrite a newer one.
+    @ObservationIgnored private var generation = 0
 
     func load(userID: UUID) async {
-        if case .failed = phase { phase = .loading }
+        if userID != self.userID {
+            // Another account: never show the previous one's data, not even while loading.
+            self.userID = userID
+            (phase, firstName, hasGroups, debts, activity, names) = (.loading, "", false, [], MyExpenseActivity(), [:])
+        } else if case .failed = phase {
+            phase = .loading
+        }
+        generation += 1
+        let current = generation
         do {
             async let name = HomeAPI.firstName(userID: userID)
             async let groups = HomeAPI.hasAcceptedGroups(userID: userID)
             async let debts = BalancesAPI.pairDebts()
             async let activity = HomeAPI.activity(userID: userID)
-            (firstName, hasGroups, self.debts, self.activity) = try await (name, groups, debts, activity)
-            let others = Set(self.debts.flatMap { [$0.debtorID, $0.creditorID] }).subtracting([userID])
+            let loaded = try await (name, groups, debts, activity)
+            let others = Set(loaded.2.flatMap { [$0.debtorID, $0.creditorID] }).subtracting([userID])
             // Best effort: a missing name shows "Someone" rather than failing Home.
-            if let found = try? await HomeAPI.names(Array(others)) { names = found }
+            let found = try? await HomeAPI.names(Array(others))
+            guard current == generation, self.userID == userID else { return }
+            (firstName, hasGroups, self.debts, self.activity) = loaded
+            names = found ?? [:]
             phase = .loaded
         } catch is CancellationError {
             return
         } catch {
+            guard current == generation, self.userID == userID else { return }
             // Keep showing the last good data on a failed refresh.
             if phase != .loaded { phase = .failed(AuthAPIError.from(error).userMessage) }
         }
