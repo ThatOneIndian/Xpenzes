@@ -30,13 +30,31 @@ Supabase backend:
    save screenshots.
 4. Android: fresh session. Implement from the spec, run the same flow on the emulator.
 5. Tick the parity checklist at the bottom of the spec.
-6. **After any big change, run the `full-app-tester` subagent** (`.claude/agents/full-app-tester.md`)
+6. **After any big change, run the `feature-tester` subagent** (`.claude/agents/feature-tester.md`)
    before committing or opening the PR, without waiting to be asked. "Big" is defined in that
    file's description (new/reworked feature, shared Core/navigation/theme, migrations/RPCs,
-   fixtures, dependency bumps, ~300+ changed lines). Fix every ❌ it reports, then run it again.
-   Put its verdict and matrix in the PR description. Its logs and screenshots land in
+   fixtures, dependency bumps, ~300+ changed lines). It tests only the new or changed features
+   (both platforms, in depth) plus the builds, unit tests, fixtures and hard-rule checks; the
+   whole-app regression happens once per build (see "Builds"). Fix every ❌ it reports, then run
+   it again. Put its verdict and matrix in the PR description. Its logs and screenshots land in
    `test-reports/<timestamp>/` (git-ignored); save the report it returns there as `REPORT.md`.
    UI flows that need sign-in only run when `XPENZES_TEST_EMAIL` / `XPENZES_TEST_PASSWORD` are set.
+
+## Builds
+
+A build is a TestFlight / Play upload (a commit like "Beta 2: iOS build 5, Android versionCode
+101"; steps in `ios/CLAUDE.md` and `android/CLAUDE.md`). When the work for a build is finished and
+its version bump is made, **write a full-test handoff** for another AI, without waiting to be
+asked:
+
+1. Copy `.claude/templates/full-test-handoff.md` to
+   `test-reports/build-<ios build>-<android versionCode>/HANDOFF.md` and fill it in.
+2. "Features in this build" = every PR merged since the previous build commit
+   (`git log --merges --oneline <previous build commit>..HEAD`), each with its spec rules, IDs
+   and expected results (exact numbers and messages), plus known gaps (unapplied migrations,
+   dashboard settings) so they aren't reported as bugs.
+3. Give it to the user (clipboard via `LANG=en_US.UTF-8 pbcopy`, and the path). The other AI
+   runs the full app test on both platforms; fix what its report finds before the upload.
 
 ## Hard rules
 
