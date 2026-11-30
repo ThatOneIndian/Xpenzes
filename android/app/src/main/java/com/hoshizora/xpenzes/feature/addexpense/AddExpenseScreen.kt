@@ -304,13 +304,21 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
 @Composable
 private fun AmountOperatorBar(onOperator: (String) -> Unit) {
     val focus = LocalFocusManager.current
+    // Rule 13.1: real key-sized buttons (48 dp tall), not small text buttons (beta feedback).
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().background(XpenzesColors.surface).padding(horizontal = 8.dp).testTag("amount_operator_bar"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().background(XpenzesColors.surface).padding(horizontal = 12.dp, vertical = 6.dp).testTag("amount_operator_bar"),
     ) {
         listOf("plus" to "+", "minus" to "\u2212", "times" to "\u00D7", "divide" to "\u00F7").forEach { (name, symbol) ->
-            TextButton(onClick = { onOperator(symbol) }, modifier = Modifier.testTag("amount_op_$name")) {
-                Text(symbol, color = XpenzesColors.text, fontSize = 22.sp)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.width(60.dp).height(48.dp)
+                    .background(XpenzesColors.fill, RoundedCornerShape(Radii.sm))
+                    .clickable(onClickLabel = name) { onOperator(symbol) }
+                    .testTag("amount_op_$name"),
+            ) {
+                Text(symbol, color = XpenzesColors.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         Spacer(Modifier.weight(1f))

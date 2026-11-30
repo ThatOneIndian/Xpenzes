@@ -66,7 +66,8 @@ Description, amount, currency, payer (default: me), category, who is involved, s
 13. **Maths in the amount** (decided 2026-11-29): the amount field accepts an expression, e.g.
     `12.50+7.50`, `100/4`, `10+2×5`.
     1. Keyboard: keep the number pad; while the amount is focused, a bar on top of the keyboard
-       has **+ − × ÷** (and Done). No "=" key. Typing `* / -` (paste, hardware keyboard) works too.
+       has **+ − × ÷** (and Done) as key-sized buttons: at least 44 pt / 48 dp tall with a visible
+       key background (small text buttons were easy to miss, beta feedback 2026-11-30). No "=" key. Typing `* / -` (paste, hardware keyboard) works too.
     2. Grammar: numbers (rule 1's number rules each) joined by + − × ÷, optional parentheses,
        × and ÷ before + and −. No unary signs ("+5", "12+", "12++3" are invalid). Exact
        `Decimal` / `BigDecimal` maths (division to 34+ significant digits), never Double or
