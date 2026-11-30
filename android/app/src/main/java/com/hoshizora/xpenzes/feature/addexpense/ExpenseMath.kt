@@ -148,6 +148,17 @@ object ExpenseMath {
     fun remainingPercent(texts: Map<String, String>, involved: List<String>): BigDecimal =
         involved.fold(HUNDRED) { acc, id -> acc - (Money.parseInput(texts[id]) ?: BigDecimal.ZERO) }
 
+    /**
+     * Rule 15.1: the share shown beside each percentage. Until they add up to 100% that's simply
+     * total × % (splitting by weight would stretch them to the whole total); at 100% null, so the
+     * caller shows exactly what will be saved.
+     */
+    fun percentPreview(texts: Map<String, String>, involved: List<String>, totalUnits: Long, currency: Currency): Map<String, BigDecimal>? {
+        if (remainingPercent(texts, involved).abs() <= BigDecimal("0.01")) return null
+        val total = decimal(totalUnits, currency)
+        return involved.associateWith { Money.round(total * (Money.parseInput(texts[it]) ?: BigDecimal.ZERO) / HUNDRED, currency) }
+    }
+
     /** "33.33", "50", "-10": as few decimals as needed. */
     fun percentText(value: BigDecimal): String = value.stripTrailingZeros().toPlainString()
 

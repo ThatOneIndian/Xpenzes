@@ -65,4 +65,14 @@ class CustomSplitTest {
         assertEquals(name, expected, got)
         if (got != null) assertTrue("$name leaves", ExpenseMath.remainingPercent(percents + got, involved).abs() < BigDecimal("0.01"))
     }
+
+    @Test fun percentPreview() {
+        fun m(vararg p: Pair<String, String>) = p.associate { it.first to BigDecimal(it.second) }
+        fun same(a: Map<String, BigDecimal>?, b: Map<String, BigDecimal>?) =
+            a?.keys == b?.keys && a.orEmpty().all { (k, v) -> v.compareTo(b!!.getValue(k)) == 0 }
+        assertTrue(same(m("a" to "40", "b" to "0"), ExpenseMath.percentPreview(mapOf("a" to "66.67"), listOf("a", "b"), 6000, Currency.USD)))
+        assertTrue(same(m("a" to "36", "b" to "18"), ExpenseMath.percentPreview(mapOf("a" to "60", "b" to "30"), listOf("a", "b"), 6000, Currency.USD)))
+        assertEquals(null, ExpenseMath.percentPreview(mapOf("a" to "66.67", "b" to "33.33"), listOf("a", "b"), 6000, Currency.USD))
+        assertTrue(same(m("a" to "500", "b" to "0"), ExpenseMath.percentPreview(mapOf("a" to "50"), listOf("a", "b"), 1000, Currency.JPY)))
+    }
 }

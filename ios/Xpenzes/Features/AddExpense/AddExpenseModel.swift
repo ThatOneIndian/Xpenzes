@@ -248,6 +248,10 @@ final class AddExpenseModel {
 
     /// Preview of each involved member's share, as it will be saved.
     var previewShares: [UUID: Decimal] {
+        if mode == .percent, let partial = ExpenseMath.percentPreview(percentByString, involved: involvedInOrder,
+                                                                         totalUnits: totalUnits, currency: currency) {
+            return Dictionary(uniqueKeysWithValues: partial.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } })
+        }
         let rows = ExpenseMath.splitsForSave(memberIDs: memberOrder, involved: Set(involvedInOrder), mode: mode,
                                              customAmounts: customByString, totalUnits: totalUnits, currency: currency,
                                              percents: percentByString)

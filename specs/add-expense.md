@@ -93,7 +93,9 @@ Description, amount, currency, payer (default: me), category, who is involved, s
     3. Amounts stay pre-tax (rule 2); typed amounts with extra decimals keep them.
 15. **Split by percentage** (decided 2026-11-29): split modes are **Equal | % | Custom**.
     1. In % mode each involved member has a percentage field (rule 1's number rules; "." or ",")
-       with the share it makes, tax included, beside it. Members not involved get 0.
+       with the share it makes, tax included, beside it: total × % while the percentages don't add
+       up to 100% (66.67% of $60 shows $40.00 even with the other field blank), and exactly the
+       saved share once they do. Members not involved get 0.
     2. Validation (after "at least one member"): every non-blank percentage is a number from 0 to
        100 ("Percentages must be numbers from 0 to 100."); at least one is above 0, and they add
        up to 100% within 0.01 ("The percentages don't add up to 100%. Remaining: <x>%"). Blank

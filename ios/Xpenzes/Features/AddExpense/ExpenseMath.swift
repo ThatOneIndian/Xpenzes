@@ -166,6 +166,18 @@ enum ExpenseMath {
         100 - involved.reduce(Decimal(0)) { $0 + (Money.parseInput(texts[$1]) ?? 0) }
     }
 
+    /// Rule 15.1: the share shown beside each percentage. Until they add up to 100% that's simply
+    /// total × % (splitting by weight would stretch them to the whole total); at 100% it's exactly
+    /// what will be saved.
+    static func percentPreview(_ texts: [String: String], involved: [String], totalUnits: Int,
+                               currency: Currency) -> [String: Decimal]? {
+        guard abs(remainingPercent(texts, involved: involved)) > Decimal(string: "0.01")! else { return nil }
+        let total = decimal(units: totalUnits, currency: currency)
+        return Dictionary(uniqueKeysWithValues: involved.map { id in
+            (id, Money.round(total * (Money.parseInput(texts[id]) ?? 0) / 100, to: currency))
+        })
+    }
+
     /// "33.33", "50", "-10": as few decimals as needed.
     static func percentText(_ value: Decimal) -> String { "\(value)" }
 

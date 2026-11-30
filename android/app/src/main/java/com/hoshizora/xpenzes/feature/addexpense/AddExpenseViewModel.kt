@@ -106,7 +106,8 @@ data class AddExpenseUiState(
         }
     val remainingPercent: BigDecimal get() = ExpenseMath.remainingPercent(percents, involvedInOrder)
     val preview: Map<String, BigDecimal> get() =
-        ExpenseMath.splitsForSave(memberIds, involvedInOrder.toSet(), mode, custom, totalUnits, currency, percents).toMap()
+        (if (mode == SplitMode.PERCENT) ExpenseMath.percentPreview(percents, involvedInOrder, totalUnits, currency) else null)
+            ?: ExpenseMath.splitsForSave(memberIds, involvedInOrder.toSet(), mode, custom, totalUnits, currency, percents).toMap()
 }
 
 class AddExpenseViewModel(app: Application, private val groupId: String, private val expenseId: Long?) : AndroidViewModel(app) {

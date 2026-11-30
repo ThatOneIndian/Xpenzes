@@ -72,4 +72,14 @@ struct CustomSplitTests {
             }
         }
     }
+
+    @Test("% preview: total × % until they add to 100, then nothing (the saved shares are shown)")
+    func percentPreview() {
+        #expect(ExpenseMath.percentPreview(["a": "66.67"], involved: ["a", "b"], totalUnits: 6000, currency: .usd)
+                == ["a": Decimal(string: "40.00")!, "b": 0])
+        #expect(ExpenseMath.percentPreview(["a": "60", "b": "30"], involved: ["a", "b"], totalUnits: 6000, currency: .usd)
+                == ["a": 36, "b": 18])
+        #expect(ExpenseMath.percentPreview(["a": "66.67", "b": "33.33"], involved: ["a", "b"], totalUnits: 6000, currency: .usd) == nil)
+        #expect(ExpenseMath.percentPreview(["a": "50"], involved: ["a", "b"], totalUnits: 1000, currency: .jpy) == ["a": 500, "b": 0])
+    }
 }
