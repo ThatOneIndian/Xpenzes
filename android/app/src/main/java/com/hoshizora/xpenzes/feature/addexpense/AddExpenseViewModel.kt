@@ -94,6 +94,9 @@ data class AddExpenseUiState(
         if (taxEnabled) (ExpenseMath.taxPercent(tax) as? ExpenseMath.Tax.Ok)?.percent else null, currency)
     val total: BigDecimal get() = ExpenseMath.decimal(totalUnits, currency)
     val remaining: BigDecimal get() = ExpenseMath.remaining(amount, custom, involvedInOrder, currency)
+    /** Rule 14: the custom amounts "Split remaining" would set, or null when it isn't offered. */
+    val splitRemainingResult: Map<String, String>?
+        get() = if (mode != SplitMode.CUSTOM) null else ExpenseMath.splitRemaining(amount, custom, involvedInOrder, currency)
     val preview: Map<String, BigDecimal> get() =
         ExpenseMath.splitsForSave(memberIds, involvedInOrder.toSet(), mode, custom, totalUnits, currency).toMap()
 }
@@ -166,6 +169,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     fun toggle(id: String) = update { it.copy(involved = if (id in it.involved) it.involved - id else it.involved + id) }
     fun onMode(m: SplitMode) = update { it.copy(mode = m) }
     fun onCustom(id: String, v: String) = update { it.copy(custom = it.custom + (id to v)) }
+    fun splitRemaining() = update { s -> s.splitRemainingResult?.let { s.copy(custom = s.custom + it) } ?: s }
     fun onTaxEnabled(on: Boolean) = _state.update { it.copy(taxEnabled = on) }
     fun onTax(v: String) = _state.update { it.copy(tax = v) }
     fun onFrequency(f: ExpenseFrequency) = update { it.copy(frequency = f) }

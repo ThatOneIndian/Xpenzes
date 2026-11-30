@@ -250,9 +250,17 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
         }
         if (s.mode == SplitMode.CUSTOM) {
             val left = s.remaining
-            Text(if (left.signum() == 0) "All allocated ✓" else "Remaining: ${Money.format(left, s.currency)}",
-                color = if (left.signum() == 0) XpenzesColors.success else XpenzesColors.warning, fontWeight = FontWeight.Medium,
-                modifier = Modifier.testTag("remaining_balance_text"))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (left.signum() == 0) "All allocated ✓" else "Remaining: ${Money.format(left, s.currency)}",
+                    color = if (left.signum() == 0) XpenzesColors.success else XpenzesColors.warning, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f).testTag("remaining_balance_text"))
+                // Rule 14.
+                if (s.splitRemainingResult != null) {
+                    TextButton(onClick = vm::splitRemaining, modifier = Modifier.testTag("split_remaining_button")) {
+                        Text("Split remaining", color = XpenzesColors.accent, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
             if (s.taxEnabled) Text("Shares scale with tax so they add up to the total.", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
         }
     }

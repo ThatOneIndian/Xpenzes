@@ -217,6 +217,19 @@ final class AddExpenseModel {
 
     var total: Decimal { ExpenseMath.decimal(units: totalUnits, currency: currency) }
 
+    /// Rule 14: the custom amounts "Split remaining" would set, or nil when it isn't offered.
+    var splitRemainingResult: [UUID: String]? {
+        guard mode == .custom,
+              let result = ExpenseMath.splitRemaining(amountText: amountText, customAmounts: customByString,
+                                                      involved: involvedInOrder, currency: currency) else { return nil }
+        return Dictionary(uniqueKeysWithValues: result.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } })
+    }
+
+    func splitRemaining() {
+        guard let result = splitRemainingResult else { return }
+        customAmounts.merge(result) { _, new in new }
+    }
+
     var remaining: Decimal {
         ExpenseMath.remaining(amountText: amountText, customAmounts: customByString, involved: involvedInOrder, currency: currency)
     }

@@ -80,6 +80,16 @@ Description, amount, currency, payer (default: me), category, who is involved, s
        stays as typed so it can be fixed. Save validates the same way: anything invalid, or a
        result ≤ 0 (`5-5`), gives "Please enter a valid positive number for the expense amount."
     6. Drafts keep whatever text is in the field.
+14. **Split remaining** (custom mode, decided 2026-11-29: blanks first): a "Split remaining" button
+    next to the remaining text. Shown only when the amount is valid, at least one member is
+    involved, every typed custom amount is a valid non-negative number, and at least one minor
+    unit is left (subtotal minus the typed amounts, rounded down to whole units).
+    1. If any involved member's amount is blank, the units left are split evenly among those
+       blank members. Otherwise they are added evenly on top of every involved member's amount.
+    2. Odd units go to the earlier members in member order (rule 3), so it always ends at
+       "All allocated ✓" (anything below one unit, from amounts typed with extra decimals, is
+       within rule 1's 0.01 tolerance). JPY stays whole.
+    3. Amounts stay pre-tax (rule 2); typed amounts with extra decimals keep them.
 
 ## Data
 `group_members` (accepted) + `profiles`, `expenses`, `expense_splits`, storage `receipts`;
@@ -91,7 +101,7 @@ RPCs `create_expense_with_splits`, `update_expense_with_splits`.
 `custom_amount_field_<userId>`, `tax_field`, `repeat_picker`, `scan_receipt_button`,
 `save_expense_button`, `remaining_balance_text`, `category_<categoryId>`,
 `repeat_<none|weekly|monthly>` (Android chips; iOS uses one segmented `repeat_picker`),
-`expense_amount_preview`, `amount_op_plus`, `amount_op_minus`, `amount_op_times`, `amount_op_divide`
+`split_remaining_button`, `expense_amount_preview`, `amount_op_plus`, `amount_op_minus`, `amount_op_times`, `amount_op_divide`
 (`amount_operator_bar` is the Android bar; on iOS the keys sit in the keyboard toolbar),
 screen `add_expense_screen`
 
@@ -104,9 +114,11 @@ screen `add_expense_screen`
 5. Custom amounts that don't add up → "Unbalanced Split" with the remaining amount.
 6. Amount `12.50` + `7.50` with the + key → "= $20.00" under the field → tap elsewhere → the field
    reads 20.00. `10/3` → 3.33. JPY `500+300` → 800. `12+`, `10/0` and `5-10` can't be saved.
+7. Custom, $60 among three, type 15 for one → Split remaining → the other two get 22.50 each →
+   "All allocated ✓". $10 among three with none typed → 3.34 / 3.33 / 3.33; ¥1000 → 334 / 333 / 333.
 
 ## Fixtures
-`shared/fixtures/splitMath.json`, `shared/fixtures/categories.json`, `shared/fixtures/amountMath.json`
+`shared/fixtures/splitMath.json`, `shared/fixtures/categories.json`, `shared/fixtures/amountMath.json`, `shared/fixtures/customSplit.json`
 
 ## Notes from the build
 - Money is sent to the RPCs as text ("3.34"), which Postgres parses into numeric exactly.

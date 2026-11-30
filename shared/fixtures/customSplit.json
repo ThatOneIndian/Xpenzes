@@ -1,0 +1,23 @@
+{
+  "_doc": "specs/add-expense.md rule 14. splitRemaining(amount, currency, involved in member order, custom texts) -> the custom texts it sets, or null when the button isn't offered.",
+  "splitRemaining": [
+    { "name": "fills the blank members", "amount": "60", "currency": "USD", "involved": ["a", "b", "c"], "custom": { "a": "15" }, "expected": { "b": "22.50", "c": "22.50" } },
+    { "name": "all blank, odd cent to the first", "amount": "10", "currency": "USD", "involved": ["a", "b", "c"], "custom": {}, "expected": { "a": "3.34", "b": "3.33", "c": "3.33" } },
+    { "name": "JPY, no decimals", "amount": "1000", "currency": "JPY", "involved": ["a", "b", "c"], "custom": {}, "expected": { "a": "334", "b": "333", "c": "333" } },
+    { "name": "nobody blank: add on top of everyone", "amount": "50", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "20", "b": "20" }, "expected": { "a": "25.00", "b": "25.00" } },
+    { "name": "add on top, odd cent", "amount": "50.01", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "20", "b": "20" }, "expected": { "a": "25.01", "b": "25.00" } },
+    { "name": "whitespace is blank", "amount": "10", "currency": "USD", "involved": ["a", "b"], "custom": { "a": " " }, "expected": { "a": "5.00", "b": "5.00" } },
+    { "name": "zero typed is not blank", "amount": "10", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "0" }, "expected": { "b": "10.00" } },
+    { "name": "amount is an expression", "amount": "40+20", "currency": "USD", "involved": ["a", "b", "c"], "custom": { "a": "15" }, "expected": { "b": "22.50", "c": "22.50" } },
+    { "name": "sub-cent typed: whole cents only", "amount": "10", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "3.333" }, "expected": { "b": "6.66" } },
+    { "name": "add on top keeps extra decimals", "amount": "10", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "3.335", "b": "6" }, "expected": { "a": "3.665", "b": "6.33" } },
+    { "name": "members not involved are ignored", "amount": "30", "currency": "USD", "involved": ["b", "c"], "custom": { "a": "99", "b": "10" }, "expected": { "c": "20.00" } },
+    { "name": "nothing left", "amount": "40", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "20", "b": "20" }, "expected": null },
+    { "name": "over-allocated", "amount": "30", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "20", "b": "20" }, "expected": null },
+    { "name": "less than one cent left", "amount": "10", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "5", "b": "4.995" }, "expected": null },
+    { "name": "an invalid custom amount", "amount": "60", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "abc" }, "expected": null },
+    { "name": "a negative custom amount", "amount": "60", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "-5" }, "expected": null },
+    { "name": "nobody involved", "amount": "60", "currency": "USD", "involved": [], "custom": {}, "expected": null },
+    { "name": "amount not valid yet", "amount": "12+", "currency": "USD", "involved": ["a", "b"], "custom": {}, "expected": null }
+  ]
+}

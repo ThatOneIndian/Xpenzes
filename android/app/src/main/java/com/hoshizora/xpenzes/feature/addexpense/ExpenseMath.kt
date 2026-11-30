@@ -94,6 +94,34 @@ object ExpenseMath {
     fun remaining(amountText: String, custom: Map<String, String>, involved: List<String>, currency: Currency): BigDecimal =
         (amount(amountText, currency) ?: BigDecimal.ZERO) - involved.fold(BigDecimal.ZERO) { acc, id -> acc + (Money.parseInput(custom[id]) ?: BigDecimal.ZERO) }
 
+    /**
+     * Rule 14, "Split remaining" in custom mode: what's left of the subtotal (whole minor units) goes
+     * evenly to the involved members with a blank amount, or, when nobody is blank, on top of
+     * everyone involved. Odd units go to the earlier members (rule 3). Returns the custom texts it
+     * sets, or null when the button isn't offered.
+     */
+    fun splitRemaining(amountText: String, custom: Map<String, String>, involved: List<String>, currency: Currency): Map<String, String>? {
+        if (involved.isEmpty()) return null
+        val amount = amount(amountText, currency)?.takeIf { it.signum() > 0 } ?: return null
+        val entered = mutableMapOf<String, BigDecimal>()
+        for (id in involved) {
+            val raw = custom[id]?.trim().orEmpty()
+            if (raw.isEmpty()) continue
+            entered[id] = Money.parseInput(raw)?.takeIf { it.signum() >= 0 } ?: return null
+        }
+        val left = entered.values.fold(amount) { acc, v -> acc - v }
+        val units = left.movePointRight(currency.decimals).setScale(0, RoundingMode.DOWN).toLong()
+        if (units < 1) return null
+        val blanks = involved.filter { it !in entered }
+        val targets = blanks.ifEmpty { involved }
+        val shares = equalShares(units, targets)
+        return targets.associateWith { id ->
+            val value = (entered[id] ?: BigDecimal.ZERO) + decimal(shares[id] ?: 0, currency)
+            // Keep any extra decimals the user typed rather than rounding their amount away.
+            if (value.stripTrailingZeros().scale() <= currency.decimals) text(value, currency) else value.toPlainString()
+        }
+    }
+
     /** Tax % for the total: blank is 0 (null); 0..100 is used; anything else is invalid. */
     sealed interface Tax { data class Ok(val percent: BigDecimal?) : Tax; data object Invalid : Tax }
     fun taxPercent(taxText: String?): Tax {
