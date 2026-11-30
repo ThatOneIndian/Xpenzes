@@ -55,8 +55,9 @@ enum ReceiptLogic {
     static let decimalPriceEnd = #"^(.*?)\s+[$€£¥]?\s*(\d{1,5}(?:,\d{3})*\.\d{2})\s*[A-Z%]?$"#
     static let jpyPriceEnd = #"^(.*?)\s+[¥$]?\s*(\d{2,6}(?:,\d{3})*|\d{1,3},\d{3})\s*[A-Z*]?$"#
 
-    /// ¥/JPY/円 -> JPY, € -> EUR, £ -> GBP, else USD (rule 4).
+    /// NT$/NTD/TWD/新台幣 -> TWD, ¥/JPY/円 -> JPY, € -> EUR, £ -> GBP, else USD (rule 4).
     static func detectCurrency(_ text: String) -> Currency {
+        if test(#"NT\$|\bNTD\b|\bTWD\b|新[台臺]幣"#, text, caseInsensitive: false) { return .twd }
         if test(#"¥|\bJPY\b|円"#, text, caseInsensitive: false) { return .jpy }
         if test(#"€|\bEUR\b"#, text, caseInsensitive: false) { return .eur }
         if test(#"£|\bGBP\b"#, text, caseInsensitive: false) { return .gbp }
@@ -78,9 +79,11 @@ enum ReceiptLogic {
 
     static func parse(_ rawText: String) -> ScannedReceipt {
         let currency = detectCurrency(rawText)
-        let jpy = currency == .jpy
+        // Whole-unit currencies (JPY, TWD) also accept prices without decimals.
+        let jpy = currency.decimals == 0
         let lines = rawText.components(separatedBy: .newlines)
-            .map { replace(#"\t+"#, in: $0, with: "   ").trimmingCharacters(in: .whitespaces) }
+            // "NT$250" -> "$250", so the price patterns read Taiwan prices.
+            .map { replace(#"\t+"#, in: $0, with: "   ").replacingOccurrences(of: "NT$", with: "$").trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
 
         var merchant = ""

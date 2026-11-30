@@ -145,7 +145,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
                 val hint = if (s.chargedEdited) {
                     val perUnit = Money.parseInput(s.charged)?.takeIf { s.total.signum() > 0 }
                         ?.divide(s.total, java.math.MathContext.DECIMAL64)
-                        ?.setScale(if (s.currency == Currency.JPY) 5 else 4, java.math.RoundingMode.HALF_UP)
+                        ?.setScale(if (s.currency.decimals == 0) 5 else 4, java.math.RoundingMode.HALF_UP)
                     "Saved rate: 1 ${s.currency.code} = ${perUnit?.toPlainString() ?: "–"} ${home.code}"
                 } else "Paid by card? Enter the amount on your statement."
                 Text(hint, color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,

@@ -18,7 +18,8 @@ expense.
    within 0.6 × the median line height are one row, ordered left to right, joined with three
    spaces. Lines with no box go last.
 4. Parse rows (`parseReceiptText`): merchant, items, tax, tip, total, currency
-   (¥/JPY/円 → JPY, € → EUR, £ → GBP, else USD). Skip payment/footer lines and
+   (NT$/NTD/TWD/新台幣 → TWD, ¥/JPY/円 → JPY, € → EUR, £ → GBP, else USD). `NT$250` is read as
+   the price 250; JPY and TWD prices may have no decimals and are rounded to whole units. Skip payment/footer lines and
    suggested-tip lines. If there's no total line, total = items + tax + tip.
 5. No readable text → "Could not detect any readable text on the receipt. Try a clearer
    photo with good lighting."

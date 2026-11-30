@@ -51,6 +51,22 @@
       }
     },
     {
+      "name": "TWD, whole dollars",
+      "amount": "1000",
+      "currency": "TWD",
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "custom": {},
+      "expected": {
+        "a": "334",
+        "b": "333",
+        "c": "333"
+      }
+    },
+    {
       "name": "nobody blank: add on top of everyone",
       "amount": "50",
       "currency": "USD",

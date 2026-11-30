@@ -226,7 +226,7 @@ enum GroupDetailLogic {
     static func formula(_ breakdown: [Currency: Decimal]) -> String {
         Currency.allCases.compactMap { currency in
             guard let amount = breakdown[currency] else { return nil }
-            let minUnit: Decimal = currency == .jpy ? 1 : Decimal(string: "0.01")!
+            let minUnit: Decimal = currency.decimals == 0 ? 1 : Decimal(string: "0.01")!
             guard abs(amount) >= minUnit else { return nil }
             return "\(Money.format(amount, currency)) \(currency.code)"
         }

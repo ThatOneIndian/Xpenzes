@@ -8,10 +8,12 @@ Legacy reference: `utils/balances.ts`, `utils/balancesApi.ts`, `utils/currency.t
 Work out who owes whom, and show totals in the user's home currency.
 
 ## Behavior
-1. Supported currencies: USD, EUR, GBP (2 decimals) and JPY (0 decimals).
-   `formatMoney` = sign, symbol, fixed decimals (`-€3.00`, `¥1200`). No thousands separators.
+1. Supported currencies: USD, EUR, GBP (2 decimals), JPY and TWD (0 decimals). Pickers list them
+   in that order: USD, JPY, EUR, GBP, TWD. TWD's symbol is `NT$`; it is split and shown in whole
+   dollars (no coin below NT$1; added 2026-11-30).
+   `formatMoney` = sign, symbol, fixed decimals (`-€3.00`, `¥1200`, `NT$351`). No thousands separators.
 2. Every expense stores `exchange_rate_to_usd` (1 unit = X USD) at creation. If missing, use
-   the built-in fallback (JPY 1/155, EUR 1.08, GBP 1.25, USD 1).
+   the built-in fallback (JPY 1/155, EUR 1.08, GBP 1.25, TWD 1/32, USD 1).
 3. **Pair debts** (per group, per pair of people): for each split where debtor ≠ payer, add
    the amount to that pair's running net, per currency.
    - If exactly one currency is still non-zero, the debt is in that currency, no conversion.

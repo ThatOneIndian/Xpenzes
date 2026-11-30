@@ -17,6 +17,8 @@
     { "expr": "500+300", "currency": "JPY", "expected": "800" },
     { "expr": "1000/3", "currency": "JPY", "expected": "333" },
     { "expr": "2/3", "currency": "JPY", "expected": "1" },
+    { "expr": "85+65", "currency": "TWD", "expected": "150" },
+    { "expr": "1000/3", "currency": "TWD", "expected": "333" },
     { "expr": "5-5", "currency": "USD", "expected": "0.00" },
     { "expr": "5-10", "currency": "USD", "expected": "-5.00" },
     { "expr": "999999999999+0", "currency": "JPY", "expected": "999999999999" },

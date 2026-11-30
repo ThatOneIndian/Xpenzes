@@ -47,8 +47,8 @@ Description, amount, currency, payer (default: me), category, who is involved, s
       field hidden or untouched, the rate is today's rate for the currency (fallback if
       unknown).
    4. Validation: the charged amount must be a positive number, and the resulting rate must
-      pass the database's plausibility band (JPY 0.003-0.02, EUR 0.7-1.6, GBP 0.9-2.0 USD per
-      unit). Otherwise: "That conversion looks off. Check the charged amount."
+      pass the database's plausibility band (JPY 0.003-0.02, EUR 0.7-1.6, GBP 0.9-2.0, TWD 0.015-0.06
+      USD per unit). Otherwise: "That conversion looks off. Check the charged amount."
    5. Edit: the field starts from the saved rate (amount × saved rate), so reopening an
       expense shows what was charged.
 7. Category auto-picks from the description (`guessCategory`) until the user picks one

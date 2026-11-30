@@ -21,6 +21,11 @@
       "expected": { "merchant": "ラーメン屋", "items": [["Ramen", "1200"]], "tax": "0", "tip": "0", "total": "1200", "currency": "JPY" }
     },
     {
+      "name": "NT$ is detected as TWD and uses whole dollars",
+      "text": "Din Tai Fung\nXiaolongbao  NT$250\nHot Sour Soup  NT$120.00\nTotal  NT$1,370",
+      "expected": { "merchant": "Din Tai Fung", "items": [["Xiaolongbao", "250"], ["Hot Sour Soup", "120"]], "tax": "0", "tip": "0", "total": "1370", "currency": "TWD" }
+    },
+    {
       "name": "no total line: total = items + tax + tip",
       "text": "Burger  10.00\nFries  4.00\nTax  1.12",
       "expected": { "merchant": "", "items": [["Burger", "10"], ["Fries", "4"]], "tax": "1.12", "tip": "0", "total": "15.12", "currency": "USD" }

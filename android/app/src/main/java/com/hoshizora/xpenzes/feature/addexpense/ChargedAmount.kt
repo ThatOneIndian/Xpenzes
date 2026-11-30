@@ -20,6 +20,7 @@ object ChargedAmount {
         Currency.JPY -> rateToUsd in BigDecimal("0.003")..BigDecimal("0.02")
         Currency.EUR -> rateToUsd in BigDecimal("0.7")..BigDecimal("1.6")
         Currency.GBP -> rateToUsd in BigDecimal("0.9")..BigDecimal("2.0")
+        Currency.TWD -> rateToUsd in BigDecimal("0.015")..BigDecimal("0.06")
     }
 
     /** total × rate (USD) → home at today's rate, rounded to the home currency. */

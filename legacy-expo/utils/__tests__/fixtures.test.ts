@@ -63,14 +63,18 @@ describe('fixtures: balances', () => {
 
 describe('fixtures: currency', () => {
   const f = fx('currency');
+  // Currencies added after the Expo app (TWD) are native-only; the legacy app checks the rest.
+  const legacyCodes = CURRENCIES.map((c) => c.code);
+  const known = (code: string | null) => code == null || legacyCodes.includes(code);
   it('currency table matches', () => {
-    expect(f.currencies.map((c: any) => [c.code, c.symbol])).toEqual(CURRENCIES.map((c) => [c.code, c.symbol]));
-    f.currencies.forEach((c: any) => {
+    const legacyRows = f.currencies.filter((c: any) => known(c.code));
+    expect(legacyRows.map((c: any) => [c.code, c.symbol])).toEqual(CURRENCIES.map((c) => [c.code, c.symbol]));
+    legacyRows.forEach((c: any) => {
       expect(currencyDecimals(c.code)).toBe(c.decimals);
       expect(FALLBACK_RATES[c.code]).toBeCloseTo(Number(c.fallbackRateToUSD), 8);
     });
   });
-  f.formatMoney.forEach((c: any) => {
+  f.formatMoney.filter((c: any) => known(c.currency)).forEach((c: any) => {
     it(`formatMoney ${c.amount} ${c.currency}`, () => expect(formatMoney(Number(c.amount), c.currency)).toBe(c.expected));
   });
   f.getExpenseRate.forEach((c: any) => {
@@ -105,7 +109,8 @@ describe('fixtures: invite', () => {
 describe('fixtures: receipt', () => {
   const f = fx('receipt');
 
-  f.parseReceiptText.forEach((c: any) => {
+  // TWD (native-only) receipts are skipped by the legacy parser.
+  f.parseReceiptText.filter((c: any) => c.expected.currency !== 'TWD').forEach((c: any) => {
     it(`parse: ${c.name}`, () => {
       const r = parseReceiptText(c.text);
       expect(r.merchant || '').toBe(c.expected.merchant);

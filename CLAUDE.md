@@ -41,7 +41,7 @@ Supabase backend:
 ## Hard rules
 
 - **Money is never Double/Float.** Swift `Decimal` or integer minor units; Kotlin `BigDecimal`
-  or `Long` minor units. JPY has 0 decimal places, USD/EUR/GBP have 2.
+  or `Long` minor units. JPY and TWD have 0 decimal places, USD/EUR/GBP have 2.
 - Splits must sum exactly to the total. Leftover units go to the largest fractional remainders;
   ties go to the earlier member in list order (see `shared/fixtures/splitMath.json`).
 - Expense writes go through the RPCs (`create_expense_with_splits`,
