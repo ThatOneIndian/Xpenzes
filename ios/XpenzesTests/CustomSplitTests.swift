@@ -10,7 +10,18 @@ struct CustomSplitTests {
             let name: String; let amount: String; let currency: String
             let involved: [String]; let custom: [String: String]; let expected: [String: String]?
         }
+        struct PercentCase: Decodable {
+            struct Err: Decodable { let code: String; let remaining: String? }
+            let name: String; let amount: String; let currency: String; let tax: String?
+            let members: [String]; let involved: [String]; let percents: [String: String]
+            let expected: [String: String]?; let error: Err?
+        }
+        struct PercentRemaining: Decodable {
+            let name: String; let involved: [String]; let percents: [String: String]; let expected: [String: String]?
+        }
         let splitRemaining: [Remaining]
+        let percentSplit: [PercentCase]
+        let percentSplitRemaining: [PercentRemaining]
     }
     let file: File = try! Fixtures.decode(File.self, from: "customSplit.json")
 
@@ -27,5 +38,48 @@ struct CustomSplitTests {
                 #expect(abs(left) < Decimal(string: "0.01")!, "\(c.name) leaves \(left)")
             }
         }
+    }
+
+    @Test func percentSplit() {
+        for c in file.percentSplit {
+            let currency = Currency(code: c.currency)
+            let error = ExpenseMath.validate(description: "x", amountText: c.amount, involved: c.involved, mode: .percent,
+                                             customAmounts: [:], currency: currency, taxText: c.tax, percents: c.percents)
+            switch c.error?.code {
+            case "invalidPercent": #expect(error == .invalidPercent, "\(c.name)")
+            case "unbalancedPercent":
+                #expect(error == .unbalancedPercent(remaining: Money.parse(c.error?.remaining)!), "\(c.name)")
+            default:
+                #expect(error == nil, "\(c.name)")
+                let tax = ExpenseMath.taxPercent(c.tax) ?? nil
+                let units = ExpenseMath.totalUnits(amount: Money.parse(c.amount)!, taxPercent: tax, currency: currency)
+                let rows = ExpenseMath.splitsForSave(memberIDs: c.members, involved: Set(c.involved), mode: .percent,
+                                                     customAmounts: [:], totalUnits: units, currency: currency, percents: c.percents)
+                let got = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, ExpenseMath.text($0.amount, currency)) })
+                #expect(got == c.expected, "\(c.name)")
+                #expect(rows.reduce(Decimal(0)) { $0 + $1.amount } == ExpenseMath.decimal(units: units, currency: currency))
+            }
+        }
+    }
+
+    @Test func percentSplitRemaining() {
+        for c in file.percentSplitRemaining {
+            let got = ExpenseMath.percentSplitRemaining(c.percents, involved: c.involved)
+            #expect(got == c.expected, "\(c.name)")
+            if let got {
+                let left = ExpenseMath.remainingPercent(c.percents.merging(got) { _, new in new }, involved: c.involved)
+                #expect(abs(left) < Decimal(string: "0.01")!, "\(c.name) leaves \(left)")
+            }
+        }
+    }
+
+    @Test("% preview: total × % until they add to 100, then nothing (the saved shares are shown)")
+    func percentPreview() {
+        #expect(ExpenseMath.percentPreview(["a": "66.67"], involved: ["a", "b"], totalUnits: 6000, currency: .usd)
+                == ["a": Decimal(string: "40.00")!, "b": 0])
+        #expect(ExpenseMath.percentPreview(["a": "60", "b": "30"], involved: ["a", "b"], totalUnits: 6000, currency: .usd)
+                == ["a": 36, "b": 18])
+        #expect(ExpenseMath.percentPreview(["a": "66.67", "b": "33.33"], involved: ["a", "b"], totalUnits: 6000, currency: .usd) == nil)
+        #expect(ExpenseMath.percentPreview(["a": "50"], involved: ["a", "b"], totalUnits: 1000, currency: .jpy) == ["a": 500, "b": 0])
     }
 }

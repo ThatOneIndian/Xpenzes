@@ -228,9 +228,9 @@ struct AddExpenseView: View {
                 Spacer()
                 // Two buttons (not a segmented Picker) so each mode has its own accessibility ID.
                 HStack(spacing: 4) {
-                    ForEach([ExpenseMath.SplitMode.equal, .custom], id: \.self) { mode in
+                    ForEach([ExpenseMath.SplitMode.equal, .percent, .custom], id: \.self) { mode in
                         let on = model.mode == mode
-                        Button(mode == .equal ? "Equal" : "Custom") { model.mode = mode }
+                        Button(mode == .equal ? "Equal" : mode == .percent ? "%" : "Custom") { model.mode = mode }
                             .font(Theme.body(Theme.FontSize.small, .semibold))
                             .foregroundStyle(on ? Theme.Colors.background : Theme.Colors.text)
                             .padding(.horizontal, 14).padding(.vertical, 8)
@@ -260,6 +260,23 @@ struct AddExpenseView: View {
                             .padding(8).background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
                             .foregroundStyle(Theme.Colors.text)
                             .accessibilityIdentifier("custom_amount_field_\(m.id.uuidString.lowercased())")
+                    } else if model.mode == .percent && on {
+                        // Rule 15: the percentage, with the share it makes (tax included) beside it.
+                        Text(Money.format(preview[m.id] ?? 0, model.currency))
+                            .font(Theme.body(Theme.FontSize.small))
+                            .foregroundStyle(Theme.Colors.textMuted)
+                        HStack(spacing: 2) {
+                            TextField("0", text: Binding(
+                                get: { model.percentTexts[m.id] ?? "" },
+                                set: { model.percentTexts[m.id] = $0 }))
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                                .accessibilityIdentifier("percent_field_\(m.id.uuidString.lowercased())")
+                            Text("%").foregroundStyle(Theme.Colors.textMuted)
+                        }
+                        .frame(width: 80)
+                        .padding(8).background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
+                        .foregroundStyle(Theme.Colors.text)
                     } else {
                         Text(Money.format(preview[m.id] ?? 0, model.currency))
                             .foregroundStyle(on ? Theme.Colors.text : Theme.Colors.textMuted)
@@ -268,15 +285,17 @@ struct AddExpenseView: View {
                 .padding(12)
                 .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
             }
-            if model.mode == .custom {
-                let left = model.remaining
+            if model.mode != .equal {
+                let isPercent = model.mode == .percent
+                let left = isPercent ? model.remainingPercent : model.remaining
                 HStack {
-                    Text(left == 0 ? "All allocated ✓" : "Remaining: \(Money.format(left, model.currency))")
+                    Text(left == 0 ? (isPercent ? "100% allocated ✓" : "All allocated ✓")
+                         : "Remaining: \(isPercent ? ExpenseMath.percentText(left) + "%" : Money.format(left, model.currency))")
                         .font(Theme.body(Theme.FontSize.small, .medium))
                         .foregroundStyle(left == 0 ? Theme.Colors.success : Theme.Colors.warning)
                         .accessibilityIdentifier("remaining_balance_text")
                     Spacer()
-                    // Rule 14.
+                    // Rules 14 and 15.4.
                     if model.splitRemainingResult != nil {
                         Button("Split remaining") { model.splitRemaining() }
                             .font(Theme.body(Theme.FontSize.small, .semibold))

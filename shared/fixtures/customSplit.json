@@ -1,23 +1,663 @@
 {
-  "_doc": "specs/add-expense.md rule 14. splitRemaining(amount, currency, involved in member order, custom texts) -> the custom texts it sets, or null when the button isn't offered.",
+  "_doc": "specs/add-expense.md rules 14-15. splitRemaining(amount, currency, involved in member order, custom texts) and percentSplitRemaining(involved, percent texts) -> the texts they set, or null when the button isn't offered. percentSplit: validate + splitsForSave in % mode (members in group order; tax optional).",
   "splitRemaining": [
-    { "name": "fills the blank members", "amount": "60", "currency": "USD", "involved": ["a", "b", "c"], "custom": { "a": "15" }, "expected": { "b": "22.50", "c": "22.50" } },
-    { "name": "all blank, odd cent to the first", "amount": "10", "currency": "USD", "involved": ["a", "b", "c"], "custom": {}, "expected": { "a": "3.34", "b": "3.33", "c": "3.33" } },
-    { "name": "JPY, no decimals", "amount": "1000", "currency": "JPY", "involved": ["a", "b", "c"], "custom": {}, "expected": { "a": "334", "b": "333", "c": "333" } },
-    { "name": "nobody blank: add on top of everyone", "amount": "50", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "20", "b": "20" }, "expected": { "a": "25.00", "b": "25.00" } },
-    { "name": "add on top, odd cent", "amount": "50.01", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "20", "b": "20" }, "expected": { "a": "25.01", "b": "25.00" } },
-    { "name": "whitespace is blank", "amount": "10", "currency": "USD", "involved": ["a", "b"], "custom": { "a": " " }, "expected": { "a": "5.00", "b": "5.00" } },
-    { "name": "zero typed is not blank", "amount": "10", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "0" }, "expected": { "b": "10.00" } },
-    { "name": "amount is an expression", "amount": "40+20", "currency": "USD", "involved": ["a", "b", "c"], "custom": { "a": "15" }, "expected": { "b": "22.50", "c": "22.50" } },
-    { "name": "sub-cent typed: whole cents only", "amount": "10", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "3.333" }, "expected": { "b": "6.66" } },
-    { "name": "add on top keeps extra decimals", "amount": "10", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "3.335", "b": "6" }, "expected": { "a": "3.665", "b": "6.33" } },
-    { "name": "members not involved are ignored", "amount": "30", "currency": "USD", "involved": ["b", "c"], "custom": { "a": "99", "b": "10" }, "expected": { "c": "20.00" } },
-    { "name": "nothing left", "amount": "40", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "20", "b": "20" }, "expected": null },
-    { "name": "over-allocated", "amount": "30", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "20", "b": "20" }, "expected": null },
-    { "name": "less than one cent left", "amount": "10", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "5", "b": "4.995" }, "expected": null },
-    { "name": "an invalid custom amount", "amount": "60", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "abc" }, "expected": null },
-    { "name": "a negative custom amount", "amount": "60", "currency": "USD", "involved": ["a", "b"], "custom": { "a": "-5" }, "expected": null },
-    { "name": "nobody involved", "amount": "60", "currency": "USD", "involved": [], "custom": {}, "expected": null },
-    { "name": "amount not valid yet", "amount": "12+", "currency": "USD", "involved": ["a", "b"], "custom": {}, "expected": null }
+    {
+      "name": "fills the blank members",
+      "amount": "60",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "custom": {
+        "a": "15"
+      },
+      "expected": {
+        "b": "22.50",
+        "c": "22.50"
+      }
+    },
+    {
+      "name": "all blank, odd cent to the first",
+      "amount": "10",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "custom": {},
+      "expected": {
+        "a": "3.34",
+        "b": "3.33",
+        "c": "3.33"
+      }
+    },
+    {
+      "name": "JPY, no decimals",
+      "amount": "1000",
+      "currency": "JPY",
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "custom": {},
+      "expected": {
+        "a": "334",
+        "b": "333",
+        "c": "333"
+      }
+    },
+    {
+      "name": "nobody blank: add on top of everyone",
+      "amount": "50",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "20",
+        "b": "20"
+      },
+      "expected": {
+        "a": "25.00",
+        "b": "25.00"
+      }
+    },
+    {
+      "name": "add on top, odd cent",
+      "amount": "50.01",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "20",
+        "b": "20"
+      },
+      "expected": {
+        "a": "25.01",
+        "b": "25.00"
+      }
+    },
+    {
+      "name": "whitespace is blank",
+      "amount": "10",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": " "
+      },
+      "expected": {
+        "a": "5.00",
+        "b": "5.00"
+      }
+    },
+    {
+      "name": "zero typed is not blank",
+      "amount": "10",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "0"
+      },
+      "expected": {
+        "b": "10.00"
+      }
+    },
+    {
+      "name": "amount is an expression",
+      "amount": "40+20",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "custom": {
+        "a": "15"
+      },
+      "expected": {
+        "b": "22.50",
+        "c": "22.50"
+      }
+    },
+    {
+      "name": "sub-cent typed: whole cents only",
+      "amount": "10",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "3.333"
+      },
+      "expected": {
+        "b": "6.66"
+      }
+    },
+    {
+      "name": "add on top keeps extra decimals",
+      "amount": "10",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "3.335",
+        "b": "6"
+      },
+      "expected": {
+        "a": "3.665",
+        "b": "6.33"
+      }
+    },
+    {
+      "name": "members not involved are ignored",
+      "amount": "30",
+      "currency": "USD",
+      "involved": [
+        "b",
+        "c"
+      ],
+      "custom": {
+        "a": "99",
+        "b": "10"
+      },
+      "expected": {
+        "c": "20.00"
+      }
+    },
+    {
+      "name": "nothing left",
+      "amount": "40",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "20",
+        "b": "20"
+      },
+      "expected": null
+    },
+    {
+      "name": "over-allocated",
+      "amount": "30",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "20",
+        "b": "20"
+      },
+      "expected": null
+    },
+    {
+      "name": "less than one cent left",
+      "amount": "10",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "5",
+        "b": "4.995"
+      },
+      "expected": null
+    },
+    {
+      "name": "an invalid custom amount",
+      "amount": "60",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "abc"
+      },
+      "expected": null
+    },
+    {
+      "name": "a negative custom amount",
+      "amount": "60",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "-5"
+      },
+      "expected": null
+    },
+    {
+      "name": "nobody involved",
+      "amount": "60",
+      "currency": "USD",
+      "involved": [],
+      "custom": {},
+      "expected": null
+    },
+    {
+      "name": "amount not valid yet",
+      "amount": "12+",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {},
+      "expected": null
+    }
+  ],
+  "percentSplit": [
+    {
+      "name": "tester's case 66.67 / 33.33",
+      "amount": "60",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "66.67",
+        "b": "33.33"
+      },
+      "expected": {
+        "a": "40.00",
+        "b": "20.00"
+      },
+      "error": null
+    },
+    {
+      "name": "three ways",
+      "amount": "100",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "percents": {
+        "a": "33.33",
+        "b": "33.33",
+        "c": "33.34"
+      },
+      "expected": {
+        "a": "33.33",
+        "b": "33.33",
+        "c": "33.34"
+      },
+      "error": null
+    },
+    {
+      "name": "with tax, tie to the earlier member",
+      "amount": "60",
+      "currency": "USD",
+      "tax": "8.25",
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "50",
+        "b": "50"
+      },
+      "expected": {
+        "a": "32.48",
+        "b": "32.47"
+      },
+      "error": null
+    },
+    {
+      "name": "JPY stays whole",
+      "amount": "1000",
+      "currency": "JPY",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "66.67",
+        "b": "33.33"
+      },
+      "expected": {
+        "a": "667",
+        "b": "333"
+      },
+      "error": null
+    },
+    {
+      "name": "99.99% is within tolerance",
+      "amount": "100",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "33.33",
+        "b": "66.66"
+      },
+      "expected": {
+        "a": "33.33",
+        "b": "66.67"
+      },
+      "error": null
+    },
+    {
+      "name": "comma decimal point",
+      "amount": "60",
+      "currency": "EUR",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "66,67",
+        "b": "33,33"
+      },
+      "expected": {
+        "a": "40.00",
+        "b": "20.00"
+      },
+      "error": null
+    },
+    {
+      "name": "blank counts as 0%, not involved gets 0",
+      "amount": "10",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "percents": {
+        "a": "50",
+        "b": "50"
+      },
+      "expected": {
+        "a": "5.00",
+        "b": "5.00",
+        "c": "0.00",
+        "d": "0.00"
+      },
+      "error": null
+    },
+    {
+      "name": "short of 100%",
+      "amount": "100",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "60",
+        "b": "30"
+      },
+      "expected": null,
+      "error": {
+        "code": "unbalancedPercent",
+        "remaining": "10"
+      }
+    },
+    {
+      "name": "over 100%",
+      "amount": "100",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "70",
+        "b": "40"
+      },
+      "expected": null,
+      "error": {
+        "code": "unbalancedPercent",
+        "remaining": "-10"
+      }
+    },
+    {
+      "name": "nothing entered",
+      "amount": "100",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {},
+      "expected": null,
+      "error": {
+        "code": "unbalancedPercent",
+        "remaining": "100"
+      }
+    },
+    {
+      "name": "over 100 in one field",
+      "amount": "100",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "120",
+        "b": "-20"
+      },
+      "expected": null,
+      "error": {
+        "code": "invalidPercent",
+        "remaining": null
+      }
+    },
+    {
+      "name": "letters",
+      "amount": "100",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "abc",
+        "b": "100"
+      },
+      "expected": null,
+      "error": {
+        "code": "invalidPercent",
+        "remaining": null
+      }
+    }
+  ],
+  "percentSplitRemaining": [
+    {
+      "name": "fills the blank",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "66.67"
+      },
+      "expected": {
+        "b": "33.33"
+      }
+    },
+    {
+      "name": "three blanks",
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "percents": {},
+      "expected": {
+        "a": "33.34",
+        "b": "33.33",
+        "c": "33.33"
+      }
+    },
+    {
+      "name": "two blanks",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {},
+      "expected": {
+        "a": "50",
+        "b": "50"
+      }
+    },
+    {
+      "name": "nobody blank: add on top",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "30",
+        "b": "30"
+      },
+      "expected": {
+        "a": "50",
+        "b": "50"
+      }
+    },
+    {
+      "name": "extra decimals: whole hundredths only",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "33.333"
+      },
+      "expected": {
+        "b": "66.66"
+      }
+    },
+    {
+      "name": "nothing left",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "100"
+      },
+      "expected": null
+    },
+    {
+      "name": "over 100",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "120"
+      },
+      "expected": null
+    },
+    {
+      "name": "letters",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "percents": {
+        "a": "abc"
+      },
+      "expected": null
+    },
+    {
+      "name": "nobody involved",
+      "involved": [],
+      "percents": {},
+      "expected": null
+    }
   ]
 }
