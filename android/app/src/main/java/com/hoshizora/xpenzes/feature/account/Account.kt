@@ -162,6 +162,26 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
     var currencyOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(userId) { userId?.let { profile = runCatching { AccountApi.profile(it) }.getOrNull() } }
+    // Rule 7: sign-in methods, refreshed after every connect / disconnect.
+    var identities by remember(userId) { mutableStateOf(SignInMethods.identityProviders()) }
+    var busyMethod by remember { mutableStateOf<String?>(null) }
+    var confirmDisconnect by remember { mutableStateOf<SignInMethods.Method?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun runMethod(method: SignInMethods.Method, action: suspend () -> Unit) {
+        if (busyMethod != null) return
+        busyMethod = method.id
+        scope.launch {
+            try {
+                action()
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                error = SignInMethods.errorMessage(e, method.title)
+            } finally {
+                identities = SignInMethods.identityProviders()
+                busyMethod = null
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("settings_screen")) {
         Header("Settings", null)
@@ -190,6 +210,34 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
                     }
                 }
             }
+            Text("Sign-in methods", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+            SignInMethods.rows(identities, SignInMethods.googleAvailable, appleAvailable = false).forEach { method ->
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md))
+                        .padding(horizontal = 16.dp, vertical = 6.dp).testTag("sign_in_method_${method.id}")) {
+                    Text(method.title, color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                    Text(if (method.connected) "Connected" else "Not set", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    when {
+                        busyMethod == method.id -> androidx.compose.material3.CircularProgressIndicator(
+                            color = XpenzesColors.accent, strokeWidth = 2.dp, modifier = Modifier.padding(start = 12.dp).height(20.dp))
+                        method.canConnect -> TextButton(modifier = Modifier.testTag("link_${method.id}_button"), onClick = {
+                            runMethod(method) {
+                                val nonce = com.hoshizora.xpenzes.feature.auth.SocialAuth.makeNonce()
+                                val token = com.hoshizora.xpenzes.feature.auth.fetchGoogleIdToken(
+                                    context, com.hoshizora.xpenzes.feature.auth.SocialAuth.sha256(nonce)) ?: return@runMethod
+                                SignInMethods.linkGoogle(token, nonce)
+                            }
+                        }) { Text("Connect", color = XpenzesColors.accent) }
+                        method.canDisconnect -> TextButton(modifier = Modifier.testTag("unlink_${method.id}_button"), onClick = { confirmDisconnect = method }) {
+                            Text("Disconnect", color = XpenzesColors.danger)
+                        }
+                        else -> Box(Modifier.height(48.dp))
+                    }
+                }
+            }
+            if (identities.none { it == "email" }) {
+                Text("To add a password, sign out and use \u201CForgot password?\u201D.", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+            }
             Text("Security", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
             if (AccountApi.hasPasswordLogin()) RowButton("Change password", "change_password_button", onClick = onChangePassword)
             RowButton("Delete account", "delete_account_button", danger = true, onClick = onDelete)
@@ -198,6 +246,14 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
     }
     error?.let { AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { error = null }, title = { Text("Error") }, text = { Text(it) },
         confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } }) }
+    confirmDisconnect?.let { method ->
+        AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { confirmDisconnect = null },
+            title = { Text("Disconnect ${method.title}?") },
+            text = { Text("You won't be able to sign in with ${method.title} any more.") },
+            confirmButton = { TextButton(onClick = { confirmDisconnect = null; runMethod(method) { SignInMethods.unlink(method.id) } }) {
+                Text("Disconnect", color = XpenzesColors.danger) } },
+            dismissButton = { TextButton(onClick = { confirmDisconnect = null }) { Text("Cancel") } })
+    }
 }
 
 @Composable

@@ -28,6 +28,26 @@ Delete Account, and Sign Out.
    deletes groups with nobody else left, and hands owned groups to the longest-standing member.
    Accepted memberships stay: the account shows as "Deleted user" in those groups so their
    expenses and balances stay complete (decided 2026-11-26).
+7. **Sign-in methods** (decided 2026-11-29): a Settings section listing how the account can sign
+   in, so someone who signed up with email can also use Google / Apple (and the reverse).
+   1. Rows: "Email & password" always; Google when the Google sheet is set up on the device or it's
+      already linked; Apple likewise (iOS only: Sign in with Apple is iOS-only, auth.md rule 4.1, so
+      Android shows Apple only when it's linked). Each says "Connected" or "Not set".
+   2. **Connect** runs the same native sheet as Sign in (rule 4 of auth.md: nonce, its SHA-256 to
+      the provider) and calls `linkIdentityWithIdToken`. Cancelling does nothing. This links any
+      Google / Apple account, including Apple "Hide My Email" addresses that don't match the
+      account's email (signing in with those would otherwise make a separate account).
+   3. **Disconnect** (social only, after "Disconnect Google? You won't be able to sign in with
+      Google any more."): `unlinkIdentity`, then refresh the user. Only offered while at least one
+      other method is left; the server refuses the last one too. Email & password can't be
+      removed here; with no password, the footer says "To add a password, sign out and use
+      'Forgot password?'."
+   4. Errors: already linked to another account → "This <Provider> account is already linked to
+      another Xpenzes account."; linking turned off → "Connecting sign-in methods isn't available
+      right now. Please try again later."; last method → "You can't disconnect your only way to
+      sign in."; anything else → the server's text (network: the usual message).
+   5. Needs Supabase → Authentication → "Allow manual linking" on. Uses the existing native
+      client IDs; no Apple Services ID or browser OAuth.
 
 ## Data
 `profiles`; `auth.updateUser`; RPC `delete_my_account`.
@@ -37,13 +57,18 @@ Delete Account, and Sign Out.
 `sign_out_button`, `profile_name_field`, `profile_username_field`, `profile_email_field`,
 `profile_save_button`, `current_password_field`, `new_password_field`,
 `confirm_password_field`, `change_password_submit`, `delete_confirmation_field`,
-`delete_account_submit`
+`delete_account_submit`, `sign_in_method_<email|google|apple>`, `link_google_button`,
+`unlink_google_button`, `link_apple_button`, `unlink_apple_button` (Apple on iOS only)
 
 ## Acceptance flow
 1. Change home currency to JPY → Home totals show ¥ with no decimals.
 2. Change username to one that exists → "Username Taken".
 3. Delete a throwaway account with the wrong password → error; with the right one →
    Sign in screen, and signing in again fails.
+4. An email account → Settings → Google → Connect → pick a Google account → "Connected", and
+   Disconnect appears. Sign out → Continue with Google with that account → the same account
+   (same groups). Disconnect → confirm → "Not set". A Google account that already has its own
+   Xpenzes account → "already linked to another Xpenzes account".
 
 ## Notes from the build
 - "Has a password login" follows legacy `hasPasswordLogin`: `email` in the user's
