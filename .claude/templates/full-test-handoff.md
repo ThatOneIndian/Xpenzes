@@ -2,7 +2,7 @@
 Template for the per-build full-app test handoff (CLAUDE.md "Builds").
 
 How to fill it in:
-- Copy it to test-reports/build-<ios build>-<android versionCode>/HANDOFF.md (git-ignored).
+- Copy it to test-reports/<next build, e.g. beta-3>/HANDOFF.md (git-ignored). This is written BEFORE the build is made.
 - Replace every {{...}}.
 - Fill "Features in this build" from the PRs merged since the previous build commit. Find them with:
     git log --merges --oneline <previous build commit>..HEAD
@@ -13,9 +13,9 @@ How to fill it in:
 - Delete this comment.
 - Then give the user the file (copy it to the clipboard with LANG=en_US.UTF-8 pbcopy).
 -->
-# Xpenzes: full app test for {{build name, e.g. Beta 3}} (iOS build {{n}}, Android versionCode {{n}})
+# Xpenzes: full app test before {{build name, e.g. Beta 3}}
 
-You're doing a **full regression test** of Xpenzes, a shared-expense app. It has a native iOS client (SwiftUI, `ios/`) and an Android client (Jetpack Compose, `android/`), both on one Supabase backend. Repo: `~/Documents/GitHub/Xpenzes`. Test commit `{{short sha}}` on `main` (`git pull`, then `git checkout {{sha}}`).
+You're doing a **full regression test** of Xpenzes, a shared-expense app. It has a native iOS client (SwiftUI, `ios/`) and an Android client (Jetpack Compose, `android/`), both on one Supabase backend. Repo: `~/Documents/GitHub/Xpenzes`. Test branch `{{main, or test/<build> when some PRs aren't merged yet}}` at commit `{{short sha}}`. This runs before the build is made, so everything you find gets fixed first.
 
 Read these first: `CLAUDE.md`, `ios/CLAUDE.md`, `android/CLAUDE.md`, `specs/README.md`.
 
@@ -87,10 +87,10 @@ Also check:
 
 ## Report
 
-Write it to `test-reports/{{yyyy-mm-dd}}-build-{{n}}-full/REPORT.md`. Put screenshots under `ios/` and `android/` next to it.
+Write it to `test-reports/{{next build}}/REPORT.md`. Put screenshots under `ios/` and `android/` next to it.
 
 1. **Verdict:** PASS, or FAIL with the number of failures.
-2. **Scope:** the commit you tested and the build numbers.
+2. **Scope:** the branch and commit you tested.
 3. **Matrix:**
    - Rows: each feature from Part 1, then every spec from Part 2, then "Navigation/deep links", "Unit/UI tests" and "Shared fixtures".
    - Columns: iOS and Android.
