@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -174,7 +175,9 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
         NavHost(
             navController = navController,
             startDestination = AppTab.Home.route,
-            modifier = Modifier.padding(innerPadding),
+            // consumeWindowInsets: screens that use imePadding() must not add the tab bar's
+            // height on top of the keyboard (the bar above it floated ~110 dp too high).
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
             composable(AppTab.Home.route) {
                 HomeScreen(session, prefsVm, onFriends = { navController.navigate(FRIENDS_ROUTE) })
