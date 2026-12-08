@@ -8,10 +8,10 @@ object UserText {
     /** Exact trim set: all single UTF-16 units, so a Char check is exact. */
     val TRIM_SET: Set<Char> = buildSet {
         for (c in '\u0009'..'\u000D') add(c)
-        add(' '); add('\u0085'); add(' '); add(' ')
-        for (c in ' '..' ') add(c)
-        add(' '); add(' '); add(' '); add(' '); add('　')
-        add('​'); add('‌'); add('‍'); add('⁠'); add('﻿')
+        add(' '); add('\u0085'); add('\u00A0'); add('\u1680')
+        for (c in '\u2000'..'\u200A') add(c)
+        add('\u2028'); add('\u2029'); add('\u202F'); add('\u205F'); add('\u3000')
+        add('\u200B'); add('\u200C'); add('\u200D'); add('\u2060'); add('\uFEFF')
     }
 
     fun trim(text: String): String = text.trim { it in TRIM_SET }
