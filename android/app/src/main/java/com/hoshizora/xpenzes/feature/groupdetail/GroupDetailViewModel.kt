@@ -111,7 +111,7 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
             filter("group_id", FilterOperator.EQ, groupId)
         }.onEach { if (it !is PostgresAction.Delete) refreshSoon() }.launchIn(viewModelScope)
         ch.postgresChangeFlow<PostgresAction.Delete>(schema = "public") { table = "expense_comments" }
-            .onEach { refreshSoon() }.launchIn(viewModelScope)
+            .onEach { if (shouldRefreshForCommentDelete(_state.value.data?.expenses.orEmpty())) refreshSoon() }.launchIn(viewModelScope)
         ch.postgresChangeFlow<PostgresAction>(schema = "public") {
             table = "group_members"
             filter("group_id", FilterOperator.EQ, groupId)
@@ -187,3 +187,9 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
         getApplication<Application>().getSharedPreferences("xpenzes_drafts", 0).edit { remove("@expense_draft_$groupId") }
     }
 }
+
+/**
+ * An unfiltered `expense_comments` DELETE event (not RLS-filtered, so it fires for every comment
+ * anywhere) can only change a visible count when some loaded expense has comments.
+ */
+internal fun shouldRefreshForCommentDelete(expenses: List<GroupExpense>): Boolean = expenses.any { it.commentCount > 0 }

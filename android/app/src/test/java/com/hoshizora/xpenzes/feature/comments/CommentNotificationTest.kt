@@ -51,7 +51,7 @@ class CommentNotificationTest {
         assertNull(CommentNotification.render("comment", params(dropSender = true)))
         val unknown = item("reaction", params())
         assertEquals("English fallback", unknown.text)
-        assertEquals("Update", unknown.title)
+        assertEquals("New Comment", unknown.title) // type comment is titled by type (rule 11)
         assertEquals("English fallback", item("comment", null).text)
     }
 
@@ -66,5 +66,44 @@ class CommentNotificationTest {
         assertEquals("Alex commented on \"Dinner\": hello\u2026", CommentNotification.render("comment", obj).let { it })
         val nullSender = Json.parseToJsonElement("""{"sender":null,"description":"D","preview":"p"}""") as JsonObject
         assertEquals("Someone commented on \"D\": p", CommentNotification.render("comment", nullSender))
+    }
+
+    @Test fun commentRowWithUnrenderableParamsStillTitledNewComment() {
+        val i = item("comment", null)
+        assertEquals("English fallback", i.text)
+        assertEquals("New Comment", i.title)
+        assertEquals("\uD83D\uDCAC", i.emoji)
+        val unknownKind = NotificationsApi.Item(1, "comment", "m", Instant.EPOCH, false, "reaction", params())
+        assertEquals("New Comment", unknownKind.title)
+        assertEquals("\uD83D\uDCAC", unknownKind.emoji)
+        val oldRow = NotificationsApi.Item(1, "comment", "m", Instant.EPOCH, false)
+        assertEquals("New Comment", oldRow.title)
+        assertEquals("m", oldRow.text)
+        // Other types are unchanged.
+        assertEquals("Update", NotificationsApi.Item(1, "other", "m", Instant.EPOCH, false).title)
+    }
+
+    private fun obj(json: String) = Json.parseToJsonElement(json) as JsonObject
+
+    @Test fun wrongJsonTypesFallBackToMessageWithoutCrashing() {
+        assertNull(CommentNotification.render("comment", obj("""{"sender":"A","description":5,"preview":"p"}""")))
+        assertNull(CommentNotification.render("comment", obj("""{"sender":"A","description":{"x":1},"preview":"p"}""")))
+        assertNull(CommentNotification.render("comment", obj("""{"sender":"A","description":"D","preview":null}""")))
+        assertNull(CommentNotification.render("comment", obj("""{"sender":"A","description":"D","preview":["p"]}""")))
+        assertNull(CommentNotification.render("comment", obj("""{"sender":"A","description":null,"preview":"p"}""")))
+        assertNull(CommentNotification.render("comment", obj("""{"sender":"A","description":true,"preview":"p"}""")))
+        assertNull(CommentNotification.render("comment", obj("{}")))
+        val i = item("comment", obj("""{"sender":"A","description":5,"preview":"p"}"""))
+        assertEquals("English fallback", i.text)
+        assertEquals("New Comment", i.title)
+    }
+
+    @Test fun nonStringSenderIsTreatedAsSomeone() {
+        assertEquals("Someone commented on \"D\": p", CommentNotification.render("comment", obj("""{"sender":7,"description":"D","preview":"p"}""")))
+        assertEquals("Someone commented on \"D\": p", CommentNotification.render("comment", obj("""{"sender":{"a":1},"description":"D","preview":"p"}""")))
+    }
+
+    @Test fun emptyDescriptionAndPreviewStillRender() {
+        assertEquals("Alex commented on \"\": ", CommentNotification.render("comment", obj("""{"sender":"Alex Kim","description":"","preview":""}""")))
     }
 }

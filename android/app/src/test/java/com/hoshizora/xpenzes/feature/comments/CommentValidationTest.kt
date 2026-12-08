@@ -48,4 +48,45 @@ class CommentValidationTest {
         assertTrue(v(emoji.repeat(1000)) is Result.Valid)
         assertEquals(Result.TooLong, v(emoji.repeat(1001)))
     }
+
+    private val notInSet = listOf('\u001C', '\u001D', '\u001E', '\u001F', '\u180E', '\u200E', '\u200F', '\u00AD', '\u0000', '\u2061', '\u2800', '\u3164')
+
+    @Test fun everyTrimCharAloneIsEmptyAndAsLeadingAndTrailing() {
+        for (c in CommentValidation.TRIM_SET) {
+            val hex = c.code.toString(16)
+            assertEquals(hex, Result.Empty, v(c.toString()))
+            assertEquals(hex, Result.Valid("x"), v("$c$c" + "x" + "$c$c"))
+            assertEquals(hex, Result.Valid("x$c" + "y"), v("x$c" + "y"))
+        }
+    }
+
+    @Test fun charsOutsideTheSetAreKept() {
+        for (c in notInSet) {
+            val hex = c.code.toString(16)
+            assertEquals(hex, Result.Valid(c.toString()), v(c.toString()))
+            assertEquals(hex, Result.Valid("${c}x$c"), v(" ${c}x$c "))
+        }
+    }
+
+    @Test fun surrogatePairsAroundTheLimit() {
+        val emoji = "\uD83D\uDE00"
+        val body1000 = "a".repeat(999) + emoji // 1000 code points, 1001 UTF-16 units
+        assertEquals(1001, body1000.length)
+        assertEquals(Result.Valid(body1000), v(body1000))
+        assertEquals(Result.TooLong, v(body1000 + "a"))
+        assertEquals(Result.TooLong, v("a".repeat(1000) + emoji))
+        assertEquals(Result.Valid(emoji.repeat(1000)), v("\u3000" + emoji.repeat(1000) + "\u200B"))
+        // A lone surrogate counts as one code point and is not trimmed.
+        assertEquals(1, CommentValidation.length("\uD83D"))
+        assertEquals(Result.Valid("\uD83D"), v(" \uD83D "))
+    }
+
+    @Test fun combiningMarksAreSeparateCodePoints() {
+        val e = "e\u0301" // 2 code points
+        assertEquals(Result.Valid(e.repeat(500)), v(e.repeat(500)))
+        assertEquals(Result.TooLong, v(e.repeat(500) + "a"))
+        // A zero-width joiner inside an emoji sequence is kept; only the ends are trimmed.
+        val family = "\uD83D\uDC68\u200D\uD83D\uDC69"
+        assertEquals(Result.Valid(family), v("\u200D$family\u200D"))
+    }
 }

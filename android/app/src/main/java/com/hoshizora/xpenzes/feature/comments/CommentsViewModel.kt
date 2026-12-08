@@ -46,28 +46,33 @@ class CommentsViewModel(
             onDelete = { id -> if (_state.value.comments.any { it.id == id }) reload() })
     }
 
+    /** Bumped by every local write; a load that started before it may be stale (e.g. resurrect a deleted row). */
+    private var writeEpoch = 0
+    private val deleting = mutableSetOf<Long>()
+
     /** Loading spinner or error state; retry uses this too. */
     fun load() {
         _state.update { it.copy(phase = CommentsUiState.Phase.Loading) }
-        viewModelScope.launch {
-            try {
-                val list = api.load(expenseId)
-                _state.update { it.copy(phase = CommentsUiState.Phase.Loaded, comments = list).withValidEdit() }
-            } catch (e: Throwable) {
-                if (e is CancellationException) throw e
-                _state.update { it.copy(phase = CommentsUiState.Phase.Error) }
-            }
-        }
+        fetch(initial = true)
     }
 
     /** Live update: keeps what is on screen, and keeps it if the refresh fails. */
-    private fun reload() {
+    private fun reload() = fetch(initial = false)
+
+    private fun fetch(initial: Boolean) {
+        val epoch = writeEpoch
         viewModelScope.launch {
             try {
                 val list = api.load(expenseId)
+                if (epoch != writeEpoch) {
+                    // A local write finished while this was in flight; the result may predate it. Fetch again.
+                    fetch(initial)
+                    return@launch
+                }
                 _state.update { it.copy(phase = CommentsUiState.Phase.Loaded, comments = list).withValidEdit() }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
+                if (initial) _state.update { it.copy(phase = CommentsUiState.Phase.Error) }
             }
         }
     }
@@ -97,11 +102,13 @@ class CommentsViewModel(
             try {
                 if (editing == null) {
                     val created = api.insert(expenseId, body)
+                    writeEpoch++
                     _state.update { cur ->
                         cur.copy(inFlight = false, text = "", comments = cur.comments.upsert(created))
                     }
                 } else {
                     val updated = api.update(editing.id, body)
+                    writeEpoch++
                     _state.update { cur ->
                         cur.copy(inFlight = false, text = "", editing = null, comments = cur.comments.upsert(updated))
                     }
@@ -115,9 +122,12 @@ class CommentsViewModel(
     }
 
     fun delete(comment: ExpenseComment) {
+        // Already gone (deleted remotely or by an earlier confirm), or a delete is in flight: nothing to do.
+        if (_state.value.comments.none { it.id == comment.id } || !deleting.add(comment.id)) return
         viewModelScope.launch {
             try {
                 api.delete(comment.id)
+                writeEpoch++
                 _state.update { cur ->
                     val wasEditing = cur.editing?.id == comment.id
                     cur.copy(comments = cur.comments.filterNot { it.id == comment.id }, actionError = null,
@@ -125,7 +135,12 @@ class CommentsViewModel(
                 }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
-                _state.update { it.copy(actionError = str(R.string.couldnt_delete_your_comment)) }
+                // A live reload may have removed the row while the request failed: it is gone, so not an error.
+                if (_state.value.comments.any { it.id == comment.id }) {
+                    _state.update { it.copy(actionError = str(R.string.couldnt_delete_your_comment)) }
+                }
+            } finally {
+                deleting.remove(comment.id)
             }
         }
     }

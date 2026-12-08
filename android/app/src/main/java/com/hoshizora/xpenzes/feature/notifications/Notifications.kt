@@ -87,12 +87,12 @@ object NotificationsApi {
         private val commentText: String? get() = CommentNotification.render(kind, params)
 
         /** Legacy NOTIF_STYLES titles. */
-        val title: String get() = if (commentText != null) str(R.string.new_comment) else when (type) {
-            "expense" -> str(R.string.new_expense); "settlement" -> str(R.string.payment_received); "reminder" -> str(R.string.payment_reminder); else -> str(R.string.update)
+        val title: String get() = when (type) {
+            "comment" -> str(R.string.new_comment); "expense" -> str(R.string.new_expense); "settlement" -> str(R.string.payment_received); "reminder" -> str(R.string.payment_reminder); else -> str(R.string.update)
         }
         /** The line under the title; built when shown so it follows the app language. */
         val text: String get() = commentText ?: message
-        val emoji: String get() = when (type) { "expense" -> "🧾"; "settlement" -> "💸"; "reminder" -> "🔔"; else -> "ℹ️" }
+        val emoji: String get() = when (type) { "comment" -> "💬"; "expense" -> "🧾"; "settlement" -> "💸"; "reminder" -> "🔔"; else -> "ℹ️" }
     }
     data class Inbox(val requests: List<FriendRequest> = emptyList(), val invites: List<GroupInvite> = emptyList(), val items: List<Item> = emptyList())
 
