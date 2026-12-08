@@ -30,6 +30,8 @@ struct GroupExpense: Identifiable, Equatable, Sendable {
     var rateToUSD: Decimal? = nil
     /// Who added it (`expenses.created_by`); the payer for expenses saved before it existed.
     var createdBy: UUID? = nil
+    /// Comments on it (`expense_comments(count)`); the row's bubble shows when above 0.
+    var commentCount: Int = 0
 
     var isSettlement: Bool { HomeStats.isSettlement(category: category, description: description) }
 }
@@ -65,6 +67,25 @@ enum MemberFriendState: Equatable, Sendable {
 }
 
 enum GroupDetailAPI {
+    /// One `expenses` row of the group detail select.
+    struct ExpenseRow: Decodable {
+        struct CommentCount: Decodable { let count: Int }
+        let id: Int
+        let paid_by: UUID?
+        let created_by: UUID?
+        let description: String?
+        let amount: String?
+        let currency: String?
+        let category: String?
+        let receipt_path: String?
+        let created_at: Date
+        let exchange_rate_to_usd: String?
+        /// `[{"count": 2}]`; empty or absent means none.
+        let expense_comments: [CommentCount]?
+
+        var commentCount: Int { expense_comments?.first?.count ?? 0 }
+    }
+
     /// My friendships and requests, both directions, to show each member's friend state.
     static func friendLinks(me: UUID) async throws -> [FriendLink] {
         struct Row: Decodable { let id: Int; let user_id: UUID; let friend_id: UUID; let status: String? }
@@ -87,18 +108,6 @@ enum GroupDetailAPI {
             let user_id: UUID
             let profiles: Profile?
         }
-        struct ExpenseRow: Decodable {
-            let id: Int
-            let paid_by: UUID?
-            let created_by: UUID?
-            let description: String?
-            let amount: String?
-            let currency: String?
-            let category: String?
-            let receipt_path: String?
-            let created_at: Date
-            let exchange_rate_to_usd: String?
-        }
         let client = Backend.client
         async let info: InfoRow = client.from("groups")
             .select("name, description, created_by, is_direct, invite_code").eq("id", value: groupID).single()
@@ -107,7 +116,7 @@ enum GroupDetailAPI {
             .select("id, user_id, profiles(full_name)").eq("group_id", value: groupID).eq("status", value: "accepted")
             .execute().value
         async let expenses: [ExpenseRow] = client.from("expenses")
-            .select("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text")
+            .select("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, expense_comments(count)")
             .eq("group_id", value: groupID).order("created_at", ascending: false)
             .execute().value
         async let debts = BalancesAPI.pairDebts(groupIDs: [groupID])
@@ -124,7 +133,8 @@ enum GroupDetailAPI {
             return GroupExpense(id: row.id, paidBy: row.paid_by, description: row.description ?? "", amount: amount,
                                 currency: Currency(code: row.currency), category: row.category,
                                 receiptPath: row.receipt_path, createdAt: row.created_at,
-                                rateToUSD: Money.parse(row.exchange_rate_to_usd), createdBy: row.created_by)
+                                rateToUSD: Money.parse(row.exchange_rate_to_usd), createdBy: row.created_by,
+                                commentCount: row.commentCount)
         }
         // Only debts between current members (legacy behavior).
         let memberIDs = Set(data.members.map(\.userID))

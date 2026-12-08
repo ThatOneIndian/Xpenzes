@@ -387,6 +387,16 @@ private struct ExpenseRow: View {
             }
             Spacer()
             if expense.receiptPath != nil { Image(systemName: "paperclip").font(.caption).foregroundStyle(Theme.Colors.textMuted) }
+            if expense.commentCount > 0 {
+                HStack(spacing: 3) {
+                    Image(systemName: "bubble.left")
+                    Text("\(expense.commentCount)")
+                }
+                .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L10n.comments(expense.commentCount))
+                .accessibilityIdentifier("expense_comment_count_\(expense.id)")
+            }
             Text(Money.format(expense.amount, expense.currency))
                 .font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(Theme.Colors.text)
         }
@@ -406,6 +416,16 @@ private struct ExpenseDetailSheet: View {
     @State private var confirmDelete = false
     @State private var receiptURL: URL?
     @State private var receiptError: String?
+    @State private var comments: CommentsModel
+
+    init(expense: GroupExpense, model: GroupDetailModel, me: UUID?, owner: UUID?, onEdit: @escaping () -> Void) {
+        self.expense = expense
+        self.model = model
+        self.me = me
+        self.owner = owner
+        self.onEdit = onEdit
+        _comments = State(initialValue: CommentsModel(expenseID: expense.id))
+    }
 
     var body: some View {
         let members = model.data?.members ?? []
@@ -463,6 +483,8 @@ private struct ExpenseDetailSheet: View {
                         if let receiptError { MessageText(text: receiptError, kind: .error) }
                     }
 
+                    CommentsSection(model: comments, me: me)
+
                     if canManage {
                         HStack(spacing: 12) {
                             if !expense.isSettlement {
@@ -484,6 +506,14 @@ private struct ExpenseDetailSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .screenBackground()
+            .scrollDismissesKeyboard(.interactively)
+            // Subscribe first so nothing between the load and the subscription is missed; the channel
+            // goes away with the sheet.
+            .task {
+                await comments.startLive()
+                await comments.load()
+            }
+            .onDisappear { Task { await comments.stopLive() } }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
             .confirmationDialog("Delete this expense?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {

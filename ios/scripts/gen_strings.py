@@ -29,6 +29,7 @@ SPEC = re.compile(r'%%|%(?:\d+\$)?(@|lld|ld|d)')
 # English plural forms (CJK has none). Key: iOS key.
 PLURALS = {
     'across %lld groups': {'one': 'across %lld group', 'other': 'across %lld groups'},
+    '%lld comments': {'one': '%lld comment', 'other': '%lld comments'},
 }
 
 # Permission prompts (Info.plist). Same translations file, keyed by the English text.
