@@ -1,0 +1,114 @@
+import SwiftUI
+
+/// Comments under the splits in the expense sheet (specs/expense-comments.md). The model owns the state.
+struct CommentsSection: View {
+    let model: CommentsModel
+    let me: UUID?
+    @State private var commentToDelete: ExpenseComment?
+    @FocusState private var composerFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Comments").font(Theme.body(Theme.FontSize.title, .semibold)).foregroundStyle(Theme.Colors.text)
+            content
+            composer
+        }
+        .confirmationDialog("Delete this comment?", isPresented: Binding(
+            get: { commentToDelete != nil }, set: { if !$0 { commentToDelete = nil } }
+        ), titleVisibility: .visible, presenting: commentToDelete) { comment in
+            Button("Delete", role: .destructive) { Task { await model.delete(comment) } }
+                .accessibilityIdentifier("expense_comment_delete_confirm")
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text("This can't be undone.") }
+        .screenIdentifier("expense_comments_section")
+    }
+
+    @ViewBuilder private var content: some View {
+        switch model.phase {
+        case .loading:
+            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 8)
+        case .failed:
+            VStack(spacing: 8) {
+                Text("Couldn't load comments.").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.danger)
+                    .accessibilityIdentifier("expense_comments_error")
+                Button("Try again") { Task { await model.load() } }
+                    .font(Theme.body(Theme.FontSize.small, .medium))
+                    .accessibilityIdentifier("expense_comments_retry")
+            }
+            .frame(maxWidth: .infinity)
+        case .loaded:
+            if model.comments.isEmpty {
+                Text("No comments yet").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                    .accessibilityIdentifier("expense_comments_empty")
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(model.comments) { comment in row(comment) }
+                }
+                .screenIdentifier("expense_comments_list")
+            }
+        }
+    }
+
+    private func row(_ comment: ExpenseComment) -> some View {
+        let own = me != nil && comment.authorID == me
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text(CommentsLogic.authorName(comment.author)).font(Theme.body(Theme.FontSize.small, .semibold))
+                    .foregroundStyle(Theme.Colors.text)
+                Text(CommentsLogic.relativeTime(from: comment.createdAt))
+                    .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+                if comment.editedAt != nil {
+                    Text("(edited)").font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+                }
+            }
+            Text(verbatim: comment.body).font(Theme.body()).foregroundStyle(Theme.Colors.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+        // Rule 4: only my own comments get the menu; for others the menu has no items, so none shows.
+        .contextMenu {
+            if own {
+                Button { model.beginEdit(comment); composerFocused = true } label: { Label("Edit", systemImage: "pencil") }
+                    .accessibilityIdentifier("expense_comment_edit")
+                Button(role: .destructive) { commentToDelete = comment } label: { Label("Delete", systemImage: "trash") }
+                    .accessibilityIdentifier("expense_comment_delete")
+            }
+        }
+        // One VoiceOver element per comment: "Ana, 5 min ago, (edited), <body>".
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("expense_comment_row_\(comment.id)")
+    }
+
+    private var composer: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .bottom, spacing: 10) {
+                TextField("", text: $model.draft, prompt: Text("Add a comment").foregroundColor(Theme.Colors.textMuted), axis: .vertical)
+                    .lineLimit(1...5)
+                    .focused($composerFocused)
+                    .font(Theme.body(Theme.FontSize.bodyLarge))
+                    .foregroundStyle(Theme.Colors.text)
+                    .padding(.horizontal, 14).padding(.vertical, 12)
+                    .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.md).stroke(Theme.Colors.border, lineWidth: 1))
+                    .accessibilityIdentifier("expense_comment_field")
+                Button { Task { await model.send() } } label: {
+                    Text(model.editing == nil ? "Send" : "Save").font(Theme.body(Theme.FontSize.body, .semibold))
+                }
+                .disabled(!model.canSend)
+                .padding(.vertical, 12)
+                .accessibilityIdentifier("expense_comment_send")
+            }
+            if model.editing != nil {
+                Button("Cancel") { model.cancelEdit() }
+                    .font(Theme.body(Theme.FontSize.small, .medium))
+                    .accessibilityIdentifier("expense_comment_cancel_edit")
+            }
+            if let message = model.lengthError ?? model.actionError {
+                MessageText(text: message, kind: .error, id: "expense_comment_error")
+            }
+        }
+    }
+}

@@ -60,6 +60,10 @@ final class GroupDetailModel {
                                               filter: .eq("group_id", value: groupID.uuidString.lowercased()))
         // Deletes can't be filtered by group; check whether the row was one of ours.
         let deletes = channel.postgresChange(DeleteAction.self, table: "expenses")
+        // Comment counts on the rows (expense-comments rule 7); deletes are checked like expenses.
+        let comments = channel.postgresChange(AnyAction.self, table: "expense_comments",
+                                              filter: .eq("group_id", value: groupID.uuidString.lowercased()))
+        let commentDeletes = channel.postgresChange(DeleteAction.self, table: "expense_comments")
         let members = channel.postgresChange(AnyAction.self, table: "group_members",
                                              filter: .eq("group_id", value: groupID.uuidString.lowercased()))
         self.channel = channel
@@ -73,6 +77,9 @@ final class GroupDetailModel {
                 }
             },
             Task { [weak self] in for await _ in members { self?.refreshSoon() } },
+            Task { [weak self] in for await _ in comments { self?.refreshSoon() } },
+            // Under RLS the old record has only the comment id; any delete we can see may change a count.
+            Task { [weak self] in for await _ in commentDeletes { self?.refreshSoon() } },
         ]
         try? await channel.subscribeWithError()
     }
@@ -168,16 +175,5 @@ final class GroupDetailModel {
             UserDefaults.standard.removeObject(forKey: "@expense_draft_\(groupID.uuidString.lowercased())")
         }
         return ok
-    }
-}
-
-private extension AnyJSON {
-    var intValue: Int? {
-        switch self {
-        case .integer(let value): value
-        case .double(let value): Int(exactly: value)
-        case .string(let value): Int(value)
-        default: nil
-        }
     }
 }
