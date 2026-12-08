@@ -1,0 +1,129 @@
+package com.hoshizora.xpenzes.feature.comments
+
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.AppScope
+import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.l10n.str
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import java.time.Instant
+import java.time.OffsetDateTime
+
+/** Anonymized profiles (`delete_my_account`) keep this exact name. */
+const val DELETED_USER_NAME = "Deleted user"
+
+data class ExpenseComment(
+    val id: Long,
+    val expenseId: Long,
+    val authorId: String,
+    /** `profiles.full_name`; null when the profile row is missing or has no name. */
+    val authorFullName: String?,
+    /** True when the embedded author is missing entirely. */
+    val authorMissing: Boolean,
+    val body: String,
+    val createdAt: Instant,
+    val editedAt: Instant?,
+) {
+    /** Rule 8. Built when shown, so it follows the app language. */
+    val authorFirstName: String get() = CommentNames.firstName(authorFullName, authorMissing)
+}
+
+object CommentNames {
+    /** First word of full_name; missing author or exactly "Deleted user" -> localized; other blank -> "Unknown member". */
+    fun firstName(fullName: String?, authorMissing: Boolean = false): String {
+        if (authorMissing || fullName == DELETED_USER_NAME) return str(R.string.deleted_user)
+        val first = fullName?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.takeIf { it.isNotEmpty() }
+        return first ?: str(R.string.unknown_member)
+    }
+}
+
+@Serializable
+data class CommentAuthorRow(@SerialName("full_name") val fullName: String? = null, val username: String? = null)
+
+@Serializable
+data class CommentRow(
+    val id: Long,
+    @SerialName("expense_id") val expenseId: Long,
+    @SerialName("author_id") val authorId: String,
+    val body: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("edited_at") val editedAt: String? = null,
+    val author: CommentAuthorRow? = null,
+) {
+    fun toComment() = ExpenseComment(
+        id, expenseId, authorId, author?.fullName, author == null, body,
+        OffsetDateTime.parse(createdAt).toInstant(), editedAt?.let { OffsetDateTime.parse(it).toInstant() },
+    )
+}
+
+@Serializable private data class NewComment(@SerialName("expense_id") val expenseId: Long, val body: String)
+
+interface CommentsApi {
+    suspend fun load(expenseId: Long): List<ExpenseComment>
+    suspend fun insert(expenseId: Long, body: String): ExpenseComment
+    suspend fun update(commentId: Long, body: String): ExpenseComment
+    suspend fun delete(commentId: Long)
+}
+
+/** specs/expense-comments.md "Client calls". The client never sends author_id, group_id or timestamps. */
+object SupabaseCommentsApi : CommentsApi {
+    private const val SELECT = "id, expense_id, author_id, body, created_at, edited_at, author:profiles!expense_comments_author_id_fkey(full_name, username)"
+
+    override suspend fun load(expenseId: Long): List<ExpenseComment> =
+        Backend.client.from("expense_comments").select(Columns.raw(SELECT)) {
+            filter { eq("expense_id", expenseId) }
+            order("created_at", Order.ASCENDING)
+            order("id", Order.ASCENDING)
+        }.decodeList<CommentRow>().map { it.toComment() }
+
+    override suspend fun insert(expenseId: Long, body: String): ExpenseComment =
+        Backend.client.from("expense_comments").insert(NewComment(expenseId, body)) { select(Columns.raw(SELECT)) }
+            .decodeSingle<CommentRow>().toComment()
+
+    override suspend fun update(commentId: Long, body: String): ExpenseComment =
+        Backend.client.from("expense_comments").update(mapOf("body" to body)) {
+            select(Columns.raw(SELECT))
+            filter { eq("id", commentId) }
+        }.decodeSingle<CommentRow>().toComment()
+
+    override suspend fun delete(commentId: Long) {
+        Backend.client.from("expense_comments").delete { filter { eq("id", commentId) } }
+    }
+}
+
+/** Realtime for one expense sheet; [start] returns a stop function. */
+interface CommentsLive {
+    fun start(scope: CoroutineScope, expenseId: Long, onChange: () -> Unit, onDelete: (Long) -> Unit): () -> Unit
+}
+
+object SupabaseCommentsLive : CommentsLive {
+    override fun start(scope: CoroutineScope, expenseId: Long, onChange: () -> Unit, onDelete: (Long) -> Unit): () -> Unit {
+        // Unique per ViewModel: supabase-kt returns an existing channel with the same name, and
+        // postgresChangeFlow after joining it throws (same trap as the group channel).
+        val ch = Backend.client.channel("expense-comments-$expenseId-${java.util.UUID.randomUUID()}")
+        ch.postgresChangeFlow<PostgresAction>(schema = "public") {
+            table = "expense_comments"
+            filter("expense_id", FilterOperator.EQ, expenseId)
+        }.onEach { if (it !is PostgresAction.Delete) onChange() }.launchIn(scope)
+        // Deletes can't be filtered; under RLS the old record carries only the id.
+        ch.postgresChangeFlow<PostgresAction.Delete>(schema = "public") { table = "expense_comments" }
+            .onEach { a -> a.oldRecord["id"]?.jsonPrimitive?.longOrNull?.let(onDelete) }.launchIn(scope)
+        scope.launch { runCatching { ch.subscribe() } }
+        // The ViewModel scope is cancelled by the time this runs; unsubscribe on the client's own scope.
+        return { AppScope.launch { runCatching { Backend.client.realtime.removeChannel(ch) } } }
+    }
+}
