@@ -20,10 +20,64 @@ enum NotificationsAPI {
         let message: String
         let createdAt: Date
         let isRead: Bool
+        /// Localization rules 10-11: render from `kind` + `params` when known, else `message`.
+        var kind: String? = nil
+        var params: Params? = nil
+
+        /// The `params` fields the comment notification needs; anything else in the JSON is ignored.
+        struct Params: Equatable, Sendable, Decodable {
+            /// True when the JSON has a `sender` key at all (null counts); absent means a malformed row.
+            var senderPresent: Bool
+            var sender: String?
+            var description: String?
+            var preview: String?
+
+            enum CodingKeys: String, CodingKey { case sender, description, preview }
+
+            init(senderPresent: Bool = true, sender: String? = nil, description: String? = nil, preview: String? = nil) {
+                self.senderPresent = senderPresent
+                self.sender = sender
+                self.description = description
+                self.preview = preview
+            }
+
+            /// Lenient: a field of the wrong type is treated as missing, never a failed load.
+            init(from decoder: Decoder) throws {
+                let c = try? decoder.container(keyedBy: CodingKeys.self)
+                senderPresent = c?.contains(.sender) ?? false
+                sender = (try? c?.decodeIfPresent(String.self, forKey: .sender)) ?? nil
+                description = (try? c?.decodeIfPresent(String.self, forKey: .description)) ?? nil
+                preview = (try? c?.decodeIfPresent(String.self, forKey: .preview)) ?? nil
+            }
+        }
+
+        private var isComment: Bool { kind == "comment" }
+
+        /// A comment notification with everything it needs to render its sentence.
+        private var comment: (sender: String?, description: String, preview: String)? {
+            guard isComment, let params, params.senderPresent,
+                  let description = params.description, let preview = params.preview else { return nil }
+            return (params.sender, description, preview)
+        }
+
+        /// The text shown under the title. User text goes in as format arguments only.
+        var text: String {
+            guard let comment else { return message }
+            let name: String
+            if comment.sender == "Deleted user" {
+                name = String(localized: "Deleted user", bundle: .ui)
+            } else if let first = comment.sender?.split(whereSeparator: \.isWhitespace).first {
+                name = String(first)
+            } else {
+                name = String(localized: "Someone", bundle: .ui)
+            }
+            return String(localized: "\(name) commented on \"\(comment.description)\": \(comment.preview)", bundle: .ui)
+        }
 
         /// Legacy NOTIF_STYLES titles.
         var title: String {
-            switch type {
+            if isComment { return String(localized: "New Comment", bundle: .ui) }
+            return switch type {
             case "expense": String(localized: "New Expense", bundle: .ui)
             case "settlement": String(localized: "Payment Received", bundle: .ui)
             case "reminder": String(localized: "Payment Reminder", bundle: .ui)
@@ -32,7 +86,8 @@ enum NotificationsAPI {
         }
 
         var systemImage: String {
-            switch type {
+            if isComment { return "bubble.left" }
+            return switch type {
             case "expense": "receipt"
             case "settlement": "banknote"
             case "reminder": "bell"
@@ -60,7 +115,10 @@ enum NotificationsAPI {
             let id: Int
             let groups: Group?
         }
-        struct ItemRow: Decodable { let id: Int; let type: String; let message: String; let created_at: Date; let is_read: Bool? }
+        struct ItemRow: Decodable {
+            let id: Int; let type: String; let message: String; let created_at: Date; let is_read: Bool?
+            let kind: String?; let params: Item.Params?
+        }
         let client = Backend.client
         async let requests: [RequestRow] = client.from("friends")
             .select("id, user_id, profiles!friends_user_id_fkey(full_name, username)")
@@ -68,14 +126,15 @@ enum NotificationsAPI {
         async let invites: [InviteRow] = client.from("group_members")
             .select("id, groups(name)").eq("user_id", value: userID).eq("status", value: "pending").execute().value
         async let items: [ItemRow] = client.from("notifications")
-            .select("id, type, message, created_at, is_read").eq("user_id", value: userID)
+            .select("id, type, message, created_at, is_read, kind, params").eq("user_id", value: userID)
             .order("created_at", ascending: false).limit(100).execute().value
         return Inbox(
             friendRequests: try await requests.map {
                 FriendRequest(id: $0.id, senderID: $0.user_id, name: $0.profiles?.full_name?.nilIfBlank ?? String(localized: "Unknown", bundle: .ui), username: $0.profiles?.username)
             },
             groupInvites: try await invites.map { GroupInvite(id: $0.id, groupName: $0.groups?.name?.nilIfBlank ?? String(localized: "Unknown Group", bundle: .ui)) },
-            items: try await items.map { Item(id: $0.id, type: $0.type, message: $0.message, createdAt: $0.created_at, isRead: $0.is_read ?? false) })
+            items: try await items.map { Item(id: $0.id, type: $0.type, message: $0.message, createdAt: $0.created_at, isRead: $0.is_read ?? false,
+                                 kind: $0.kind, params: $0.params) })
     }
 
     /// Rule 4: opening the tab marks everything read.
@@ -195,7 +254,7 @@ struct NotificationsView: View {
                 Section("Recent activity") {
                     if inbox.items.isEmpty { empty("No recent activity.") }
                     ForEach(inbox.items) { item in
-                        row(title: item.title, subtitle: item.message, systemImage: item.systemImage,
+                        row(title: item.title, subtitle: item.text, systemImage: item.systemImage,
                             date: item.createdAt, unread: !item.isRead) {
                             Button {
                                 inbox.items.removeAll { $0.id == item.id } // optimistic, like legacy
