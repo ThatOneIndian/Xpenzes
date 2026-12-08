@@ -229,9 +229,9 @@ Non-blocking:
 - Push text localization (localization slice 2).
 
 ## Parity checklist
-- [ ] Backend: migration + `schema.sql` + SQL test, applied to live
+- [x] Backend: migration + `schema.sql` + SQL test, applied to live (2026-12-08)
 - [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
 - [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
 - [ ] Screenshots of both attached to the PR
-- [ ] Strings added to `shared/i18n/strings.json`
+- [x] Strings added to `shared/i18n/strings.json`
 - [ ] Spec updated with anything learned
