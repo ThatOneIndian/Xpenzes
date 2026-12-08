@@ -52,6 +52,7 @@ import com.hoshizora.xpenzes.feature.friends.AddFriendScreen
 import com.hoshizora.xpenzes.feature.friends.FriendsScreen
 import com.hoshizora.xpenzes.feature.account.ChangePasswordScreen
 import com.hoshizora.xpenzes.feature.account.DeleteAccountScreen
+import com.hoshizora.xpenzes.feature.account.LanguageScreen
 import com.hoshizora.xpenzes.feature.account.ProfileScreen
 import com.hoshizora.xpenzes.feature.account.SettingsScreen
 import com.hoshizora.xpenzes.feature.notifications.NotificationBadgeViewModel
@@ -65,12 +66,19 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
 import androidx.compose.runtime.LaunchedEffect
 import com.hoshizora.xpenzes.ui.components.LinkButton
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
-enum class AppTab(val route: String, val title: String, val icon: ImageVector) {
-    Home("home", "Home", Icons.Filled.Home),
-    Groups("groups", "Groups", Icons.Filled.Person),
-    Notifications("notifications", "Notifications", Icons.Filled.Notifications),
-    Settings("settings", "Settings", Icons.Filled.Settings);
+enum class AppTab(val route: String, val icon: ImageVector) {
+    Home("home", Icons.Filled.Home),
+    Groups("groups", Icons.Filled.Person),
+    Notifications("notifications", Icons.Filled.Notifications),
+    Settings("settings", Icons.Filled.Settings);
+
+    /** Read on use so it follows the app language. */
+    val title: String get() = when (this) {
+        Home -> str(R.string.home); Groups -> str(R.string.groups); Notifications -> str(R.string.notifications); Settings -> str(R.string.settings)
+    }
 
     /** Same identifiers on iOS (`.accessibilityIdentifier`). */
     val testTag: String get() = "tab_$route"
@@ -97,7 +105,7 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
     val notice by session.notice.collectAsStateWithLifecycle()
     notice?.let { (title, message) ->
         androidx.compose.material3.AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { session.notice.value = null }, title = { Text(title) }, text = { Text(message) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { session.notice.value = null }) { Text("OK") } })
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { session.notice.value = null }) { Text(str(R.string.ok)) } })
     }
 
     // Expose testTags as resource-ids so UiAutomator / mobile-mcp find the same snake_case IDs
@@ -236,10 +244,12 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                 composable("settings/main") {
                     SettingsScreen(session, prefsVm,
                         onProfile = { navController.navigate("settings/profile") },
+                        onLanguage = { navController.navigate("settings/language") },
                         onChangePassword = { navController.navigate("settings/password") },
                         onDelete = { navController.navigate("settings/delete") })
                 }
                 composable("settings/profile") { ProfileScreen(session, onBack = { navController.popBackStack() }) }
+                composable("settings/language") { LanguageScreen(onBack = { navController.popBackStack() }) }
                 composable("settings/password") { ChangePasswordScreen(session, onBack = { navController.popBackStack() }) }
                 composable("settings/delete") { DeleteAccountScreen(session, onBack = { navController.popBackStack() }) }
             }

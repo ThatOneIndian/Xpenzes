@@ -18,11 +18,13 @@ Built in two slices, each its own PR:
 | --- | --- | --- | --- |
 | English (base) | `en` | `values` | English |
 | Japanese | `ja` | `values-ja` | 日本語 |
-| Simplified Chinese | `zh-Hans` | `values-b+zh+Hans`, `values-zh-rCN` | 简体中文 |
-| Traditional Chinese (Taiwan wording) | `zh-Hant` | `values-b+zh+Hant`, `values-zh-rTW`, `values-zh-rHK` | 繁體中文 |
+| Simplified Chinese | `zh-Hans` | `values-b+zh+Hans` | 简体中文 |
+| Traditional Chinese (Taiwan wording) | `zh-Hant` | `values-b+zh+Hant` | 繁體中文 |
 
 Traditional uses Taiwan vocabulary (帳號, 設定, 新增, 訊息, 匯出). Hong Kong / Macau phones get it too.
-A phone in a language we don't ship falls back to English.
+A phone in a language we don't ship falls back to English. Android (7+) resolves zh-CN / zh-SG to
+`b+zh+Hans` and zh-TW / zh-HK / zh-MO to `b+zh+Hant` by likely script, so no region folders are
+needed. Play language splits are off: the in-app picker needs every language installed.
 
 ## Behavior
 1. **Picker.** Settings has a "Language" row (`language_picker`) showing the current choice:
@@ -130,8 +132,8 @@ non-empty translation in ja, zh-Hans and zh-Hant, and that format placeholders m
 
 ## Parity checklist
 Slice 1
-- [ ] iOS: String Catalog with en/ja/zh-Hans/zh-Hant, picker, live switch, completeness test
-- [ ] Android: string resources for all four, picker, live switch, completeness test
+- [x] iOS: String Catalog with en/ja/zh-Hans/zh-Hant, picker, live switch, completeness test
+- [x] Android: string resources for all four, picker, live switch, completeness test
 - [ ] Acceptance flow 1–9 on simulator and emulator, screenshots in ja / zh-Hans / zh-Hant
 - [ ] Review sheet exported to `shared/i18n/review.csv`
 

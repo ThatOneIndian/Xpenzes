@@ -83,6 +83,8 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.math.BigDecimal
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 /** What the scanner hands to Add Expense (spec rule 8). */
 data class ReceiptScanResult(val merchant: String, val currency: Currency, val total: BigDecimal, val shares: Map<String, BigDecimal>, val photoJpeg: ByteArray?)
@@ -144,11 +146,11 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, onDone: (Rec
     var tip by remember { mutableStateOf("") }
     var equalExtras by remember { mutableStateOf(false) }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
-    val noText = "Could not detect any readable text on the receipt. Try a clearer photo with good lighting."
+    val noText = str(R.string.could_not_detect_any_readable_text_on_the_receipt_try_a_clea)
 
     fun load(text: String, bitmap: Bitmap?) {
         val parsed = ReceiptLogic.parse(text)
-        if (text.isBlank() || (parsed.items.isEmpty() && parsed.total.signum() <= 0)) { step = "choose"; alert = "Nothing Found" to noText; return }
+        if (text.isBlank() || (parsed.items.isEmpty() && parsed.total.signum() <= 0)) { step = "choose"; alert = str(R.string.nothing_found) to noText; return }
         merchant = parsed.merchant; currency = parsed.currency
         items.clear(); priceTexts.clear()
         // Default: everything assigned to me, so a solo receipt needs no taps.
@@ -162,7 +164,7 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, onDone: (Rec
         scope.launch {
             runCatching { val bmp = loadBitmap(context, uri); bmp to ReceiptOcr.text(bmp) }
                 .onSuccess { (bmp, text) -> load(text, bmp) }
-                .onFailure { step = "choose"; alert = "Couldn't Read Receipt" to noText }
+                .onFailure { step = "choose"; alert = str(R.string.couldnt_read_receipt) to noText }
         }
     }
 
@@ -172,46 +174,46 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, onDone: (Rec
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) read(cameraUri) }
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         // Rule 1: a denied camera gets a clear message.
-        if (granted) takePhoto.launch(cameraUri) else alert = "Camera Access Needed" to "Allow camera access in Settings to photograph receipts."
+        if (granted) takePhoto.launch(cameraUri) else alert = str(R.string.camera_access_needed) to str(R.string.allow_camera_access_in_settings_to_photograph_receipts)
     }
 
     fun nonNegative(text: String?) = Money.parseInput(text)?.takeIf { it.signum() > 0 } ?: BigDecimal.ZERO
     fun current() = items.map { it.copy(price = nonNegative(priceTexts[it.id])) }
     fun split() = ReceiptLogic.split(current(), nonNegative(tax), nonNegative(tip),
         if (equalExtras) ReceiptLogic.ExtraDistribution.EQUAL else ReceiptLogic.ExtraDistribution.PROPORTIONAL, currency)
-    fun name(id: String) = if (id == me) "You" else members.firstOrNull { it.id == id }?.fullName ?: "Someone"
+    fun name(id: String) = if (id == me) str(R.string.you) else members.firstOrNull { it.id == id }?.fullName ?: str(R.string.someone)
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().exposeTestTags().background(XpenzesColors.background).imePadding().testTag("receipt_scanner")) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Cancel", tint = XpenzesColors.text) }
-                Text("Scan receipt", fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = XpenzesColors.text)
+                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, str(R.string.cancel), tint = XpenzesColors.text) }
+                Text(str(R.string.scan_receipt), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = XpenzesColors.text)
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
                 when (step) {
                     "reading" -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator(color = XpenzesColors.accent)
-                            Text("Reading the receipt…", color = XpenzesColors.textMuted, modifier = Modifier.padding(top = 12.dp))
+                            Text(str(R.string.reading_the_receipt), color = XpenzesColors.textMuted, modifier = Modifier.padding(top = 12.dp))
                         }
                     }
                     "choose" -> {
-                        Text("Read a receipt on this device, then assign items to people.", color = XpenzesColors.textMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                        PrimaryButton("Take photo", "receipt_take_photo_button", { askCamera.launch(android.Manifest.permission.CAMERA) })
+                        Text(str(R.string.read_a_receipt_on_this_device_then_assign_items_to_people), color = XpenzesColors.textMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                        PrimaryButton(str(R.string.take_photo), "receipt_take_photo_button", { askCamera.launch(android.Manifest.permission.CAMERA) })
                         TextButton(onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                            modifier = Modifier.fillMaxWidth().testTag("receipt_choose_photo_button")) { Text("Choose photo", color = XpenzesColors.accent) }
+                            modifier = Modifier.fillMaxWidth().testTag("receipt_choose_photo_button")) { Text(str(R.string.choose_photo), color = XpenzesColors.accent) }
                         TextButton(onClick = { showPaste = !showPaste }, modifier = Modifier.fillMaxWidth().testTag("receipt_enter_text_button")) {
-                            Text("Type or paste receipt text", color = XpenzesColors.accent)
+                            Text(str(R.string.type_or_paste_receipt_text), color = XpenzesColors.accent)
                         }
                         if (showPaste) {
                             OutlinedTextField(pasted, { pasted = it }, minLines = 6, textStyle = TextStyle(color = XpenzesColors.text),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp).testTag("receipt_text_field"))
-                            PrimaryButton("Read text", "receipt_read_text_button", { load(pasted, null) })
+                            PrimaryButton(str(R.string.read_text), "receipt_read_text_button", { load(pasted, null) })
                         }
                     }
                     else -> {
-                        XTextField(merchant, { merchant = it }, "Merchant", "receipt_merchant_field")
-                        Text("Items", color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
+                        XTextField(merchant, { merchant = it }, str(R.string.merchant), "receipt_merchant_field")
+                        Text(str(R.string.items), color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
                         items.forEachIndexed { index, item ->
                             Column(Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).padding(12.dp).testTag("receipt_item_row_$index"),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -220,12 +222,12 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, onDone: (Rec
                                         cursorBrush = SolidColor(XpenzesColors.accent), modifier = Modifier.weight(1f).testTag("receipt_item_name_$index"))
                                     BasicTextField(priceTexts[item.id] ?: "", { priceTexts[item.id] = it }, textStyle = TextStyle(color = XpenzesColors.text, textAlign = TextAlign.End),
                                         cursorBrush = SolidColor(XpenzesColors.accent), modifier = Modifier.width(80.dp).testTag("receipt_item_price_$index"))
-                                    IconButton(onClick = { items.removeAt(index) }) { Icon(Icons.Filled.Close, "Remove item", tint = XpenzesColors.danger) }
+                                    IconButton(onClick = { items.removeAt(index) }) { Icon(Icons.Filled.Close, str(R.string.remove_item), tint = XpenzesColors.danger) }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                                     members.forEach { m ->
                                         val on = m.id in item.assigned
-                                        Text(if (m.id == me) "You" else m.fullName.split(" ").first(), style = MaterialTheme.typography.bodySmall,
+                                        Text(if (m.id == me) str(R.string.you) else m.fullName.split(" ").first(), style = MaterialTheme.typography.bodySmall,
                                             color = if (on) XpenzesColors.background else XpenzesColors.text,
                                             modifier = Modifier.background(if (on) XpenzesColors.accent else XpenzesColors.fill, CircleShape)
                                                 .clickable { items[index] = item.copy(assigned = if (on) item.assigned - m.id else item.assigned + m.id) }
@@ -235,20 +237,20 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, onDone: (Rec
                             }
                         }
                         TextButton(onClick = { val i = ReceiptItem(name = "", price = BigDecimal.ZERO, assigned = listOfNotNull(me)); items += i; priceTexts[i.id] = "" },
-                            modifier = Modifier.testTag("receipt_add_item_button")) { Text("+ Add item", color = XpenzesColors.accent) }
+                            modifier = Modifier.testTag("receipt_add_item_button")) { Text("+ " + str(R.string.add_item), color = XpenzesColors.accent) }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             // Visible labels: once filled ("0.00") the placeholders disappear (matches iOS).
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Tax", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
-                                XTextField(tax, { tax = it }, "Tax", "receipt_tax_field")
+                                Text(str(R.string.tax), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+                                XTextField(tax, { tax = it }, str(R.string.tax), "receipt_tax_field")
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Tip", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
-                                XTextField(tip, { tip = it }, "Tip", "receipt_tip_field")
+                                Text(str(R.string.tip), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+                                XTextField(tip, { tip = it }, str(R.string.tip), "receipt_tip_field")
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Split tax and tip equally", color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                            Text(str(R.string.split_tax_and_tip_equally), color = XpenzesColors.text, modifier = Modifier.weight(1f))
                             Switch(equalExtras, { equalExtras = it }, colors = SwitchDefaults.colors(checkedTrackColor = XpenzesColors.accent),
                                 modifier = Modifier.testTag("receipt_tax_mode_toggle"))
                         }
@@ -256,13 +258,13 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, onDone: (Rec
                         if (s.shares.isNotEmpty()) Column(Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).padding(12.dp)) {
                             s.shares.forEach { (id, amount) -> Row { Text(name(id), color = XpenzesColors.text, modifier = Modifier.weight(1f)); Text(Money.format(amount, currency), color = XpenzesColors.text) } }
                             HorizontalDivider(color = XpenzesColors.border, modifier = Modifier.padding(vertical = 6.dp))
-                            Row { Text("Total", color = XpenzesColors.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text(Money.format(s.totalCalculated, currency), color = XpenzesColors.text, fontWeight = FontWeight.Bold) }
+                            Row { Text(str(R.string.total), color = XpenzesColors.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text(Money.format(s.totalCalculated, currency), color = XpenzesColors.text, fontWeight = FontWeight.Bold) }
                         }
-                        PrimaryButton("Use these amounts", "receipt_confirm_button", {
+                        PrimaryButton(str(R.string.use_these_amounts), "receipt_confirm_button", {
                             // Rule 6: at least one item and one assignee.
                             when {
-                                items.isEmpty() -> alert = "No Items" to "Add at least one item."
-                                s.shares.isEmpty() -> alert = "Nobody Assigned" to "Assign at least one item to someone."
+                                items.isEmpty() -> alert = str(R.string.no_items) to str(R.string.add_at_least_one_item)
+                                s.shares.isEmpty() -> alert = str(R.string.nobody_assigned) to str(R.string.assign_at_least_one_item_to_someone)
                                 else -> { onDone(ReceiptScanResult(merchant, currency, s.totalCalculated, s.byId, photo?.receiptJpeg())); onDismiss() }
                             }
                         })
@@ -272,5 +274,5 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, onDone: (Rec
         }
     }
     alert?.let { (t, m) -> AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { alert = null }, title = { Text(t) }, text = { Text(m) },
-        confirmButton = { TextButton(onClick = { alert = null }) { Text("OK") } }) }
+        confirmButton = { TextButton(onClick = { alert = null }) { Text(str(R.string.ok)) } }) }
 }

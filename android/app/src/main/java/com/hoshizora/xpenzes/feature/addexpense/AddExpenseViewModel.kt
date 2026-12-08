@@ -30,8 +30,14 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 import java.math.BigDecimal
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
-enum class ExpenseFrequency(val label: String) { NONE("Doesn't repeat"), WEEKLY("Weekly"), MONTHLY("Monthly") }
+enum class ExpenseFrequency {
+    NONE, WEEKLY, MONTHLY;
+
+    val label: String get() = when (this) { NONE -> str(R.string.doesnt_repeat); WEEKLY -> str(R.string.weekly); MONTHLY -> str(R.string.monthly) }
+}
 
 /** The half-entered form, saved per group on the device (rule 10). Legacy key `@expense_draft_<groupId>`. */
 @Serializable
@@ -201,7 +207,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
             try {
                 val members = Backend.client.from("group_members").select(Columns.raw("user_id, profiles(full_name)")) {
                     filter { eq("group_id", groupId); eq("status", "accepted") }
-                }.decodeList<MemberRow>().map { ExpenseMember(it.userId, it.profiles?.fullName?.trim()?.takeIf(String::isNotEmpty) ?: "Unknown User") }
+                }.decodeList<MemberRow>().map { ExpenseMember(it.userId, it.profiles?.fullName?.trim()?.takeIf(String::isNotEmpty) ?: str(R.string.unknown_user)) }
                 _state.update { it.copy(members = members) }
                 if (expenseId != null) loadForEdit(expenseId, members)
                 else {
@@ -212,7 +218,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
                 _state.update { it.copy(loading = false) }
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                _state.update { it.copy(loading = false, alert = "Error" to AuthApiError.from(e).userMessage) }
+                _state.update { it.copy(loading = false, alert = str(R.string.error) to AuthApiError.from(e).userMessage) }
             }
         }
     }
@@ -284,7 +290,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
             _state.update { it.copy(alert = ChargedAmount.OFF_TITLE to ChargedAmount.OFF_MESSAGE) }
             return
         }
-        val payer = s.paidBy ?: run { _state.update { it.copy(alert = "Missing Info" to "Choose who paid.") }; return }
+        val payer = s.paidBy ?: run { _state.update { it.copy(alert = str(R.string.missing_info) to str(R.string.choose_who_paid)) }; return }
         val splits = ExpenseMath.splitsForSave(s.memberIds, s.involvedInOrder.toSet(), s.mode, s.custom, s.totalUnits, s.currency, s.percents)
             .map { (id, amount) -> SplitPayload(id, ExpenseMath.text(amount, s.currency)) }
         _state.update { it.copy(saving = true) }
@@ -318,14 +324,14 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
                 if (isEditing && newPath != null) existingReceiptPath?.let { ReceiptStorage.remove(listOf(it)) }
                 _state.update {
                     if (photoFailed) it.copy(saving = false, savedWithNotice = true,
-                        alert = "Saved" to "The expense was saved, but the receipt photo couldn't be uploaded.")
+                        alert = str(R.string.saved) to str(R.string.the_expense_was_saved_but_the_receipt_photo_couldnt_be_uploa))
                     else it.copy(saving = false, saved = true)
                 }
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 // The save failed: don't leave an orphaned photo behind.
                 newPath?.let { ReceiptStorage.remove(listOf(it)) }
-                _state.update { it.copy(saving = false, alert = "Submission Error" to AuthApiError.from(e).userMessage) }
+                _state.update { it.copy(saving = false, alert = str(R.string.submission_error) to AuthApiError.from(e).userMessage) }
             }
         }
     }

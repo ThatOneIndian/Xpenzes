@@ -63,13 +63,15 @@ import com.hoshizora.xpenzes.ui.theme.FontSizes
 import com.hoshizora.xpenzes.ui.theme.Radii
 import com.hoshizora.xpenzes.ui.theme.XpenzesColors
 import java.math.BigDecimal
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 @Composable
 private fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
         if (onBack != null) {
             IconButton(onClick = onBack, modifier = Modifier.testTag("back_button")) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = XpenzesColors.text)
+                Icon(Icons.Filled.ArrowBack, contentDescription = str(R.string.back), tint = XpenzesColors.text)
             }
         } else Spacer(Modifier.size(12.dp))
         Text(title, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text,
@@ -99,9 +101,9 @@ fun GroupsScreen(
 
     Box(Modifier.fillMaxSize().testTag("groups_screen")) {
         Column(Modifier.fillMaxSize()) {
-            TopBar("Groups") {
+            TopBar(str(R.string.groups)) {
                 TextButton(onClick = onAddFriend, modifier = Modifier.testTag("add_friend_button")) {
-                    Text("+ Add Friend", color = XpenzesColors.accent)
+                    Text(str(R.string.plus_add_friend), color = XpenzesColors.accent)
                 }
             }
             PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = { userId?.let { vm.load(it, true) } }, modifier = Modifier.fillMaxSize()) {
@@ -119,12 +121,12 @@ fun GroupsScreen(
                         is GroupsUiState.Phase.Failed -> item {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 40.dp)) {
                                 MessageText(phase.message, isError = true)
-                                PrimaryButton("Try again", "retry_button", { userId?.let { vm.load(it) } })
+                                PrimaryButton(str(R.string.try_again), "retry_button", { userId?.let { vm.load(it) } })
                             }
                         }
                         GroupsUiState.Phase.Loaded -> {
                             if (state.groups.isEmpty()) item {
-                                Text("You aren't in any groups yet. Create one!", color = XpenzesColors.textMuted,
+                                Text(str(R.string.you_arent_in_any_groups_yet_create_one), color = XpenzesColors.textMuted,
                                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 40.dp).testTag("groups_empty"))
                             }
                             items(state.sortedGroups, key = { it.id }) { group ->
@@ -147,7 +149,7 @@ fun GroupsScreen(
             containerColor = XpenzesColors.accent,
             contentColor = XpenzesColors.background,
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text("New Group", fontWeight = FontWeight.SemiBold) },
+            text = { Text(str(R.string.new_group), fontWeight = FontWeight.SemiBold) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp).testTag("create_group_button"),
         )
     }
@@ -171,10 +173,10 @@ private fun GroupRow(group: GroupSummary, net: BigDecimal, currency: Currency, p
                 Text(group.name, color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text("Owed: ${Money.format(net.max(BigDecimal.ZERO), currency)}", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
-            Text("To pay: ${Money.format(net.negate().max(BigDecimal.ZERO), currency)}", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+            Text(str(R.string.owed_n, Money.format(net.max(BigDecimal.ZERO), currency)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+            Text(str(R.string.to_pay_n, Money.format(net.negate().max(BigDecimal.ZERO), currency)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
         }
-        IconButton(onClick = onPin, modifier = Modifier.testTag("group_pin_button_${group.id}").semantics { contentDescription = if (pinned) "Unpin" else "Pin" }) {
+        IconButton(onClick = onPin, modifier = Modifier.testTag("group_pin_button_${group.id}").semantics { contentDescription = if (pinned) str(R.string.unpin) else str(R.string.pin) }) {
             Icon(if (pinned) Icons.Filled.Star else Icons.Outlined.Star, contentDescription = null,
                 tint = if (pinned) XpenzesColors.accent else XpenzesColors.textMuted)
         }
@@ -191,16 +193,16 @@ fun CreateGroupScreen(userId: String?, onBack: () -> Unit, onCreated: (id: Strin
     LaunchedEffect(state.createdId) { state.createdId?.let { onCreated(it, state.name.trim()) } }
 
     Column(Modifier.fillMaxSize().imePadding().testTag("create_group_screen")) {
-        TopBar("New group", onBack)
+        TopBar(str(R.string.new_group_2), onBack)
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
-            XTextField(state.name, vm::onName, "Group name", "group_name_field")
-            XTextField(state.description, vm::onDescription, "Description (optional)", "group_description_field")
-            Text("Invite friends", color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+            XTextField(state.name, vm::onName, str(R.string.group_name), "group_name_field")
+            XTextField(state.description, vm::onDescription, str(R.string.description_optional), "group_description_field")
+            Text(str(R.string.invite_friends), color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
             if (state.friends.isEmpty()) {
-                Text("Add friends first to invite them, or share the group's invite link later.",
+                Text(str(R.string.add_friends_first_to_invite_them_or_share_the_groups_invite),
                     color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
             }
             state.friends.forEach { friend ->
@@ -217,12 +219,12 @@ fun CreateGroupScreen(userId: String?, onBack: () -> Unit, onCreated: (id: Strin
                         Text(friend.displayName, color = XpenzesColors.text)
                         friend.username?.let { Text("@$it", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall) }
                     }
-                    Icon(Icons.Filled.CheckCircle, contentDescription = if (selected) "Selected" else "Not selected",
+                    Icon(Icons.Filled.CheckCircle, contentDescription = if (selected) str(R.string.selected_text) else str(R.string.not_selected_text),
                         tint = if (selected) XpenzesColors.accent else XpenzesColors.border)
                 }
             }
             state.error?.let { MessageText(it, isError = true) }
-            PrimaryButton("Create group", "create_group_submit", { vm.create(userId) }, isLoading = state.isSaving,
+            PrimaryButton(str(R.string.create_group), "create_group_submit", { vm.create(userId) }, isLoading = state.isSaving,
                 modifier = Modifier.padding(top = 8.dp))
         }
     }
@@ -244,13 +246,13 @@ fun JoinGroupScreen(code: String, onJoined: (String) -> Unit, onBackToGroups: ()
         when (val s = state) {
             is JoinGroupViewModel.State.Failed -> {
                 Text("⚠️", fontSize = 40.sp)
-                Text("Couldn't join", fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text)
+                Text(str(R.string.couldnt_join), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text)
                 Text(s.message, color = XpenzesColors.textMuted, textAlign = TextAlign.Center, modifier = Modifier.testTag("join_status_text"))
-                PrimaryButton("Go to Groups", "join_back_button", onBackToGroups)
+                PrimaryButton(str(R.string.go_to_groups), "join_back_button", onBackToGroups)
             }
             else -> {
                 CircularProgressIndicator(color = XpenzesColors.accent)
-                Text("Joining group…", color = XpenzesColors.textMuted, modifier = Modifier.testTag("join_status_text"))
+                Text(str(R.string.joining_group), color = XpenzesColors.textMuted, modifier = Modifier.testTag("join_status_text"))
             }
         }
     }

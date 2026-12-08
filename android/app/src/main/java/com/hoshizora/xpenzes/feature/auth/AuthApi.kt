@@ -18,6 +18,8 @@ import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.io.IOException
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 /** The auth and profile calls the auth screens make. An interface so ViewModels test with a fake. */
 interface AuthApi {
@@ -34,14 +36,18 @@ interface AuthApi {
     suspend fun createProfile(userId: String, username: String, fullName: String)
 }
 
-sealed class AuthApiError(val userMessage: String) : Exception(userMessage) {
+sealed class AuthApiError : Exception() {
+    /** Read on use so it follows the app language. */
+    abstract val userMessage: String
+    override val message: String get() = userMessage
+
     /** Rule 9.2: shown as "try again in a minute". */
-    data object RateLimited : AuthApiError("Too many attempts. Try again in a minute.")
-    data object Network : AuthApiError("Couldn't reach the server. Check your connection and try again.")
+    data object RateLimited : AuthApiError() { override val userMessage get() = str(R.string.too_many_attempts_try_again_in_a_minute) }
+    data object Network : AuthApiError() { override val userMessage get() = str(R.string.couldnt_reach_the_server_check_your_connection_and_try_again) }
     /** profiles.username unique violation. */
-    data object UsernameTaken : AuthApiError("This username has already been taken.")
+    data object UsernameTaken : AuthApiError() { override val userMessage get() = str(R.string.this_username_has_already_been_taken) }
     /** Anything else, with the server's own text (rule 3). */
-    class Server(message: String) : AuthApiError(message)
+    class Server(override val userMessage: String) : AuthApiError()
 
     companion object {
         fun from(e: Throwable): AuthApiError = when (e) {
@@ -57,7 +63,7 @@ sealed class AuthApiError(val userMessage: String) : Exception(userMessage) {
             is PostgrestRestException -> if (e.code == "23505") UsernameTaken else Server(e.error)
             is RestException -> Server(e.description?.takeIf { it.isNotBlank() } ?: e.error)
             is HttpRequestException, is IOException -> Network
-            else -> Server(e.message ?: "Something went wrong.")
+            else -> Server(e.message ?: str(R.string.something_went_wrong_2))
         }
     }
 }

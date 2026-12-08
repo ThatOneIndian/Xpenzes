@@ -3,6 +3,8 @@ package com.hoshizora.xpenzes.feature.auth
 import com.hoshizora.xpenzes.core.URL_SCHEME
 import java.net.URI
 import java.net.URLDecoder
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 /** Where the app should be, given the auth state (specs/auth.md rules 2 and 9.5). */
 sealed interface AppRoute {
@@ -107,8 +109,8 @@ object AuthValidation {
     }
 
     fun newPasswordError(password: String, confirmation: String): String? = when {
-        password.isEmpty() -> "Enter a new password."
-        password != confirmation -> "The passwords don't match."
+        password.isEmpty() -> str(R.string.enter_a_new_password)
+        password != confirmation -> str(R.string.the_passwords_dont_match)
         else -> null
     }
 }

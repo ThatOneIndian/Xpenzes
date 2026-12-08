@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 /**
  * Invite links waiting to be opened. Every link is stored first and opened as soon as the main
@@ -116,8 +118,8 @@ class CreateGroupViewModel : ViewModel() {
     fun create(creator: String?) {
         val s = _state.value
         val name = s.name.trim()
-        if (name.isEmpty()) { _state.update { it.copy(error = "Group name is required.") }; return }
-        if (creator == null) { _state.update { it.copy(error = "You need to be signed in.") }; return }
+        if (name.isEmpty()) { _state.update { it.copy(error = str(R.string.group_name_is_required)) }; return }
+        if (creator == null) { _state.update { it.copy(error = str(R.string.you_need_to_be_signed_in)) }; return }
         _state.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
             try {

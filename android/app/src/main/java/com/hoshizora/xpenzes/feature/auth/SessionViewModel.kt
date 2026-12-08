@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 /** App-wide auth state and the routing gate (specs/auth.md rules 1, 2, 6 and 9). Activity-scoped. */
 class SessionViewModel(app: Application) : AndroidViewModel(app) {
@@ -44,7 +46,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The server deleted the account: clear the local session only and say so on Sign in. */
     fun accountDeleted() {
-        notice.value = "Account Deleted" to "Your account has been deleted. Sorry to see you go!"
+        notice.value = str(R.string.account_deleted) to str(R.string.your_account_has_been_deleted_sorry_to_see_you_go)
         viewModelScope.launch {
             runCatching { client.auth.signOut(SignOutScope.LOCAL) }
             prefs.edit { remove(RECOVERY_PENDING) }
@@ -193,8 +195,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun requestNewResetLink() {
         recovery.value = RecoveryState.NONE
         if (_userId.value != null) {
-            notice.value = "You're signed in" to
-                "To change your password, go to Settings \u2192 Change password. To reset it instead, sign out first."
+            notice.value = str(R.string.youre_signed_in) to
+                str(R.string.to_change_your_password_go_to_settings_change_password_to_re)
         } else {
             wantsForgotPassword.value = true
         }

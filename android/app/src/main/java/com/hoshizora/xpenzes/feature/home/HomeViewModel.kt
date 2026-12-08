@@ -21,6 +21,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.OffsetDateTime
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 object HomeApi {
     @Serializable private data class NameRow(@SerialName("full_name") val fullName: String? = null, val username: String? = null)
@@ -43,7 +45,7 @@ object HomeApi {
         val row = Backend.client.from("profiles").select(Columns.list("full_name", "username")) {
             filter { eq("id", userId) }
         }.decodeSingle<NameRow>()
-        val name = listOfNotNull(row.fullName, row.username).map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "there"
+        val name = listOfNotNull(row.fullName, row.username).map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: str(R.string.there)
         return name.split(" ").first()
     }
 

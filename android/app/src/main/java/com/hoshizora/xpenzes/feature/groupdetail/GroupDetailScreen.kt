@@ -79,8 +79,13 @@ import com.hoshizora.xpenzes.ui.theme.XpenzesColors
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.AppStrings
+import com.hoshizora.xpenzes.core.l10n.str
 
-private val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault())
+// A getter so dates follow the app language (specs/localization.md).
+private val dateFormat: DateTimeFormatter
+    get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(AppStrings.locale).withZone(ZoneId.systemDefault())
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,8 +113,8 @@ fun GroupDetailScreen(
     val isOwner = data?.info?.createdBy != null && data.info.createdBy == me
     val isDirect = data?.info?.isDirect == true
     val title = when {
-        data == null -> initialName ?: "Group"
-        isDirect -> "You & ${data.members.firstOrNull { it.userId != me }?.firstName ?: "Friend"}"
+        data == null -> initialName ?: str(R.string.group)
+        isDirect -> str(R.string.you_and_n, data.members.firstOrNull { it.userId != me }?.firstName ?: str(R.string.friend))
         else -> data.info.name
     }
 
@@ -126,7 +131,7 @@ fun GroupDetailScreen(
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
                 IconButton(onClick = onBack, modifier = Modifier.testTag("back_button")) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = XpenzesColors.text)
+                    Icon(Icons.Filled.ArrowBack, contentDescription = str(R.string.back), tint = XpenzesColors.text)
                 }
                 Spacer(Modifier.weight(1f))
                 if (data != null) {
@@ -135,15 +140,15 @@ fun GroupDetailScreen(
                         // Rule 4: nothing to export, or the CSV in the share sheet.
                         if (data.expenses.isEmpty()) nothingToExport = true
                         else runCatching { GroupCsv.share(ctx, GroupCsv.build(data.expenses, data.members, data.shares), GroupCsv.fileName(title)) }
-                            .onFailure { vm.showError("Could not create the CSV file.") }
-                    }, modifier = Modifier.testTag("export_csv_button")) { Text("Export", color = XpenzesColors.accent) }
+                            .onFailure { vm.showError(str(R.string.could_not_create_the_csv_file)) }
+                    }, modifier = Modifier.testTag("export_csv_button")) { Text(str(R.string.export), color = XpenzesColors.accent) }
                 }
                 if (data != null && !isDirect) {
                     TextButton(onClick = { showInviteLink = true }, modifier = Modifier.testTag("invite_link_button")) {
-                        Text("Invite link", color = XpenzesColors.accent)
+                        Text(str(R.string.invite_link), color = XpenzesColors.accent)
                     }
                     if (isOwner) TextButton(onClick = { showEdit = true }, modifier = Modifier.testTag("group_edit_button")) {
-                        Text("Edit", color = XpenzesColors.accent)
+                        Text(str(R.string.edit), color = XpenzesColors.accent)
                     }
                 }
             }
@@ -153,7 +158,7 @@ fun GroupDetailScreen(
                 }
                 is GroupDetailUiState.Phase.Failed -> Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     MessageText(phase.message, isError = true)
-                    PrimaryButton("Try again", "retry_button", vm::load)
+                    PrimaryButton(str(R.string.try_again), "retry_button", vm::load)
                 }
                 GroupDetailUiState.Phase.Loaded -> if (data != null) LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -185,8 +190,8 @@ fun GroupDetailScreen(
                     }
                     item { RecurringSection(groupId, data.expenses.size) }
                     item { ExpenseFilters(state, vm) }
-                    if (data.expenses.isEmpty()) item { Text("No expenses yet. Add the first one!", color = XpenzesColors.textMuted) }
-                    else if (state.visibleExpenses.isEmpty()) item { Text("No expenses match.", color = XpenzesColors.textMuted) }
+                    if (data.expenses.isEmpty()) item { Text(str(R.string.no_expenses_yet_add_the_first_one), color = XpenzesColors.textMuted) }
+                    else if (state.visibleExpenses.isEmpty()) item { Text(str(R.string.no_expenses_match), color = XpenzesColors.textMuted) }
                     items(state.visibleExpenses, key = { it.id }) { e -> ExpenseRow(e, data.members, me) { selected = e } }
                 }
             }
@@ -195,7 +200,7 @@ fun GroupDetailScreen(
             onClick = { onAddExpense(groupId, null) },
             containerColor = XpenzesColors.accent, contentColor = XpenzesColors.background,
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text("Add expense", fontWeight = FontWeight.SemiBold) },
+            text = { Text(str(R.string.add_expense_2), fontWeight = FontWeight.SemiBold) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp).testTag("add_expense_button"),
         )
     }
@@ -211,24 +216,24 @@ fun GroupDetailScreen(
         if (data != null) SettleUpSheet(d, groupId, title, data, me, prefs.rates,
             onSaved = { settling = null; vm.load() }, onDismiss = { settling = null })
     }
-    if (notInvolved) AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { notInvolved = false }, title = { Text("Permission Denied") },
-        text = { Text("Only the two people in this debt can settle it.") },
-        confirmButton = { TextButton(onClick = { notInvolved = false }) { Text("OK") } })
+    if (notInvolved) AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { notInvolved = false }, title = { Text(str(R.string.permission_denied)) },
+        text = { Text(str(R.string.only_the_two_people_in_this_debt_can_settle_it)) },
+        confirmButton = { TextButton(onClick = { notInvolved = false }) { Text(str(R.string.ok)) } })
     memberToRemove?.let { m ->
         AlertDialog(modifier = Modifier.exposeTestTags(), 
             onDismissRequest = { memberToRemove = null },
-            title = { Text("Remove member") },
-            text = { Text("Remove ${m.fullName} from the group?") },
-            confirmButton = { TextButton(onClick = { vm.removeMember(m); memberToRemove = null }) { Text("Remove", color = XpenzesColors.danger) } },
-            dismissButton = { TextButton(onClick = { memberToRemove = null }) { Text("Cancel") } },
+            title = { Text(str(R.string.remove_member)) },
+            text = { Text(str(R.string.remove_n_from_the_group, m.fullName)) },
+            confirmButton = { TextButton(onClick = { vm.removeMember(m); memberToRemove = null }) { Text(str(R.string.remove), color = XpenzesColors.danger) } },
+            dismissButton = { TextButton(onClick = { memberToRemove = null }) { Text(str(R.string.cancel)) } },
         )
     }
     if (nothingToExport) AlertDialog(onDismissRequest = { nothingToExport = false },
-        title = { Text("Nothing to Export") }, text = { Text("This group has no expenses yet.") },
-        confirmButton = { TextButton(onClick = { nothingToExport = false }) { Text("OK") } })
+        title = { Text(str(R.string.nothing_to_export)) }, text = { Text(str(R.string.this_group_has_no_expenses_yet)) },
+        confirmButton = { TextButton(onClick = { nothingToExport = false }) { Text(str(R.string.ok)) } })
     state.actionError?.let { msg ->
-        AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = vm::clearError, title = { Text("Something went wrong") }, text = { Text(msg) },
-            confirmButton = { TextButton(onClick = vm::clearError) { Text("OK") } })
+        AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = vm::clearError, title = { Text(str(R.string.something_went_wrong)) }, text = { Text(msg) },
+            confirmButton = { TextButton(onClick = vm::clearError) { Text(str(R.string.ok)) } })
     }
 }
 
@@ -250,17 +255,17 @@ private fun Members(
                     .padding(12.dp).testTag("join_friends_hint"),
             ) {
                 Text("👥", fontSize = 16.sp)
-                Text("You joined this group. Tap + next to someone to send them a friend request.",
+                Text(str(R.string.you_joined_this_group_tap_plus_next_to_someone_to_send_them),
                     color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 IconButton(onClick = onDismissJoinHint, modifier = Modifier.size(24.dp).testTag("join_friends_hint_dismiss")) {
-                    Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = XpenzesColors.textMuted, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.Close, contentDescription = str(R.string.dismiss), tint = XpenzesColors.textMuted, modifier = Modifier.size(16.dp))
                 }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionTitle("Members")
+            SectionTitle(str(R.string.members))
             Spacer(Modifier.weight(1f))
-            if (!isDirect) TextButton(onClick = onInvite, modifier = Modifier.testTag("invite_friend_button")) { Text("+ Invite", color = XpenzesColors.accent) }
+            if (!isDirect) TextButton(onClick = onInvite, modifier = Modifier.testTag("invite_friend_button")) { Text("+ " + str(R.string.invite), color = XpenzesColors.accent) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("members_button")) {
             data.members.forEach { m ->
@@ -274,9 +279,9 @@ private fun Members(
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                         .testTag(if (removable) "remove_member_button_${m.userId}" else "member_${m.userId}"),
                 ) {
-                    Text(if (m.userId == me) "You" else m.firstName, color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall)
+                    Text(if (m.userId == me) str(R.string.you) else m.firstName, color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall)
                     if (m.userId == data.info.createdBy && !isDirect) Text("👑", fontSize = 10.sp)
-                    if (removable) Icon(Icons.Filled.Close, contentDescription = "Remove", tint = XpenzesColors.textMuted, modifier = Modifier.size(14.dp))
+                    if (removable) Icon(Icons.Filled.Close, contentDescription = str(R.string.remove), tint = XpenzesColors.textMuted, modifier = Modifier.size(14.dp))
                 }
                 if (!isDirect) MemberFriendControl(m, friendState(m), onAddFriend, onAcceptFriend)
                 }
@@ -292,13 +297,13 @@ private fun MemberFriendControl(
 ) {
     when (state) {
         MemberFriendState.NotFriends -> TextButton(onClick = { onAdd(m) }, modifier = Modifier.testTag("member_add_friend_button_${m.userId}")) {
-            Text("+ Friend", color = XpenzesColors.accent, style = MaterialTheme.typography.labelSmall)
+            Text(str(R.string.plus_friend), color = XpenzesColors.accent, style = MaterialTheme.typography.labelSmall)
         }
         is MemberFriendState.Incoming -> TextButton(onClick = { onAccept(state.requestId, m) },
             modifier = Modifier.testTag("member_accept_friend_button_${m.userId}")) {
-            Text("Accept", color = XpenzesColors.accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+            Text(str(R.string.accept), color = XpenzesColors.accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
         }
-        MemberFriendState.Requested -> Text("Requested", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall,
+        MemberFriendState.Requested -> Text(str(R.string.requested), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(horizontal = 8.dp).testTag("member_friend_status_${m.userId}"))
         MemberFriendState.Friends, null -> Unit
     }
@@ -307,10 +312,10 @@ private fun MemberFriendControl(
 @Composable
 private fun Balances(data: GroupDetailData, me: String?, prefs: Prefs, onTap: (com.hoshizora.xpenzes.feature.balances.PairDebt) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Balances")
-        if (data.debts.isEmpty()) Text("Everyone is square! No open debts. ✓", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+        SectionTitle(str(R.string.balances))
+        if (data.debts.isEmpty()) Text(str(R.string.everyone_is_square_no_open_debts), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
         data.debts.forEach { d ->
-            fun name(id: String) = if (id == me) "You" else data.members.firstOrNull { it.userId == id }?.firstName ?: "Someone"
+            fun name(id: String) = if (id == me) str(R.string.you) else data.members.firstOrNull { it.userId == id }?.firstName ?: str(R.string.someone)
             val involved = d.debtorId == me || d.creditorId == me
             val color = when (me) { d.creditorId -> XpenzesColors.success; d.debtorId -> XpenzesColors.danger; else -> XpenzesColors.text }
             val detail = when {
@@ -341,9 +346,9 @@ private fun Balances(data: GroupDetailData, me: String?, prefs: Prefs, onTap: (c
 private fun ExpenseFilters(state: GroupDetailUiState, vm: GroupDetailViewModel) {
     val data = state.data ?: return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Expenses")
+        SectionTitle(str(R.string.expenses))
         if (data.expenses.isNotEmpty()) {
-            XTextField(state.query, vm::onQuery, "Search expenses", "expense_search_field")
+            XTextField(state.query, vm::onQuery, str(R.string.search_expenses), "expense_search_field")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 GroupDetailLogic.usedCategories(data.expenses).forEach { c ->
                     val on = state.categoryFilter == c.id
@@ -359,7 +364,7 @@ private fun ExpenseFilters(state: GroupDetailUiState, vm: GroupDetailViewModel) 
 @Composable
 private fun ExpenseRow(e: GroupExpense, members: List<GroupMember>, me: String?, onClick: () -> Unit) {
     val category = ExpenseCategory.of(if (e.isSettlement) "settlement" else e.category)
-    val payer = if (e.paidBy == me) "You" else members.firstOrNull { it.userId == e.paidBy }?.firstName ?: "Someone"
+    val payer = if (e.paidBy == me) str(R.string.you) else members.firstOrNull { it.userId == e.paidBy }?.firstName ?: str(R.string.someone)
     Row(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).clickable(onClick = onClick)
@@ -370,7 +375,7 @@ private fun ExpenseRow(e: GroupExpense, members: List<GroupMember>, me: String?,
         }
         Column(Modifier.weight(1f)) {
             Text(e.description, color = XpenzesColors.text, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("$payer paid · ${dateFormat.format(e.createdAt)}", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+            Text(str(R.string.n_paid_n2, payer, dateFormat.format(e.createdAt)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
         }
         if (e.receiptPath != null) Text("📎", fontSize = 12.sp)
         Text(Money.format(e.amount, e.currency), color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
@@ -391,7 +396,7 @@ private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, o
     LaunchedEffect(loadReceipt) {
         if (loadReceipt && e.receiptPath != null) {
             runCatching { GroupDetailApi.receipt(e.receiptPath) }
-                .onSuccess { receipt = it }.onFailure { receiptError = "Could not load the receipt photo." }
+                .onSuccess { receipt = it }.onFailure { receiptError = str(R.string.could_not_load_the_receipt_photo) }
         }
     }
 
@@ -399,7 +404,7 @@ private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, o
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState())) {
             Text("${category.emoji} ${category.label}", color = category.color, style = MaterialTheme.typography.bodySmall)
             Text(e.description, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text)
-            Text("Paid by ${members.firstOrNull { it.userId == e.paidBy }?.fullName ?: "Unknown member"} · ${dateFormat.format(e.createdAt)}",
+            Text(str(R.string.paid_by_n_n2, members.firstOrNull { it.userId == e.paidBy }?.fullName ?: str(R.string.unknown_member), dateFormat.format(e.createdAt)),
                 color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
             GroupDetailLogic.addedByText(e, members, me)?.let {
                 Text(it, color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
@@ -408,27 +413,27 @@ private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, o
             Text(Money.format(e.amount, e.currency), color = XpenzesColors.text, fontSize = FontSizes.heading, fontWeight = FontWeight.SemiBold)
             shares.forEach { s ->
                 Row {
-                    Text(if (s.userId == me) "You" else members.firstOrNull { it.userId == s.userId }?.fullName ?: "Someone", color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                    Text(if (s.userId == me) str(R.string.you) else members.firstOrNull { it.userId == s.userId }?.fullName ?: str(R.string.someone), color = XpenzesColors.text, modifier = Modifier.weight(1f))
                     Text(Money.format(s.amount, e.currency), color = XpenzesColors.textMuted)
                 }
             }
             if (e.receiptPath != null) {
-                receipt?.let { Image(it.asImageBitmap(), contentDescription = "Receipt", modifier = Modifier.fillMaxWidth().testTag("receipt_image")) }
-                    ?: LinkButton("View receipt", "view_receipt_button", { loadReceipt = true })
+                receipt?.let { Image(it.asImageBitmap(), contentDescription = str(R.string.receipt), modifier = Modifier.fillMaxWidth().testTag("receipt_image")) }
+                    ?: LinkButton(str(R.string.view_receipt), "view_receipt_button", { loadReceipt = true })
                 receiptError?.let { MessageText(it, isError = true) }
             }
             if (canManage) Row {
-                if (!e.isSettlement) LinkButton("Edit", "expense_edit_button", onEdit)
+                if (!e.isSettlement) LinkButton(str(R.string.edit), "expense_edit_button", onEdit)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { confirmDelete = true }, modifier = Modifier.testTag("expense_delete_button")) { Text("Delete", color = XpenzesColors.danger) }
+                TextButton(onClick = { confirmDelete = true }, modifier = Modifier.testTag("expense_delete_button")) { Text(str(R.string.delete), color = XpenzesColors.danger) }
             }
         }
     }
     if (confirmDelete) AlertDialog(modifier = Modifier.exposeTestTags(), 
         onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete this expense?") }, text = { Text("This can't be undone.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Delete", color = XpenzesColors.danger) } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        title = { Text(str(R.string.delete_this_expense)) }, text = { Text(str(R.string.this_cant_be_undone_2)) },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text(str(R.string.delete), color = XpenzesColors.danger) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(str(R.string.cancel)) } },
     )
 }
 
@@ -440,18 +445,18 @@ private fun InviteFriendsSheet(userId: String, groupId: String, vm: GroupDetailV
     LaunchedEffect(Unit) { friends = runCatching { GroupDetailApi.friendsToInvite(userId, groupId) }.getOrDefault(emptyList()) }
     ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
-            Text("Invite friends", color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
+            Text(str(R.string.invite_friends), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
             when {
                 friends == null -> CircularProgressIndicator(color = XpenzesColors.accent)
-                friends!!.isEmpty() -> Text("All your friends are already in this group, or you haven't added any yet.", color = XpenzesColors.textMuted)
+                friends!!.isEmpty() -> Text(str(R.string.all_your_friends_are_already_in_this_group_or_you_havent_add), color = XpenzesColors.textMuted)
                 else -> friends!!.forEach { f ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(f.displayName, color = XpenzesColors.text)
                             f.username?.let { Text("@$it", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall) }
                         }
-                        if (f.id in invited) Text("Invited", color = XpenzesColors.success)
-                        else TextButton(onClick = { vm.invite(f) { invited = invited + f.id } }, modifier = Modifier.testTag("invite_${f.id}")) { Text("Invite") }
+                        if (f.id in invited) Text(str(R.string.invited), color = XpenzesColors.success)
+                        else TextButton(onClick = { vm.invite(f) { invited = invited + f.id } }, modifier = Modifier.testTag("invite_${f.id}")) { Text(str(R.string.invite)) }
                     }
                 }
             }
@@ -473,36 +478,36 @@ private fun InviteLinkSheet(data: GroupDetailData, isOwner: Boolean, vm: GroupDe
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
                 .padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             if (url == null) {
-                Text("This group has no invite link.", color = XpenzesColors.textMuted)
+                Text(str(R.string.this_group_has_no_invite_link), color = XpenzesColors.textMuted)
                 return@Column
             }
-            qr?.let { Image(it.asImageBitmap(), contentDescription = "Invite QR code", modifier = Modifier.size(220.dp).testTag("invite_qr")) }
+            qr?.let { Image(it.asImageBitmap(), contentDescription = str(R.string.invite_qr_code), modifier = Modifier.size(220.dp).testTag("invite_qr")) }
             Text(url, color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("invite_link_text"))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton(onClick = {
-                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Invite link", url))
+                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(str(R.string.invite_link), url))
                     copied = true
-                }, modifier = Modifier.testTag("invite_copy_button")) { Text(if (copied) "Copied ✓" else "Copy link", color = XpenzesColors.accent) }
+                }, modifier = Modifier.testTag("invite_copy_button")) { Text(if (copied) str(R.string.copied) + " ✓" else str(R.string.copy_link), color = XpenzesColors.accent) }
                 TextButton(onClick = {
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, "Join \"${data.info.name}\" on Xpenzes: $url")
+                        .putExtra(Intent.EXTRA_TEXT, str(R.string.join_n_on_xpenzes_n2, data.info.name, url))
                     context.startActivity(Intent.createChooser(send, null))
                 }) {
                     Icon(Icons.Filled.Share, contentDescription = null, tint = XpenzesColors.accent)
                     Spacer(Modifier.width(6.dp))
-                    Text("Share", color = XpenzesColors.accent)
+                    Text(str(R.string.share), color = XpenzesColors.accent)
                 }
             }
             if (isOwner) TextButton(onClick = { confirmReset = true }, modifier = Modifier.testTag("invite_reset_button")) {
-                Text("Reset link", color = XpenzesColors.danger)
+                Text(str(R.string.reset_link), color = XpenzesColors.danger)
             }
         }
     }
     if (confirmReset) AlertDialog(modifier = Modifier.exposeTestTags(), 
         onDismissRequest = { confirmReset = false },
-        title = { Text("Reset invite link?") }, text = { Text("The current link and QR code will stop working.") },
-        confirmButton = { TextButton(onClick = { confirmReset = false; vm.resetInvite() }) { Text("Reset", color = XpenzesColors.danger) } },
-        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
+        title = { Text(str(R.string.reset_invite_link)) }, text = { Text(str(R.string.the_current_link_and_qr_code_will_stop_working)) },
+        confirmButton = { TextButton(onClick = { confirmReset = false; vm.resetInvite() }) { Text(str(R.string.reset), color = XpenzesColors.danger) } },
+        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(str(R.string.cancel)) } },
     )
 }
 
@@ -514,20 +519,20 @@ private fun EditGroupSheet(data: GroupDetailData, vm: GroupDetailViewModel, user
     var confirmDelete by remember { mutableStateOf(false) }
     ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
-            Text("Edit group", color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
-            XTextField(name, { name = it }, "Group name", "group_name_field")
-            XTextField(description, { description = it }, "Description", "group_description_field")
-            PrimaryButton("Save", "group_save_button", { vm.update(name, description, onDismiss) })
+            Text(str(R.string.edit_group), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
+            XTextField(name, { name = it }, str(R.string.group_name), "group_name_field")
+            XTextField(description, { description = it }, str(R.string.description), "group_description_field")
+            PrimaryButton(str(R.string.save), "group_save_button", { vm.update(name, description, onDismiss) })
             TextButton(onClick = { confirmDelete = true }, modifier = Modifier.padding(top = 16.dp).testTag("group_delete_button")) {
-                Text("Delete group", color = XpenzesColors.danger)
+                Text(str(R.string.delete_group), color = XpenzesColors.danger)
             }
         }
     }
     if (confirmDelete) AlertDialog(modifier = Modifier.exposeTestTags(), 
         onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete this group?") },
-        text = { Text("All of its expenses and receipt photos are deleted for everyone. This can't be undone.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteGroup(userId, onDeleted) }) { Text("Delete group", color = XpenzesColors.danger) } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        title = { Text(str(R.string.delete_this_group)) },
+        text = { Text(str(R.string.all_of_its_expenses_and_receipt_photos_are_deleted_for_every)) },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteGroup(userId, onDeleted) }) { Text(str(R.string.delete_group), color = XpenzesColors.danger) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(str(R.string.cancel)) } },
     )
 }

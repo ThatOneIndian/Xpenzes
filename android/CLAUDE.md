@@ -54,6 +54,15 @@ $ADB -s emulator-5556 shell uiautomator dump /sdcard/ui.xml && $ADB -s emulator-
   stored at `~/keys/`, wired via `UPLOAD_*` in `local.properties`. `./gradlew bundleRelease`
   → `app/build/outputs/bundle/release/app-release.aab`, upload to Play Console.
 - `versionCode` must increase with every Play upload (native started at 10).
+- Localization (`specs/localization.md`): text the app shows goes through
+  `str(R.string.x, args…)` / `strPlural(R.plurals.x, n)` (`core/l10n/AppStrings.kt`), which reads
+  the current activity's language, so build strings when they are shown (getters, not stored
+  `val`s or `const`s in objects / enums). Dates use `.withLocale(AppStrings.locale)`. Never edit
+  `res/values*/strings.xml`: add the English text and translations to
+  `../shared/i18n/strings.json`, use `R.string.<name>` (name = the English slug, see
+  `scripts/gen_strings.py`), then `python3 scripts/gen_strings.py` (`--check` fails on a missing or
+  stale entry). JVM tests get the English text. The language choice is `core/l10n/AppLanguage.kt`
+  (LocaleManager on 13+, prefs + `attachBaseContext` below).
 
 ## Gotchas
 

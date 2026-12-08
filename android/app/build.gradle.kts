@@ -78,10 +78,18 @@ android {
         resValues = true
     }
 
+    // The in-app language picker (specs/localization.md) needs every language in the install,
+    // not only the phone's: Play would otherwise split strings by device language.
+    bundle {
+        language { enableSplit = false }
+    }
+
     testOptions {
         unitTests.all {
             // Golden fixtures shared with iOS and the legacy app.
             it.systemProperty("fixtures.dir", rootDir.resolve("../shared/fixtures").canonicalPath)
+            // English text for str() in JVM tests (core/l10n/AppStrings.kt).
+            it.systemProperty("strings.file", file("src/main/res/values/strings.xml").canonicalPath)
         }
     }
 }

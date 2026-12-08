@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 data class GroupDetailUiState(
     val phase: Phase = Phase.Loading,
@@ -162,7 +164,7 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
     /** Rule 4: name can't be empty. */
     fun update(name: String, description: String, onDone: () -> Unit) {
         val n = name.trim()
-        if (n.isEmpty()) { showError("Group name cannot be empty."); return }
+        if (n.isEmpty()) { showError(str(R.string.group_name_cannot_be_empty)); return }
         val d = description.trim().ifEmpty { null }
         perform(after = onDone) {
             GroupDetailApi.update(groupId, n, d)

@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,6 +9,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.hoshizora.xpenzes.core.l10n.AppStrings
+import com.hoshizora.xpenzes.core.l10n.LanguageStore
 import com.hoshizora.xpenzes.feature.auth.AppRoute
 import com.hoshizora.xpenzes.feature.auth.SessionViewModel
 import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
@@ -23,7 +26,11 @@ class MainActivity : ComponentActivity() {
     private val invites: InviteViewModel by viewModels()
     private val badge: NotificationBadgeViewModel by viewModels()
 
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(LanguageStore.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Strings built outside composables follow this activity's language (recreated on a change).
+        AppStrings.use(this)
         // Keep the splash up until the session check has decided where to go.
         installSplashScreen().setKeepOnScreenCondition { session.route.value == AppRoute.Loading }
         // Dark only: light icons on the system bars regardless of the device theme.

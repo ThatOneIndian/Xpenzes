@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 private suspend fun <T> attempt(block: suspend () -> T): Result<T> =
     try { Result.success(block()) } catch (e: Throwable) {
@@ -62,7 +64,7 @@ class SignInViewModel(private val api: AuthApi = LiveAuthApi()) : ViewModel() {
         if (s.isGoogleLoading) return
         val email = s.email.trim()
         if (email.isEmpty() || s.password.isEmpty()) {
-            _state.update { it.copy(error = "Please enter both email and password.", info = null) }
+            _state.update { it.copy(error = str(R.string.please_enter_both_email_and_password), info = null) }
             return
         }
         _state.update { it.copy(isLoading = true, error = null, info = null) }
@@ -73,7 +75,7 @@ class SignInViewModel(private val api: AuthApi = LiveAuthApi()) : ViewModel() {
                         _state.update {
                             if (signedIn) it.copy(isLoading = false)
                             else it.copy(isLoading = false, isSignUp = false,
-                                info = "Check your email to confirm your account, then sign in.")
+                                info = str(R.string.check_your_email_to_confirm_your_account_then_sign_in))
                         }
                     }
                     .onFailure { e -> _state.update { it.copy(isLoading = false, error = e.userMessage) } }
@@ -98,7 +100,7 @@ data class ForgotPasswordUiState(
     val lastSentMillis: Long? = null,
     val error: String? = null,
 ) {
-    val confirmation: String? get() = sentTo?.let { "If an account exists for $it, we've sent a code." }
+    val confirmation: String? get() = sentTo?.let { str(R.string.if_an_account_exists_for_n_weve_sent_a_code, it) }
 }
 
 class ForgotPasswordViewModel(
@@ -124,7 +126,7 @@ class ForgotPasswordViewModel(
         val email = s.sentTo ?: return
         if (s.isVerifying) return
         val code = AuthValidation.resetCode(s.code)
-            ?: return _state.update { it.copy(error = "Enter the code from the email.") }
+            ?: return _state.update { it.copy(error = str(R.string.enter_the_code_from_the_email)) }
         _state.update { it.copy(isVerifying = true, error = null) }
         begin()
         viewModelScope.launch {
@@ -136,7 +138,7 @@ class ForgotPasswordViewModel(
                     error = when (error) {
                         null -> null
                         AuthApiError.RateLimited, AuthApiError.Network -> error.userMessage
-                        else -> "That code is wrong or has expired. Check the email or send a new one."
+                        else -> str(R.string.that_code_is_wrong_or_has_expired_check_the_email_or_send_a)
                     },
                 )
             }
@@ -146,7 +148,7 @@ class ForgotPasswordViewModel(
     fun send() {
         val email = _state.value.email.trim()
         if (!AuthValidation.isValidEmail(email)) {
-            _state.update { it.copy(error = "Enter a valid email address.") }
+            _state.update { it.copy(error = str(R.string.enter_a_valid_email_address)) }
             return
         }
         if (secondsUntilResend() > 0 || _state.value.isSending) return
@@ -224,7 +226,7 @@ class CreateProfileViewModel(
     fun save() {
         val username = AuthValidation.normalizedUsername(_state.value.username)
         if (username.isEmpty()) {
-            _state.update { it.copy(error = "Please enter a username.") }
+            _state.update { it.copy(error = str(R.string.please_enter_a_username)) }
             return
         }
         val name = _state.value.fullName.trim().ifEmpty { username }

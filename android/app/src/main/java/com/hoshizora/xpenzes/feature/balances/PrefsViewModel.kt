@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.math.BigDecimal
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 data class Prefs(
     val homeCurrency: Currency = Currency.USD,
@@ -60,7 +62,7 @@ class PrefsViewModel(private val rateService: ExchangeRateService = ExchangeRate
                 filter { eq("id", userId) }
                 select(Columns.list("home_currency"))
             }.decodeList<HomeRow>()
-            check(rows.isNotEmpty()) { "Your home currency could not be saved." }
+            check(rows.isNotEmpty()) { str(R.string.your_home_currency_could_not_be_saved) }
         } catch (e: Throwable) {
             _prefs.update { it.copy(homeCurrency = previous) }
             throw e
