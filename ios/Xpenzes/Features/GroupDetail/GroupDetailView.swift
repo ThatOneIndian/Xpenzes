@@ -5,6 +5,7 @@ struct GroupDetailView: View {
     @Environment(SessionStore.self) private var session
     @Environment(PrefsStore.self) private var prefs
     @Environment(AppRouter.self) private var router
+    @Environment(ChatUnreadStore.self) private var chatUnread
     @State private var model: GroupDetailModel
     private let initialName: String?
 
@@ -58,6 +59,7 @@ struct GroupDetailView: View {
             }
             // Coming back from add/edit: show the change right away (realtime also catches it).
             .onAppear {
+                chatUnread.refresh()
                 if model.phase == .loaded { Task { await model.load(); await model.loadFriendLinks(me: me) } }
             }
             .onDisappear { Task { await model.stopLive() } }
@@ -141,8 +143,19 @@ struct GroupDetailView: View {
         ZStack(alignment: .bottomTrailing) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
-                    Text(title).font(Theme.display(30, .semibold)).foregroundStyle(Theme.Colors.text)
-                        .accessibilityIdentifier("group_title")
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(title).font(Theme.display(30, .semibold)).foregroundStyle(Theme.Colors.text)
+                            .accessibilityIdentifier("group_title")
+                        Spacer()
+                        HStack(spacing: 6) {
+                            NavigationLink(value: GroupsRoute.chat(groupID: model.groupID, title: title)) {
+                                Label("Chat", systemImage: "bubble.left.and.bubble.right")
+                                    .font(Theme.body(Theme.FontSize.small, .medium))
+                            }
+                            .accessibilityIdentifier("group_chat_button")
+                            ChatUnreadBadge(count: chatUnread.count(for: model.groupID), id: "group_chat_unread_badge")
+                        }
+                    }
                     if let description = data.info.description, !isDirect {
                         Text(description).font(Theme.body()).foregroundStyle(Theme.Colors.textMuted)
                     }

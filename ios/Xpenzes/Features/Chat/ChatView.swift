@@ -1,0 +1,291 @@
+import Network
+import SwiftUI
+
+/// Unread count capsule ("99+" above 99, hidden at 0), used on the Groups rows and the Chat button.
+struct ChatUnreadBadge: View {
+    let count: Int
+    let id: String
+
+    var body: some View {
+        if let text = ChatLogic.badgeText(count) {
+            Text(text)
+                .font(Theme.body(Theme.FontSize.caption, .semibold))
+                .foregroundStyle(Theme.Colors.background)
+                .padding(.horizontal, 7).padding(.vertical, 2)
+                .background(Theme.Colors.accent, in: Capsule())
+                .accessibilityLabel(L10n.unreadMessages(count))
+                .accessibilityIdentifier(id)
+        }
+    }
+}
+
+/// Online / offline changes from the system, as a stream (the first value is the current state).
+enum NetworkMonitor {
+    static func stream() -> AsyncStream<Bool> {
+        AsyncStream { continuation in
+            let monitor = NWPathMonitor()
+            monitor.pathUpdateHandler = { continuation.yield($0.status == .satisfied) }
+            continuation.onTermination = { _ in monitor.cancel() }
+            monitor.start(queue: DispatchQueue(label: "chat.network"))
+        }
+    }
+}
+
+/// The conversation screen (specs/group-chat.md). The model owns the state.
+struct ChatView: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(ChatUnreadStore.self) private var unread
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var model: ChatModel
+    @State private var toDelete: ChatMessage?
+    @FocusState private var composerFocused: Bool
+    let title: String
+
+    init(groupID: UUID, title: String, me: UUID) {
+        _model = State(initialValue: ChatModel(groupID: groupID, me: me))
+        self.title = title
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            content
+            if model.phase != .failed {
+                if !model.isOnline {
+                    Text("You're offline. Messages will send when you're back online.")
+                        .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity).padding(8)
+                        .background(Theme.Colors.surfaceRaised)
+                        .accessibilityIdentifier("chat_offline_banner")
+                }
+                composer
+            }
+        }
+        .screenBackground()
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { Task { await model.toggleMute() } } label: {
+                    Image(systemName: model.muted ? "bell.slash" : "bell")
+                }
+                .accessibilityLabel(model.muted ? "Unmute" : "Mute")
+                .accessibilityIdentifier("chat_mute_toggle")
+            }
+        }
+        .confirmationDialog("Delete this message?", isPresented: Binding(
+            get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }
+        ), titleVisibility: .visible, presenting: toDelete) { message in
+            Button("Delete", role: .destructive) { Task { await model.delete(message) } }
+                .accessibilityIdentifier("chat_message_delete_confirm")
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text("This can't be undone.") }
+        .screenIdentifier("chat_screen")
+        .task {
+            model.onMarkedRead = { [unread, groupID = model.groupID] in
+                unread.markReadLocally(groupID)
+                unread.refresh()
+            }
+            await model.load()
+        }
+        .task { await model.startLive() }
+        .task { for await online in NetworkMonitor.stream() { await model.setOnline(online) } }
+        // Rule 13: presence while visible and active; rule 10: mark read when returning to the foreground.
+        .task(id: scenePhase) {
+            if scenePhase == .active {
+                model.isVisible = true
+                await model.markRead()
+                await model.runPresence()
+            } else {
+                model.deactivate()
+            }
+        }
+        .onAppear { model.isVisible = scenePhase == .active }
+        .onDisappear {
+            model.deactivate()
+            unread.refresh()
+            Task { await model.stopLive() }
+        }
+    }
+
+    // MARK: States
+
+    @ViewBuilder private var content: some View {
+        switch model.phase {
+        case .loading:
+            ProgressView().tint(Theme.Colors.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .failed:
+            VStack(spacing: 12) {
+                Text("Couldn't load messages.").font(Theme.body()).foregroundStyle(Theme.Colors.danger)
+                    .accessibilityIdentifier("chat_error")
+                Button("Try again") { Task { await model.load() } }
+                    .font(Theme.body(Theme.FontSize.body, .medium))
+                    .accessibilityIdentifier("chat_retry")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .loaded:
+            if model.isEmpty {
+                Text("No messages yet. Say hello!").font(Theme.body()).foregroundStyle(Theme.Colors.textMuted)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityIdentifier("chat_empty")
+            } else {
+                list
+            }
+        }
+    }
+
+    private var list: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 6) {
+                    if model.hasMore { loadOlderRow }
+                    ForEach(model.rows()) { row in
+                        rowView(row).id(row.id)
+                    }
+                    Color.clear.frame(height: 1).id("chat_bottom")
+                }
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("chat_message_list")
+            }
+            .defaultScrollAnchor(.bottom, for: .initialOffset)
+            .scrollDismissesKeyboard(.interactively)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                let distance = geometry.contentSize.height - geometry.contentOffset.y
+                    - geometry.containerSize.height + geometry.contentInsets.bottom
+                return distance < 80
+            } action: { _, atBottom in model.isAtBottom = atBottom }
+            .onChange(of: model.bottomToken) {
+                Task { @MainActor in proxy.scrollTo("chat_bottom", anchor: .bottom) }
+            }
+            // Older page prepended: put the previously first message back where it was (rule 7).
+            .onChange(of: model.anchorToken) {
+                if let id = model.anchorRowID { proxy.scrollTo(id, anchor: .top) }
+            }
+        }
+    }
+
+    private var loadOlderRow: some View {
+        HStack(spacing: 8) {
+            if model.olderState == .failed {
+                Button("Try again") { Task { await model.loadOlder() } }
+                    .font(Theme.body(Theme.FontSize.small, .medium))
+                    .accessibilityIdentifier("chat_retry")
+            } else {
+                ProgressView().tint(Theme.Colors.accent)
+                Text("Loading earlier messages…").font(Theme.body(Theme.FontSize.small))
+                    .foregroundStyle(Theme.Colors.textMuted)
+            }
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("chat_load_older")
+        .onAppear { if model.olderState == .idle { Task { await model.loadOlder() } } }
+    }
+
+    // MARK: Rows
+
+    @ViewBuilder private func rowView(_ row: ChatRow) -> some View {
+        switch row.kind {
+        case .separator(let label):
+            Text(verbatim: label).font(Theme.body(Theme.FontSize.caption, .medium))
+                .foregroundStyle(Theme.Colors.textMuted)
+                .frame(maxWidth: .infinity).padding(.vertical, 6)
+                .accessibilityIdentifier(row.id)
+        case .message(let message, let own, let showName):
+            messageRow(message, own: own, showName: showName).accessibilityIdentifier(row.id)
+        case .pending(let item):
+            pendingRow(item).accessibilityIdentifier(row.id)
+        }
+    }
+
+    private func messageRow(_ message: ChatMessage, own: Bool, showName: Bool) -> some View {
+        VStack(alignment: own ? .trailing : .leading, spacing: 3) {
+            if showName, let name = model.authorLabel(message) {
+                Text(verbatim: name).font(Theme.body(Theme.FontSize.caption, .semibold))
+                    .foregroundStyle(Theme.Colors.textMuted)
+            }
+            Group {
+                if message.isDeleted {
+                    Text("Message deleted").italic().foregroundStyle(Theme.Colors.textMuted)
+                } else {
+                    Text(verbatim: message.body).foregroundStyle(own ? Theme.Colors.background : Theme.Colors.text)
+                }
+            }
+            .font(Theme.body())
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(own && !message.isDeleted ? Theme.Colors.accent : Theme.Colors.surface,
+                        in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+            .contextMenu {
+                if own && !message.isDeleted {
+                    Button { model.beginEdit(message); composerFocused = true } label: { Label("Edit", systemImage: "pencil") }
+                        .accessibilityIdentifier("chat_message_edit")
+                    Button(role: .destructive) { toDelete = message } label: { Label("Delete", systemImage: "trash") }
+                        .accessibilityIdentifier("chat_message_delete")
+                }
+            }
+            HStack(spacing: 4) {
+                Text(verbatim: ChatLogic.timeText(message.createdAt))
+                if message.editedAt != nil && !message.isDeleted { Text("(edited)") }
+            }
+            .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: own ? .trailing : .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func pendingRow(_ item: PendingMessage) -> some View {
+        let failed = item.status != .sending
+        return VStack(alignment: .trailing, spacing: 3) {
+            Text(verbatim: item.body).font(Theme.body()).foregroundStyle(Theme.Colors.background)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(Theme.Colors.accent.opacity(0.6), in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+            Group {
+                if failed { Text("Not sent. Tap to retry.").foregroundStyle(Theme.Colors.danger) } else { Text("Sending…") }
+            }
+            .font(Theme.body(Theme.FontSize.caption))
+            .foregroundStyle(Theme.Colors.textMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .contentShape(Rectangle())
+        .onTapGesture { if failed { Task { await model.retry(item.localID) } } }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(failed ? .isButton : [])
+    }
+
+    // MARK: Composer
+
+    private var composer: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .bottom, spacing: 10) {
+                TextField("", text: $model.draft, prompt: Text("Message").foregroundColor(Theme.Colors.textMuted), axis: .vertical)
+                    .lineLimit(1...5)
+                    .focused($composerFocused)
+                    .font(Theme.body(Theme.FontSize.bodyLarge))
+                    .foregroundStyle(Theme.Colors.text)
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.md).stroke(Theme.Colors.border, lineWidth: 1))
+                    .accessibilityIdentifier("chat_composer_field")
+                Button { Task { await model.send() } } label: {
+                    Text(model.editing == nil ? "Send" : "Save").font(Theme.body(Theme.FontSize.body, .semibold))
+                }
+                .disabled(!model.canSend)
+                .padding(.vertical, 10)
+                .accessibilityIdentifier("chat_send")
+            }
+            if model.editing != nil {
+                Button("Cancel") { model.cancelEdit() }
+                    .font(Theme.body(Theme.FontSize.small, .medium))
+                    .accessibilityIdentifier("chat_cancel_edit")
+            }
+            if let message = model.lengthError ?? model.actionError {
+                Text(message).font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.danger)
+                    .accessibilityIdentifier("chat_composer_error")
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .background(Theme.Colors.background)
+    }
+}

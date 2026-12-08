@@ -7,6 +7,7 @@ enum GroupsRoute: Hashable {
     case createGroup
     case join(code: String)
     case addExpense(groupID: UUID, expenseID: Int?)
+    case chat(groupID: UUID, title: String)
 }
 
 /// App-wide navigation state: selected tab, the Groups stack, and invite links that arrive
