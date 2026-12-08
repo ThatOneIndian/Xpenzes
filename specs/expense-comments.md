@@ -170,6 +170,7 @@ their own localized strings, so the server text is a fallback only.
 - `expense_comments_empty` — "No comments yet"
 - `expense_comments_error` — load error message
 - `expense_comments_retry` — "Try again" button
+- `expense_comment_error` — composer error under the field (too long, couldn't post / update / delete)
 - `expense_comment_count_<expense_id>` — count badge on the expense row
 
 ## Strings
@@ -231,8 +232,8 @@ Non-blocking:
 
 ## Parity checklist
 - [x] Backend: migration + `schema.sql` + SQL test, applied to live (2026-12-08)
-- [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
-- [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
-- [ ] Screenshots of both attached to the PR
+- [x] iOS implemented, unit tests pass, acceptance flow passes on simulator
+- [x] Android implemented, unit tests pass, acceptance flow passes on emulator
+- [x] Screenshots of both attached to the PR
 - [x] Strings added to `shared/i18n/strings.json`
-- [ ] Spec updated with anything learned
+- [x] Spec updated with anything learned

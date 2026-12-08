@@ -168,9 +168,9 @@ private fun Composer(state: CommentsUiState, onText: (String) -> Unit, onSubmit:
                 .testTag("expense_comment_field"),
         )
         if (state.tooLong) {
-            Text(str(R.string.comments_can_be_at_most_1000_characters), color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall)
+            Text(str(R.string.comments_can_be_at_most_1000_characters), color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("expense_comment_error"))
         }
-        state.actionError?.let { Text(it, color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall) }
+        state.actionError?.let { Text(it, color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("expense_comment_error")) }
         Row(horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             if (state.editing != null) LinkButton(str(R.string.cancel), "expense_comment_cancel_edit", onCancelEdit)
             Button(
