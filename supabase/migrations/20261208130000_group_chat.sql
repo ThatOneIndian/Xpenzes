@@ -130,6 +130,22 @@ begin
 end;
 $function$;
 
+-- Push preview: whitespace runs (Unicode White_Space; zero-width characters are kept so emoji ZWJ
+-- sequences survive) collapsed to one space, first 80 characters plus an ellipsis if cut.
+create or replace function public._group_chat_preview(p_body text)
+returns text
+language sql
+immutable
+set search_path to 'public'
+as $function$
+  select case when char_length(c) > 80 then left(c, 80) || chr(8230) else c end
+  from (select regexp_replace(coalesce(p_body, ''),
+          (select '[' || string_agg(chr(x), '' order by x) || ']+'
+           from unnest(array[9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196,
+                             8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288]) x),
+          ' ', 'g') as c) t;
+$function$;
+
 -- AFTER INSERT. Queues one pending push per (recipient, group); a burst collapses into the same
 -- row (count + latest preview). Never blocks or fails the message.
 create or replace function public.group_messages_queue_push()
@@ -143,19 +159,11 @@ declare
   v_group_name text;
   v_is_direct boolean;
   v_preview text;
-  -- Unicode White_Space (see group_messages_before_write); zero-width characters are kept so
-  -- emoji ZWJ sequences survive.
-  v_ws text := (select '[' || string_agg(chr(c), '' order by c) || ']'
-                from unnest(array[9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196,
-                                  8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288]) c);
 begin
   begin
     select full_name into v_name from public.profiles where id = new.author_id;
     select g.name, g.is_direct into v_group_name, v_is_direct from public.groups g where g.id = new.group_id;
-    v_preview := regexp_replace(new.body, v_ws || '+', ' ', 'g');
-    if char_length(v_preview) > 80 then
-      v_preview := left(v_preview, 80) || chr(8230);
-    end if;
+    v_preview := public._group_chat_preview(new.body);
 
     insert into public.group_chat_push_queue as q
       (recipient_id, group_id, message_count, first_message_id, last_message_id, payload)
@@ -192,6 +200,7 @@ $function$;
 
 revoke execute on function public.group_messages_before_write() from public, anon, authenticated;
 revoke execute on function public.group_messages_queue_push() from public, anon, authenticated;
+revoke execute on function public._group_chat_preview(text) from public, anon, authenticated;
 
 create trigger group_messages_before_write before insert or update on public.group_messages
   for each row execute function public.group_messages_before_write();
@@ -271,6 +280,8 @@ as $function$
 declare
   v_me uuid := auth.uid();
   v_msg public.group_messages;
+  v_prev public.group_messages;
+  v_q public.group_chat_push_queue;
 begin
   if v_me is null then
     raise exception 'You need to be signed in';
@@ -281,9 +292,37 @@ begin
   end if;
   if v_msg.deleted_at is null then
     update public.group_messages set deleted_at = now() where id = p_message_id;
-    -- A pending push that only announces this message is no longer wanted.
-    delete from public.group_chat_push_queue q
-    where q.group_id = v_msg.group_id and q.last_message_id = p_message_id and q.message_count = 1;
+    -- Pending pushes whose preview is this message: drop the ones that announce only it; the
+    -- others fall back to the newest earlier message of the burst (someone else's, not deleted),
+    -- or are dropped when there is none. Deleted text must never be pushed.
+    for v_q in
+      select * from public.group_chat_push_queue q
+      where q.group_id = v_msg.group_id and q.last_message_id = p_message_id
+    loop
+      select m.* into v_prev from public.group_messages m
+      where m.group_id = v_msg.group_id and m.deleted_at is null
+        and m.author_id <> v_q.recipient_id
+        and m.id >= v_q.first_message_id and m.id < p_message_id
+      order by m.created_at desc, m.id desc
+      limit 1;
+      if v_q.message_count <= 1 or v_prev.id is null then
+        delete from public.group_chat_push_queue q
+        where q.recipient_id = v_q.recipient_id and q.group_id = v_q.group_id;
+      else
+        update public.group_chat_push_queue q
+        set message_count = v_q.message_count - 1,
+            last_message_id = v_prev.id,
+            payload = v_q.payload || jsonb_build_object(
+              'sender', (select p.full_name from public.profiles p where p.id = v_prev.author_id),
+              'sender_id', v_prev.author_id,
+              'message_id', v_prev.id,
+              'preview', public._group_chat_preview(v_prev.body),
+              'count', v_q.message_count - 1),
+            updated_at = now()
+        where q.recipient_id = v_q.recipient_id and q.group_id = v_q.group_id;
+      end if;
+      v_prev := null;
+    end loop;
   end if;
   return query select * from public.group_messages m where m.id = p_message_id;
 end;
@@ -363,6 +402,7 @@ begin
 end;
 $function$;
 
+-- Stores the mute flag (null counts as false). Muting drops the caller's queued push for the chat.
 create or replace function public.set_group_chat_muted(p_group_id uuid, p_muted boolean)
 returns boolean
 language plpgsql
@@ -384,6 +424,10 @@ begin
   on conflict (group_id, user_id) do update
     set muted = excluded.muted, updated_at = now()
   returning r.muted into v_muted;
+  -- Muting also drops a push that is already queued for this chat.
+  if v_muted then
+    delete from public.group_chat_push_queue q where q.recipient_id = v_me and q.group_id = p_group_id;
+  end if;
   return v_muted;
 end;
 $function$;

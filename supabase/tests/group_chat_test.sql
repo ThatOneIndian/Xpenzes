@@ -550,13 +550,15 @@ select gc_test.act('W');
 select public.delete_group_message(gc_test.v('p7'));
 reset role;
 select gc_test.check(not exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('B') and group_id = gc_test.id('g_push')), 'soft-deleting the only queued message removes the push');
-select gc_test.check((select message_count = 2 and last_message_id = gc_test.v('p7') from public.group_chat_push_queue where recipient_id = gc_test.id('D') and group_id = gc_test.id('g_push')), 'D has p6 and p7 queued (count 2)');
+select gc_test.check((select message_count = 1 and last_message_id = gc_test.v('p6') and payload ->> 'preview' = 'after close' from public.group_chat_push_queue where recipient_id = gc_test.id('D') and group_id = gc_test.id('g_push')), 'D had p6 and p7 queued: falls back to p6 (count 1)');
 select gc_test.act('W');
 insert into gc_test.vars select 'p8', gc_test.post('g_push', 'second');
 insert into gc_test.vars select 'p9', gc_test.post('g_push', 'third');
 select public.delete_group_message(gc_test.v('p9'));
 reset role;
-select gc_test.check((select message_count = 2 and last_message_id = gc_test.v('p9') from public.group_chat_push_queue where recipient_id = gc_test.id('B') and group_id = gc_test.id('g_push')), 'with two queued messages the push stays after deleting one');
+select gc_test.check((select message_count = 1 and last_message_id = gc_test.v('p8') and payload ->> 'preview' = 'second' and (payload ->> 'count')::int = 1
+  and (payload ->> 'message_id')::bigint = gc_test.v('p8') from public.group_chat_push_queue where recipient_id = gc_test.id('B') and group_id = gc_test.id('g_push')), 'with two queued messages the push stays after deleting the newest, falling back to the previous one');
+select gc_test.check((select message_count = 2 and last_message_id = gc_test.v('p8') and payload ->> 'preview' = 'second' from public.group_chat_push_queue where recipient_id = gc_test.id('D') and group_id = gc_test.id('g_push')), 'D falls back to p8 too (count 3 - 1)');
 -- a queue failure never blocks the message
 create function gc_test.boom() returns trigger language plpgsql as $$ begin raise exception 'boom'; end $$;
 create trigger gc_test_boom before insert on public.group_chat_push_queue for each row execute function gc_test.boom();
@@ -593,7 +595,7 @@ select gc_test.check(not exists (select 1 from public.notifications where group_
 select gc_test.act('OW');
 select gc_test.post('g_cascade', 'owner note');
 select gc_test.act('B');
-select public.set_group_chat_muted(gc_test.id('g_cascade'), true);
+select public.set_group_chat_open(gc_test.id('g_cascade'), false);
 reset role;
 select gc_test.check(exists (select 1 from public.group_messages where group_id = gc_test.id('g_cascade'))
   and exists (select 1 from public.group_chat_reads where group_id = gc_test.id('g_cascade'))
@@ -914,6 +916,73 @@ select public.delete_group(gc_test.id('qg4'));
 reset role;
 select gc_test.check(not exists (select 1 from public.group_messages where group_id = gc_test.id('qg4'))
   and not exists (select 1 from public.group_chat_reads where group_id = gc_test.id('qg4')), 'delete_group removed 106 messages and reads');
+
+-- ============================ push queue never carries deleted text; mute drops it ============================
+insert into gc_test.ids select k, gen_random_uuid() from unnest(array['M1', 'M2', 'M3', 'M4', 'mg1']) k;
+insert into auth.users (id, email)
+  select v, lower(k) || '-gcm-' || substr(v::text, 1, 8) || '@example.invalid' from gc_test.ids where k in ('M1', 'M2', 'M3', 'M4');
+insert into public.profiles (id, full_name) select v, 'Gc ' || k from gc_test.ids where k in ('M1', 'M2', 'M3', 'M4');
+insert into public.groups (id, name, created_by) values (gc_test.id('mg1'), 'MG1', gc_test.id('M1'));
+insert into public.group_members (group_id, user_id, status)
+  select gc_test.id('mg1'), v, 'accepted' from gc_test.ids where k in ('M1', 'M2', 'M3', 'M4');
+-- burst: M1 'one', M2 'two', M1 'three secret'. M3 and M4 have a row with count 3, preview 'three secret'.
+select gc_test.act('M1');
+insert into gc_test.vars select 'm1', gc_test.post('mg1', 'one');
+select gc_test.act('M2');
+insert into gc_test.vars select 'm2', gc_test.post('mg1', 'two');
+select gc_test.act('M1');
+insert into gc_test.vars select 'm3', gc_test.post('mg1', 'three secret');
+reset role;
+select gc_test.check((gc_test.qrow('M3', 'mg1')).message_count = 3 and (gc_test.qrow('M3', 'mg1')).payload ->> 'preview' = 'three secret', 'M3 burst row before delete');
+select gc_test.check((gc_test.qrow('M2', 'mg1')).message_count = 2 and (gc_test.qrow('M2', 'mg1')).payload ->> 'preview' = 'three secret', 'M2 row (own message not counted)');
+-- deleting the newest message of a burst falls back to the previous one, count - 1
+select gc_test.act('M1');
+select public.delete_group_message(gc_test.v('m3'));
+reset role;
+select gc_test.check(not exists (select 1 from public.group_chat_push_queue where group_id = gc_test.id('mg1') and payload::text like '%secret%'), 'no queued push carries the deleted text');
+select gc_test.check((gc_test.qrow('M3', 'mg1')).message_count = 2 and (gc_test.qrow('M3', 'mg1')).last_message_id = gc_test.v('m2')
+  and (gc_test.qrow('M3', 'mg1')).payload ->> 'preview' = 'two' and ((gc_test.qrow('M3', 'mg1')).payload ->> 'message_id')::bigint = gc_test.v('m2')
+  and (gc_test.qrow('M3', 'mg1')).payload ->> 'sender' = 'Gc M2' and (gc_test.qrow('M3', 'mg1')).payload ->> 'sender_id' = gc_test.id('M2')::text
+  and ((gc_test.qrow('M3', 'mg1')).payload ->> 'count')::int = 2 and (gc_test.qrow('M3', 'mg1')).payload ->> 'kind' = 'chat_message', 'M3 row falls back to "two" from M2, count 2');
+-- M2's own message is not a fallback for M2: the earlier 'one' is
+select gc_test.check((gc_test.qrow('M2', 'mg1')).message_count = 1 and (gc_test.qrow('M2', 'mg1')).payload ->> 'preview' = 'one'
+  and (gc_test.qrow('M2', 'mg1')).last_message_id = gc_test.v('m1'), 'M2 row falls back to "one" (not their own "two")');
+-- deleting 'two' (not the newest for M2's row) leaves M2's row; M3's row falls back to 'one'
+select gc_test.act('M2');
+select public.delete_group_message(gc_test.v('m2'));
+reset role;
+select gc_test.check((gc_test.qrow('M3', 'mg1')).payload ->> 'preview' = 'one' and (gc_test.qrow('M3', 'mg1')).message_count = 1, 'M3 row falls back again to "one"');
+select gc_test.check((gc_test.qrow('M2', 'mg1')).payload ->> 'preview' = 'one', 'M2 row untouched');
+-- deleting the last remaining message drops every row
+select gc_test.act('M1');
+select public.delete_group_message(gc_test.v('m1'));
+reset role;
+select gc_test.check(not exists (select 1 from public.group_chat_push_queue where group_id = gc_test.id('mg1')), 'no rows left once every burst message is deleted');
+-- a burst row with count > 1 but no earlier live message from someone else is dropped
+select gc_test.act('M1');
+insert into gc_test.vars select 'm5', gc_test.post('mg1', 'five');
+select gc_test.act('M3');
+insert into gc_test.vars select 'm6', gc_test.post('mg1', 'six');
+reset role;
+select gc_test.check((gc_test.qrow('M3', 'mg1')).message_count = 1 and (gc_test.qrow('M4', 'mg1')).message_count = 2, 'new burst rows');
+select gc_test.act('M1');
+select public.delete_group_message(gc_test.v('m5'));
+reset role;
+select gc_test.check(gc_test.qrow('M3', 'mg1') is null, 'M3 row (only "five") dropped');
+select gc_test.check((gc_test.qrow('M4', 'mg1')).message_count = 2 and (gc_test.qrow('M4', 'mg1')).payload ->> 'preview' = 'six', 'M4 row keeps "six" (deleted one was not its newest)');
+-- muting drops an already queued push; unmuting does not bring it back
+select gc_test.act('M4');
+select gc_test.check(public.set_group_chat_muted(gc_test.id('mg1'), true), 'M4 mutes');
+reset role;
+select gc_test.check(gc_test.qrow('M4', 'mg1') is null, 'muting dropped M4''s queued push');
+select gc_test.act('M4');
+select gc_test.check(public.set_group_chat_muted(gc_test.id('mg1'), false) = false, 'M4 unmutes');
+reset role;
+select gc_test.check(gc_test.qrow('M4', 'mg1') is null, 'unmuting does not restore it');
+select gc_test.check(gc_test.qrow('M1', 'mg1') is not null, 'other recipients keep theirs');
+-- the preview helper is private
+select gc_test.check(not has_function_privilege('authenticated', 'public._group_chat_preview(text)', 'execute')
+  and not has_function_privilege('anon', 'public._group_chat_preview(text)', 'execute'), 'preview helper not callable by clients');
 
 -- ============================ EXPLAIN: the paging and unread queries use the index ============================
 create table gc_test.plans (k text primary key, plan text);

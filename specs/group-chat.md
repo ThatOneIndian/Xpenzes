@@ -109,9 +109,14 @@ direct groups, same as group detail).
     (recipient, group) in `group_chat_push_queue`; a future `send-push` function will send and
     delete those rows. Recipients: accepted members except the author, members who muted the
     chat, members with the chat open, and deleted accounts. A burst collapses into the same row
-    (count + latest preview). Reading the chat (`mark_group_chat_read`) removes the reader's
-    pending push for that group; soft-deleting a message that is the only one in a pending push
-    removes that push. Queueing never blocks or fails the message.
+    (count + latest preview). Reading the chat (`mark_group_chat_read`) and muting it
+    (`set_group_chat_muted(.., true)`) remove the caller's pending push for that group.
+    Deleted text is never pushed: soft-deleting the message a pending push previews drops that
+    push when it was the only message, otherwise the push falls back to the newest earlier live
+    message of the burst from someone else (count - 1), or is dropped if there is none.
+    Queueing never blocks or fails the message. The future `send-push` must re-check at send
+    time that the recipient is still an accepted member, hasn't muted the chat and isn't a
+    deleted account, and drop the row otherwise (leaving a group does not clear queued rows).
 16. **Deleted author:** `delete_my_account` keeps the profile as "Deleted user", so messages
     stay; the app maps `author_name` exactly "Deleted user" (or a missing profile) to the
     localized "Deleted user"; any other blank name shows "Unknown member".
@@ -177,6 +182,8 @@ Migration `supabase/migrations/20261208130000_group_chat.sql`; test
     `delete_group_message` can): `deleted_at = now()`, `body = ''`, `edited_at` unchanged;
     otherwise trims/validates the body and sets `edited_at = now()` only when the body changed.
 - AFTER INSERT `group_messages_queue_push`: rule 15, inside `BEGIN ... EXCEPTION WHEN OTHERS`.
+  The preview comes from the private helper `public._group_chat_preview(text)` (also used by
+  `delete_group_message` for the fallback preview).
 
 **RLS on `group_messages` (enabled)**
 - select: `_is_group_member(group_id, auth.uid())`
@@ -196,7 +203,8 @@ when `auth.uid()` is null, EXECUTE revoked from public and anon, granted to auth
   is clamped to 1-100. `author_name` = `profiles.full_name` (null if missing).
 - `delete_group_message(p_message_id bigint)` returns `setof public.group_messages` (one row):
   only the author while an accepted member ("You can only delete your own messages", 42501, also
-  for unknown ids); idempotent on an already deleted message (returns it unchanged).
+  for unknown ids); idempotent on an already deleted message (returns it unchanged). Fixes up
+  pending pushes that preview the message (rule 15).
 - `get_group_chat_unread()` returns table `(group_id uuid, unread_count int, muted boolean,
   last_message_at timestamptz)`: one row per group where the caller is an accepted member (also
   groups with 0 unread). `unread_count` is capped at 100; `last_message_at` = newest non-deleted
@@ -204,8 +212,8 @@ when `auth.uid()` is null, EXECUTE revoked from public and anon, granted to auth
 - `mark_group_chat_read(p_group_id uuid)` returns timestamptz (the new `last_read_at`):
   member only; sets `last_read_at = now()` (never moves backwards) and deletes the caller's
   queued push for that group.
-- `set_group_chat_muted(p_group_id uuid, p_muted boolean)` returns boolean (stored value):
-  member only.
+- `set_group_chat_muted(p_group_id uuid, p_muted boolean)` returns boolean (stored value; null
+  is stored as false): member only; muting deletes the caller's queued push for the group.
 - `set_group_chat_open(p_group_id uuid, p_open boolean)` returns void: member only;
   `chat_open_until = now() + 60 seconds` when true, null when false.
 - Member-only RPCs raise "You can only use chats of your groups" (42501) otherwise.
