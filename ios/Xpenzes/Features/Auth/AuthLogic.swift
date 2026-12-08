@@ -97,8 +97,8 @@ enum AuthValidation {
     }
 
     static func newPasswordError(_ password: String, confirmation: String) -> String? {
-        if password.isEmpty { return "Enter a new password." }
-        if password != confirmation { return "The passwords don't match." }
+        if password.isEmpty { return String(localized: "Enter a new password.", bundle: .ui) }
+        if password != confirmation { return String(localized: "The passwords don't match.", bundle: .ui) }
         return nil
     }
 }

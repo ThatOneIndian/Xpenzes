@@ -181,7 +181,7 @@ struct AddExpenseView: View {
         VStack(alignment: .leading, spacing: 10) {
             Menu {
                 ForEach(model.members) { m in
-                    Button(m.id == session.userID ? "You" : m.fullName) { model.paidBy = m.id }
+                    Button(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.fullName) { model.paidBy = m.id }
                 }
             } label: {
                 HStack {
@@ -214,9 +214,9 @@ struct AddExpenseView: View {
     }
 
     private var payerName: String {
-        guard let paidBy = model.paidBy else { return "Choose" }
-        if paidBy == session.userID { return "You" }
-        return model.members.first { $0.id == paidBy }?.fullName ?? "Someone"
+        guard let paidBy = model.paidBy else { return String(localized: "Choose", bundle: .ui) }
+        if paidBy == session.userID { return String(localized: "You", bundle: .ui) }
+        return model.members.first { $0.id == paidBy }?.fullName ?? String(localized: "Someone", bundle: .ui)
     }
 
     private var splitSection: some View {
@@ -248,7 +248,7 @@ struct AddExpenseView: View {
                             .font(.title3).foregroundStyle(on ? Theme.Colors.accent : Theme.Colors.textMuted)
                     }
                     .accessibilityIdentifier("member_toggle_\(m.id.uuidString.lowercased())")
-                    Text(m.id == session.userID ? "You" : m.fullName).foregroundStyle(Theme.Colors.text)
+                    Text(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.fullName).foregroundStyle(Theme.Colors.text)
                     Spacer()
                     if model.mode == .custom && on {
                         TextField("0", text: Binding(
@@ -327,10 +327,10 @@ enum AmountOperator: String, CaseIterable {
 
     var label: String {
         switch self {
-        case .plus: "Plus"
-        case .minus: "Minus"
-        case .times: "Times"
-        case .divide: "Divided by"
+        case .plus: String(localized: "Plus", bundle: .ui)
+        case .minus: String(localized: "Minus", bundle: .ui)
+        case .times: String(localized: "Times", bundle: .ui)
+        case .divide: String(localized: "Divided by", bundle: .ui)
         }
     }
 }

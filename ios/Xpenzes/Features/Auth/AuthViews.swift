@@ -251,7 +251,7 @@ struct CreateProfileView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                ScreenTitle(title: "Complete your profile", subtitle: session.email)
+                ScreenTitle(title: "Complete your profile", subtitle: session.email.map { "\($0)" })
                     .padding(.vertical, 48)
                 XTextField(placeholder: "Choose a username", text: $model.username, id: "username_field",
                            contentType: .username)

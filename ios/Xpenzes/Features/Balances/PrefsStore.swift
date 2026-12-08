@@ -62,7 +62,7 @@ final class PrefsStore {
 
 enum HomeCurrencyError: LocalizedError {
     case notSaved
-    var errorDescription: String? { "Your home currency could not be saved." }
+    var errorDescription: String? { String(localized: "Your home currency could not be saved.", bundle: .ui) }
 }
 
 /// specs/balances.md rule 4: anything already recorded converts through its saved USD value;

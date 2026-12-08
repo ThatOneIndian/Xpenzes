@@ -7,12 +7,12 @@ enum AccountLogic {
 
     /// Rule 3, in order (the last check, re-authenticating, happens on the server).
     static func passwordProblem(current: String, new: String, confirmation: String) -> (title: String, message: String)? {
-        if current.isEmpty { return ("Missing Password", "Enter your current password.") }
+        if current.isEmpty { return (String(localized: "Missing Password", bundle: .ui), String(localized: "Enter your current password.", bundle: .ui)) }
         if new.count < minPasswordLength {
-            return ("Too Short", "Your new password needs at least \(minPasswordLength) characters.")
+            return (String(localized: "Too Short", bundle: .ui), String(localized: "Your new password needs at least \(minPasswordLength) characters.", bundle: .ui))
         }
-        if new != confirmation { return ("Passwords Don't Match", "The new password and confirmation must be the same.") }
-        if new == current { return ("Same Password", "Choose a password that's different from your current one.") }
+        if new != confirmation { return (String(localized: "Passwords Don't Match", bundle: .ui), String(localized: "The new password and confirmation must be the same.", bundle: .ui)) }
+        if new == current { return (String(localized: "Same Password", bundle: .ui), String(localized: "Choose a password that's different from your current one.", bundle: .ui)) }
         return nil
     }
 
@@ -66,6 +66,7 @@ enum AccountAPI {
 struct SettingsView: View {
     @Environment(SessionStore.self) private var session
     @Environment(PrefsStore.self) private var prefs
+    @Environment(LanguageStore.self) private var language
     @State private var profile: AccountAPI.Profile?
     @State private var error: String?
     @State private var methodsModel = SignInMethodsModel()
@@ -96,6 +97,10 @@ struct SettingsView: View {
                         ForEach(Currency.allCases) { Text("\($0.symbol) \($0.code)").tag($0) }
                     }
                     .accessibilityIdentifier("home_currency_picker")
+                    NavigationLink { LanguagePickerView() } label: {
+                        LabeledContent("Language", value: language.choice.nativeName ?? String(localized: "System default", bundle: .ui))
+                    }
+                    .accessibilityIdentifier("language_picker")
                 }
                 Section {
                     ForEach(methods) { method in
@@ -171,7 +176,7 @@ struct SettingsView: View {
     private func setCurrency(_ currency: Currency) async {
         guard let id = session.userID else { return }
         do { try await prefs.setHomeCurrency(currency, userID: id) }
-        catch { self.error = "Could not save your home currency. Please try again." }
+        catch { self.error = String(localized: "Could not save your home currency. Please try again.", bundle: .ui) }
     }
 }
 
@@ -205,7 +210,7 @@ struct ProfileView: View {
         } message: { Text(alert?.message ?? "") }
     }
 
-    private func label(_ text: String) -> some View {
+    private func label(_ text: LocalizedStringKey) -> some View {
         Text(text).font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
     }
 
@@ -215,21 +220,21 @@ struct ProfileView: View {
         let user = AuthValidation.normalizedUsername(username)
         let mail = email.trimmingCharacters(in: .whitespaces).lowercased()
         guard !name.isEmpty, !user.isEmpty, !mail.isEmpty else {
-            alert = ("Missing Fields", "Name, username and email are required.", false); return
+            alert = (String(localized: "Missing Fields", bundle: .ui), String(localized: "Name, username and email are required.", bundle: .ui), false); return
         }
         guard let id = session.userID else { return }
         saving = true
         defer { saving = false }
         do {
             if try await AccountAPI.usernameTaken(user, by: id) {
-                alert = ("Username Taken", "This username is already taken by another user.", false); return
+                alert = (String(localized: "Username Taken", bundle: .ui), String(localized: "This username is already taken by another user.", bundle: .ui), false); return
             }
             try await AccountAPI.saveProfile(userID: id, fullName: name, username: user, email: mail, currentEmail: session.email)
-            alert = ("Saved", mail != (session.email ?? "").lowercased()
-                     ? "Check your new email address to confirm the change." : "Account details updated.", true)
+            alert = (String(localized: "Saved", bundle: .ui), mail != (session.email ?? String(localized: "", bundle: .ui)).lowercased()
+                     ? String(localized: "Check your new email address to confirm the change.", bundle: .ui) : String(localized: "Account details updated.", bundle: .ui), true)
         } catch {
             let e = AuthAPIError.from(error)
-            alert = (e == .usernameTaken ? "Username Taken" : "Update Error", e.userMessage, false)
+            alert = (e == .usernameTaken ? String(localized: "Username Taken", bundle: .ui) : String(localized: "Update Error", bundle: .ui), e.userMessage, false)
         }
     }
 }
@@ -270,11 +275,11 @@ struct ChangePasswordView: View {
         defer { saving = false }
         do {
             guard try await AccountAPI.changePassword(email: email, current: current, new: new) else {
-                alert = ("Incorrect Password", "Your current password is incorrect.", false); return
+                alert = (String(localized: "Incorrect Password", bundle: .ui), String(localized: "Your current password is incorrect.", bundle: .ui), false); return
             }
-            alert = ("Password Changed", "Your password has been updated.", true)
+            alert = (String(localized: "Password Changed", bundle: .ui), String(localized: "Your password has been updated.", bundle: .ui), true)
         } catch {
-            alert = ("Couldn't Change Password", AuthAPIError.from(error).userMessage, false)
+            alert = (String(localized: "Couldn't Change Password", bundle: .ui), AuthAPIError.from(error).userMessage, false)
         }
     }
 }
@@ -293,13 +298,14 @@ struct DeleteAccountView: View {
                 Text("This can't be undone").font(Theme.display(28, .semibold)).foregroundStyle(Theme.Colors.text)
                 Text("Your profile is anonymized and stays in your groups as \"Deleted user\" so their balances stay complete. Your friendships end, groups with nobody else left are deleted, and groups you own pass to their longest-standing member.")
                     .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
-                Text(hasPassword ? "Enter your password to confirm" : "Type \(session.email ?? "your email") to confirm")
+                Text(hasPassword ? String(localized: "Enter your password to confirm", bundle: .ui)
+                     : String(localized: "Type \(session.email ?? String(localized: "your email", bundle: .ui)) to confirm", bundle: .ui))
                     .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
-                XTextField(placeholder: hasPassword ? "Password" : (session.email ?? "Email"), text: $confirmation,
+                XTextField(placeholder: hasPassword ? "Password" : session.email.map { "\($0)" } ?? "Email", text: $confirmation,
                            id: "delete_confirmation_field", isSecure: hasPassword)
                 Button(role: .destructive) {
                     if confirmation.isEmpty {
-                        alert = ("Confirmation Needed", hasPassword ? "Enter your password to continue." : "Type your email to continue.")
+                        alert = (String(localized: "Confirmation Needed", bundle: .ui), hasPassword ? String(localized: "Enter your password to continue.", bundle: .ui) : String(localized: "Type your email to continue.", bundle: .ui))
                     } else { askFinal = true }
                 } label: {
                     Text(deleting ? "Deleting…" : "Delete my account").frame(maxWidth: .infinity).frame(height: 52)
@@ -326,18 +332,18 @@ struct DeleteAccountView: View {
         do {
             switch AccountLogic.deleteOutcome(try await AccountAPI.deleteAccount(confirmation: confirmation)) {
             case .deleted:
-                session.notice = ("Account Deleted", "Your account has been deleted. Sorry to see you go!")
+                session.notice = (String(localized: "Account Deleted", bundle: .ui), String(localized: "Your account has been deleted. Sorry to see you go!", bundle: .ui))
                 await session.signOutLocally()
             case .wrongConfirmation:
-                alert = hasPassword ? ("Incorrect Password", "That password is incorrect.")
-                                    : ("Email Doesn't Match", "Type the email address on your account exactly.")
+                alert = hasPassword ? (String(localized: "Incorrect Password", bundle: .ui), String(localized: "That password is incorrect.", bundle: .ui))
+                                    : (String(localized: "Email Doesn't Match", bundle: .ui), String(localized: "Type the email address on your account exactly.", bundle: .ui))
             case .tooManyAttempts:
-                alert = ("Too Many Attempts", "Please wait 15 minutes and try again.")
+                alert = (String(localized: "Too Many Attempts", bundle: .ui), String(localized: "Please wait 15 minutes and try again.", bundle: .ui))
             case .unknown:
-                alert = ("Couldn't Delete Account", "Something went wrong. Please try again.")
+                alert = (String(localized: "Couldn't Delete Account", bundle: .ui), String(localized: "Something went wrong. Please try again.", bundle: .ui))
             }
         } catch {
-            alert = ("Couldn't Delete Account", AuthAPIError.from(error).userMessage)
+            alert = (String(localized: "Couldn't Delete Account", bundle: .ui), AuthAPIError.from(error).userMessage)
         }
     }
 }

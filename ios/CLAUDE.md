@@ -48,6 +48,13 @@ Pipe `xcodebuild` output to a log and grep it; it is very long. Gate commits on 
 - Design: `Theme.swift` mirrors `../shared/design/tokens.json`. Fonts: `Theme.body(size, weight)`
   (Outfit) and `Theme.display(size, weight)` (Cormorant Garamond). Dark mode only.
 - Every tappable element gets an `.accessibilityIdentifier` from the feature spec.
+- Localization (`specs/localization.md`): SwiftUI literals (`Text("…")`, `Button("…")`) are
+  localized automatically; components take `LocalizedStringKey`. Text built in code uses
+  `String(localized: "…", bundle: .ui)`. Without `bundle: .ui` it stays in the launch language
+  after the in-app picker changes it. Plurals go through a helper (`L10n.acrossGroups`). Dates use
+  `.locale(L10n.locale)`. Translations live in `../shared/i18n/strings.json`: build, then
+  `python3 scripts/gen_strings.py` to rewrite `Resources/Localizable.xcstrings`; `--check` fails
+  on a missing translation.
 
 ## Release builds (App Store / TestFlight)
 

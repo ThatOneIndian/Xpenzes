@@ -70,29 +70,29 @@ enum ExpenseMath {
 
         var title: String {
             switch self {
-            case .missingInfo: "Missing Info"
-            case .invalidAmount, .roundsToZero, .invalidShare: "Invalid Amount"
-            case .invalidTax: "Invalid Tax"
-            case .noMembers: "No Members Selected"
-            case .negativeShare, .unbalanced, .unbalancedPercent: "Unbalanced Split"
-            case .invalidPercent: "Invalid Percentage"
+            case .missingInfo: String(localized: "Missing Info", bundle: .ui)
+            case .invalidAmount, .roundsToZero, .invalidShare: String(localized: "Invalid Amount", bundle: .ui)
+            case .invalidTax: String(localized: "Invalid Tax", bundle: .ui)
+            case .noMembers: String(localized: "No Members Selected", bundle: .ui)
+            case .negativeShare, .unbalanced, .unbalancedPercent: String(localized: "Unbalanced Split", bundle: .ui)
+            case .invalidPercent: String(localized: "Invalid Percentage", bundle: .ui)
             }
         }
 
         var message: String {
             switch self {
-            case .missingInfo: "Please enter a description and an amount."
-            case .invalidAmount: "Please enter a valid positive number for the expense amount."
-            case .invalidTax: "Tax must be a number from 0 to 100."
-            case .roundsToZero(let currency): "That amount rounds to \(Money.format(0, currency)). Enter a larger amount."
-            case .invalidShare: "Custom amounts must be valid numbers."
-            case .negativeShare: "Custom amounts can't be negative."
-            case .noMembers: "At least one group member must be included to split the bill."
+            case .missingInfo: String(localized: "Please enter a description and an amount.", bundle: .ui)
+            case .invalidAmount: String(localized: "Please enter a valid positive number for the expense amount.", bundle: .ui)
+            case .invalidTax: String(localized: "Tax must be a number from 0 to 100.", bundle: .ui)
+            case .roundsToZero(let currency): String(localized: "That amount rounds to \(Money.format(0, currency)). Enter a larger amount.", bundle: .ui)
+            case .invalidShare: String(localized: "Custom amounts must be valid numbers.", bundle: .ui)
+            case .negativeShare: String(localized: "Custom amounts can't be negative.", bundle: .ui)
+            case .noMembers: String(localized: "At least one group member must be included to split the bill.", bundle: .ui)
             case .unbalanced(let remaining, let currency):
-                "The custom amounts don't add up to the total. Remaining: \(Money.format(remaining, currency))"
-            case .invalidPercent: "Percentages must be numbers from 0 to 100."
+                String(localized: "The custom amounts don't add up to the total. Remaining: \(Money.format(remaining, currency))", bundle: .ui)
+            case .invalidPercent: String(localized: "Percentages must be numbers from 0 to 100.", bundle: .ui)
             case .unbalancedPercent(let remaining):
-                "The percentages don't add up to 100%. Remaining: \(ExpenseMath.percentText(remaining))%"
+                String(localized: "The percentages don't add up to 100%. Remaining: \(ExpenseMath.percentText(remaining))%", bundle: .ui)
             }
         }
     }

@@ -3,25 +3,40 @@ import SwiftUI
 /// Expense categories (legacy utils/categories.ts, shared/fixtures/categories.json).
 struct ExpenseCategory: Identifiable, Equatable, Sendable {
     let id: String
-    let label: String
     let systemImage: String
     let color: Color
 
     /// Categories a user can pick. `settlement` is internal (Settle Up payments).
     static let all: [ExpenseCategory] = [
-        .init(id: "general", label: "General", systemImage: "receipt", color: Theme.CategoryColors.general),
-        .init(id: "food", label: "Food & Drink", systemImage: "fork.knife", color: Theme.CategoryColors.food),
-        .init(id: "groceries", label: "Groceries", systemImage: "cart", color: Theme.CategoryColors.groceries),
-        .init(id: "transport", label: "Transport", systemImage: "car", color: Theme.CategoryColors.transport),
-        .init(id: "travel", label: "Travel", systemImage: "airplane", color: Theme.CategoryColors.travel),
-        .init(id: "rent", label: "Rent", systemImage: "house", color: Theme.CategoryColors.rent),
-        .init(id: "utilities", label: "Utilities", systemImage: "bolt", color: Theme.CategoryColors.utilities),
-        .init(id: "entertainment", label: "Fun", systemImage: "film", color: Theme.CategoryColors.entertainment),
-        .init(id: "shopping", label: "Shopping", systemImage: "bag", color: Theme.CategoryColors.shopping),
+        .init(id: "general", systemImage: "receipt", color: Theme.CategoryColors.general),
+        .init(id: "food", systemImage: "fork.knife", color: Theme.CategoryColors.food),
+        .init(id: "groceries", systemImage: "cart", color: Theme.CategoryColors.groceries),
+        .init(id: "transport", systemImage: "car", color: Theme.CategoryColors.transport),
+        .init(id: "travel", systemImage: "airplane", color: Theme.CategoryColors.travel),
+        .init(id: "rent", systemImage: "house", color: Theme.CategoryColors.rent),
+        .init(id: "utilities", systemImage: "bolt", color: Theme.CategoryColors.utilities),
+        .init(id: "entertainment", systemImage: "film", color: Theme.CategoryColors.entertainment),
+        .init(id: "shopping", systemImage: "bag", color: Theme.CategoryColors.shopping),
     ]
 
-    static let settlement = ExpenseCategory(id: "settlement", label: "Settlement", systemImage: "banknote",
+    static let settlement = ExpenseCategory(id: "settlement", systemImage: "banknote",
                                             color: Theme.CategoryColors.settlement)
+
+    /// Shown name, in the current UI language (computed, so a language change applies at once).
+    var label: String {
+        switch id {
+        case "food": String(localized: "Food & Drink", bundle: .ui)
+        case "groceries": String(localized: "Groceries", bundle: .ui)
+        case "transport": String(localized: "Transport", bundle: .ui)
+        case "travel": String(localized: "Travel", bundle: .ui)
+        case "rent": String(localized: "Rent", bundle: .ui)
+        case "utilities": String(localized: "Utilities", bundle: .ui)
+        case "entertainment": String(localized: "Fun", bundle: .ui)
+        case "shopping": String(localized: "Shopping", bundle: .ui)
+        case "settlement": String(localized: "Settlement", bundle: .ui)
+        default: String(localized: "General", bundle: .ui)
+        }
+    }
 
     /// Unknown or missing ids fall back to General.
     static func of(_ id: String?) -> ExpenseCategory {

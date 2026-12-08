@@ -33,8 +33,8 @@ A phone in a language we don't ship falls back to English.
    Choosing a language in the app overrides that; choosing "System default" removes the override.
    The two stay in sync: a choice made in the app shows in the OS per-app setting and vice versa
    (iOS `AppleLanguages`, Android `LocaleManager` / app locales).
-3. **Applies immediately**, no restart: the app re-renders in the new language and stays on
-   Settings. Data that is loaded is not refetched. The choice is per device, not per account
+3. **Applies immediately**, no restart: the app rebuilds its screens in the new language and
+   lands on the Settings tab (its screens reload their data). The choice is per device, not per account
    (slice 2 also saves it on the profile, for push).
 4. **What is translated:** every string the app itself shows: titles, buttons, labels,
    placeholders, empty states, alerts, validation and error messages the app writes, tab names,

@@ -20,7 +20,7 @@ enum SignInMethods {
     static func rows(identities: [String], googleAvailable: Bool, appleAvailable: Bool) -> [Method] {
         let has = Set(identities)
         let canLeave = has.count >= 2
-        var rows = [Method(id: "email", title: "Email & password", connected: has.contains("email"),
+        var rows = [Method(id: "email", title: String(localized: "Email & password", bundle: .ui), connected: has.contains("email"),
                            canConnect: false, canDisconnect: false)]
         for (id, title, available) in [("google", "Google", googleAvailable), ("apple", "Apple", appleAvailable)] {
             let connected = has.contains(id)
@@ -35,11 +35,11 @@ enum SignInMethods {
     static func message(forCode code: String?, provider title: String, fallback: String) -> String {
         switch code {
         case "identity_already_exists":
-            "This \(title) account is already linked to another Xpenzes account."
+            String(localized: "This \(title) account is already linked to another Xpenzes account.", bundle: .ui)
         case "manual_linking_disabled":
-            "Connecting sign-in methods isn't available right now. Please try again later."
+            String(localized: "Connecting sign-in methods isn't available right now. Please try again later.", bundle: .ui)
         case "single_identity_not_deletable":
-            "You can't disconnect your only way to sign in."
+            String(localized: "You can't disconnect your only way to sign in.", bundle: .ui)
         default: fallback
         }
     }
@@ -115,7 +115,7 @@ final class SignInMethodsModel {
                 guard let authorization = try await apple.authorize(hashedNonce: SocialAuth.sha256(nonce)) else { return }
                 guard let token = (authorization.credential as? ASAuthorizationAppleIDCredential)?.identityToken
                     .flatMap({ String(data: $0, encoding: .utf8) }) else {
-                    error = "Apple sign-in failed. Please try again."
+                    error = String(localized: "Apple sign-in failed. Please try again.", bundle: .ui)
                     return
                 }
                 try await auth.linkIdentityWithIdToken(credentials: OpenIDConnectCredentials(
@@ -124,7 +124,7 @@ final class SignInMethodsModel {
             }
         } catch {
             self.error = message(error, title: method.title,
-                                 sheetFailure: "\(method.title) sign-in failed. Please try again.")
+                                 sheetFailure: String(localized: "\(method.title) sign-in failed. Please try again.", bundle: .ui))
         }
     }
 

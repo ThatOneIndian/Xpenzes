@@ -32,9 +32,9 @@ enum AuthAPIError: Error, Equatable {
 
     var userMessage: String {
         switch self {
-        case .rateLimited: "Too many attempts. Try again in a minute."
-        case .network: "Couldn't reach the server. Check your connection and try again."
-        case .usernameTaken: "This username has already been taken."
+        case .rateLimited: String(localized: "Too many attempts. Try again in a minute.", bundle: .ui)
+        case .network: String(localized: "Couldn't reach the server. Check your connection and try again.", bundle: .ui)
+        case .usernameTaken: String(localized: "This username has already been taken.", bundle: .ui)
         case .server(let message): message
         }
     }

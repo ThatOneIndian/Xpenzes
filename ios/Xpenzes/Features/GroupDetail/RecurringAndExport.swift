@@ -76,7 +76,7 @@ struct RecurringExpense: Identifiable, Equatable, Sendable {
     let frequency: String
     let nextRun: Date
 
-    var frequencyWord: String { frequency == "weekly" ? "week" : "month" }
+    var isWeekly: Bool { frequency == "weekly" }
 }
 
 enum RecurringAPI {
@@ -119,7 +119,9 @@ struct RecurringSection: View {
                     Image(systemName: "repeat").foregroundStyle(Theme.Colors.accent)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.description).font(Theme.body(Theme.FontSize.body, .medium)).foregroundStyle(Theme.Colors.text).lineLimit(1)
-                        Text("\(Money.format(item.amount, item.currency)) \(item.frequency) • next \(item.nextRun.formatted(date: .abbreviated, time: .omitted))")
+                        Text(item.isWeekly
+                             ? "\(Money.format(item.amount, item.currency)) weekly • next \(item.nextRun.formatted(.dateTime.day().month().year().locale(L10n.locale)))"
+                             : "\(Money.format(item.amount, item.currency)) monthly • next \(item.nextRun.formatted(.dateTime.day().month().year().locale(L10n.locale)))")
                             .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
                     }
                     Spacer()
@@ -141,7 +143,8 @@ struct RecurringSection: View {
             Button("Stop", role: .destructive) { Task { await stop(item) } }
             Button("Cancel", role: .cancel) { toStop = nil }
         } message: { item in
-            Text("Stop adding \"\(item.description)\" every \(item.frequencyWord)? Past expenses stay.")
+            Text(item.isWeekly ? "Stop adding \"\(item.description)\" every week? Past expenses stay."
+                               : "Stop adding \"\(item.description)\" every month? Past expenses stay.")
         }
     }
 
@@ -152,7 +155,7 @@ struct RecurringSection: View {
     private func stop(_ item: RecurringExpense) async {
         toStop = nil
         do { try await RecurringAPI.stop(id: item.id); items.removeAll { $0.id == item.id } }
-        catch { self.error = "Could not stop this recurring expense." }
+        catch { self.error = String(localized: "Could not stop this recurring expense.", bundle: .ui) }
     }
 }
 

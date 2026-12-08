@@ -24,10 +24,10 @@ enum NotificationsAPI {
         /// Legacy NOTIF_STYLES titles.
         var title: String {
             switch type {
-            case "expense": "New Expense"
-            case "settlement": "Payment Received"
-            case "reminder": "Payment Reminder"
-            default: "Update"
+            case "expense": String(localized: "New Expense", bundle: .ui)
+            case "settlement": String(localized: "Payment Received", bundle: .ui)
+            case "reminder": String(localized: "Payment Reminder", bundle: .ui)
+            default: String(localized: "Update", bundle: .ui)
             }
         }
 
@@ -72,9 +72,9 @@ enum NotificationsAPI {
             .order("created_at", ascending: false).limit(100).execute().value
         return Inbox(
             friendRequests: try await requests.map {
-                FriendRequest(id: $0.id, senderID: $0.user_id, name: $0.profiles?.full_name?.nilIfBlank ?? "Unknown", username: $0.profiles?.username)
+                FriendRequest(id: $0.id, senderID: $0.user_id, name: $0.profiles?.full_name?.nilIfBlank ?? String(localized: "Unknown", bundle: .ui), username: $0.profiles?.username)
             },
-            groupInvites: try await invites.map { GroupInvite(id: $0.id, groupName: $0.groups?.name?.nilIfBlank ?? "Unknown Group") },
+            groupInvites: try await invites.map { GroupInvite(id: $0.id, groupName: $0.groups?.name?.nilIfBlank ?? String(localized: "Unknown Group", bundle: .ui)) },
             items: try await items.map { Item(id: $0.id, type: $0.type, message: $0.message, createdAt: $0.created_at, isRead: $0.is_read ?? false) })
     }
 
@@ -243,7 +243,7 @@ struct NotificationsView: View {
         }
     }
 
-    private func empty(_ text: String) -> some View {
+    private func empty(_ text: LocalizedStringKey) -> some View {
         Text(text).font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
             .listRowBackground(Theme.Colors.surface)
     }
@@ -259,7 +259,7 @@ struct NotificationsView: View {
                 }
                 Text(subtitle).font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
                 if let date {
-                    Text(date.formatted(.relative(presentation: .named)))
+                    Text(date.formatted(.relative(presentation: .named).locale(L10n.locale)))
                         .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
                 }
             }
