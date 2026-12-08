@@ -66,6 +66,8 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.AppStrings
+import com.hoshizora.xpenzes.core.l10n.debtSentence
+import com.hoshizora.xpenzes.core.l10n.dateFormatter
 import com.hoshizora.xpenzes.core.l10n.str
 
 /** specs/settle-up.md */
@@ -198,9 +200,9 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
     ModalBottomSheet(modifier = Modifier.exposeTestTags(), sheetState = sheetState, onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
-            val debtor = if (debt.debtorId == me) str(R.string.you) else member(debt.debtorId)?.firstName ?: str(R.string.someone)
-            val creditor = if (debt.creditorId == me) "you" else member(debt.creditorId)?.firstName ?: "someone"
-            Text("$debtor ${if (debt.debtorId == me) "owe" else "owes"} $creditor", color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium)
+            val debtor = member(debt.debtorId)?.firstName ?: str(R.string.someone)
+            val creditor = member(debt.creditorId)?.firstName ?: str(R.string.someone)
+            Text(debtSentence(debtor, creditor, debt.debtorId == me, debt.creditorId == me), color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium)
             Text(Money.format(debt.amount, currency), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 36.sp, color = XpenzesColors.text)
             if (debt.currency == null) Text(str(R.string.mixed_currencies_settled_in_usd_n, GroupDetailLogic.formula(debt.breakdown)),
                 color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
@@ -313,4 +315,4 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
 }
 
 private val breakdownDate: DateTimeFormatter
-    get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(AppStrings.locale).withZone(ZoneId.systemDefault())
+    get() = dateFormatter().withZone(ZoneId.systemDefault())

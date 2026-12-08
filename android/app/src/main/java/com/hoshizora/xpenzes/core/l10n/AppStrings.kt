@@ -2,9 +2,13 @@ package com.hoshizora.xpenzes.core.l10n
 
 import android.content.Context
 import android.content.res.Resources
+import android.text.format.DateFormat
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
+import com.hoshizora.xpenzes.R
 import java.io.File
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -34,6 +38,21 @@ object AppStrings {
 }
 
 fun str(@StringRes id: Int, vararg args: Any?): String = AppStrings.get(id, args)
+
+/** "You owe Jane" / "Jane owes you" / "Jane owes Sam" as whole sentences, so word order can change. */
+fun debtSentence(debtor: String, creditor: String, debtorIsMe: Boolean, creditorIsMe: Boolean): String = when {
+    debtorIsMe -> str(R.string.you_owe_n, creditor)
+    creditorIsMe -> str(R.string.n_owes_you, debtor)
+    else -> str(R.string.n_owes_n2, debtor, creditor)
+}
+
+/**
+ * Day, month and year in the app language, like iOS `.dateTime.day().month().year()`:
+ * "Dec 8, 2026", "2026年12月8日". JVM tests (no Android framework) get the medium style.
+ */
+fun dateFormatter(): DateTimeFormatter = runCatching {
+    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(AppStrings.locale, "yMMMd"), AppStrings.locale)
+}.getOrElse { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(AppStrings.locale) }
 
 fun strPlural(@PluralsRes id: Int, count: Int): String = AppStrings.plural(id, count)
 

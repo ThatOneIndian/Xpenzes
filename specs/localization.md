@@ -51,7 +51,8 @@ needed. Play language splits are off: the in-app picker needs every language ins
    ",". Nothing about money math changes.
 7. **Dates** use the chosen language's format (e.g. ja "2026年12月8日", zh-Hant "2026年12月8日",
    en "Dec 8, 2026"); relative times too ("3 分鐘前"). CSV export keeps its fixed machine format
-   (ISO dates, English headers) so spreadsheets parse it the same everywhere.
+   (ISO dates, English headers, plain amounts) so spreadsheets parse it the same everywhere; the
+   category column shows the category name in the app language, as on screen.
 8. **Plurals and word order** come from the string files (format arguments, not concatenation),
    so "3 members" / "3 位成員" / "メンバー3人" each read naturally.
 9. **Fonts:** Outfit / Cormorant Garamond have no CJK glyphs; the system CJK font fills in. The

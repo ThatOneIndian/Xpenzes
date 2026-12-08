@@ -81,11 +81,13 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.AppStrings
+import com.hoshizora.xpenzes.core.l10n.debtSentence
+import com.hoshizora.xpenzes.core.l10n.dateFormatter
 import com.hoshizora.xpenzes.core.l10n.str
 
 // A getter so dates follow the app language (specs/localization.md).
 private val dateFormat: DateTimeFormatter
-    get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(AppStrings.locale).withZone(ZoneId.systemDefault())
+    get() = dateFormatter().withZone(ZoneId.systemDefault())
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -333,7 +335,7 @@ private fun Balances(data: GroupDetailData, me: String?, prefs: Prefs, onTap: (c
                     .testTag("debt_row_${d.debtorId}_${d.creditorId}"),
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("${name(d.debtorId)} ${if (d.debtorId == me) "owe" else "owes"} ${name(d.creditorId)}", color = XpenzesColors.text, fontWeight = FontWeight.Medium)
+                    Text(debtSentence(name(d.debtorId), name(d.creditorId), d.debtorId == me, d.creditorId == me), color = XpenzesColors.text, fontWeight = FontWeight.Medium)
                     detail?.let { Text(it, color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall) }
                 }
                 Text(Money.format(d.amount, d.amountCurrency), color = color, fontWeight = FontWeight.SemiBold)

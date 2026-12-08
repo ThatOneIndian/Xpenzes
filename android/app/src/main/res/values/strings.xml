@@ -161,6 +161,8 @@
     <string name="n_min_ago">%1$s min ago</string>
     <string name="n_monthly_next_n2">%1$s monthly • next %2$s</string>
     <string name="n_n2_paid">%1$s · %2$s paid</string>
+    <string name="n_owes_n2">%1$s owes %2$s</string>
+    <string name="n_owes_you">%1$s owes you</string>
     <string name="n_paid_n2">%1$s paid · %2$s</string>
     <string name="n_weekly_next_n2">%1$s weekly • next %2$s</string>
     <string name="name_username_and_email_are_required">Name, username and email are required.</string>
@@ -192,6 +194,7 @@
     <string name="or">or</string>
     <string name="overpayment_error">Overpayment Error</string>
     <string name="owed_n">Owed: %1$s</string>
+    <string name="owes_you_n">owes you %1$s</string>
     <string name="paid_by">Paid by</string>
     <string name="paid_by_card_enter_the_amount_on_your_statement">Paid by card? Enter the amount on your statement.</string>
     <string name="paid_by_n_n2">Paid by %1$s · %2$s</string>
@@ -358,6 +361,8 @@
     <string name="you_joined_this_group_tap_plus_next_to_someone_to_send_them">You joined this group. Tap + next to someone to send them a friend request.</string>
     <string name="you_need_to_be_signed_in">You need to be signed in.</string>
     <string name="you_owe">You owe</string>
+    <string name="you_owe_n">You owe %1$s</string>
+    <string name="you_owe_n_2">you owe %1$s</string>
     <string name="you_wont_be_able_to_sign_in_with_n_any_more">You won\'t be able to sign in with %1$s any more.</string>
     <string name="your_account_has_been_deleted_sorry_to_see_you_go">Your account has been deleted. Sorry to see you go!</string>
     <string name="your_current_password_is_incorrect">Your current password is incorrect.</string>

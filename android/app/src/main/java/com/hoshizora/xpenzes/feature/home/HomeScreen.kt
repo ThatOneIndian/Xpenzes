@@ -200,7 +200,7 @@ private fun PersonNetRow(name: String, person: PersonNet, currency: Currency) {
             Text(name, color = XpenzesColors.text, fontWeight = FontWeight.Medium)
             if (person.groupCount > 1) Text(strPlural(R.plurals.across_n_groups, person.groupCount), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
         }
-        Text("${if (owesYou) "owes you" else "you owe"} ${Money.format(person.net.abs(), currency)}",
+        Text(Money.format(person.net.abs(), currency).let { if (owesYou) str(R.string.owes_you_n, it) else str(R.string.you_owe_n_2, it) },
             color = if (owesYou) XpenzesColors.success else XpenzesColors.danger, fontWeight = FontWeight.SemiBold)
     }
 }

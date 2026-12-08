@@ -50,6 +50,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.AppStrings
+import com.hoshizora.xpenzes.core.l10n.dateFormatter
 import com.hoshizora.xpenzes.core.l10n.str
 
 /** CSV rules (legacy utils/csv.ts, shared/fixtures/csv.json). */
@@ -129,7 +130,7 @@ fun RecurringSection(groupId: String, refreshKey: Any?) {
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(groupId, refreshKey) { runCatching { RecurringApi.list(groupId) }.onSuccess { items = it } }
-    val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(AppStrings.locale) }
+    val dateFormat = remember { dateFormatter() }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("recurring_list")) {
         if (items.isNotEmpty()) Text(str(R.string.repeating), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
