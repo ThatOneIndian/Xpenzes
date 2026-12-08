@@ -160,9 +160,10 @@ their own localized strings, so the server text is a fallback only.
 - `expense_comment_count_<expense_id>` — count badge on the expense row
 
 ## Strings
-New keys for `shared/i18n/strings.json` (value order: ja, zh-Hans, zh-Hant Taiwan). The db stream
-copies them in. English plural forms for "{1} comments" go in both platforms' `gen_strings.py`
-PLURALS tables (one: "{1} comment"); `strings.json` holds only the "other" key.
+New keys in `shared/i18n/strings.json` (value order: ja, zh-Hans, zh-Hant Taiwan), added with the
+backend PR. Each platform adds the English plural forms for "{1} comments" to its own
+`gen_strings.py` PLURALS table (one: "{1} comment", other: "{1} comments"); `strings.json` holds
+only the "other" key.
 
 | Key (English) | ja | zh-Hans | zh-Hant |
 | --- | --- | --- | --- |
