@@ -62,6 +62,8 @@ data class GroupExpense(
     val rateToUsd: BigDecimal? = null,
     /** Who added it (`expenses.created_by`); the payer for expenses saved before it existed. */
     val createdBy: String? = null,
+    /** `expense_comments(count)`; 0 hides the badge. */
+    val commentCount: Int = 0,
 ) {
     val isSettlement: Boolean get() = HomeStats.isSettlement(category, description)
 }
@@ -107,12 +109,14 @@ object GroupDetailApi {
     )
     @Serializable private data class ProfileName(@SerialName("full_name") val fullName: String? = null)
     @Serializable private data class MemberRow(val id: Long, @SerialName("user_id") val userId: String, val profiles: ProfileName? = null)
+    @Serializable internal data class CommentCount(val count: Long = 0)
     @Serializable private data class ExpenseRow(
         val id: Long, @SerialName("paid_by") val paidBy: String? = null, val description: String? = null,
         val amount: String? = null, val currency: String? = null, val category: String? = null,
         @SerialName("receipt_path") val receiptPath: String? = null, @SerialName("created_at") val createdAt: String,
         @SerialName("exchange_rate_to_usd") val rate: String? = null,
         @SerialName("created_by") val createdBy: String? = null,
+        @SerialName("expense_comments") val comments: List<CommentCount>? = null,
     )
     @Serializable private data class ShareRow(@SerialName("expenses_id") val expenseId: Long, @SerialName("user_id") val userId: String,
                                               @SerialName("amount_owed") val amountOwed: String? = null)
@@ -136,7 +140,7 @@ object GroupDetailApi {
         }
         val expenses = async {
             client.from("expenses")
-                .select(Columns.raw("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text")) {
+                .select(Columns.raw("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, expense_comments(count)")) {
                     filter { eq("group_id", groupId) }
                     order("created_at", Order.DESCENDING)
                 }.decodeList<ExpenseRow>()
@@ -148,7 +152,7 @@ object GroupDetailApi {
         val expenseList = expenses.await().mapNotNull { r ->
             Money.parse(r.amount)?.let {
                 GroupExpense(r.id, r.paidBy, r.description ?: "", it, Currency.of(r.currency), r.category, r.receiptPath,
-                    OffsetDateTime.parse(r.createdAt).toInstant(), Money.parse(r.rate), r.createdBy)
+                    OffsetDateTime.parse(r.createdAt).toInstant(), Money.parse(r.rate), r.createdBy, r.comments?.firstOrNull()?.count?.toInt() ?: 0)
             }
         }
         val memberIds = memberList.map { it.userId }.toSet()

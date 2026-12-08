@@ -1,0 +1,184 @@
+package com.hoshizora.xpenzes.feature.comments
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.RelativeTime
+import com.hoshizora.xpenzes.core.l10n.str
+import com.hoshizora.xpenzes.ui.components.LinkButton
+import com.hoshizora.xpenzes.ui.components.exposeTestTags
+import com.hoshizora.xpenzes.ui.theme.Radii
+import com.hoshizora.xpenzes.ui.theme.XpenzesColors
+import kotlinx.coroutines.launch
+
+/**
+ * Comments in the expense sheet (specs/expense-comments.md). The ViewModel gets its own store so the
+ * realtime channel is left when the sheet closes (a sheet is not a navigation destination).
+ */
+@Composable
+fun CommentsSection(expenseId: Long, me: String?, modifier: Modifier = Modifier) {
+    val store = remember(expenseId) { ViewModelStore() }
+    DisposableEffect(store) { onDispose { store.clear() } }
+    val vm = remember(store) {
+        ViewModelProvider.create(store, viewModelFactory { initializer { CommentsViewModel(expenseId) } })[CommentsViewModel::class.java]
+    }
+    val state by vm.state.collectAsStateWithLifecycle()
+    CommentsContent(state, me, vm::load, vm::onText, vm::submit, vm::startEdit, vm::cancelEdit, vm::delete, modifier)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun CommentsContent(
+    state: CommentsUiState, me: String?,
+    onRetry: () -> Unit, onText: (String) -> Unit, onSubmit: () -> Unit,
+    onEdit: (ExpenseComment) -> Unit, onCancelEdit: () -> Unit, onDelete: (ExpenseComment) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var pendingDelete by remember { mutableStateOf<ExpenseComment?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier.fillMaxWidth().testTag("expense_comments_section")) {
+        Text(str(R.string.comments), color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
+        when (state.phase) {
+            CommentsUiState.Phase.Loading -> Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = XpenzesColors.accent)
+            }
+            CommentsUiState.Phase.Error -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(str(R.string.couldnt_load_comments), color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("expense_comments_error"))
+                LinkButton(str(R.string.try_again), "expense_comments_retry", onRetry)
+            }
+            CommentsUiState.Phase.Loaded ->
+                if (state.comments.isEmpty()) {
+                    Text(str(R.string.no_comments_yet), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.testTag("expense_comments_empty"))
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("expense_comments_list")) {
+                        state.comments.forEach { c ->
+                            CommentRowView(c, mine = me != null && c.authorId == me, onEdit = { onEdit(c) }, onDelete = { pendingDelete = c })
+                        }
+                    }
+                }
+        }
+        Composer(state, onText, onSubmit, onCancelEdit)
+    }
+    pendingDelete?.let { c ->
+        AlertDialog(
+            modifier = Modifier.exposeTestTags(),
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(str(R.string.delete_this_comment)) },
+            text = { Text(str(R.string.this_cant_be_undone_2)) },
+            confirmButton = {
+                TextButton(onClick = { pendingDelete = null; onDelete(c) }, modifier = Modifier.testTag("expense_comment_delete_confirm")) {
+                    Text(str(R.string.delete), color = XpenzesColors.danger)
+                }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(str(R.string.cancel)) } },
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CommentRowView(c: ExpenseComment, mine: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxWidth().background(XpenzesColors.fill, RoundedCornerShape(Radii.md))
+                .then(if (mine) Modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }) else Modifier)
+                .padding(10.dp).testTag("expense_comment_row_${c.id}"),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(c.authorFirstName, color = XpenzesColors.text, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                val time = RelativeTime.format(c.createdAt)
+                Text(if (c.editedAt != null) "$time ${str(R.string.edited)}" else time, color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+            }
+            Text(c.body, color = XpenzesColors.text, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (mine) DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.exposeTestTags()) {
+            DropdownMenuItem(text = { Text(str(R.string.edit)) }, onClick = { menu = false; onEdit() }, modifier = Modifier.testTag("expense_comment_edit"))
+            DropdownMenuItem(text = { Text(str(R.string.delete), color = XpenzesColors.danger) }, onClick = { menu = false; onDelete() },
+                modifier = Modifier.testTag("expense_comment_delete"))
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Composer(state: CommentsUiState, onText: (String) -> Unit, onSubmit: () -> Unit, onCancelEdit: () -> Unit) {
+    val requester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(
+            value = state.text,
+            onValueChange = onText,
+            placeholder = { Text(str(R.string.add_a_comment), color = XpenzesColors.text.copy(alpha = 0.38f)) },
+            maxLines = 5,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            textStyle = MaterialTheme.typography.bodyLarge,
+            shape = RoundedCornerShape(Radii.md),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = XpenzesColors.fill, unfocusedContainerColor = XpenzesColors.fill,
+                focusedBorderColor = XpenzesColors.accent, unfocusedBorderColor = XpenzesColors.border,
+                focusedTextColor = XpenzesColors.text, unfocusedTextColor = XpenzesColors.text, cursorColor = XpenzesColors.accent,
+            ),
+            // Keep the field visible above the keyboard inside the scrolling sheet.
+            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(requester)
+                .onFocusEvent { if (it.isFocused) scope.launch { requester.bringIntoView() } }
+                .testTag("expense_comment_field"),
+        )
+        if (state.tooLong) {
+            Text(str(R.string.comments_can_be_at_most_1000_characters), color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall)
+        }
+        state.actionError?.let { Text(it, color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall) }
+        Row(horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            if (state.editing != null) LinkButton(str(R.string.cancel), "expense_comment_cancel_edit", onCancelEdit)
+            Button(
+                onClick = onSubmit, enabled = state.canSend, shape = RoundedCornerShape(Radii.md),
+                colors = ButtonDefaults.buttonColors(containerColor = XpenzesColors.accent, contentColor = XpenzesColors.background,
+                    disabledContainerColor = XpenzesColors.accent.copy(alpha = 0.4f), disabledContentColor = XpenzesColors.background),
+                modifier = Modifier.testTag("expense_comment_send"),
+            ) { Text(str(if (state.editing != null) R.string.save else R.string.send)) }
+        }
+    }
+}

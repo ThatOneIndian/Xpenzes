@@ -9,6 +9,7 @@
         <item quantity="other">%1$sグループ合計</item>
     </plurals>
     <string name="add">追加</string>
+    <string name="add_a_comment">コメントを追加</string>
     <string name="add_at_least_one_item">品目を1つ以上追加してください。</string>
     <string name="add_expense">支出を追加</string>
     <string name="add_expense_2">支出を追加</string>
@@ -45,6 +46,8 @@
     <string name="choose_photo">写真を選択</string>
     <string name="choose_who_paid">支払った人を選んでください。</string>
     <string name="code_from_the_email">メールに記載のコード</string>
+    <string name="comments">コメント</string>
+    <string name="comments_can_be_at_most_1000_characters">コメントは1000文字までです。</string>
     <string name="complete_your_profile">プロフィールを完成させましょう</string>
     <string name="confirm_new_password">新しいパスワード（確認）</string>
     <string name="confirmation_needed">確認が必要です</string>
@@ -62,10 +65,14 @@
     <string name="could_not_stop_this_recurring_expense">この定期支出を停止できませんでした。</string>
     <string name="couldnt_change_password">パスワードを変更できませんでした</string>
     <string name="couldnt_delete_account">アカウントを削除できませんでした</string>
+    <string name="couldnt_delete_your_comment">コメントを削除できませんでした。</string>
     <string name="couldnt_join">参加できませんでした</string>
+    <string name="couldnt_load_comments">コメントを読み込めませんでした。</string>
+    <string name="couldnt_post_your_comment">コメントを投稿できませんでした。</string>
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">サーバーに接続できませんでした。接続を確認してもう一度お試しください。</string>
     <string name="couldnt_read_receipt">レシートを読み取れませんでした</string>
     <string name="couldnt_send">送信できませんでした</string>
+    <string name="couldnt_update_your_comment">コメントを更新できませんでした。</string>
     <string name="create_account">アカウントを作成</string>
     <string name="create_group">グループを作成</string>
     <string name="create_or_join_a_group_to_start_splitting_expenses">グループを作成または参加して、割り勘を始めましょう。</string>
@@ -78,9 +85,11 @@
     <string name="delete_account">アカウントを削除</string>
     <string name="delete_group">グループを削除</string>
     <string name="delete_my_account">アカウントを削除する</string>
+    <string name="delete_this_comment">このコメントを削除しますか？</string>
     <string name="delete_this_expense">この支出を削除しますか？</string>
     <string name="delete_this_group">このグループを削除しますか？</string>
     <string name="delete_your_account">アカウントを削除しますか？</string>
+    <string name="deleted_user">削除されたユーザー</string>
     <string name="deleting">削除中…</string>
     <string name="description">説明</string>
     <string name="description_optional">説明（任意）</string>
@@ -95,6 +104,7 @@
     <string name="edit_expense">支出を編集</string>
     <string name="edit_group">グループを編集</string>
     <string name="edit_profile">プロフィールを編集</string>
+    <string name="edited">(編集済み)</string>
     <string name="email">メールアドレス</string>
     <string name="email_and_password">メールアドレスとパスワード</string>
     <string name="email_doesnt_match">メールアドレスが一致しません</string>
@@ -154,6 +164,10 @@
     <string name="missing_password">パスワードが未入力です</string>
     <string name="mixed_currencies_settled_in_usd_n">複数通貨のため USD で精算：%1$s</string>
     <string name="monthly">毎月</string>
+    <string name="n_commented_on_n2_n3">%1$sさんが「%2$s」にコメントしました: %3$s</string>
+    <plurals name="n_comments">
+        <item quantity="other">コメント%1$s件</item>
+    </plurals>
     <string name="n_d_ago">%1$s日前</string>
     <string name="n_h_ago">%1$s時間前</string>
     <string name="n_has_been_reminded">%1$sさんにリマインドしました</string>
@@ -165,11 +179,13 @@
     <string name="n_paid_n2">%1$sが支払い · %2$s</string>
     <string name="n_weekly_next_n2">%1$s 毎週 • 次回 %2$s</string>
     <string name="name_username_and_email_are_required">氏名、ユーザー名、メールアドレスは必須です。</string>
+    <string name="new_comment">新しいコメント</string>
     <string name="new_expense">新しい支出</string>
     <string name="new_group">新しいグループ</string>
     <string name="new_group_2">新しいグループ</string>
     <string name="new_password">新しいパスワード</string>
     <string name="new_password_at_least_n_characters">新しいパスワード（%1$s文字以上）</string>
+    <string name="no_comments_yet">まだコメントはありません</string>
     <string name="no_expenses_match">一致する支出はありません。</string>
     <string name="no_expenses_yet_add_the_first_one">まだ支出はありません。最初の支出を追加しましょう！</string>
     <string name="no_friends_yet_add_someone_by_their_username">まだ友達がいません。ユーザー名で追加しましょう。</string>
@@ -254,6 +270,7 @@
     <string name="search_expenses">支出を検索</string>
     <string name="security">セキュリティ</string>
     <string name="selected_text">選択済み</string>
+    <string name="send">送信</string>
     <string name="send_a_new_link">新しいリンクを送信</string>
     <string name="send_code">コードを送信</string>
     <string name="settings">設定</string>
