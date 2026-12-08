@@ -72,16 +72,26 @@ import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.RelativeTime
 import com.hoshizora.xpenzes.core.l10n.str
+import com.hoshizora.xpenzes.feature.comments.DELETED_USER_NAME
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 object NotificationsApi {
     data class FriendRequest(val id: Long, val senderId: String, val name: String, val username: String?)
     data class GroupInvite(val id: Long, val groupName: String)
-    data class Item(val id: Long, val type: String, val message: String, val createdAt: Instant, val isRead: Boolean) {
+    data class Item(val id: Long, val type: String, val message: String, val createdAt: Instant, val isRead: Boolean,
+                    val kind: String? = null, val params: JsonObject? = null) {
+        /** expense-comments.md rule 11: a comment notification rendered from params, else null (show [message]). */
+        private val commentText: String? get() = CommentNotification.render(kind, params)
+
         /** Legacy NOTIF_STYLES titles. */
-        val title: String get() = when (type) {
+        val title: String get() = if (commentText != null) str(R.string.new_comment) else when (type) {
             "expense" -> str(R.string.new_expense); "settlement" -> str(R.string.payment_received); "reminder" -> str(R.string.payment_reminder); else -> str(R.string.update)
         }
+        /** The line under the title; built when shown so it follows the app language. */
+        val text: String get() = commentText ?: message
         val emoji: String get() = when (type) { "expense" -> "🧾"; "settlement" -> "💸"; "reminder" -> "🔔"; else -> "ℹ️" }
     }
     data class Inbox(val requests: List<FriendRequest> = emptyList(), val invites: List<GroupInvite> = emptyList(), val items: List<Item> = emptyList())
@@ -91,7 +101,8 @@ object NotificationsApi {
     @Serializable private data class GroupName(val name: String? = null)
     @Serializable private data class InviteRow(val id: Long, val groups: GroupName? = null)
     @Serializable private data class ItemRow(val id: Long, val type: String, val message: String, @SerialName("created_at") val createdAt: String,
-                                             @SerialName("is_read") val isRead: Boolean? = null)
+                                             @SerialName("is_read") val isRead: Boolean? = null,
+                                             val kind: String? = null, val params: JsonObject? = null)
     @Serializable private data class IdRow(val id: Long)
     @Serializable private data class NewFriend(@SerialName("user_id") val userId: String, @SerialName("friend_id") val friendId: String, val status: String)
 
@@ -107,14 +118,14 @@ object NotificationsApi {
             c.from("group_members").select(Columns.raw("id, groups(name)")) { filter { eq("user_id", me); eq("status", "pending") } }.decodeList<InviteRow>()
         }
         val items = async {
-            c.from("notifications").select(Columns.list("id", "type", "message", "created_at", "is_read")) {
+            c.from("notifications").select(Columns.list("id", "type", "message", "created_at", "is_read", "kind", "params")) {
                 filter { eq("user_id", me) }; order("created_at", Order.DESCENDING); limit(100)
             }.decodeList<ItemRow>()
         }
         Inbox(
             requests.await().map { FriendRequest(it.id, it.userId, it.profiles?.fullName?.trim()?.takeIf(String::isNotEmpty) ?: str(R.string.unknown), it.profiles?.username) },
             invites.await().map { GroupInvite(it.id, it.groups?.name?.trim()?.takeIf(String::isNotEmpty) ?: str(R.string.unknown_group)) },
-            items.await().map { Item(it.id, it.type, it.message, OffsetDateTime.parse(it.createdAt).toInstant(), it.isRead ?: false) },
+            items.await().map { Item(it.id, it.type, it.message, OffsetDateTime.parse(it.createdAt).toInstant(), it.isRead ?: false, it.kind, it.params) },
         )
     }
 
@@ -181,13 +192,23 @@ class NotificationBadgeViewModel : ViewModel() {
     override fun onCleared() = stop()
 }
 
-private fun relative(instant: Instant): String {
-    val d = Duration.between(instant, Instant.now())
-    return when {
-        d.toMinutes() < 1 -> str(R.string.just_now)
-        d.toHours() < 1 -> str(R.string.n_min_ago, d.toMinutes())
-        d.toDays() < 1 -> str(R.string.n_h_ago, d.toHours())
-        else -> str(R.string.n_d_ago, d.toDays())
+/** Rule 11 of specs/expense-comments.md. User text only ever goes in as format arguments. */
+object CommentNotification {
+    private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    /** Null when this isn't a renderable comment notification (unknown kind, missing params): show `message`. */
+    fun render(kind: String?, params: JsonObject?): String? {
+        if (kind != "comment" || params == null) return null
+        // The server writes "sender": null when the sender has no name; a missing key is a malformed row.
+        if ("sender" !in params) return null
+        val description = params.string("description") ?: return null
+        val preview = params.string("preview") ?: return null
+        return str(R.string.n_commented_on_n2_n3, firstName(params.string("sender")), description, preview)
+    }
+
+    private fun firstName(sender: String?): String {
+        val name = sender?.trim()?.takeIf { it.isNotEmpty() } ?: return str(R.string.someone)
+        return if (name == DELETED_USER_NAME) str(R.string.deleted_user) else name.split(Regex("\\s+")).first()
     }
 }
 
@@ -249,7 +270,7 @@ fun NotificationsScreen(userId: String?, badge: NotificationBadgeViewModel) {
                 item { Section(str(R.string.recent_activity)) }
                 if (box.items.isEmpty()) item { Empty(str(R.string.no_recent_activity)) }
                 items(box.items, key = { "n${it.id}" }) { n ->
-                    Row_(n.emoji, n.title, n.message, relative(n.createdAt), unread = !n.isRead, tag = "notification_row_${n.id}") {
+                    Row_(n.emoji, n.title, n.text, RelativeTime.format(n.createdAt), unread = !n.isRead, tag = "notification_row_${n.id}") {
                         IconButton(onClick = {
                             inbox = box.copy(items = box.items.filterNot { it.id == n.id }) // optimistic, like legacy
                             scope.launch { runCatching { NotificationsApi.dismiss(n) } }

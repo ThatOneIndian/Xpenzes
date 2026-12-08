@@ -104,6 +104,14 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
                 val id = action.oldRecord["id"]?.jsonPrimitive?.longOrNull
                 if (id != null && _state.value.data?.expenses?.any { it.id == id } == true) refreshSoon()
             }.launchIn(viewModelScope)
+        // Comment counts on the expense rows (expense-comments.md): any event for this group, plus
+        // the unfiltered delete (under RLS the old record carries only the id, so just refresh).
+        ch.postgresChangeFlow<PostgresAction>(schema = "public") {
+            table = "expense_comments"
+            filter("group_id", FilterOperator.EQ, groupId)
+        }.onEach { if (it !is PostgresAction.Delete) refreshSoon() }.launchIn(viewModelScope)
+        ch.postgresChangeFlow<PostgresAction.Delete>(schema = "public") { table = "expense_comments" }
+            .onEach { refreshSoon() }.launchIn(viewModelScope)
         ch.postgresChangeFlow<PostgresAction>(schema = "public") {
             table = "group_members"
             filter("group_id", FilterOperator.EQ, groupId)

@@ -1,6 +1,7 @@
 package com.hoshizora.xpenzes.feature.groupdetail
 
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import android.app.Application
 import android.content.ClipData
@@ -84,6 +85,10 @@ import com.hoshizora.xpenzes.core.l10n.AppStrings
 import com.hoshizora.xpenzes.core.l10n.debtSentence
 import com.hoshizora.xpenzes.core.l10n.dateFormatter
 import com.hoshizora.xpenzes.core.l10n.str
+import com.hoshizora.xpenzes.core.l10n.strPlural
+import com.hoshizora.xpenzes.feature.comments.CommentsSection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 // A getter so dates follow the app language (specs/localization.md).
 private val dateFormat: DateTimeFormatter
@@ -380,6 +385,14 @@ private fun ExpenseRow(e: GroupExpense, members: List<GroupMember>, me: String?,
             Text(str(R.string.n_paid_n2, payer, dateFormat.format(e.createdAt)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
         }
         if (e.receiptPath != null) Text("📎", fontSize = 12.sp)
+        if (e.commentCount > 0) {
+            val label = strPlural(R.plurals.n_comments, e.commentCount)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.testTag("expense_comment_count_${e.id}").semantics(mergeDescendants = true) { contentDescription = label }) {
+                Text("💬", fontSize = 12.sp)
+                Text("${e.commentCount}", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
         Text(Money.format(e.amount, e.currency), color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -403,7 +416,7 @@ private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, o
     }
 
     ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState())) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.imePadding().padding(horizontal = 20.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState())) {
             Text("${category.emoji} ${category.label}", color = category.color, style = MaterialTheme.typography.bodySmall)
             Text(e.description, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text)
             Text(str(R.string.paid_by_n_n2, members.firstOrNull { it.userId == e.paidBy }?.fullName ?: str(R.string.unknown_member), dateFormat.format(e.createdAt)),
@@ -419,6 +432,7 @@ private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, o
                     Text(Money.format(s.amount, e.currency), color = XpenzesColors.textMuted)
                 }
             }
+            CommentsSection(e.id, me)
             if (e.receiptPath != null) {
                 receipt?.let { Image(it.asImageBitmap(), contentDescription = str(R.string.receipt), modifier = Modifier.fillMaxWidth().testTag("receipt_image")) }
                     ?: LinkButton(str(R.string.view_receipt), "view_receipt_button", { loadReceipt = true })
