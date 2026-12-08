@@ -14,8 +14,8 @@ Comments section in the expense sheet (`expense_comments_section`), under the sp
   `expense_comments_retry`).
 - **List:** oldest first, newest last (`expense_comments_list`). Each row
   `expense_comment_row_<id>` shows the author's first name (first word of `profiles.full_name`),
-  the relative time (existing strings: "just now", "{1} min ago", "{1} h ago", "{1} d ago", then
-  the date), "(edited)" after the time when `edited_at` is not null, and the body.
+  the relative time (existing strings: "just now" under 1 min, "{1} min ago" under 60 min,
+  "{1} h ago" under 24 h, "{1} d ago" under 7 days, then the localized medium date), "(edited)" after the time when `edited_at` is not null, and the body.
 - **Composer**, always at the bottom of the section: text field with placeholder "Add a comment"
   (`expense_comment_field`) and a "Send" button (`expense_comment_send`), disabled while the
   trimmed text is empty, over 1000 characters, or a send is in flight.
@@ -63,10 +63,11 @@ Comments section in the expense sheet (`expense_comments_section`), under the sp
     notification failure never blocks the comment.
 11. **Notification row:** `type` 'comment', `kind` 'comment', `params` (see Data). Title
     "New Comment". Text rendered by the client from kind + params:
-    "{1} commented on \"{2}\": {3}" with {1} = `params.sender` first name (or "Someone"),
-    {2} = `params.description`, {3} = `params.preview`. Unknown kind, or any of
-    sender/description/preview missing -> show `message` (the English sentence the server also
-    writes). Tapping a comment notification: no navigation in this slice (same as other
+    "{1} commented on \"{2}\": {3}" with {1} = `params.sender` first name ("Someone" when the
+    key is present but null or blank; the localized "Deleted user" when it is exactly
+    "Deleted user"), {2} = `params.description`, {3} = `params.preview`. Unknown kind, the
+    `sender` key absent, or description/preview missing -> show `message` (the English sentence
+    the server also writes); a comment notification keeps the "New Comment" title either way. Tapping a comment notification: no navigation in this slice (same as other
     notification rows).
 12. **User text is data:** the server never interpolates it into SQL or format strings; params
     carry raw values; clients put it into format arguments, never into a format string.
