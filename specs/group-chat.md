@@ -344,8 +344,9 @@ Non-blocking:
 - Tapping a push to open the chat.
 
 ## Parity checklist
-- [ ] Backend: migration + `schema.sql` + SQL test, applied to live
-- [ ] Strings added to `shared/i18n/strings.json`
+- [ ] Backend: migration + `schema.sql` + SQL test (passed against production in rolled-back
+      transactions, 2026-12-08); applied to live: NOT YET
+- [x] Strings added to `shared/i18n/strings.json`
 - [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
 - [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
 - [ ] Screenshots of both attached to the PR
