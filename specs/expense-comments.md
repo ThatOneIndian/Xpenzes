@@ -26,11 +26,18 @@ Comments section in the expense sheet (`expense_comments_section`), under the sp
 ## Behavior
 1. **Who:** any accepted member of the expense's group can read and post. Works on every expense,
    including settlements and direct (friend) groups.
-2. **Body:** trimmed of leading/trailing whitespace and newlines (the server trims too and is
-   authoritative). Length after trimming is 1-1000 characters, counted as Unicode code points
-   (Swift `unicodeScalars.count`, Kotlin `codePointCount`, Postgres `char_length`). Over 1000:
-   Send is disabled and the field shows "Comments can be at most 1000 characters." Inner
-   newlines are kept.
+2. **Body:** leading and trailing characters from this exact trim set are removed (the server
+   trims too and is authoritative): U+0009-U+000D (tab, LF, VT, FF, CR), U+0020, U+0085, U+00A0,
+   U+1680, U+2000-U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 (ideographic space), plus the
+   invisible U+200B, U+200C, U+200D, U+2060, U+FEFF. A body made only of these is empty. Clients
+   trim with this list, not the platform default: Swift `trimmingCharacters(in:)` with a
+   `CharacterSet` built from it (`.whitespacesAndNewlines` misses U+200B-U+200D, U+2060,
+   U+FEFF); Kotlin `trim { it in TRIM_SET }` (Kotlin `String.trim()` keeps U+0085 and the zero-width
+   ones and also strips U+001C-U+001F; Java `String.trim()` keeps U+00A0 and every non-ASCII
+   space). All are single UTF-16 units, so a `Char` check is exact. Length after
+   trimming is 1-1000 characters, counted as Unicode code points (Swift `unicodeScalars.count`,
+   Kotlin `codePointCount`, Postgres `char_length`). Over 1000: Send is disabled and the field
+   shows "Comments can be at most 1000 characters." Inner newlines and spaces are kept.
 3. **Send:** insert, then clear the field and append the returned row. On failure keep the text
    and show "Couldn't post your comment." The server fills `author_id` (`auth.uid()`),
    `group_id` (from the expense) and `created_at`; the client never sends them.
@@ -84,7 +91,8 @@ Migration `supabase/migrations/20261208120000_expense_comments.sql`; test
 
 **Triggers**
 - BEFORE INSERT OR UPDATE `expense_comments_before_write` (function
-  `public.expense_comments_before_write()`, security definer): trims the body; rejects empty
+  `public.expense_comments_before_write()`, security definer): trims the body with the rule 2
+  set (spelled out with `chr()`, so it does not depend on the database locale); rejects empty
   ("A comment can't be empty") or over 1000 ("Comments can be at most 1000 characters"). On
   insert: sets `group_id` from the expense (raises "You can only comment on expenses in your
   groups" if the expense doesn't exist or the caller isn't a member, same message for both),
@@ -117,8 +125,12 @@ for old rows) in this migration (pulled forward from localization rules 10-11). 
 sentence `<sender full name or Someone> commented on "<description>": <preview>`, `params` =
 `{"sender": full_name or null, "sender_id", "expense_id" (number), "comment_id" (number),
 "description", "group_id", "group_name", "preview"}`. `preview` = body with whitespace runs
-collapsed to one space, first 80 characters, plus "…" if cut. Existing notification types are
-unchanged (still message only).
+collapsed to one space (runs of the rule 2 set minus the zero-width U+200B-U+200D, U+2060,
+U+FEFF, which are kept so emoji sequences survive), first 80 characters, plus "…" if cut.
+Existing notification types are unchanged (still message only). Only the comment trigger may
+write `kind = 'comment'`: the client insert policy on `notifications` ("Users notify people they
+share a group with") now also requires `kind is distinct from 'comment'`, so nobody can forge a
+comment notification with someone else's name in `params.sender`.
 
 **Client calls (PostgREST)**
 ```
@@ -217,9 +229,9 @@ Non-blocking:
 - Push text localization (localization slice 2).
 
 ## Parity checklist
-- [ ] Backend: migration + `schema.sql` + SQL test, applied to live
+- [x] Backend: migration + `schema.sql` + SQL test, applied to live (2026-12-08)
 - [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
 - [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
 - [ ] Screenshots of both attached to the PR
-- [ ] Strings added to `shared/i18n/strings.json`
+- [x] Strings added to `shared/i18n/strings.json`
 - [ ] Spec updated with anything learned
