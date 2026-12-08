@@ -64,6 +64,9 @@ needed. Play language splits are off: the in-app picker needs every language ins
 10. `notifications` gains `kind text` and `params jsonb` (e.g. `expense_added` with
     `{sender, description, amount, currency}`). `message` stays filled with the English text for
     old app versions until every client reads `kind`.
+    The columns landed early with expense comments (migration
+    `20261208120000_expense_comments.sql`, kind `comment` only; see `expense-comments.md`).
+    Existing types are still converted in this slice.
 11. Clients render `kind` + `params` with their own strings; unknown `kind` or missing params
     falls back to `message`.
 12. `profiles.locale` (`en` | `ja` | `zh-Hans` | `zh-Hant`) is saved by the app on sign-in and on
@@ -101,8 +104,10 @@ needed. Play language splits are off: the in-app picker needs every language ins
 
 ## Data
 Slice 1: none (the choice is stored on the device). Slice 2: migration adding
-`notifications.kind`, `notifications.params`, `profiles.locale` (RLS: a user updates only their own
-`locale`), the expense trigger and push function changes.
+`profiles.locale` (RLS: a user updates only their own `locale`), the expense trigger and push
+function changes, and converting existing notification types to `kind` + `params`.
+`notifications.kind` and `notifications.params` already exist (added early by
+`20261208120000_expense_comments.sql`, used by kind `comment` only).
 
 ## Accessibility IDs
 `language_picker` — Settings row that opens the language list.
@@ -139,6 +144,6 @@ Slice 1
 - [x] Review sheet exported to `shared/i18n/review.csv` (native-speaker review still to do)
 
 Slice 2
-- [ ] Migration + schema.sql + push function
+- [ ] Migration (`profiles.locale`; `kind`/`params` columns already exist from expense comments, convert existing types) + schema.sql + push function
 - [ ] iOS and Android render `kind` + `params`, save `profiles.locale`
 - [ ] Mixed-language group: Japanese sender, Chinese recipient sees Chinese
