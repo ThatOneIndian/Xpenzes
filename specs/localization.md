@@ -135,8 +135,8 @@ non-empty translation in ja, zh-Hans and zh-Hant, and that format placeholders m
 Slice 1
 - [x] iOS: String Catalog with en/ja/zh-Hans/zh-Hant, picker, live switch, completeness test
 - [x] Android: string resources for all four, picker, live switch, completeness test
-- [ ] Acceptance flow 1–9 on simulator and emulator, screenshots in ja / zh-Hans / zh-Hant
-- [ ] Review sheet exported to `shared/i18n/review.csv`
+- [x] Acceptance flow 1–9 on simulator and emulator, screenshots in ja / zh-Hans / zh-Hant
+- [x] Review sheet exported to `shared/i18n/review.csv` (native-speaker review still to do)
 
 Slice 2
 - [ ] Migration + schema.sql + push function

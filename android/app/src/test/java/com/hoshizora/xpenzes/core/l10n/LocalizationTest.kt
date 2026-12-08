@@ -81,4 +81,10 @@ class LocalizationTest {
         assertEquals("across 3 groups", strPlural(R.plurals.across_n_groups, 3))
         assertEquals("Missing Info", ExpenseMath.ValidationError.MissingInfo.title)
     }
+
+    @Test fun debtsAreWholeSentences() {
+        assertEquals("You owe Jane", debtSentence("You", "Jane", debtorIsMe = true, creditorIsMe = false))
+        assertEquals("Jane owes you", debtSentence("Jane", "You", debtorIsMe = false, creditorIsMe = true))
+        assertEquals("Jane owes Sam", debtSentence("Jane", "Sam", debtorIsMe = false, creditorIsMe = false))
+    }
 }
