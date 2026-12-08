@@ -305,5 +305,220 @@ select ec_test.check(not exists (select 1 from public.expense_comments where gro
 select ec_test.check(not exists (select 1 from public.expense_comments c where not exists (select 1 from public.expenses e where e.id = c.expense_id)
   or not exists (select 1 from public.groups g where g.id = c.group_id)), 'no orphan comments');
 
+-- ============================ adversarial (QA) ============================
+reset role;
+insert into ec_test.ids values ('Q1', gen_random_uuid()), ('Q2', gen_random_uuid()), ('Q3', gen_random_uuid()),
+  ('Q4', gen_random_uuid()), ('QO', gen_random_uuid()), ('QY', gen_random_uuid()), ('K', gen_random_uuid()), ('L', gen_random_uuid());
+insert into auth.users (id, email)
+  select v, lower(k) || '-ec-' || substr(v::text, 1, 8) || '@example.invalid' from ec_test.ids where k in ('Q1', 'Q2', 'Q3', 'Q4', 'QO', 'QY');
+insert into public.profiles (id, full_name) select v, 'Ec ' || k from ec_test.ids where k in ('Q1', 'Q2', 'Q3', 'Q4', 'QO', 'QY');
+insert into public.groups (id, name, created_by) values
+  (ec_test.id('K'), 'EC Group K', ec_test.id('Q1')), (ec_test.id('L'), 'EC Group L', ec_test.id('QY'));
+insert into public.group_members (group_id, user_id, status)
+  select ec_test.id('K'), v, 'accepted' from ec_test.ids where k in ('Q1', 'Q2', 'Q3', 'Q4');
+insert into public.group_members (group_id, user_id, status) values (ec_test.id('L'), ec_test.id('QY'), 'accepted');
+select ec_test.act('Q1');
+-- k1: payer Q1 also holds a share; k2: the only share is the payer's
+insert into ec_test.vars select 'k1', (public.create_expense_with_splits(
+  jsonb_build_object('group_id', ec_test.id('K'), 'paid_by', ec_test.id('Q1'), 'description', 'Ec Lunch',
+                     'amount', 30, 'currency', 'USD', 'exchange_rate_to_usd', 1),
+  jsonb_build_array(jsonb_build_object('user_id', ec_test.id('Q1'), 'amount_owed', 10),
+                    jsonb_build_object('user_id', ec_test.id('Q2'), 'amount_owed', 10),
+                    jsonb_build_object('user_id', ec_test.id('Q3'), 'amount_owed', 10))) ->> 'id')::bigint;
+insert into ec_test.vars select 'k2', (public.create_expense_with_splits(
+  jsonb_build_object('group_id', ec_test.id('K'), 'paid_by', ec_test.id('Q1'), 'description', 'Ec Own',
+                     'amount', 7, 'currency', 'USD', 'exchange_rate_to_usd', 1),
+  jsonb_build_array(jsonb_build_object('user_id', ec_test.id('Q1'), 'amount_owed', 7))) ->> 'id')::bigint;
+reset role;
+delete from public.notifications where user_id in (select v from ec_test.ids);
+
+-- ---- Unicode whitespace: a comment that looks blank is never stored ----
+select ec_test.act('Q1');
+select ec_test.check(ec_test.fails(format('insert into public.expense_comments (expense_id, body) values (%s, %L)', ec_test.v('k1'), t.body))
+  like '23514:%A comment can''t be empty', 'looks-blank rejected: ' || t.label)
+from (values
+  ('U+3000 x3', repeat(chr(12288), 3)),
+  ('U+00A0', chr(160)),
+  ('U+200B', chr(8203)),
+  ('U+FEFF', chr(65279)),
+  ('U+2060 U+200D U+200C', chr(8288) || chr(8205) || chr(8204)),
+  ('U+0085 U+2028 U+2029 U+1680', chr(133) || chr(8232) || chr(8233) || chr(5760)),
+  ('U+2000..U+200A U+202F U+205F', chr(8192) || chr(8197) || chr(8202) || chr(8239) || chr(8287)),
+  ('mixed with newlines', E'\n' || chr(12288) || chr(8203) || E'\r\n' || chr(160) || E'\t\v\f ' || chr(12288))
+) t(label, body);
+insert into ec_test.vars select 'u1', ec_test.post(ec_test.v('k1'), chr(12288) || chr(8203) || E'\n' || 'hi' || chr(160) || chr(65279) || chr(12288) || E'\r\n');
+select ec_test.check((select body from public.expense_comments where id = ec_test.v('u1')) = 'hi', 'unicode edges trimmed');
+select ec_test.check(ec_test.fails(format('update public.expense_comments set body = %L where id = %s', chr(12288) || chr(8203) || chr(160), ec_test.v('u1'))) like '23514:%', 'update to looks-blank rejected');
+insert into ec_test.vars select 'u2', ec_test.post(ec_test.v('k1'), 'a' || chr(12288) || chr(8203) || 'b');
+select ec_test.check((select body from public.expense_comments where id = ec_test.v('u2')) = 'a' || chr(12288) || chr(8203) || 'b', 'inner unicode spaces kept');
+insert into ec_test.vars select 'u3', ec_test.post(ec_test.v('k1'), chr(128104) || chr(8205) || chr(128105) || chr(8205) || chr(128103));
+select ec_test.check((select body from public.expense_comments where id = ec_test.v('u3')) = chr(128104) || chr(8205) || chr(128105) || chr(8205) || chr(128103), 'ZWJ emoji sequence intact');
+
+-- ---- code-point length ----
+insert into ec_test.vars select 'len_emoji', ec_test.post(ec_test.v('k1'), repeat(chr(128512), 1000));
+select ec_test.check((select char_length(body) from public.expense_comments where id = ec_test.v('len_emoji')) = 1000, '1000 emoji accepted');
+select ec_test.check(ec_test.fails(format('insert into public.expense_comments (expense_id, body) values (%s, %L)', ec_test.v('k1'), repeat(chr(128512), 1001)))
+  like '23514:%at most 1000 characters', '1001 emoji rejected');
+insert into ec_test.vars select 'len_cjk', ec_test.post(ec_test.v('k1'), repeat(chr(28450), 1000));
+select ec_test.check((select char_length(body) from public.expense_comments where id = ec_test.v('len_cjk')) = 1000, '1000 CJK accepted');
+select ec_test.check(ec_test.fails(format('insert into public.expense_comments (expense_id, body) values (%s, %L)', ec_test.v('k1'), repeat(chr(28450), 1001)))
+  like '23514:%at most 1000 characters', '1001 CJK rejected');
+insert into ec_test.vars select 'len_pad', ec_test.post(ec_test.v('k1'), chr(12288) || E'\n ' || repeat('a', 1000) || repeat(chr(160), 50) || E'\n' || chr(8203));
+select ec_test.check((select body from public.expense_comments where id = ec_test.v('len_pad')) = repeat('a', 1000), '1000 after trimming (longer before) accepted');
+select ec_test.check(ec_test.fails(format('insert into public.expense_comments (expense_id, body) values (%s, %L)', ec_test.v('k1'), repeat('a', 200000)))
+  like '23514:%at most 1000 characters', 'huge body rejected');
+insert into ec_test.vars select 'len_bigpad', ec_test.post(ec_test.v('k1'), repeat(chr(12288), 100000) || 'x' || repeat(' ', 100000));
+select ec_test.check((select body from public.expense_comments where id = ec_test.v('len_bigpad')) = 'x', '100k padding trimmed');
+reset role;
+select ec_test.check((select params ->> 'preview' from public.notifications where user_id = ec_test.id('Q2') and (params ->> 'comment_id')::bigint = ec_test.v('u2'))
+  = 'a ' || chr(8203) || 'b', 'preview collapses unicode spaces, keeps zero-width');
+select ec_test.check((select params ->> 'preview' from public.notifications where user_id = ec_test.id('Q2') and (params ->> 'comment_id')::bigint = ec_test.v('u3'))
+  = chr(128104) || chr(8205) || chr(128105) || chr(8205) || chr(128103), 'preview keeps ZWJ sequence');
+
+-- ---- identity columns, upsert ----
+select ec_test.act('Q2');
+insert into ec_test.vars select 'cq2', ec_test.post(ec_test.v('k1'), 'Q2 original');
+select ec_test.act('Q1');
+insert into ec_test.vars select 'cq1', ec_test.post(ec_test.v('k1'), 'Q1 original');
+select ec_test.check(ec_test.fails(format($q$insert into public.expense_comments (id, expense_id, body) values (%s, %s, 'x')$q$, ec_test.v('cq2'), ec_test.v('k1'))) like '428C9:%', 'client id rejected (generated always)');
+select ec_test.check(ec_test.fails(format($q$insert into public.expense_comments (id, expense_id, body) values (%s, %s, 'x') on conflict (id) do update set body = excluded.body$q$, ec_test.v('cq2'), ec_test.v('k1'))) like '428C9:%', 'upsert with client id rejected');
+select ec_test.check(ec_test.fails(format($q$insert into public.expense_comments (id, expense_id, body) overriding system value values (%s, %s, 'hijack') on conflict (id) do update set body = excluded.body$q$, ec_test.v('cq2'), ec_test.v('k1'))) like '42501:%', 'upsert (overriding) cannot edit someone elses comment');
+select ec_test.check(ec_test.fails(format($q$insert into public.expense_comments (id, expense_id, body) overriding system value values (%s, %s, 'x') on conflict (id) do update set expense_id = excluded.expense_id$q$, ec_test.v('cq1'), ec_test.v('k2'))) like '42501:%', 'upsert cannot set expense_id');
+select ec_test.check(ec_test.rows(format($q$insert into public.expense_comments (id, expense_id, body) overriding system value values (%s, %s, 'Q1 moved?') on conflict (id) do update set body = excluded.body$q$, ec_test.v('cq1'), ec_test.v('k2'))) = 1, 'upsert of own comment updates the body');
+select ec_test.check((select expense_id = ec_test.v('k1') and body = 'Q1 moved?' and group_id = ec_test.id('K') from public.expense_comments where id = ec_test.v('cq1')), 'upsert did not move the comment');
+select ec_test.check(ec_test.rows(format('update public.expense_comments set body = body where id = %s', ec_test.v('cq2'))) = 0, 'set body = body on someone elses row: 0 rows');
+select ec_test.check(ec_test.rows('update public.expense_comments set body = body') = (select count(*) from public.expense_comments where author_id = ec_test.id('Q1')), 'unfiltered update touches own rows only');
+select ec_test.check((select body = 'Q2 original' and edited_at is null from public.expense_comments where id = ec_test.v('cq2')), 'Q2 comment untouched');
+
+-- ---- notifications: recipients ----
+reset role;
+-- a stale split row for someone outside the group
+insert into public.expense_splits (expenses_id, user_id, amount_owed) values (ec_test.v('k1'), ec_test.id('QO'), 5);
+select ec_test.act('Q4');
+insert into ec_test.vars select 'r1', ec_test.post(ec_test.v('k1'), 'Q4 has no share');
+select ec_test.act('Q1');
+insert into ec_test.vars select 'r2', ec_test.post(ec_test.v('k2'), 'only my own share');
+reset role;
+select ec_test.check(ec_test.cn('Q1', ec_test.v('r1')) = 1, 'payer who also holds a share notified exactly once');
+select ec_test.check(ec_test.cn('Q2', ec_test.v('r1')) = 1 and ec_test.cn('Q3', ec_test.v('r1')) = 1 and ec_test.cn('Q4', ec_test.v('r1')) = 0, 'sharers notified, author not');
+select ec_test.check(ec_test.cn('QO', ec_test.v('r1')) = 0, 'stale split for an outsider not notified');
+select ec_test.check((select count(*) from public.notifications where kind = 'comment' and (params ->> 'comment_id')::bigint = ec_test.v('r2')) = 0, 'every share is the author: no notifications');
+select ec_test.check((select count(*) from public.notifications where kind = 'comment' and user_id = ec_test.id('QO')) = 0, 'outsider never notified');
+-- recent reminder and settlement notices do not block comment notifications
+insert into public.notifications (user_id, sender_id, type, message, group_id) values
+  (ec_test.id('Q2'), ec_test.id('Q1'), 'reminder', 'r', ec_test.id('K')),
+  (ec_test.id('Q2'), ec_test.id('Q1'), 'settlement', 's', ec_test.id('K'));
+select ec_test.act('Q1');
+insert into ec_test.vars select 'r3', ec_test.post(ec_test.v('k1'), 'after a reminder');
+insert into ec_test.vars select 'r4', ec_test.post(ec_test.v('k1'), 'and another');
+reset role;
+select ec_test.check(ec_test.cn('Q2', ec_test.v('r3')) = 1 and ec_test.cn('Q2', ec_test.v('r4')) = 1, 'comment notifications pass the reminder/settlement limits');
+
+-- ---- notifications: clients cannot forge kind 'comment' ----
+select ec_test.act('Q1');
+select ec_test.check(ec_test.fails(format($q$insert into public.notifications (user_id, sender_id, type, kind, message, group_id, params)
+  values (%L, %L, 'reminder', 'comment', 'x', %L, '{"sender": "Ec Q2", "description": "d", "preview": "p"}')$q$,
+  ec_test.id('Q4'), ec_test.id('Q1'), ec_test.id('K'))) like '42501:%', 'client cannot write kind comment (spoofed sender)');
+select ec_test.check(ec_test.fails(format($q$insert into public.notifications (user_id, sender_id, type, kind, message, group_id)
+  values (%L, %L, 'comment', 'comment', 'x', %L)$q$, ec_test.id('Q4'), ec_test.id('Q1'), ec_test.id('K'))) like '42501:%', 'client cannot write type comment');
+select ec_test.check(ec_test.fails(format($q$insert into public.notifications (user_id, sender_id, type, message, group_id)
+  values (%L, %L, 'reminder', 'x', %L)$q$, ec_test.id('QO'), ec_test.id('Q1'), ec_test.id('K'))) like '42501:%', 'client cannot notify someone outside the group');
+select ec_test.check(ec_test.fails(format($q$insert into public.notifications (user_id, sender_id, type, message, group_id)
+  values (%L, %L, 'reminder', 'x', %L)$q$, ec_test.id('Q4'), ec_test.id('Q1'), ec_test.id('K'))) is null, 'existing reminders (kind null) still allowed');
+
+-- ---- cleanup only removes the deleted comment's own notifications ----
+reset role;
+insert into public.notifications (user_id, sender_id, type, kind, message, group_id, params) values
+  (ec_test.id('Q2'), ec_test.id('Q1'), 'expense', 'expense', 'keep: other kind', ec_test.id('K'), jsonb_build_object('comment_id', ec_test.v('r4'))),
+  (ec_test.id('Q2'), ec_test.id('Q1'), 'comment', 'comment', 'keep: other group', ec_test.id('L'), jsonb_build_object('comment_id', ec_test.v('r4'))),
+  (ec_test.id('Q2'), ec_test.id('Q1'), 'comment', 'comment', 'keep: other comment', ec_test.id('K'), jsonb_build_object('comment_id', ec_test.v('r4') + 1000000)),
+  (ec_test.id('Q2'), ec_test.id('Q1'), 'expense', null, 'keep: no kind', ec_test.id('K'), jsonb_build_object('comment_id', ec_test.v('r4')));
+select ec_test.act('Q1');
+delete from public.expense_comments where id = ec_test.v('r4');
+reset role;
+select ec_test.check((select count(*) from public.notifications where message like 'keep:%' and user_id = ec_test.id('Q2')) = 4, 'unrelated notifications kept');
+select ec_test.check(not exists (select 1 from public.notifications where kind = 'comment' and group_id = ec_test.id('K')
+  and (params ->> 'comment_id')::bigint = ec_test.v('r4')), 'own notifications removed');
+select ec_test.check(ec_test.cn('Q2', ec_test.v('r3')) = 1, 'sibling comment notification kept');
+
+-- ---- membership edge cases ----
+select ec_test.act('Q3');
+insert into ec_test.vars select 'cq3', ec_test.post(ec_test.v('k1'), 'Q3 before leaving');
+reset role;
+delete from public.group_members where group_id = ec_test.id('K') and user_id = ec_test.id('Q3');
+select ec_test.act('Q3');
+select ec_test.check((select count(*) from public.expense_comments where id = ec_test.v('cq3')) = 0, 'author who left cannot read own old comment');
+select ec_test.check(ec_test.rows(format($q$update public.expense_comments set body = 'edit after leaving' where id = %s$q$, ec_test.v('cq3'))) = 0, 'author who left cannot edit');
+select ec_test.check(ec_test.rows(format('delete from public.expense_comments where id = %s', ec_test.v('cq3'))) = 0, 'author who left cannot delete');
+select ec_test.check(ec_test.fails(format($q$insert into public.expense_comments (expense_id, body) values (%s, 'back?')$q$, ec_test.v('k1'))) like '42501:%', 'author who left cannot post');
+select ec_test.act('Q2');
+select ec_test.check((select body from public.expense_comments where id = ec_test.v('cq3')) = 'Q3 before leaving', 'others still see the comment of someone who left');
+reset role;
+insert into public.group_members (group_id, user_id, status) values (ec_test.id('K'), ec_test.id('Q3'), 'pending');
+select ec_test.act('Q3');
+select ec_test.check(ec_test.fails(format($q$insert into public.expense_comments (expense_id, body) values (%s, 're-invited')$q$, ec_test.v('k1'))) like '42501:%', 're-invited (pending) cannot post');
+select ec_test.check((select count(*) from public.expense_comments) = 0, 're-invited (pending) reads 0 rows');
+
+-- ---- direct (friend) group ----
+reset role;
+insert into public.friends (user_id, friend_id, status) values
+  (ec_test.id('Q1'), ec_test.id('Q4'), 'accepted'), (ec_test.id('Q4'), ec_test.id('Q1'), 'accepted');
+select ec_test.act('Q1');
+insert into ec_test.ids select 'DG', public.get_or_create_direct_group(ec_test.id('Q4'));
+insert into ec_test.vars select 'kd', (public.create_expense_with_splits(
+  jsonb_build_object('group_id', ec_test.id('DG'), 'paid_by', ec_test.id('Q1'), 'description', 'Ec Coffee',
+                     'amount', 6, 'currency', 'USD', 'exchange_rate_to_usd', 1),
+  jsonb_build_array(jsonb_build_object('user_id', ec_test.id('Q4'), 'amount_owed', 6))) ->> 'id')::bigint;
+insert into ec_test.vars select 'd1', ec_test.post(ec_test.v('kd'), 'friend comment from Q1');
+select ec_test.act('Q4');
+insert into ec_test.vars select 'd2', ec_test.post(ec_test.v('kd'), 'friend reply from Q4');
+select ec_test.check((select count(*) from public.expense_comments where expense_id = ec_test.v('kd')) = 2, 'friend Q4 reads both');
+select ec_test.act('Q1');
+select ec_test.check((select count(*) from public.expense_comments where expense_id = ec_test.v('kd')) = 2, 'friend Q1 reads both');
+reset role;
+select ec_test.check((select is_direct from public.groups where id = ec_test.id('DG')), 'direct group used');
+select ec_test.check(ec_test.cn('Q4', ec_test.v('d1')) = 1 and ec_test.cn('Q1', ec_test.v('d2')) = 1, 'direct group comments notify the friend');
+
+-- ---- EXPLAIN: (expense_id, created_at) index is usable ----
+create table ec_test.plans (k text primary key, plan text);
+grant select, insert on ec_test.plans to authenticated;
+create function ec_test.plan(p_k text, q text) returns text language plpgsql as $$
+declare r record; t text := '';
+begin
+  set local enable_seqscan = off;
+  for r in execute 'explain ' || q loop t := t || r."QUERY PLAN" || E'\n'; end loop;
+  set local enable_seqscan = on;
+  insert into ec_test.plans values (p_k, t);
+  return t;
+end $$;
+grant execute on function ec_test.plan(text, text) to authenticated;
+select ec_test.act('Q1');
+select ec_test.check(ec_test.plan('load', format('select id, expense_id, author_id, body, created_at, edited_at from public.expense_comments where expense_id = %s order by created_at, id', ec_test.v('k1')))
+  like '%idx_expense_comments_expense%', 'load query can use the (expense_id, created_at) index');
+select ec_test.check(ec_test.plan('count', format('select e.id, (select count(*) from public.expense_comments c where c.expense_id = e.id) from public.expenses e where e.group_id = %L', ec_test.id('K')))
+  like '%idx_expense_comments_expense%', 'count embed can use the (expense_id, created_at) index');
+
+-- ---- deleted accounts ----
+-- Q2 deletes the account; group K keeps other members, so the comment stays as "Deleted user"
+select ec_test.act('Q2');
+select ec_test.check(public.delete_my_account('q2-ec-' || substr(ec_test.id('Q2')::text, 1, 8) || '@example.invalid') = 'deleted', 'Q2 deletes the account');
+select ec_test.act('Q1');
+select ec_test.check((select p.full_name from public.expense_comments c left join public.profiles p on p.id = c.author_id
+  where c.id = ec_test.v('cq2')) = 'Deleted user', 'left-join embed shows Deleted user');
+select ec_test.check((select count(*) from public.expense_comments c left join public.profiles p on p.id = c.author_id where c.expense_id = ec_test.v('k1'))
+  = (select count(*) from public.expense_comments where expense_id = ec_test.v('k1')), 'embed drops no rows');
+-- QY is alone in L: deleting the account deletes L and its comments
+select ec_test.act('QY');
+insert into ec_test.vars select 'ky', (public.create_expense_with_splits(
+  jsonb_build_object('group_id', ec_test.id('L'), 'paid_by', ec_test.id('QY'), 'description', 'Ec Alone',
+                     'amount', 5, 'currency', 'USD', 'exchange_rate_to_usd', 1),
+  jsonb_build_array(jsonb_build_object('user_id', ec_test.id('QY'), 'amount_owed', 5))) ->> 'id')::bigint;
+insert into ec_test.vars select 'cy', ec_test.post(ec_test.v('ky'), 'note to self');
+select ec_test.check(public.delete_my_account('qy-ec-' || substr(ec_test.id('QY')::text, 1, 8) || '@example.invalid') = 'deleted', 'QY deletes the account');
+reset role;
+select ec_test.check(not exists (select 1 from public.groups where id = ec_test.id('L')), 'empty group L deleted');
+select ec_test.check(not exists (select 1 from public.expense_comments where id = ec_test.v('cy') or group_id = ec_test.id('L')), 'its comments cascaded');
+select ec_test.check(not exists (select 1 from public.notifications where group_id = ec_test.id('L')), 'its notifications cascaded');
+
 select 'ALL EXPENSE COMMENTS TESTS PASSED' as result;
 rollback;

@@ -235,6 +235,7 @@ create policy "Users notify people they share a group with" on public.notificati
   with check (sender_id = (select auth.uid()) and user_id <> (select auth.uid())
     and type in ('settlement', 'reminder') and char_length(message) <= 500
     and group_id is not null   -- required since 20261123130000
+    and kind is distinct from 'comment'   -- server-only kind (20261208120000)
     and public._is_group_member(group_id, (select auth.uid())) and public._is_group_member(group_id, user_id));
 create policy "Users update own notifications" on public.notifications for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "Users can delete own notifications" on public.notifications for delete to authenticated using ((select auth.uid()) = user_id);
@@ -1290,8 +1291,15 @@ set search_path to 'public'
 as $function$
 declare
   v_group uuid;
+  -- Trim set (spec rule 2), spelled out so it doesn't depend on the database locale: Unicode
+  -- White_Space (TAB LF VT FF CR, space, U+0085, U+00A0, U+1680, U+2000-U+200A, U+2028, U+2029,
+  -- U+202F, U+205F, U+3000) plus the invisible U+200B, U+200C, U+200D, U+2060, U+FEFF.
+  v_trim text := (select '[' || string_agg(chr(c), '' order by c) || ']'
+                  from unnest(array[9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196,
+                                    8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233,
+                                    8239, 8287, 8288, 12288, 65279]) c);
 begin
-  new.body := regexp_replace(coalesce(new.body, ''), '^[[:space:]]+|[[:space:]]+$', '', 'g');
+  new.body := regexp_replace(coalesce(new.body, ''), '^' || v_trim || '+|' || v_trim || '+$', '', 'g');
   if new.body = '' then
     raise exception 'A comment can''t be empty' using errcode = '23514';
   end if;
@@ -1334,6 +1342,11 @@ declare
   v_group_name text;
   v_preview text;
   v_user uuid;
+  -- Unicode White_Space (see expense_comments_before_write); zero-width characters are kept so
+  -- emoji ZWJ sequences survive.
+  v_ws text := (select '[' || string_agg(chr(c), '' order by c) || ']'
+                from unnest(array[9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196,
+                                  8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288]) c);
 begin
   begin
     select * into v_exp from public.expenses where id = new.expense_id;
@@ -1342,7 +1355,7 @@ begin
     end if;
     select full_name into v_name from public.profiles where id = new.author_id;
     select name into v_group_name from public.groups where id = new.group_id;
-    v_preview := regexp_replace(new.body, '[[:space:]]+', ' ', 'g');
+    v_preview := regexp_replace(new.body, v_ws || '+', ' ', 'g');
     if char_length(v_preview) > 80 then
       v_preview := left(v_preview, 80) || chr(8230);
     end if;
