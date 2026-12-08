@@ -20,8 +20,11 @@ final class CommentsModel {
     private var channel: RealtimeChannelV2?
     private var listeners: [Task<Void, Never>] = []
 
-    init(expenseID: Int) {
+    private let service: CommentsService
+
+    init(expenseID: Int, service: CommentsService = .live) {
         self.expenseID = expenseID
+        self.service = service
     }
 
     // MARK: Composer state
@@ -34,10 +37,25 @@ final class CommentsModel {
 
     // MARK: Loading
 
+    /// Bumped by every local change to `comments`; a fetch that straddles one is stale and is redone.
+    private var mutations = 0
+
+    /// Loads the list, redoing the fetch (up to 3 times) if a local insert/edit/delete landed meanwhile,
+    /// so an older response can't drop a comment the user just posted or bring back a deleted one.
+    private func fetchFresh() async throws -> [ExpenseComment] {
+        var result: [ExpenseComment] = []
+        for _ in 0..<3 {
+            let version = mutations
+            result = try await service.load(expenseID)
+            if version == mutations { break }
+        }
+        return result
+    }
+
     func load() async {
         if phase != .loaded { phase = .loading }
         do {
-            comments = try await CommentsAPI.load(expenseID: expenseID)
+            comments = try await fetchFresh()
             phase = .loaded
         } catch is CancellationError {
             return
@@ -47,9 +65,9 @@ final class CommentsModel {
     }
 
     /// A realtime event: refetch quietly (keeps the list, and the embedded author names, correct).
-    private func refresh() async {
+    func refresh() async {
         guard phase == .loaded else { return }
-        if let fresh = try? await CommentsAPI.load(expenseID: expenseID) {
+        if let fresh = try? await fetchFresh() {
             comments = fresh
             if let editing, !fresh.contains(where: { $0.id == editing.id }) { cancelEdit() }
         }
@@ -59,17 +77,23 @@ final class CommentsModel {
 
     func send() async {
         guard canSend else { return }
-        let body = CommentsLogic.trimmed(draft)
+        let sent = draft
+        let body = CommentsLogic.trimmed(sent)
         if let editing {
-            // Rule 5: saving unchanged text does nothing.
-            if body == editing.body { return }
+            // Rule 5: saving unchanged text does nothing. Compare scalars: String == treats
+            // canonically equivalent text ("e\u{301}" and "\u{E9}") as equal, but the server doesn't.
+            if body.unicodeScalars.elementsEqual(editing.body.unicodeScalars) { return }
             isSending = true
             defer { isSending = false }
             do {
-                let updated = try await CommentsAPI.update(id: editing.id, body: body)
+                let updated = try await service.update(editing.id, body)
+                mutations += 1
                 if let index = comments.firstIndex(where: { $0.id == updated.id }) { comments[index] = updated }
-                self.editing = nil
-                draft = ""
+                // Only leave edit mode if the user is still editing this comment (not another, not cancelled).
+                if self.editing?.id == editing.id {
+                    self.editing = nil
+                    draft = ""
+                }
                 actionError = nil
             } catch {
                 actionError = String(localized: "Couldn't update your comment.", bundle: .ui)
@@ -78,11 +102,14 @@ final class CommentsModel {
             isSending = true
             defer { isSending = false }
             do {
-                let created = try await CommentsAPI.insert(expenseID: expenseID, body: body)
+                let created = try await service.insert(expenseID, body)
+                mutations += 1
                 if !comments.contains(where: { $0.id == created.id }) { comments.append(created) }
-                phase = .loaded
-                draft = ""
+                // Keep whatever the user typed (or an edit they started) while the send was in flight.
+                if draft == sent && editing == nil { draft = "" }
                 actionError = nil
+                // Posted before the first load finished (or after it failed): get the whole list.
+                if phase != .loaded { await load() }
             } catch {
                 actionError = String(localized: "Couldn't post your comment.", bundle: .ui)
             }
@@ -103,7 +130,8 @@ final class CommentsModel {
 
     func delete(_ comment: ExpenseComment) async {
         do {
-            try await CommentsAPI.delete(id: comment.id)
+            try await service.delete(comment.id)
+            mutations += 1
             comments.removeAll { $0.id == comment.id }
             if editing?.id == comment.id { cancelEdit() }
             actionError = nil
@@ -128,7 +156,7 @@ final class CommentsModel {
             Task { [weak self] in for await _ in updates { await self?.refresh() } },
             Task { [weak self] in
                 for await action in deletes {
-                    guard let self, let id = action.oldRecord["id"]?.intValue else { continue }
+                    guard let self, let id = action.oldRecord["id"]?.recordID else { continue }
                     if self.comments.contains(where: { $0.id == id }) { self.remove(id) }
                 }
             },
@@ -136,7 +164,8 @@ final class CommentsModel {
         try? await channel.subscribeWithError()
     }
 
-    private func remove(_ id: Int) {
+    func remove(_ id: Int) {
+        mutations += 1
         comments.removeAll { $0.id == id }
         if editing?.id == id { cancelEdit() }
     }
@@ -151,7 +180,7 @@ final class CommentsModel {
 
 extension AnyJSON {
     /// A realtime record id (arrives as a number or a string).
-    var intValue: Int? {
+    var recordID: Int? {
         switch self {
         case .integer(let value): value
         case .double(let value): Int(exactly: value)
