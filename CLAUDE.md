@@ -39,6 +39,9 @@ Supabase backend:
    it again. Put its verdict and matrix in the PR description. Its logs and screenshots land in
    `test-reports/<timestamp>/` (git-ignored); save the report it returns there as `REPORT.md`.
    UI flows that need sign-in only run when `XPENZES_TEST_EMAIL` / `XPENZES_TEST_PASSWORD` are set.
+   It runs on Sonnet 5.5. Spawn that one run with model `opus` (don't edit the agent file) only
+   when the change needs deeper judgment: money math, splits or fixtures; migrations, RLS or
+   RPCs; auth/session; or several features at once. Re-tests of fixes stay on Sonnet.
 
 ## Builds
 

@@ -51,6 +51,8 @@ import com.hoshizora.xpenzes.ui.components.XTextField
 import com.hoshizora.xpenzes.ui.theme.Radii
 import com.hoshizora.xpenzes.ui.theme.XpenzesColors
 import kotlinx.coroutines.delay
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 /** Scrollable, keyboard-aware column used by every auth screen. */
 @Composable
@@ -97,25 +99,25 @@ private fun SignInScreen(vm: SignInViewModel, state: SignInUiState, onForgotPass
     AuthColumn("sign_in_screen") {
         Spacer(Modifier.height(48.dp))
         LogoMark()
-        ScreenTitle("Xpenzes", "split expenses, not friendships")
+        ScreenTitle(str(R.string.xpenzes), str(R.string.split_expenses_not_friendships))
         Spacer(Modifier.height(16.dp))
-        XTextField(state.email, vm::onEmail, "Email", "email_field", keyboardType = KeyboardType.Email)
-        XTextField(state.password, vm::onPassword, "Password", "password_field", isPassword = true)
+        XTextField(state.email, vm::onEmail, str(R.string.email), "email_field", keyboardType = KeyboardType.Email)
+        XTextField(state.password, vm::onPassword, str(R.string.password), "password_field", isPassword = true)
         state.error?.let { MessageText(it, isError = true) }
         state.info?.let { MessageText(it, isError = false) }
         PrimaryButton(
-            title = if (state.isSignUp) "Create Account" else "Sign In",
+            title = if (state.isSignUp) str(R.string.create_account) else str(R.string.sign_in),
             tag = if (state.isSignUp) "sign_up_button" else "sign_in_button",
             onClick = vm::submit,
             isLoading = state.isLoading,
             enabled = !state.isGoogleLoading,
         )
         LinkButton(
-            if (state.isSignUp) "Already have an account? Sign In" else "Don't have an account? Sign Up",
+            if (state.isSignUp) str(R.string.already_have_an_account_sign_in) else str(R.string.dont_have_an_account_sign_up),
             "auth_mode_toggle",
             vm::toggleMode,
         )
-        if (!state.isSignUp) LinkButton("Forgot password?", "forgot_password_button", onForgotPassword)
+        if (!state.isSignUp) LinkButton(str(R.string.forgot_password), "forgot_password_button", onForgotPassword)
         OrDivider()
         val context = LocalContext.current
         GoogleButton(isLoading = state.isGoogleLoading, enabled = !state.isBusy) {
@@ -128,7 +130,7 @@ private fun SignInScreen(vm: SignInViewModel, state: SignInUiState, onForgotPass
 private fun OrDivider() {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
         HorizontalDivider(Modifier.weight(1f), color = XpenzesColors.border)
-        Text("or", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
+        Text(str(R.string.or), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 12.dp))
         HorizontalDivider(Modifier.weight(1f), color = XpenzesColors.border)
     }
@@ -152,7 +154,7 @@ private fun GoogleButton(isLoading: Boolean, enabled: Boolean, onClick: () -> Un
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.alpha(if (isLoading) 0f else 1f)) {
                 Text("G", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.width(10.dp))
-                Text("Continue with Google", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(str(R.string.continue_with_google), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             }
             if (isLoading) CircularProgressIndicator(color = XpenzesColors.text, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
         }
@@ -174,29 +176,29 @@ private fun ForgotPasswordScreen(initialEmail: String, session: SessionViewModel
 
     AuthColumn("forgot_password_screen") {
         Spacer(Modifier.height(24.dp))
-        ScreenTitle("Reset password", "We'll email you a code to set a new one.")
+        ScreenTitle(str(R.string.reset_password), str(R.string.well_email_you_a_code_to_set_a_new_one))
         Spacer(Modifier.height(16.dp))
-        XTextField(state.email, vm::onEmail, "Email", "reset_email_field", keyboardType = KeyboardType.Email)
+        XTextField(state.email, vm::onEmail, str(R.string.email), "reset_email_field", keyboardType = KeyboardType.Email)
         state.error?.let { MessageText(it, isError = true) }
         val confirmation = state.confirmation
         if (confirmation != null) {
             MessageText(confirmation, isError = false, tag = "reset_confirmation")
-            XTextField(state.code, vm::onCode, "Code from the email", "reset_code_field", keyboardType = KeyboardType.NumberPassword)
+            XTextField(state.code, vm::onCode, str(R.string.code_from_the_email), "reset_code_field", keyboardType = KeyboardType.NumberPassword)
             PrimaryButton(
-                "Continue", "verify_reset_code_button",
+                str(R.string.continue_text), "verify_reset_code_button",
                 { vm.verify(begin = session::beginCodeRecovery, cancel = session::cancelCodeRecovery) },
                 isLoading = state.isVerifying,
             )
             PrimaryButton(
-                title = if (wait > 0) "Resend in ${wait}s" else "Resend",
+                title = if (wait > 0) str(R.string.resend_in_n_s, wait) else str(R.string.resend),
                 tag = "resend_reset_link_button",
                 onClick = vm::send,
                 isLoading = state.isSending,
                 enabled = wait == 0,
             )
-            Text("You can also tap the link in the email on this phone.", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+            Text(str(R.string.you_can_also_tap_the_link_in_the_email_on_this_phone), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
         } else {
-            PrimaryButton("Send code", "send_reset_link_button", vm::send, isLoading = state.isSending)
+            PrimaryButton(str(R.string.send_code), "send_reset_link_button", vm::send, isLoading = state.isSending)
         }
     }
 }
@@ -211,12 +213,12 @@ fun SetNewPasswordScreen(session: SessionViewModel) {
 
     AuthColumn("set_new_password_screen") {
         Spacer(Modifier.height(48.dp))
-        ScreenTitle("New password", "Choose a new password for your account.")
+        ScreenTitle(str(R.string.new_password), str(R.string.choose_a_new_password_for_your_account))
         Spacer(Modifier.height(16.dp))
-        XTextField(state.password, vm::onPassword, "New password", "new_password_field", isPassword = true)
-        XTextField(state.confirmation, vm::onConfirmation, "Confirm new password", "confirm_password_field", isPassword = true)
+        XTextField(state.password, vm::onPassword, str(R.string.new_password), "new_password_field", isPassword = true)
+        XTextField(state.confirmation, vm::onConfirmation, str(R.string.confirm_new_password), "confirm_password_field", isPassword = true)
         state.error?.let { MessageText(it, isError = true) }
-        PrimaryButton("Save password", "save_password_button", vm::save, isLoading = state.isSaving)
+        PrimaryButton(str(R.string.save_password), "save_password_button", vm::save, isLoading = state.isSaving)
     }
 }
 
@@ -225,9 +227,9 @@ fun ResetLinkInvalidScreen(session: SessionViewModel) {
     AuthColumn("reset_link_invalid_screen") {
         Spacer(Modifier.height(96.dp))
         Text("🔗", style = MaterialTheme.typography.displayMedium)
-        ScreenTitle("Link expired", "This reset link is no longer valid. Request a new one on this device.")
+        ScreenTitle(str(R.string.link_expired), str(R.string.this_reset_link_is_no_longer_valid_request_a_new_one_on_this))
         Spacer(Modifier.height(8.dp))
-        PrimaryButton("Send a new link", "send_new_link_button", session::requestNewResetLink)
+        PrimaryButton(str(R.string.send_a_new_link), "send_new_link_button", session::requestNewResetLink)
     }
 }
 
@@ -242,13 +244,13 @@ fun CreateProfileScreen(session: SessionViewModel, userId: String) {
 
     AuthColumn("create_profile_screen") {
         Spacer(Modifier.height(48.dp))
-        ScreenTitle("Complete your profile", email)
+        ScreenTitle(str(R.string.complete_your_profile), email)
         Spacer(Modifier.height(16.dp))
-        XTextField(state.username, vm::onUsername, "Choose a username", "username_field")
-        XTextField(state.fullName, vm::onFullName, "Full name", "full_name_field")
+        XTextField(state.username, vm::onUsername, str(R.string.choose_a_username), "username_field")
+        XTextField(state.fullName, vm::onFullName, str(R.string.full_name), "full_name_field")
         state.error?.let { MessageText(it, isError = true) }
-        PrimaryButton("Save profile", "create_profile_button", vm::save, isLoading = state.isSaving)
-        LinkButton("Sign out", "sign_out_button", session::signOut)
+        PrimaryButton(str(R.string.save_profile), "create_profile_button", vm::save, isLoading = state.isSaving)
+        LinkButton(str(R.string.sign_out), "sign_out_button", session::signOut)
     }
 }
 
@@ -266,8 +268,8 @@ fun ProfileErrorScreen(session: SessionViewModel, message: String) {
     AuthColumn("profile_error_screen") {
         Spacer(Modifier.height(96.dp))
         MessageText(message, isError = true)
-        PrimaryButton("Try again", "retry_button", session::retryProfile)
-        LinkButton("Sign out", "sign_out_button", session::signOut)
+        PrimaryButton(str(R.string.try_again), "retry_button", session::retryProfile)
+        LinkButton(str(R.string.sign_out), "sign_out_button", session::signOut)
     }
 }
 

@@ -15,7 +15,7 @@ struct GroupMember: Identifiable, Equatable, Sendable {
     let id: Int
     let userID: UUID
     let fullName: String
-    var firstName: String { String(fullName.split(separator: " ").first ?? "Someone") }
+    var firstName: String { fullName.split(separator: " ").first.map(String.init) ?? String(localized: "Someone", bundle: .ui) }
 }
 
 struct GroupExpense: Identifiable, Equatable, Sendable {
@@ -114,10 +114,10 @@ enum GroupDetailAPI {
 
         let infoRow = try await info
         var data = GroupDetailData(info: GroupInfo(
-            id: groupID, name: infoRow.name?.nilIfBlank ?? "Unnamed Group", description: infoRow.description?.nilIfBlank,
+            id: groupID, name: infoRow.name?.nilIfBlank ?? String(localized: "Unnamed Group", bundle: .ui), description: infoRow.description?.nilIfBlank,
             createdBy: infoRow.created_by, isDirect: infoRow.is_direct, inviteCode: infoRow.invite_code))
         data.members = try await members.map {
-            GroupMember(id: $0.id, userID: $0.user_id, fullName: $0.profiles?.full_name?.nilIfBlank ?? "Unknown User")
+            GroupMember(id: $0.id, userID: $0.user_id, fullName: $0.profiles?.full_name?.nilIfBlank ?? String(localized: "Unknown User", bundle: .ui))
         }
         data.expenses = try await expenses.compactMap { row in
             guard let amount = Money.parse(row.amount) else { return nil }
@@ -242,7 +242,10 @@ enum GroupDetailLogic {
     /// Rule 1: "Added by <first name>" when someone other than the payer added it.
     static func addedByText(_ expense: GroupExpense, members: [GroupMember], me: UUID?) -> String? {
         guard let creator = expense.createdBy, creator != expense.paidBy else { return nil }
-        if creator == me { return "Added by you" }
-        return "Added by \(members.first { $0.userID == creator }?.firstName ?? "a former member")"
+        if creator == me { return String(localized: "Added by you", bundle: .ui) }
+        guard let name = members.first(where: { $0.userID == creator })?.firstName else {
+            return String(localized: "Added by a former member", bundle: .ui)
+        }
+        return String(localized: "Added by \(name)", bundle: .ui)
     }
 }

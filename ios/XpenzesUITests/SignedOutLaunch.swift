@@ -13,12 +13,26 @@ extension XCUIApplication {
             if email.exists { return }
             if settings.exists {
                 settings.tap()
-                let signOut = buttons["sign_out_button"]
-                if signOut.waitForExistence(timeout: 5) { signOut.tap() }
+                tapSignOut()
                 _ = email.waitForExistence(timeout: 10)
                 return
             }
             RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         }
+    }
+
+    /// On Settings: scrolls down to Sign out (a lazy List keeps rows below the fold out of the
+    /// accessibility tree) and taps it. Returns false if it never appears.
+    @MainActor
+    @discardableResult
+    func tapSignOut() -> Bool {
+        let signOut = buttons["sign_out_button"]
+        _ = descendants(matching: .any)["language_picker"].waitForExistence(timeout: 10)
+        for _ in 0..<6 where !(signOut.exists && signOut.isHittable) {
+            swipeUp()
+        }
+        guard signOut.waitForExistence(timeout: 2) else { return false }
+        signOut.tap()
+        return true
     }
 }

@@ -43,8 +43,7 @@ final class AuthAccountUITests: XCTestCase {
 
         // Step 4: sign out -> Sign in
         app.buttons["tab_settings"].tap()
-        XCTAssertTrue(app.buttons["sign_out_button"].waitForExistence(timeout: 5))
-        app.buttons["sign_out_button"].tap()
+        XCTAssertTrue(app.tapSignOut())
         XCTAssertTrue(app.textFields["email_field"].waitForExistence(timeout: 10))
 
         // Wrong password shows the server's error and stays on Sign in.
@@ -76,8 +75,6 @@ final class AuthAccountUITests: XCTestCase {
         let settings = app.buttons["tab_settings"]
         guard settings.waitForExistence(timeout: 5) else { return }
         settings.tap()
-        let signOut = app.buttons["sign_out_button"]
-        XCTAssertTrue(signOut.waitForExistence(timeout: 10))
-        signOut.tap()
+        XCTAssertTrue(app.tapSignOut())
     }
 }

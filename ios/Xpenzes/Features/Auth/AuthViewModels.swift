@@ -74,7 +74,7 @@ final class SignInModel {
         errorMessage = nil
         infoMessage = nil
         guard let identityToken, let idToken = String(data: identityToken, encoding: .utf8), let nonce = appleNonce else {
-            errorMessage = "Apple sign-in failed. Please try again."
+            errorMessage = String(localized: "Apple sign-in failed. Please try again.", bundle: .ui)
             return
         }
         appleNonce = nil
@@ -96,7 +96,7 @@ final class SignInModel {
             return AuthAPIError.from(error).userMessage
         }
         let name = provider == .google ? "Google" : "Apple"
-        return "\(name) sign-in failed. Please try again."
+        return String(localized: "\(name) sign-in failed. Please try again.", bundle: .ui)
     }
 
     func toggleMode() {
@@ -110,7 +110,7 @@ final class SignInModel {
         errorMessage = nil
         infoMessage = nil
         guard !email.isEmpty, !password.isEmpty else {
-            errorMessage = "Please enter both email and password."
+            errorMessage = String(localized: "Please enter both email and password.", bundle: .ui)
             return
         }
         guard socialLoading == nil else { return }
@@ -123,7 +123,7 @@ final class SignInModel {
             case .signUp:
                 let signedIn = try await api.signUp(email: email, password: password)
                 if !signedIn {
-                    infoMessage = "Check your email to confirm your account, then sign in."
+                    infoMessage = String(localized: "Check your email to confirm your account, then sign in.", bundle: .ui)
                     mode = .signIn
                 }
             }
@@ -159,7 +159,7 @@ final class ForgotPasswordModel {
         let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
         errorMessage = nil
         guard AuthValidation.isValidEmail(email) else {
-            errorMessage = "Enter a valid email address."
+            errorMessage = String(localized: "Enter a valid email address.", bundle: .ui)
             return
         }
         guard secondsUntilResend(now: now) == 0 else { return }
@@ -186,7 +186,7 @@ final class ForgotPasswordModel {
     }
 
     var confirmationText: String? {
-        sentTo.map { "If an account exists for \($0), we've sent a code." }
+        sentTo.map { String(localized: "If an account exists for \($0), we've sent a code.", bundle: .ui) }
     }
 
     /// Rule 9.4: check the emailed code. `begin` enters recovery before the session arrives (so the
@@ -195,7 +195,7 @@ final class ForgotPasswordModel {
         errorMessage = nil
         guard let email = sentTo else { return }
         guard let code = AuthValidation.resetCode(code) else {
-            errorMessage = "Enter the code from the email."
+            errorMessage = String(localized: "Enter the code from the email.", bundle: .ui)
             return
         }
         isVerifying = true
@@ -207,7 +207,7 @@ final class ForgotPasswordModel {
             cancel()
             switch AuthAPIError.from(error) {
             case .rateLimited, .network: errorMessage = AuthAPIError.from(error).userMessage
-            case .server, .usernameTaken: errorMessage = "That code is wrong or has expired. Check the email or send a new one."
+            case .server, .usernameTaken: errorMessage = String(localized: "That code is wrong or has expired. Check the email or send a new one.", bundle: .ui)
             }
         }
     }
@@ -270,7 +270,7 @@ final class CreateProfileModel {
         errorMessage = nil
         let username = AuthValidation.normalizedUsername(username)
         guard !username.isEmpty else {
-            errorMessage = "Please enter a username."
+            errorMessage = String(localized: "Please enter a username.", bundle: .ui)
             return
         }
         let name = fullName.trimmingCharacters(in: .whitespacesAndNewlines)

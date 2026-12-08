@@ -25,8 +25,8 @@ struct FriendProfile: Identifiable, Equatable, Hashable, Sendable, Decodable {
     let full_name: String?
     let username: String?
 
-    var displayName: String { full_name?.nilIfBlank ?? username ?? "Friend" }
-    var firstName: String { String(displayName.split(separator: " ").first ?? "Friend") }
+    var displayName: String { full_name?.nilIfBlank ?? username ?? String(localized: "Friend", bundle: .ui) }
+    var firstName: String { displayName.split(separator: " ").first.map(String.init) ?? String(localized: "Friend", bundle: .ui) }
 }
 
 extension String {
@@ -62,14 +62,14 @@ enum GroupsAPI {
                 .in("group_id", values: directIDs).neq("user_id", value: userID)
                 .execute().value
             for other in others {
-                let first = other.profiles?.full_name?.nilIfBlank?.split(separator: " ").first.map(String.init) ?? "Friend"
-                directNames[other.group_id] = "You & \(first)"
+                let first = other.profiles?.full_name?.nilIfBlank?.split(separator: " ").first.map(String.init) ?? String(localized: "Friend", bundle: .ui)
+                directNames[other.group_id] = String(localized: "You & \(first)", bundle: .ui)
             }
         }
 
         return rows.map { row in
             let isDirect = row.groups?.is_direct ?? false
-            let name = isDirect ? (directNames[row.group_id] ?? "Direct") : (row.groups?.name?.nilIfBlank ?? "Unnamed Group")
+            let name = isDirect ? (directNames[row.group_id] ?? String(localized: "Direct", bundle: .ui)) : (row.groups?.name?.nilIfBlank ?? String(localized: "Unnamed Group", bundle: .ui))
             return GroupSummary(id: row.group_id, name: name, isDirect: isDirect)
         }
     }

@@ -123,7 +123,7 @@ struct ReceiptScannerView: View {
                     if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
                         await read(image)
                     } else {
-                        alert = ("Couldn't Open Photo", "That photo couldn't be loaded. Try another one.")
+                        alert = (String(localized: "Couldn't Open Photo", bundle: .ui), String(localized: "That photo couldn't be loaded. Try another one.", bundle: .ui))
                     }
                 }
             }
@@ -142,7 +142,7 @@ struct ReceiptScannerView: View {
                 PrimaryButton(title: "Take photo", id: "receipt_take_photo_button") {
                     // Rule 1: a denied camera gets a clear message.
                     switch AVCaptureDeviceAuthorization.status {
-                    case .denied: alert = ("Camera Access Needed", "Allow camera access in Settings to photograph receipts.")
+                    case .denied: alert = (String(localized: "Camera Access Needed", bundle: .ui), String(localized: "Allow camera access in Settings to photograph receipts.", bundle: .ui))
                     default: showCamera = true
                     }
                 }
@@ -175,7 +175,7 @@ struct ReceiptScannerView: View {
             load(text: text, photo: image)
         } catch {
             step = .choose
-            alert = ("Couldn't Read Receipt", "Could not detect any readable text on the receipt. Try a clearer photo with good lighting.")
+            alert = (String(localized: "Couldn't Read Receipt", bundle: .ui), String(localized: "Could not detect any readable text on the receipt. Try a clearer photo with good lighting.", bundle: .ui))
         }
     }
 
@@ -185,7 +185,7 @@ struct ReceiptScannerView: View {
         let parsed = ReceiptLogic.parse(text)
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !parsed.items.isEmpty || parsed.total > 0 else {
             step = .choose
-            alert = ("Nothing Found", "Could not detect any readable text on the receipt. Try a clearer photo with good lighting.")
+            alert = (String(localized: "Nothing Found", bundle: .ui), String(localized: "Could not detect any readable text on the receipt. Try a clearer photo with good lighting.", bundle: .ui))
             return
         }
         receipt = parsed
@@ -253,7 +253,7 @@ struct ReceiptScannerView: View {
                                         if on { receipt.items[i].assigned.removeAll { $0 == id } }
                                         else { receipt.items[i].assigned.append(id) }
                                     } label: {
-                                        Text(m.id == me ? "You" : String(m.fullName.split(separator: " ").first ?? ""))
+                                        Text(m.id == me ? String(localized: "You", bundle: .ui) : String(m.fullName.split(separator: " ").first ?? ""))
                                             .font(Theme.body(Theme.FontSize.small, .medium))
                                             .foregroundStyle(on ? Theme.Colors.background : Theme.Colors.text)
                                             .padding(.horizontal, 10).padding(.vertical, 6)
@@ -293,7 +293,7 @@ struct ReceiptScannerView: View {
                     VStack(spacing: 6) {
                         ForEach(split.shares, id: \.id) { share in
                             HStack {
-                                Text(share.id == me?.uuidString ? "You" : members.first { $0.id.uuidString == share.id }?.fullName ?? "Someone")
+                                Text(share.id == me?.uuidString ? String(localized: "You", bundle: .ui) : members.first { $0.id.uuidString == share.id }?.fullName ?? String(localized: "Someone", bundle: .ui))
                                 Spacer()
                                 Text(Money.format(share.amount, receipt.currency))
                             }
@@ -316,8 +316,8 @@ struct ReceiptScannerView: View {
 
     /// Rule 6: at least one item and one assignee.
     private func confirm(_ split: ReceiptLogic.Split) {
-        guard !currentItems.isEmpty else { alert = ("No Items", "Add at least one item."); return }
-        guard !split.shares.isEmpty else { alert = ("Nobody Assigned", "Assign at least one item to someone."); return }
+        guard !currentItems.isEmpty else { alert = (String(localized: "No Items", bundle: .ui), String(localized: "Add at least one item.", bundle: .ui)); return }
+        guard !split.shares.isEmpty else { alert = (String(localized: "Nobody Assigned", bundle: .ui), String(localized: "Assign at least one item to someone.", bundle: .ui)); return }
         onDone(ReceiptScanResult(merchant: receipt.merchant, currency: receipt.currency, total: split.totalCalculated,
                                  shares: split.byID, photoJPEG: photo?.receiptJPEG()))
         dismiss()

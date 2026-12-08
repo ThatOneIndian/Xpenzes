@@ -2,24 +2,41 @@ package com.hoshizora.xpenzes.core.money
 
 import androidx.compose.ui.graphics.Color
 import com.hoshizora.xpenzes.ui.theme.CategoryColors
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 /** Expense categories (legacy utils/categories.ts, shared/fixtures/categories.json). */
-data class ExpenseCategory(val id: String, val label: String, val emoji: String, val color: Color) {
+data class ExpenseCategory(val id: String, val emoji: String, val color: Color) {
+    /** Read on use so it follows the app language (specs/localization.md). */
+    val label: String get() = when (id) {
+        "food" -> str(R.string.food_and_drink)
+        "groceries" -> str(R.string.groceries)
+        "transport" -> str(R.string.transport)
+        "travel" -> str(R.string.travel)
+        "rent" -> str(R.string.rent)
+        "utilities" -> str(R.string.utilities)
+        "entertainment" -> str(R.string.fun_text)
+        "shopping" -> str(R.string.shopping)
+        "settlement" -> str(R.string.settlement)
+        else -> str(R.string.general)
+    }
+
+
     companion object {
         /** Categories a user can pick. `settlement` is internal (Settle Up payments). */
         val ALL = listOf(
-            ExpenseCategory("general", "General", "🧾", CategoryColors.general),
-            ExpenseCategory("food", "Food & Drink", "🍽️", CategoryColors.food),
-            ExpenseCategory("groceries", "Groceries", "🛒", CategoryColors.groceries),
-            ExpenseCategory("transport", "Transport", "🚗", CategoryColors.transport),
-            ExpenseCategory("travel", "Travel", "✈️", CategoryColors.travel),
-            ExpenseCategory("rent", "Rent", "🏠", CategoryColors.rent),
-            ExpenseCategory("utilities", "Utilities", "⚡", CategoryColors.utilities),
-            ExpenseCategory("entertainment", "Fun", "🎬", CategoryColors.entertainment),
-            ExpenseCategory("shopping", "Shopping", "🛍️", CategoryColors.shopping),
+            ExpenseCategory("general", "🧾", CategoryColors.general),
+            ExpenseCategory("food", "🍽️", CategoryColors.food),
+            ExpenseCategory("groceries", "🛒", CategoryColors.groceries),
+            ExpenseCategory("transport", "🚗", CategoryColors.transport),
+            ExpenseCategory("travel", "✈️", CategoryColors.travel),
+            ExpenseCategory("rent", "🏠", CategoryColors.rent),
+            ExpenseCategory("utilities", "⚡", CategoryColors.utilities),
+            ExpenseCategory("entertainment", "🎬", CategoryColors.entertainment),
+            ExpenseCategory("shopping", "🛍️", CategoryColors.shopping),
         )
 
-        val SETTLEMENT = ExpenseCategory("settlement", "Settlement", "💸", CategoryColors.settlement)
+        val SETTLEMENT = ExpenseCategory("settlement", "💸", CategoryColors.settlement)
 
         /** Unknown or missing ids fall back to General. */
         fun of(id: String?): ExpenseCategory =

@@ -7,6 +7,7 @@ struct XpenzesApp: App {
     @State private var prefs = PrefsStore()
     @State private var router = AppRouter()
     @State private var badge = NotificationBadge()
+    @State private var language = LanguageStore.shared
 
     var body: some Scene {
         WindowGroup {
@@ -15,6 +16,7 @@ struct XpenzesApp: App {
                 .environment(prefs)
                 .environment(router)
                 .environment(badge)
+                .environment(language)
                 .preferredColorScheme(.dark)
                 .tint(Theme.Colors.accent)
                 .task { await session.start() }
@@ -39,6 +41,7 @@ struct AppRootView: View {
     @Environment(PrefsStore.self) private var prefs
     @Environment(AppRouter.self) private var router
     @Environment(NotificationBadge.self) private var badge
+    @Environment(LanguageStore.self) private var language
 
     var body: some View {
         Group {
@@ -55,6 +58,10 @@ struct AppRootView: View {
             case .main: RootView().id(session.userID)
             }
         }
+        // specs/localization.md rule 3: a language change rebuilds the screens in the new language.
+        // Strings come from the chosen .lproj (LanguageStore); the locale drives dates and glyphs.
+        .environment(\.locale, language.locale)
+        .id(language.effective)
         .animation(.default, value: session.route)
         .alert(session.notice?.title ?? "", isPresented: .constant(session.notice != nil)) {
             Button("OK") { session.notice = nil }

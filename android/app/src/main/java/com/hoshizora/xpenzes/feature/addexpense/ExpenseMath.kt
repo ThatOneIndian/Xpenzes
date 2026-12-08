@@ -6,6 +6,8 @@ import com.hoshizora.xpenzes.core.money.Money
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 /**
  * Split math and validation for add/edit expense (specs/add-expense.md rules 1-5,
@@ -70,23 +72,27 @@ object ExpenseMath {
         return involved.mapIndexed { i, id -> id to base + if (i < remainder) 1 else 0 }.toMap()
     }
 
-    sealed class ValidationError(val title: String) {
+    sealed class ValidationError {
+        abstract val title: String
         abstract val message: String
-        data object MissingInfo : ValidationError("Missing Info") { override val message = "Please enter a description and an amount." }
-        data object InvalidAmount : ValidationError("Invalid Amount") { override val message = "Please enter a valid positive number for the expense amount." }
-        data object InvalidTax : ValidationError("Invalid Tax") { override val message = "Tax must be a number from 0 to 100." }
-        data class RoundsToZero(val currency: Currency) : ValidationError("Invalid Amount") {
-            override val message get() = "That amount rounds to ${Money.format(BigDecimal.ZERO, currency)}. Enter a larger amount."
+        data object MissingInfo : ValidationError() { override val title get() = str(R.string.missing_info); override val message get() = str(R.string.please_enter_a_description_and_an_amount) }
+        data object InvalidAmount : ValidationError() { override val title get() = str(R.string.invalid_amount); override val message get() = str(R.string.please_enter_a_valid_positive_number_for_the_expense_amount) }
+        data object InvalidTax : ValidationError() { override val title get() = str(R.string.invalid_tax); override val message get() = str(R.string.tax_must_be_a_number_from_0_to_100) }
+        data class RoundsToZero(val currency: Currency) : ValidationError() {
+            override val title get() = str(R.string.invalid_amount)
+            override val message get() = str(R.string.that_amount_rounds_to_n_enter_a_larger_amount, Money.format(BigDecimal.ZERO, currency))
         }
-        data object NegativeShare : ValidationError("Unbalanced Split") { override val message = "Custom amounts can't be negative." }
-        data object InvalidShare : ValidationError("Invalid Amount") { override val message = "Custom amounts must be valid numbers." }
-        data object NoMembers : ValidationError("No Members Selected") { override val message = "At least one group member must be included to split the bill." }
-        data class Unbalanced(val remaining: BigDecimal, val currency: Currency) : ValidationError("Unbalanced Split") {
-            override val message get() = "The custom amounts don't add up to the total. Remaining: ${Money.format(remaining, currency)}"
+        data object NegativeShare : ValidationError() { override val title get() = str(R.string.unbalanced_split); override val message get() = str(R.string.custom_amounts_cant_be_negative) }
+        data object InvalidShare : ValidationError() { override val title get() = str(R.string.invalid_amount); override val message get() = str(R.string.custom_amounts_must_be_valid_numbers) }
+        data object NoMembers : ValidationError() { override val title get() = str(R.string.no_members_selected); override val message get() = str(R.string.at_least_one_group_member_must_be_included_to_split_the_bill) }
+        data class Unbalanced(val remaining: BigDecimal, val currency: Currency) : ValidationError() {
+            override val title get() = str(R.string.unbalanced_split)
+            override val message get() = str(R.string.the_custom_amounts_dont_add_up_to_the_total_remaining_n, Money.format(remaining, currency))
         }
-        data object InvalidPercent : ValidationError("Invalid Percentage") { override val message = "Percentages must be numbers from 0 to 100." }
-        data class UnbalancedPercent(val remaining: BigDecimal) : ValidationError("Unbalanced Split") {
-            override val message get() = "The percentages don't add up to 100%. Remaining: ${percentText(remaining)}%"
+        data object InvalidPercent : ValidationError() { override val title get() = str(R.string.invalid_percentage); override val message get() = str(R.string.percentages_must_be_numbers_from_0_to_100) }
+        data class UnbalancedPercent(val remaining: BigDecimal) : ValidationError() {
+            override val title get() = str(R.string.unbalanced_split)
+            override val message get() = str(R.string.the_percentages_dont_add_up_to_100_percent_remaining_n_perce, percentText(remaining))
             // Compare by value: 10 and 10.00 are the same remainder.
             override fun equals(other: Any?) = other is UnbalancedPercent && other.remaining.compareTo(remaining) == 0
             override fun hashCode() = remaining.stripTrailingZeros().hashCode()

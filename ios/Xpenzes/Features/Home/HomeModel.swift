@@ -9,8 +9,8 @@ enum HomeAPI {
             .select("full_name, username").eq("id", value: userID).single()
             .execute().value
         let name = [row.full_name, row.username].compactMap { $0?.trimmingCharacters(in: .whitespaces) }
-            .first { !$0.isEmpty } ?? "there"
-        return String(name.split(separator: " ").first ?? "there")
+            .first { !$0.isEmpty } ?? String(localized: "there", bundle: .ui)
+        return name.split(separator: " ").first.map(String.init) ?? String(localized: "there", bundle: .ui)
     }
 
     /// Display names for the people on the "By person" card (rule 5). Missing rows are left out.

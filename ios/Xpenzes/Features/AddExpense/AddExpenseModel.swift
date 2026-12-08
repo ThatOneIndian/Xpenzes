@@ -4,7 +4,13 @@ import Supabase
 
 enum ExpenseFrequency: String, Codable, CaseIterable, Sendable {
     case none, weekly, monthly
-    var label: String { self == .none ? "Doesn't repeat" : rawValue.capitalized }
+    var label: String {
+        switch self {
+        case .none: String(localized: "Doesn't repeat", bundle: .ui)
+        case .weekly: String(localized: "Weekly", bundle: .ui)
+        case .monthly: String(localized: "Monthly", bundle: .ui)
+        }
+    }
 }
 
 /// The half-entered form, saved per group on the device (rule 10). Legacy key `@expense_draft_<groupId>`.
@@ -63,7 +69,7 @@ enum AddExpenseAPI {
         let rows: [Row] = try await Backend.client.from("group_members")
             .select("user_id, profiles(full_name)").eq("group_id", value: groupID).eq("status", value: "accepted")
             .execute().value
-        return rows.map { Member(id: $0.user_id, fullName: $0.profiles?.full_name?.nilIfBlank ?? "Unknown User") }
+        return rows.map { Member(id: $0.user_id, fullName: $0.profiles?.full_name?.nilIfBlank ?? String(localized: "Unknown User", bundle: .ui)) }
     }
 
     /// Rule 11: nil when the expense can't be loaded.
@@ -277,7 +283,7 @@ final class AddExpenseModel {
             }
             isLoading = false
         } catch {
-            alert = ("Error", AuthAPIError.from(error).userMessage)
+            alert = (String(localized: "Error", bundle: .ui), AuthAPIError.from(error).userMessage)
             isLoading = false
         }
     }
@@ -362,7 +368,7 @@ final class AddExpenseModel {
     /// The rate to save, or an alert when the typed charged amount doesn't make sense.
     func rateForSave(home: Currency, today: RatesToUSD) -> Result<Decimal, AlertMessage> {
         guard chargedEdited, showsCharged(home: home) else { return .success(rateToUSD(today: today)) }
-        let offMessage = AlertMessage(title: "Check the Amount", message: "That conversion looks off. Check the charged amount.")
+        let offMessage = AlertMessage(title: String(localized: "Check the Amount", bundle: .ui), message: String(localized: "That conversion looks off. Check the charged amount.", bundle: .ui))
         guard let charged = Money.parseInput(chargedText),
               let rate = ChargedAmount.rateToUSD(charged: charged, total: total, home: home, today: today) else {
             return .failure(offMessage)
@@ -423,7 +429,7 @@ final class AddExpenseModel {
             // An edit that replaced the photo: remove the old one (best effort).
             if isEditing, newReceiptPath != nil, let old = existingReceiptPath { await ReceiptStorage.remove([old]) }
             if photoFailed {
-                alert = ("Saved", "The expense was saved, but the receipt photo couldn't be uploaded.")
+                alert = (String(localized: "Saved", bundle: .ui), String(localized: "The expense was saved, but the receipt photo couldn't be uploaded.", bundle: .ui))
                 savedWithNotice = true
             } else {
                 saved = true
@@ -431,7 +437,7 @@ final class AddExpenseModel {
         } catch {
             // The save failed: don't leave an orphaned photo behind.
             if let newReceiptPath { await ReceiptStorage.remove([newReceiptPath]) }
-            alert = ("Submission Error", AuthAPIError.from(error).userMessage)
+            alert = (String(localized: "Submission Error", bundle: .ui), AuthAPIError.from(error).userMessage)
         }
     }
 }

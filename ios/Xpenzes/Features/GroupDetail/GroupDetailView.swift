@@ -33,9 +33,10 @@ struct GroupDetailView: View {
 
     /// Direct (1:1) groups are named after the other person.
     private var title: String {
-        guard let data = model.data else { return initialName ?? "Group" }
+        guard let data = model.data else { return initialName ?? String(localized: "Group", bundle: .ui) }
         if data.info.isDirect {
-            return "You & \(data.members.first { $0.userID != me }?.firstName ?? "Friend")"
+            let friend = data.members.first { $0.userID != me }?.firstName ?? String(localized: "Friend", bundle: .ui)
+            return String(localized: "You & \(friend)", bundle: .ui)
         }
         return data.info.name
     }
@@ -99,7 +100,7 @@ struct GroupDetailView: View {
         guard !data.expenses.isEmpty else { nothingToExport = true; return }
         let csv = GroupCSV.build(expenses: data.expenses, members: data.members, shares: data.shares)
         do { exportFile = ShareFile(url: try GroupCSV.write(csv, name: GroupCSV.fileName(group: title))) }
-        catch { model.actionError = "Could not create the CSV file." }
+        catch { model.actionError = String(localized: "Could not create the CSV file.", bundle: .ui) }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -193,7 +194,7 @@ struct GroupDetailView: View {
                                 if removable { memberToRemove = member }
                             } label: {
                                 HStack(spacing: 6) {
-                                    Text(member.userID == me ? "You" : member.firstName)
+                                    Text(member.userID == me ? String(localized: "You", bundle: .ui) : member.firstName)
                                         .font(Theme.body(Theme.FontSize.small, .medium)).foregroundStyle(Theme.Colors.text)
                                     if member.userID == data.info.createdBy && !isDirect {
                                         Image(systemName: "crown.fill").font(.caption2).foregroundStyle(Theme.Colors.warning)
@@ -242,7 +243,7 @@ struct GroupDetailView: View {
     }
 
     /// Text button sized for a 44 pt tap target (the visible pill is smaller).
-    private func friendPill(_ title: String) -> some View {
+    private func friendPill(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(Theme.body(Theme.FontSize.small, .semibold)).foregroundStyle(Theme.Colors.accent)
             .padding(.horizontal, 12).padding(.vertical, 8)
@@ -277,7 +278,7 @@ struct GroupDetailView: View {
             }
             ForEach(data.debts) { debt in
                 let name: (UUID) -> String = { id in
-                    id == me ? "You" : data.members.first { $0.userID == id }?.firstName ?? "Someone"
+                    id == me ? String(localized: "You", bundle: .ui) : data.members.first { $0.userID == id }?.firstName ?? String(localized: "Someone", bundle: .ui)
                 }
                 let involved = debt.debtorID == me || debt.creditorID == me
                 let color = debt.creditorID == me ? Theme.Colors.success : (debt.debtorID == me ? Theme.Colors.danger : Theme.Colors.text)
@@ -292,7 +293,8 @@ struct GroupDetailView: View {
                 } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(name(debt.debtorID)) \(debt.debtorID == me ? "owe" : "owes") \(name(debt.creditorID))")
+                        Text(L10n.debt(debtor: name(debt.debtorID), creditor: name(debt.creditorID),
+                                       debtorIsMe: debt.debtorID == me, creditorIsMe: debt.creditorID == me))
                             .font(Theme.body(Theme.FontSize.body, .medium)).foregroundStyle(Theme.Colors.text)
                         if let detail { Text(detail).font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted) }
                     }
@@ -358,8 +360,8 @@ struct GroupDetailView: View {
 // MARK: - Pieces
 
 private struct SectionTitle: View {
-    let text: String
-    init(_ text: String) { self.text = text }
+    let text: LocalizedStringKey
+    init(_ text: LocalizedStringKey) { self.text = text }
     var body: some View {
         Text(text).font(Theme.body(Theme.FontSize.title, .semibold)).foregroundStyle(Theme.Colors.text)
     }
@@ -372,7 +374,7 @@ private struct ExpenseRow: View {
 
     var body: some View {
         let category = ExpenseCategory.of(expense.isSettlement ? "settlement" : expense.category)
-        let payer = expense.paidBy == me ? "You" : members.first { $0.userID == expense.paidBy }?.firstName ?? "Someone"
+        let payer = expense.paidBy == me ? String(localized: "You", bundle: .ui) : members.first { $0.userID == expense.paidBy }?.firstName ?? String(localized: "Someone", bundle: .ui)
         HStack(spacing: 12) {
             Image(systemName: category.systemImage)
                 .foregroundStyle(category.color)
@@ -380,7 +382,7 @@ private struct ExpenseRow: View {
                 .background(category.color.opacity(0.1), in: RoundedRectangle(cornerRadius: Theme.Radius.md))
             VStack(alignment: .leading, spacing: 2) {
                 Text(expense.description).font(Theme.body(Theme.FontSize.body, .medium)).foregroundStyle(Theme.Colors.text).lineLimit(1)
-                Text("\(payer) paid · \(expense.createdAt.formatted(date: .abbreviated, time: .omitted))")
+                Text("\(payer) paid · \(expense.createdAt.formatted(.dateTime.day().month().year().locale(L10n.locale)))")
                     .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
             }
             Spacer()
@@ -409,7 +411,7 @@ private struct ExpenseDetailSheet: View {
         let members = model.data?.members ?? []
         let category = ExpenseCategory.of(expense.isSettlement ? "settlement" : expense.category)
         let shares = (model.data?.shares ?? []).filter { $0.expenseID == expense.id && $0.amount > 0 }
-        let payer = members.first { $0.userID == expense.paidBy }?.fullName ?? "Unknown member"
+        let payer = members.first { $0.userID == expense.paidBy }?.fullName ?? String(localized: "Unknown member", bundle: .ui)
         let canManage = GroupDetailLogic.canManage(expense, me: me, owner: owner)
 
         NavigationStack {
@@ -418,7 +420,7 @@ private struct ExpenseDetailSheet: View {
                     Label(category.label, systemImage: category.systemImage).foregroundStyle(category.color)
                         .font(Theme.body(Theme.FontSize.small, .medium))
                     Text(expense.description).font(Theme.display(28, .semibold)).foregroundStyle(Theme.Colors.text)
-                    Text("Paid by \(payer) · \(expense.createdAt.formatted(date: .abbreviated, time: .omitted))")
+                    Text("Paid by \(payer) · \(expense.createdAt.formatted(.dateTime.day().month().year().locale(L10n.locale)))")
                         .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
                     if let addedBy = GroupDetailLogic.addedByText(expense, members: members, me: me) {
                         Text(addedBy)
@@ -432,7 +434,7 @@ private struct ExpenseDetailSheet: View {
                         VStack(spacing: 8) {
                             ForEach(shares, id: \.userID) { share in
                                 HStack {
-                                    Text(share.userID == me ? "You" : members.first { $0.userID == share.userID }?.fullName ?? "Someone")
+                                    Text(share.userID == me ? String(localized: "You", bundle: .ui) : members.first { $0.userID == share.userID }?.fullName ?? String(localized: "Someone", bundle: .ui))
                                         .foregroundStyle(Theme.Colors.text)
                                     Spacer()
                                     Text(Money.format(share.amount, expense.currency)).foregroundStyle(Theme.Colors.textMuted)
@@ -453,7 +455,7 @@ private struct ExpenseDetailSheet: View {
                             Button {
                                 Task {
                                     do { receiptURL = try await GroupDetailAPI.receiptURL(path: path) }
-                                    catch { receiptError = "Could not load the receipt photo." }
+                                    catch { receiptError = String(localized: "Could not load the receipt photo.", bundle: .ui) }
                                 }
                             } label: { Label("View receipt", systemImage: "doc.text.image") }
                                 .accessibilityIdentifier("view_receipt_button")
@@ -547,6 +549,11 @@ private struct InviteLinkSheet: View {
     @State private var confirmReset = false
     @State private var copied = false
 
+    private func inviteMessage(_ url: String) -> String {
+        guard let name = model.data?.info.name else { return String(localized: "Join our group on Xpenzes: \(url)", bundle: .ui) }
+        return String(localized: "Join \"\(name)\" on Xpenzes: \(url)", bundle: .ui)
+    }
+
     var body: some View {
         let code = model.data?.info.inviteCode
         let url = code.map(Invite.url(code:))
@@ -569,7 +576,7 @@ private struct InviteLinkSheet: View {
                             copied = true
                         } label: { Label(copied ? "Copied" : "Copy link", systemImage: copied ? "checkmark" : "doc.on.doc") }
                             .accessibilityIdentifier("invite_copy_button")
-                        ShareLink(item: "Join \"\(model.data?.info.name ?? "our group")\" on Xpenzes: \(url)") {
+                        ShareLink(item: inviteMessage(url)) {
                             Label("Share", systemImage: "square.and.arrow.up")
                         }
                     }

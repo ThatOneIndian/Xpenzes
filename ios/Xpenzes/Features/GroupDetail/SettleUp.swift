@@ -45,9 +45,9 @@ enum SettleLogic {
         case invalid
         case overpayment
 
-        var title: String { self == .invalid ? "Invalid Amount" : "Overpayment Error" }
+        var title: String { self == .invalid ? String(localized: "Invalid Amount", bundle: .ui) : String(localized: "Overpayment Error", bundle: .ui) }
         var message: String {
-            self == .invalid ? "Please enter a valid positive amount." : "You can't settle more than what's owed."
+            self == .invalid ? String(localized: "Please enter a valid positive amount.", bundle: .ui) : String(localized: "You can't settle more than what's owed.", bundle: .ui)
         }
     }
 
@@ -142,8 +142,8 @@ struct SettleUpSheet: View {
     @State private var breakdownError: String?
 
     private var members: [GroupMember] { model.data?.members ?? [] }
-    private func fullName(_ id: UUID) -> String { members.first { $0.userID == id }?.fullName ?? "Someone" }
-    private func firstName(_ id: UUID) -> String { members.first { $0.userID == id }?.firstName ?? "Someone" }
+    private func fullName(_ id: UUID) -> String { members.first { $0.userID == id }?.fullName ?? String(localized: "Someone", bundle: .ui) }
+    private func firstName(_ id: UUID) -> String { members.first { $0.userID == id }?.firstName ?? String(localized: "Someone", bundle: .ui) }
     private var currency: Currency { debt.amountCurrency }
 
     // MARK: What's this for? (rule 8)
@@ -201,11 +201,11 @@ struct SettleUpSheet: View {
     }
 
     private func breakdownRow(_ row: BreakdownRow) -> some View {
-        let payer = row.paidBy == me ? "You" : (row.paidBy.map(firstName) ?? "Someone")
+        let payer = row.paidBy == me ? String(localized: "You", bundle: .ui) : (row.paidBy.map(firstName) ?? String(localized: "Someone", bundle: .ui))
         return HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.description).font(Theme.body(Theme.FontSize.small, .medium)).foregroundStyle(Theme.Colors.text).lineLimit(1)
-                Text("\(row.createdAt.formatted(date: .abbreviated, time: .omitted)) · \(payer) paid")
+                Text("\(row.createdAt.formatted(.dateTime.day().month().year().locale(L10n.locale))) · \(payer) paid")
                     .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
             }
             Spacer()
@@ -230,7 +230,8 @@ struct SettleUpSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView { VStack(alignment: .leading, spacing: 16) {
-                Text("\(debt.debtorID == me ? "You" : firstName(debt.debtorID)) \(debt.debtorID == me ? "owe" : "owes") \(debt.creditorID == me ? "you" : firstName(debt.creditorID))")
+                Text(L10n.debt(debtor: firstName(debt.debtorID), creditor: firstName(debt.creditorID),
+                               debtorIsMe: debt.debtorID == me, creditorIsMe: debt.creditorID == me))
                     .font(Theme.body(Theme.FontSize.title, .medium)).foregroundStyle(Theme.Colors.text)
                 Text(Money.format(debt.amount, currency)).font(Theme.display(36, .semibold)).foregroundStyle(Theme.Colors.text)
                 if debt.currency == nil {
@@ -251,7 +252,7 @@ struct SettleUpSheet: View {
                         Label("\(firstName(debt.debtorID)) has been reminded", systemImage: "checkmark")
                             .foregroundStyle(Theme.Colors.success)
                     } else if let at = remindAvailableAt, at > .now {
-                        Text("You can remind \(firstName(debt.debtorID)) again \(at.formatted(.relative(presentation: .named))).")
+                        Text("You can remind \(firstName(debt.debtorID)) again \(at.formatted(.relative(presentation: .named).locale(L10n.locale))).")
                             .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
                             .accessibilityIdentifier("remind_next_text")
                     } else {
@@ -294,7 +295,7 @@ struct SettleUpSheet: View {
             try await SettleAPI.settle(groupID: model.groupID, debt: debt, amount: amount, rate: prefs.rates.rate(for: currency),
                                        debtorName: fullName(debt.debtorID), creditorName: fullName(debt.creditorID))
         } catch {
-            alert = ("Settlement Failed", AuthAPIError.from(error).userMessage) // keep the sheet open to retry
+            alert = (String(localized: "Settlement Failed", bundle: .ui), AuthAPIError.from(error).userMessage) // keep the sheet open to retry
             return
         }
         // Rule 5: the payment is saved; a failed notification must not undo it.
@@ -317,7 +318,7 @@ struct SettleUpSheet: View {
                 group_id: model.groupID))
             reminded = true
         } catch {
-            alert = ("Couldn't Send", AuthAPIError.from(error).userMessage)
+            alert = (String(localized: "Couldn't Send", bundle: .ui), AuthAPIError.from(error).userMessage)
             remindAvailableAt = try? await SettleAPI.reminderAvailableAt(groupID: model.groupID, debtor: debt.debtorID)
         }
     }

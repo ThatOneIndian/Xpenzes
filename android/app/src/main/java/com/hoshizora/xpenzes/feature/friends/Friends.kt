@@ -56,6 +56,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 object FriendsApi {
     enum class RequestResult { SENT, ALREADY_FRIENDS, ALREADY_PENDING }
@@ -109,7 +111,7 @@ object FriendsApi {
 @Composable
 private fun Header(title: String, onBack: () -> Unit, action: @Composable () -> Unit = {}) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(4.dp)) {
-        IconButton(onClick = onBack, modifier = Modifier.testTag("back_button")) { Icon(Icons.Filled.ArrowBack, "Back", tint = XpenzesColors.text) }
+        IconButton(onClick = onBack, modifier = Modifier.testTag("back_button")) { Icon(Icons.Filled.ArrowBack, str(R.string.back), tint = XpenzesColors.text) }
         Text(title, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, color = XpenzesColors.text, modifier = Modifier.weight(1f))
         action()
     }
@@ -129,8 +131,8 @@ fun FriendsScreen(userId: String?, onBack: () -> Unit, onAddFriend: () -> Unit, 
     LaunchedEffect(userId) { load() }
 
     Column(Modifier.fillMaxSize().testTag("friends_screen")) {
-        Header("Friends", onBack) {
-            IconButton(onClick = onAddFriend, modifier = Modifier.testTag("add_friend_button")) { Icon(Icons.Filled.Add, "Add friend", tint = XpenzesColors.accent) }
+        Header(str(R.string.friends), onBack) {
+            IconButton(onClick = onAddFriend, modifier = Modifier.testTag("add_friend_button")) { Icon(Icons.Filled.Add, str(R.string.add_friend), tint = XpenzesColors.accent) }
         }
         error?.let { MessageText(it, isError = true, modifier = Modifier.padding(20.dp)) }
         when {
@@ -138,7 +140,7 @@ fun FriendsScreen(userId: String?, onBack: () -> Unit, onAddFriend: () -> Unit, 
             // The list (friends_list) is shown even when empty, with the empty text as its only row, as on iOS.
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(20.dp), modifier = Modifier.testTag("friends_list")) {
                 if (friends?.isEmpty() == true) item {
-                    Text("No friends yet. Add someone by their username.", color = XpenzesColors.textMuted)
+                    Text(str(R.string.no_friends_yet_add_someone_by_their_username), color = XpenzesColors.textMuted)
                 }
                 items(friends.orEmpty(), key = { it.id }) { f ->
                     Row(verticalAlignment = Alignment.CenterVertically,
@@ -155,9 +157,9 @@ fun FriendsScreen(userId: String?, onBack: () -> Unit, onAddFriend: () -> Unit, 
                                     .onSuccess(onDirectExpense).onFailure { error = AuthApiError.from(it).userMessage }
                                 opening = null
                             }
-                        }, modifier = Modifier.testTag("friend_add_expense_button_${f.id}")) { Icon(Icons.Filled.Add, "Add expense with ${f.displayName}", tint = XpenzesColors.accent) }
+                        }, modifier = Modifier.testTag("friend_add_expense_button_${f.id}")) { Icon(Icons.Filled.Add, str(R.string.add_expense_with_n, f.displayName), tint = XpenzesColors.accent) }
                         IconButton(onClick = { toRemove = f }, modifier = Modifier.testTag("friend_remove_button_${f.id}")) {
-                            Icon(Icons.Filled.Delete, "Remove ${f.displayName}", tint = XpenzesColors.textMuted)
+                            Icon(Icons.Filled.Delete, str(R.string.remove_n, f.displayName), tint = XpenzesColors.textMuted)
                         }
                     }
                 }
@@ -167,16 +169,16 @@ fun FriendsScreen(userId: String?, onBack: () -> Unit, onAddFriend: () -> Unit, 
     toRemove?.let { f ->
         AlertDialog(modifier = Modifier.exposeTestTags(), 
             onDismissRequest = { toRemove = null },
-            title = { Text("Remove friend?") },
-            text = { Text("Your shared expenses stay; you just won't be friends with ${f.displayName} any more.") },
+            title = { Text(str(R.string.remove_friend)) },
+            text = { Text(str(R.string.your_shared_expenses_stay_you_just_wont_be_friends_with_n_an, f.displayName)) },
             confirmButton = { TextButton(onClick = {
                 toRemove = null
                 scope.launch {
                     runCatching { FriendsApi.remove(f.id, userId ?: return@launch) }.onFailure { error = AuthApiError.from(it).userMessage }
                     load()
                 }
-            }) { Text("Remove", color = XpenzesColors.danger) } },
-            dismissButton = { TextButton(onClick = { toRemove = null }) { Text("Cancel") } },
+            }) { Text(str(R.string.remove), color = XpenzesColors.danger) } },
+            dismissButton = { TextButton(onClick = { toRemove = null }) { Text(str(R.string.cancel)) } },
         )
     }
 }
@@ -192,17 +194,17 @@ fun AddFriendScreen(userId: String?, onBack: () -> Unit) {
         val me = userId ?: return
         searching = true
         scope.launch {
-            runCatching { FriendsApi.search(query, me) }.onSuccess { results = it }.onFailure { notice = "Error" to AuthApiError.from(it).userMessage }
+            runCatching { FriendsApi.search(query, me) }.onSuccess { results = it }.onFailure { notice = str(R.string.error) to AuthApiError.from(it).userMessage }
             searching = false
         }
     }
 
     Column(Modifier.fillMaxSize().testTag("add_friend_screen")) {
-        Header("Add friend", onBack)
+        Header(str(R.string.add_friend), onBack)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                XTextField(query, { query = it }, "Search by username or name", "friend_search_field", modifier = Modifier.weight(1f))
-                IconButton(onClick = ::search, modifier = Modifier.testTag("friend_search_button")) { Icon(Icons.Filled.Search, "Search", tint = XpenzesColors.accent) }
+                XTextField(query, { query = it }, str(R.string.search_by_username_or_name), "friend_search_field", modifier = Modifier.weight(1f))
+                IconButton(onClick = ::search, modifier = Modifier.testTag("friend_search_button")) { Icon(Icons.Filled.Search, str(R.string.search), tint = XpenzesColors.accent) }
             }
             if (searching) CircularProgressIndicator(color = XpenzesColors.accent)
             results.forEach { p ->
@@ -218,19 +220,19 @@ fun AddFriendScreen(userId: String?, onBack: () -> Unit) {
                             notice = runCatching { FriendsApi.sendRequest(p.id, me) }.fold(
                                 onSuccess = {
                                     when (it) {
-                                        FriendsApi.RequestResult.SENT -> "Success" to "Friend request sent!"
-                                        FriendsApi.RequestResult.ALREADY_FRIENDS -> "Notice" to "You are already friends with this user."
-                                        FriendsApi.RequestResult.ALREADY_PENDING -> "Notice" to "A friend request is already pending."
+                                        FriendsApi.RequestResult.SENT -> str(R.string.success) to str(R.string.friend_request_sent)
+                                        FriendsApi.RequestResult.ALREADY_FRIENDS -> str(R.string.notice) to str(R.string.you_are_already_friends_with_this_user)
+                                        FriendsApi.RequestResult.ALREADY_PENDING -> str(R.string.notice) to str(R.string.a_friend_request_is_already_pending)
                                     }
                                 },
-                                onFailure = { "Error" to AuthApiError.from(it).userMessage },
+                                onFailure = { str(R.string.error) to AuthApiError.from(it).userMessage },
                             )
                         }
-                    }, modifier = Modifier.testTag("send_friend_request_button")) { Text("Add", color = XpenzesColors.accent) }
+                    }, modifier = Modifier.testTag("send_friend_request_button")) { Text(str(R.string.add), color = XpenzesColors.accent) }
                 }
             }
         }
     }
     notice?.let { (t, m) -> AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { notice = null }, title = { Text(t) }, text = { Text(m) },
-        confirmButton = { TextButton(onClick = { notice = null }) { Text("OK") } }) }
+        confirmButton = { TextButton(onClick = { notice = null }) { Text(str(R.string.ok)) } }) }
 }

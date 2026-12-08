@@ -34,6 +34,8 @@ import java.net.URL
 import java.time.Instant
 import java.time.OffsetDateTime
 import kotlin.time.Duration.Companion.hours
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 data class GroupInfo(
     val id: String,
@@ -142,7 +144,7 @@ object GroupDetailApi {
         val debts = async { BalancesApi.pairDebts(listOf(groupId)) }
 
         val i = info.await()
-        val memberList = members.await().map { GroupMember(it.id, it.userId, it.profiles?.fullName.nonBlank() ?: "Unknown User") }
+        val memberList = members.await().map { GroupMember(it.id, it.userId, it.profiles?.fullName.nonBlank() ?: str(R.string.unknown_user)) }
         val expenseList = expenses.await().mapNotNull { r ->
             Money.parse(r.amount)?.let {
                 GroupExpense(r.id, r.paidBy, r.description ?: "", it, Currency.of(r.currency), r.category, r.receiptPath,
@@ -156,7 +158,7 @@ object GroupDetailApi {
             }.decodeList<ShareRow>().mapNotNull { r -> Money.parse(r.amountOwed)?.let { ExpenseShare(r.expenseId, r.userId, it) } }
 
         GroupDetailData(
-            info = GroupInfo(groupId, i.name.nonBlank() ?: "Unnamed Group", i.description.nonBlank(), i.createdBy, i.isDirect, i.inviteCode),
+            info = GroupInfo(groupId, i.name.nonBlank() ?: str(R.string.unnamed_group), i.description.nonBlank(), i.createdBy, i.isDirect, i.inviteCode),
             members = memberList,
             expenses = expenseList,
             shares = shares,
@@ -255,8 +257,9 @@ object GroupDetailLogic {
     fun addedByText(expense: GroupExpense, members: List<GroupMember>, me: String?): String? {
         val creator = expense.createdBy ?: return null
         if (creator == expense.paidBy) return null
-        if (creator == me) return "Added by you"
-        return "Added by ${members.firstOrNull { it.userId == creator }?.firstName ?: "a former member"}"
+        if (creator == me) return str(R.string.added_by_you)
+        val name = members.firstOrNull { it.userId == creator }?.firstName ?: return str(R.string.added_by_a_former_member)
+        return str(R.string.added_by_n, name)
     }
 
     fun qrBitmap(text: String, size: Int = 512): Bitmap {

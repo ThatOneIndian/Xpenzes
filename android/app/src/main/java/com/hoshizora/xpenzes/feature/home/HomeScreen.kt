@@ -59,6 +59,9 @@ import com.hoshizora.xpenzes.ui.theme.Radii
 import com.hoshizora.xpenzes.ui.theme.XpenzesColors
 import java.math.BigDecimal
 import java.math.MathContext
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
+import com.hoshizora.xpenzes.core.l10n.strPlural
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,9 +83,9 @@ fun HomeScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onFriends: ()
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp),
         ) {
-            Text("Xpenzes", fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text)
+            Text(str(R.string.xpenzes), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text)
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = onFriends, modifier = Modifier.testTag("home_friends_button").semantics { contentDescription = "Friends" }) {
+            IconButton(onClick = onFriends, modifier = Modifier.testTag("home_friends_button").semantics { contentDescription = str(R.string.friends) }) {
                 Icon(Icons.Filled.Person, contentDescription = null, tint = XpenzesColors.text)
             }
         }
@@ -101,7 +104,7 @@ fun HomeScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onFriends: ()
                     }
                     is HomeUiState.Phase.Failed -> {
                         MessageText(phase.message, isError = true)
-                        PrimaryButton("Try again", "retry_button", { userId?.let { vm.load(it) } })
+                        PrimaryButton(str(R.string.try_again), "retry_button", { userId?.let { vm.load(it) } })
                     }
                     HomeUiState.Phase.Loaded -> HomeContent(state, userId, prefs.homeCurrency, prefs.converter)
                 }
@@ -121,17 +124,17 @@ private fun HomeContent(
     val stats = HomeStats.compute(state.activity, HomeStats.startOfMonth()) { a, c, r -> converter.value(a, c, r) }
 
     Card {
-        Text("Welcome back, ${state.firstName.lowercase()}.", fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold,
+        Text(str(R.string.welcome_back_n, state.firstName.lowercase()), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold,
             fontSize = FontSizes.heading, color = XpenzesColors.text, modifier = Modifier.fillMaxWidth())
         if (!state.hasGroups) {
-            Text("Create or join a group to start splitting expenses.", color = XpenzesColors.textMuted,
+            Text(str(R.string.create_or_join_a_group_to_start_splitting_expenses), color = XpenzesColors.textMuted,
                 style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("home_empty"))
         }
         Row(verticalAlignment = Alignment.Top) {
-            Metric("You are owed", Money.format(summary.owed, home), XpenzesColors.success, "Shown in ${home.code}", "home_owed_total", Modifier.weight(1f))
+            Metric(str(R.string.you_are_owed), Money.format(summary.owed, home), XpenzesColors.success, str(R.string.shown_in_n, home.code), "home_owed_total", Modifier.weight(1f))
             Box(Modifier.width(1.dp).height(56.dp).background(XpenzesColors.border))
             Spacer(Modifier.width(12.dp))
-            Metric("You owe", Money.format(summary.owe, home), XpenzesColors.danger, "Shown in ${home.code}", "home_owe_total", Modifier.weight(1f))
+            Metric(str(R.string.you_owe), Money.format(summary.owe, home), XpenzesColors.danger, str(R.string.shown_in_n, home.code), "home_owe_total", Modifier.weight(1f))
         }
         RatioBar(summary.owed, summary.owe)
     }
@@ -140,7 +143,7 @@ private fun HomeContent(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("👛", fontSize = 20.sp)
             Column(Modifier.weight(1f)) {
-                Text("Total you've paid", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                Text(str(R.string.total_youve_paid), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
                 Text(Money.format(stats.lifetimePaid, home), color = XpenzesColors.text, fontSize = FontSizes.title,
                     fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("home_lifetime_paid"))
             }
@@ -149,11 +152,11 @@ private fun HomeContent(
 
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("This month's spending", color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(str(R.string.this_months_spending), color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Text(Money.format(stats.monthTotal, home), color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
         }
         if (stats.monthByCategory.isEmpty()) {
-            Text("Your share of this month's expenses will show up here.", color = XpenzesColors.textMuted,
+            Text(str(R.string.your_share_of_this_months_expenses_will_show_up_here), color = XpenzesColors.textMuted,
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
         } else {
             val max = stats.monthByCategory.first().amount
@@ -167,16 +170,16 @@ private fun HomeContent(
     val people = userId?.let { PeopleNet.byPerson(state.debts, it, home, converter::value) }.orEmpty()
     if (people.isNotEmpty()) {
         Card {
-            Text("By person", color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth())
+            Text(str(R.string.by_person), color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth())
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("home_people_list")) {
-                people.forEach { p -> PersonNetRow(state.names[p.id] ?: "Someone", p, home) }
+                people.forEach { p -> PersonNetRow(state.names[p.id] ?: str(R.string.someone), p, home) }
             }
         }
     }
 
     if (stats.currencyNets.isNotEmpty()) {
         Card {
-            Text("Balance by currency", color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth())
+            Text(str(R.string.balance_by_currency), color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth())
             stats.currencyNets.forEach { item ->
                 Row {
                     Text(item.currency.code, color = XpenzesColors.textMuted, modifier = Modifier.weight(1f))
@@ -195,9 +198,9 @@ private fun PersonNetRow(name: String, person: PersonNet, currency: Currency) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().testTag("home_person_row_${person.id}")) {
         Column(Modifier.weight(1f)) {
             Text(name, color = XpenzesColors.text, fontWeight = FontWeight.Medium)
-            if (person.groupCount > 1) Text("across ${person.groupCount} groups", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+            if (person.groupCount > 1) Text(strPlural(R.plurals.across_n_groups, person.groupCount), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
         }
-        Text("${if (owesYou) "owes you" else "you owe"} ${Money.format(person.net.abs(), currency)}",
+        Text(Money.format(person.net.abs(), currency).let { if (owesYou) str(R.string.owes_you_n, it) else str(R.string.you_owe_n_2, it) },
             color = if (owesYou) XpenzesColors.success else XpenzesColors.danger, fontWeight = FontWeight.SemiBold)
     }
 }

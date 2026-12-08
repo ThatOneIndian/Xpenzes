@@ -34,7 +34,7 @@ extension View {
 }
 
 struct XTextField: View {
-    let placeholder: String
+    let placeholder: LocalizedStringKey
     @Binding var text: String
     let id: String
     var isSecure = false
@@ -68,7 +68,7 @@ struct XTextField: View {
 }
 
 struct PrimaryButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let id: String
     var isLoading = false
     var isEnabled = true
@@ -92,7 +92,7 @@ struct PrimaryButton: View {
 }
 
 struct LinkButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let id: String
     let action: () -> Void
 
@@ -121,8 +121,8 @@ struct MessageText: View {
 }
 
 struct ScreenTitle: View {
-    let title: String
-    var subtitle: String?
+    let title: LocalizedStringKey
+    var subtitle: LocalizedStringKey?
 
     var body: some View {
         VStack(spacing: 8) {

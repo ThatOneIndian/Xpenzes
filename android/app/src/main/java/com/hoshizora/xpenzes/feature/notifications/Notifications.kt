@@ -71,6 +71,8 @@ import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 object NotificationsApi {
     data class FriendRequest(val id: Long, val senderId: String, val name: String, val username: String?)
@@ -78,7 +80,7 @@ object NotificationsApi {
     data class Item(val id: Long, val type: String, val message: String, val createdAt: Instant, val isRead: Boolean) {
         /** Legacy NOTIF_STYLES titles. */
         val title: String get() = when (type) {
-            "expense" -> "New Expense"; "settlement" -> "Payment Received"; "reminder" -> "Payment Reminder"; else -> "Update"
+            "expense" -> str(R.string.new_expense); "settlement" -> str(R.string.payment_received); "reminder" -> str(R.string.payment_reminder); else -> str(R.string.update)
         }
         val emoji: String get() = when (type) { "expense" -> "🧾"; "settlement" -> "💸"; "reminder" -> "🔔"; else -> "ℹ️" }
     }
@@ -110,8 +112,8 @@ object NotificationsApi {
             }.decodeList<ItemRow>()
         }
         Inbox(
-            requests.await().map { FriendRequest(it.id, it.userId, it.profiles?.fullName?.trim()?.takeIf(String::isNotEmpty) ?: "Unknown", it.profiles?.username) },
-            invites.await().map { GroupInvite(it.id, it.groups?.name?.trim()?.takeIf(String::isNotEmpty) ?: "Unknown Group") },
+            requests.await().map { FriendRequest(it.id, it.userId, it.profiles?.fullName?.trim()?.takeIf(String::isNotEmpty) ?: str(R.string.unknown), it.profiles?.username) },
+            invites.await().map { GroupInvite(it.id, it.groups?.name?.trim()?.takeIf(String::isNotEmpty) ?: str(R.string.unknown_group)) },
             items.await().map { Item(it.id, it.type, it.message, OffsetDateTime.parse(it.createdAt).toInstant(), it.isRead ?: false) },
         )
     }
@@ -182,10 +184,10 @@ class NotificationBadgeViewModel : ViewModel() {
 private fun relative(instant: Instant): String {
     val d = Duration.between(instant, Instant.now())
     return when {
-        d.toMinutes() < 1 -> "just now"
-        d.toHours() < 1 -> "${d.toMinutes()} min ago"
-        d.toDays() < 1 -> "${d.toHours()} h ago"
-        else -> "${d.toDays()} d ago"
+        d.toMinutes() < 1 -> str(R.string.just_now)
+        d.toHours() < 1 -> str(R.string.n_min_ago, d.toMinutes())
+        d.toDays() < 1 -> str(R.string.n_h_ago, d.toHours())
+        else -> str(R.string.n_d_ago, d.toDays())
     }
 }
 
@@ -217,7 +219,7 @@ fun NotificationsScreen(userId: String?, badge: NotificationBadgeViewModel) {
     LaunchedEffect(unread) { if (unread > 0 && inbox != null) load() }
 
     Column(Modifier.fillMaxSize().testTag("notifications_screen")) {
-        Text("Notifications", fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text,
+        Text(str(R.string.notifications), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text,
             modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp))
         error?.let { MessageText(it, isError = true, modifier = Modifier.padding(horizontal = 20.dp)) }
         val box = inbox
@@ -228,30 +230,30 @@ fun NotificationsScreen(userId: String?, badge: NotificationBadgeViewModel) {
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; load(); refreshing = false } }) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(20.dp),
                 modifier = Modifier.fillMaxSize().testTag("notifications_list")) {
-                item { Section("Friend requests") }
-                if (box.requests.isEmpty()) item { Empty("No pending friend requests.") }
+                item { Section(str(R.string.friend_requests)) }
+                if (box.requests.isEmpty()) item { Empty(str(R.string.no_pending_friend_requests)) }
                 items(box.requests, key = { "r${it.id}" }) { r ->
-                    Row_("👋", r.name, "wants to be friends") {
+                    Row_("👋", r.name, str(R.string.wants_to_be_friends)) {
                         Actions("friend_request_accept_${r.id}", "friend_request_decline_${r.id}",
                             onAccept = { run { NotificationsApi.acceptFriend(r, userId!!) } }, onDecline = { run { NotificationsApi.declineFriend(r) } })
                     }
                 }
-                item { Section("Group invites") }
-                if (box.invites.isEmpty()) item { Empty("No pending group invites.") }
+                item { Section(str(R.string.group_invites)) }
+                if (box.invites.isEmpty()) item { Empty(str(R.string.no_pending_group_invites)) }
                 items(box.invites, key = { "i${it.id}" }) { i ->
-                    Row_("👥", i.groupName, "invited you to join") {
+                    Row_("👥", i.groupName, str(R.string.invited_you_to_join)) {
                         Actions("group_invite_accept_${i.id}", "group_invite_decline_${i.id}",
                             onAccept = { run { NotificationsApi.acceptInvite(i) } }, onDecline = { run { NotificationsApi.declineInvite(i) } })
                     }
                 }
-                item { Section("Recent activity") }
-                if (box.items.isEmpty()) item { Empty("No recent activity.") }
+                item { Section(str(R.string.recent_activity)) }
+                if (box.items.isEmpty()) item { Empty(str(R.string.no_recent_activity)) }
                 items(box.items, key = { "n${it.id}" }) { n ->
                     Row_(n.emoji, n.title, n.message, relative(n.createdAt), unread = !n.isRead, tag = "notification_row_${n.id}") {
                         IconButton(onClick = {
                             inbox = box.copy(items = box.items.filterNot { it.id == n.id }) // optimistic, like legacy
                             scope.launch { runCatching { NotificationsApi.dismiss(n) } }
-                        }, modifier = Modifier.testTag("notification_dismiss_${n.id}")) { Icon(Icons.Filled.Close, "Dismiss", tint = XpenzesColors.textMuted) }
+                        }, modifier = Modifier.testTag("notification_dismiss_${n.id}")) { Icon(Icons.Filled.Close, str(R.string.dismiss), tint = XpenzesColors.textMuted) }
                     }
                 }
             }
@@ -284,7 +286,7 @@ private fun Row_(emoji: String, title: String, subtitle: String, date: String? =
 @Composable
 private fun Actions(acceptTag: String, declineTag: String, onAccept: () -> Unit, onDecline: () -> Unit) {
     Row {
-        IconButton(onClick = onAccept, modifier = Modifier.testTag(acceptTag)) { Icon(Icons.Filled.Check, "Accept", tint = XpenzesColors.success) }
-        IconButton(onClick = onDecline, modifier = Modifier.testTag(declineTag)) { Icon(Icons.Filled.Close, "Decline", tint = XpenzesColors.danger) }
+        IconButton(onClick = onAccept, modifier = Modifier.testTag(acceptTag)) { Icon(Icons.Filled.Check, str(R.string.accept), tint = XpenzesColors.success) }
+        IconButton(onClick = onDecline, modifier = Modifier.testTag(declineTag)) { Icon(Icons.Filled.Close, str(R.string.decline), tint = XpenzesColors.danger) }
     }
 }

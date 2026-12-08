@@ -165,8 +165,8 @@ final class SessionStore {
     func requestNewResetLink() {
         recovery = .none
         if userID != nil {
-            notice = ("You're signed in",
-                      "To change your password, go to Settings \u{2192} Change password. To reset it instead, sign out first.")
+            notice = (String(localized: "You're signed in", bundle: .ui),
+                      String(localized: "To change your password, go to Settings \u{2192} Change password. To reset it instead, sign out first.", bundle: .ui))
         } else {
             wantsForgotPassword = true
         }

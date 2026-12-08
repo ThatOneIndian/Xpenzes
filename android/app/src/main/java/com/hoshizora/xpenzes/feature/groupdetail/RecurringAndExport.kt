@@ -48,6 +48,10 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.AppStrings
+import com.hoshizora.xpenzes.core.l10n.dateFormatter
+import com.hoshizora.xpenzes.core.l10n.str
 
 /** CSV rules (legacy utils/csv.ts, shared/fixtures/csv.json). */
 object Csv {
@@ -101,7 +105,7 @@ object GroupCsv {
 }
 
 data class RecurringExpense(val id: Long, val description: String, val amount: BigDecimal, val currency: Currency, val frequency: String, val nextRun: LocalDate) {
-    val frequencyWord get() = if (frequency == "weekly") "week" else "month"
+    val isWeekly get() = frequency == "weekly"
 }
 
 object RecurringApi {
@@ -126,21 +130,22 @@ fun RecurringSection(groupId: String, refreshKey: Any?) {
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(groupId, refreshKey) { runCatching { RecurringApi.list(groupId) }.onSuccess { items = it } }
-    val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val dateFormat = remember { dateFormatter() }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("recurring_list")) {
-        if (items.isNotEmpty()) Text("Repeating", color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+        if (items.isNotEmpty()) Text(str(R.string.repeating), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
         items.forEach { item ->
             Row(verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).padding(12.dp).testTag("recurring_row_${item.id}")) {
                 Text("🔁 ", color = XpenzesColors.accent)
                 Column(Modifier.weight(1f)) {
                     Text(item.description, color = XpenzesColors.text, fontWeight = FontWeight.Medium, maxLines = 1)
-                    Text("${Money.format(item.amount, item.currency)} ${item.frequency} • next ${dateFormat.format(item.nextRun)}",
+                    Text(if (item.isWeekly) str(R.string.n_weekly_next_n2, Money.format(item.amount, item.currency), dateFormat.format(item.nextRun))
+                         else str(R.string.n_monthly_next_n2, Money.format(item.amount, item.currency), dateFormat.format(item.nextRun)),
                         color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
                 }
                 TextButton(onClick = { toStop = item }, modifier = Modifier.testTag("recurring_stop_button_${item.id}")) {
-                    Text("Stop", color = XpenzesColors.danger, fontWeight = FontWeight.SemiBold)
+                    Text(str(R.string.stop), color = XpenzesColors.danger, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -149,17 +154,18 @@ fun RecurringSection(groupId: String, refreshKey: Any?) {
     toStop?.let { item ->
         AlertDialog(modifier = Modifier.exposeTestTags(), 
             onDismissRequest = { toStop = null },
-            title = { Text("Stop Repeating") },
-            text = { Text("Stop adding \"${item.description}\" every ${item.frequencyWord}? Past expenses stay.") },
+            title = { Text(str(R.string.stop_repeating)) },
+            text = { Text(if (item.isWeekly) str(R.string.stop_adding_n_every_week_past_expenses_stay, item.description)
+                           else str(R.string.stop_adding_n_every_month_past_expenses_stay, item.description)) },
             confirmButton = { TextButton(onClick = {
                 toStop = null
                 scope.launch {
                     runCatching { RecurringApi.stop(item.id) }
                         .onSuccess { items = items.filterNot { it.id == item.id } }
-                        .onFailure { error = "Could not stop this recurring expense." }
+                        .onFailure { error = str(R.string.could_not_stop_this_recurring_expense) }
                 }
-            }) { Text("Stop", color = XpenzesColors.danger) } },
-            dismissButton = { TextButton(onClick = { toStop = null }) { Text("Cancel") } },
+            }) { Text(str(R.string.stop), color = XpenzesColors.danger) } },
+            dismissButton = { TextButton(onClick = { toStop = null }) { Text(str(R.string.cancel)) } },
         )
     }
 }

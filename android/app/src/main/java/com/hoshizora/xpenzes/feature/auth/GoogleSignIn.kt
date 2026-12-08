@@ -14,6 +14,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.security.MessageDigest
 import java.security.SecureRandom
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 /** Pure helpers for native third-party sign-in (specs/auth.md rule 4). */
 object SocialAuth {
@@ -57,13 +59,13 @@ suspend fun fetchGoogleIdToken(context: Context, hashedNonce: String): String? {
         if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
             GoogleIdTokenCredential.createFrom(credential.data).idToken
         } else {
-            throw GoogleSignInFailure("Google sign-in failed. Please try again.")
+            throw GoogleSignInFailure(str(R.string.google_sign_in_failed_please_try_again))
         }
     } catch (_: GetCredentialCancellationException) {
         null
     } catch (_: NoCredentialException) {
-        throw GoogleSignInFailure("No Google account is available on this device.")
+        throw GoogleSignInFailure(str(R.string.no_google_account_is_available_on_this_device))
     } catch (_: GetCredentialException) {
-        throw GoogleSignInFailure("Google sign-in failed. Please try again.")
+        throw GoogleSignInFailure(str(R.string.google_sign_in_failed_please_try_again))
     }
 }

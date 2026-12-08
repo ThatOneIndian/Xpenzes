@@ -179,11 +179,11 @@ final class CreateGroupModel {
     /// Returns the new group's id on success.
     func create(creator: UUID?) async -> UUID? {
         guard let name = name.nilIfBlank else {
-            errorMessage = "Group name is required."
+            errorMessage = String(localized: "Group name is required.", bundle: .ui)
             return nil
         }
         guard let creator else {
-            errorMessage = "You need to be signed in."
+            errorMessage = String(localized: "You need to be signed in.", bundle: .ui)
             return nil
         }
         isSaving = true

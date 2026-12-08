@@ -13,7 +13,7 @@ enum FriendsAPI {
     /// Rule 1: my accepted rows, joined to profiles.
     static func friends(userID: UUID) async throws -> [Friend] {
         try await GroupsAPI.friends(userID: userID).map {
-            Friend(id: $0.id, fullName: $0.full_name?.nilIfBlank ?? "Unknown User", username: $0.username)
+            Friend(id: $0.id, fullName: $0.full_name?.nilIfBlank ?? String(localized: "Unknown User", bundle: .ui), username: $0.username)
         }
     }
 
@@ -196,19 +196,19 @@ struct AddFriendView: View {
         searching = true
         defer { searching = false }
         do { results = try await FriendsAPI.search(query, me: me) }
-        catch { notice = ("Error", AuthAPIError.from(error).userMessage) }
+        catch { notice = (String(localized: "Error", bundle: .ui), AuthAPIError.from(error).userMessage) }
     }
 
     private func request(_ profile: FriendProfile) async {
         guard let me = session.userID else { return }
         do {
             switch try await FriendsAPI.sendRequest(to: profile.id, me: me) {
-            case .sent: notice = ("Success", "Friend request sent!")
-            case .alreadyFriends: notice = ("Notice", "You are already friends with this user.")
-            case .alreadyPending: notice = ("Notice", "A friend request is already pending.")
+            case .sent: notice = (String(localized: "Success", bundle: .ui), String(localized: "Friend request sent!", bundle: .ui))
+            case .alreadyFriends: notice = (String(localized: "Notice", bundle: .ui), String(localized: "You are already friends with this user.", bundle: .ui))
+            case .alreadyPending: notice = (String(localized: "Notice", bundle: .ui), String(localized: "A friend request is already pending.", bundle: .ui))
             }
         } catch {
-            notice = ("Error", AuthAPIError.from(error).userMessage)
+            notice = (String(localized: "Error", bundle: .ui), AuthAPIError.from(error).userMessage)
         }
     }
 }

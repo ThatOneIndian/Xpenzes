@@ -72,6 +72,8 @@ import com.hoshizora.xpenzes.ui.theme.FontSizes
 import com.hoshizora.xpenzes.ui.theme.Radii
 import com.hoshizora.xpenzes.ui.theme.XpenzesColors
 import java.math.BigDecimal
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 @Composable
 fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: Prefs, onDone: () -> Unit) {
@@ -90,18 +92,18 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
 
     Column(Modifier.fillMaxSize().imePadding().testTag("add_expense_screen")) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-            IconButton(onClick = onDone, modifier = Modifier.testTag("back_button")) { Icon(Icons.Filled.ArrowBack, "Back", tint = XpenzesColors.text) }
-            Text(if (vm.isEditing) "Edit Expense" else "Add Expense", fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, color = XpenzesColors.text)
+            IconButton(onClick = onDone, modifier = Modifier.testTag("back_button")) { Icon(Icons.Filled.ArrowBack, str(R.string.back), tint = XpenzesColors.text) }
+            Text(if (vm.isEditing) str(R.string.edit_expense) else str(R.string.add_expense), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, color = XpenzesColors.text)
         }
         if (s.loading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = XpenzesColors.accent) }
             return@Column
         }
         Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            XTextField(s.description, vm::onDescription, "What was it for?", "expense_description_field")
+            XTextField(s.description, vm::onDescription, str(R.string.what_was_it_for), "expense_description_field")
             if (!vm.isEditing) {
                 androidx.compose.material3.TextButton(onClick = { showScanner = true }, modifier = Modifier.testTag("scan_receipt_button")) {
-                    Text(if (s.receiptJpeg == null) "📷 Scan receipt" else "📎 Receipt attached ✓", color = XpenzesColors.accent)
+                    Text(if (s.receiptJpeg == null) "📷 " + str(R.string.scan_receipt) else "📎 " + str(R.string.receipt_attached), color = XpenzesColors.accent)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -124,18 +126,18 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
 
             // Rule 2: the entered amount is the subtotal before tax.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Add tax", color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                Text(str(R.string.add_tax), color = XpenzesColors.text, modifier = Modifier.weight(1f))
                 Switch(s.taxEnabled, vm::onTaxEnabled, colors = SwitchDefaults.colors(checkedTrackColor = XpenzesColors.accent))
             }
             if (s.taxEnabled) {
-                XTextField(s.tax, vm::onTax, "Tax %", "tax_field", keyboardType = KeyboardType.Decimal)
-                Text("Total with tax: ${Money.format(s.total, s.currency)}", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                XTextField(s.tax, vm::onTax, str(R.string.tax_percent), "tax_field", keyboardType = KeyboardType.Decimal)
+                Text(str(R.string.total_with_tax_n, Money.format(s.total, s.currency)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
             }
 
             // Rule 6: the home-currency amount from the card statement; the saved rate comes from it.
             if (ChargedAmount.shows(s, prefs.homeCurrency)) {
                 val home = prefs.homeCurrency
-                Text("Charged to card", color = XpenzesColors.text, style = MaterialTheme.typography.bodyMedium)
+                Text(str(R.string.charged_to_card), color = XpenzesColors.text, style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${home.symbol} ${home.code}", color = XpenzesColors.textMuted, fontWeight = FontWeight.SemiBold)
                     XTextField(ChargedAmount.display(s, vm.rate(prefs.rates, s.currency), home, prefs.rates), vm::onCharged,
@@ -146,8 +148,8 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
                     val perUnit = Money.parseInput(s.charged)?.takeIf { s.total.signum() > 0 }
                         ?.divide(s.total, java.math.MathContext.DECIMAL64)
                         ?.setScale(if (s.currency.decimals == 0) 5 else 4, java.math.RoundingMode.HALF_UP)
-                    "Saved rate: 1 ${s.currency.code} = ${perUnit?.toPlainString() ?: "–"} ${home.code}"
-                } else "Paid by card? Enter the amount on your statement."
+                    str(R.string.saved_rate_1_n_n2_n3, s.currency.code, perUnit?.toPlainString() ?: "–", home.code)
+                } else str(R.string.paid_by_card_enter_the_amount_on_your_statement)
                 Text(hint, color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("charged_amount_hint"))
             }
@@ -174,7 +176,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
                     }
                 }
             }
-            PrimaryButton(if (vm.isEditing) "Save changes" else "Add expense", "save_expense_button", { vm.save(prefs.rates, prefs.homeCurrency) }, isLoading = s.saving)
+            PrimaryButton(if (vm.isEditing) str(R.string.save_changes) else str(R.string.add_expense_2), "save_expense_button", { vm.save(prefs.rates, prefs.homeCurrency) }, isLoading = s.saving)
             Spacer(Modifier.height(24.dp))
         }
         // Rule 13: the number keyboards have no operator keys, so a bar sits on top of the keyboard.
@@ -189,10 +191,10 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
 
     s.alert?.let { (title, message) ->
         AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = vm::dismissAlert, title = { Text(title) }, text = { Text(message) },
-            confirmButton = { TextButton(onClick = vm::dismissAlert) { Text("OK") } })
+            confirmButton = { TextButton(onClick = vm::dismissAlert) { Text(str(R.string.ok)) } })
     }
-    if (s.notFound) AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = onDone, title = { Text("Not Found") }, text = { Text("This expense could not be loaded.") },
-        confirmButton = { TextButton(onClick = onDone) { Text("OK") } })
+    if (s.notFound) AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = onDone, title = { Text(str(R.string.not_found)) }, text = { Text(str(R.string.this_expense_could_not_be_loaded)) },
+        confirmButton = { TextButton(onClick = onDone) { Text(str(R.string.ok)) } })
 }
 
 @Composable
@@ -211,11 +213,11 @@ private fun CurrencyPicker(current: Currency, onPick: (Currency) -> Unit) {
 @Composable
 private fun PayerPicker(s: AddExpenseUiState, me: String?, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    fun name(id: String?) = if (id == me) "You" else s.members.firstOrNull { it.id == id }?.fullName ?: "Choose"
+    fun name(id: String?) = if (id == me) str(R.string.you) else s.members.firstOrNull { it.id == id }?.fullName ?: str(R.string.choose)
     Box {
         Row(Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).clickable { open = true }
             .padding(14.dp).testTag("payer_picker")) {
-            Text("Paid by", color = XpenzesColors.textMuted, modifier = Modifier.weight(1f))
+            Text(str(R.string.paid_by), color = XpenzesColors.textMuted, modifier = Modifier.weight(1f))
             Text(name(s.paidBy), color = XpenzesColors.text)
         }
         DropdownMenu(modifier = Modifier.exposeTestTags(), expanded = open, onDismissRequest = { open = false }) {
@@ -229,8 +231,8 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
     val preview = s.preview
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Split", color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            listOf(SplitMode.EQUAL to "Equal", SplitMode.PERCENT to "%", SplitMode.CUSTOM to "Custom").forEach { (mode, label) ->
+            Text(str(R.string.split), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            listOf(SplitMode.EQUAL to str(R.string.equal), SplitMode.PERCENT to "%", SplitMode.CUSTOM to str(R.string.custom)).forEach { (mode, label) ->
                 val on = s.mode == mode
                 Text(label, color = if (on) XpenzesColors.background else XpenzesColors.text, fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.bodySmall,
@@ -243,9 +245,9 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).padding(12.dp)) {
                 IconButton(onClick = { vm.toggle(m.id) }, modifier = Modifier.testTag("member_toggle_${m.id}")) {
-                    Icon(Icons.Filled.CheckCircle, if (on) "Included" else "Not included", tint = if (on) XpenzesColors.accent else XpenzesColors.border)
+                    Icon(Icons.Filled.CheckCircle, if (on) str(R.string.included) else str(R.string.not_included), tint = if (on) XpenzesColors.accent else XpenzesColors.border)
                 }
-                Text(if (m.id == me) "You" else m.fullName, color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                Text(if (m.id == me) str(R.string.you) else m.fullName, color = XpenzesColors.text, modifier = Modifier.weight(1f))
                 if (s.mode == SplitMode.CUSTOM && on) {
                     BasicTextField(
                         value = s.custom[m.id] ?: "", onValueChange = { vm.onCustom(m.id, it) }, singleLine = true,
@@ -282,20 +284,20 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     when {
-                        left.signum() == 0 -> if (isPercent) "100% allocated ✓" else "All allocated ✓"
-                        isPercent -> "Remaining: ${ExpenseMath.percentText(left)}%"
-                        else -> "Remaining: ${Money.format(left, s.currency)}"
+                        left.signum() == 0 -> if (isPercent) str(R.string.s_100_percent_allocated) else str(R.string.all_allocated)
+                        isPercent -> str(R.string.remaining_n_percent, ExpenseMath.percentText(left))
+                        else -> str(R.string.remaining_n, Money.format(left, s.currency))
                     },
                     color = if (left.signum() == 0) XpenzesColors.success else XpenzesColors.warning, fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f).testTag("remaining_balance_text"))
                 // Rules 14 and 15.4.
                 if (s.splitRemainingResult != null) {
                     TextButton(onClick = vm::splitRemaining, modifier = Modifier.testTag("split_remaining_button")) {
-                        Text("Split remaining", color = XpenzesColors.accent, fontWeight = FontWeight.SemiBold)
+                        Text(str(R.string.split_remaining), color = XpenzesColors.accent, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
-            if (s.taxEnabled) Text("Shares scale with tax so they add up to the total.", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+            if (s.taxEnabled) Text(str(R.string.shares_scale_with_tax_so_they_add_up_to_the_total), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -322,6 +324,6 @@ private fun AmountOperatorBar(onOperator: (String) -> Unit) {
             }
         }
         Spacer(Modifier.weight(1f))
-        TextButton(onClick = { focus.clearFocus() }) { Text("Done", color = XpenzesColors.accent) }
+        TextButton(onClick = { focus.clearFocus() }) { Text(str(R.string.done), color = XpenzesColors.accent) }
     }
 }

@@ -5,14 +5,16 @@ import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.core.money.RatesToUsd
 import java.math.BigDecimal
 import java.math.MathContext
+import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.core.l10n.str
 
 /**
  * "Charged to card" (specs/add-expense.md rule 6): the home-currency amount a card statement
  * shows for a foreign-currency expense. The saved exchange rate is derived from it.
  */
 object ChargedAmount {
-    const val OFF_TITLE = "Check the Amount"
-    const val OFF_MESSAGE = "That conversion looks off. Check the charged amount."
+    val OFF_TITLE: String get() = str(R.string.check_the_amount)
+    val OFF_MESSAGE: String get() = str(R.string.that_conversion_looks_off_check_the_charged_amount)
 
     /** Same bands as the database's `_plausible_rate_to_usd` CHECK. */
     fun isPlausible(rateToUsd: BigDecimal, currency: Currency): Boolean = when (currency) {

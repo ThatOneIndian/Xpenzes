@@ -11,7 +11,9 @@ description: >
   a Supabase migration, schema.sql, RPC or edge function; any file in shared/fixtures or
   shared/design; dependency / Gradle / Xcode project / SDK bumps; or a diff of roughly 300+
   changed lines. Tests and reports only; it does not fix code.
-model: claude-opus-5-5
+model: claude-sonnet-5-5
+# Default is Sonnet. For a run that needs Opus (see CLAUDE.md "Feature workflow" step 6), pass
+# model "opus" on that one spawn instead of editing this line.
 effort: medium
 ---
 

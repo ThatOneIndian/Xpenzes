@@ -144,7 +144,7 @@ final class GroupDetailModel {
     /// Rule 4: name can't be empty.
     func update(name: String, description: String) async -> Bool {
         guard let name = name.nilIfBlank else {
-            actionError = "Group name cannot be empty."
+            actionError = String(localized: "Group name cannot be empty.", bundle: .ui)
             return false
         }
         let ok = await perform {

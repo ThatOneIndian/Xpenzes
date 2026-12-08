@@ -131,7 +131,7 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(spacing: 12) {
                     ForEach(people) { person in
-                        PersonNetRow(name: model.names[person.id] ?? "Someone", person: person, currency: home)
+                        PersonNetRow(name: model.names[person.id] ?? String(localized: "Someone", bundle: .ui), person: person, currency: home)
                     }
                 }
                 .accessibilityElement(children: .contain)
@@ -171,12 +171,13 @@ private struct PersonNetRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(Theme.body(Theme.FontSize.body, .medium)).foregroundStyle(Theme.Colors.text)
                 if person.groupCount > 1 {
-                    Text("across \(person.groupCount) groups")
+                    Text(L10n.acrossGroups(person.groupCount))
                         .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
                 }
             }
             Spacer()
-            Text("\(owesYou ? "owes you" : "you owe") \(Money.format(abs(person.net), currency))")
+            Text(owesYou ? "owes you \(Money.format(abs(person.net), currency))"
+                         : "you owe \(Money.format(abs(person.net), currency))")
                 .font(Theme.body(Theme.FontSize.body, .semibold))
                 .foregroundStyle(owesYou ? Theme.Colors.success : Theme.Colors.danger)
         }
@@ -198,10 +199,10 @@ struct Card<Content: View>: View {
 }
 
 private struct Metric: View {
-    let label: String
+    let label: LocalizedStringKey
     let value: String
     let color: Color
-    let note: String
+    let note: LocalizedStringKey
     let id: String
 
     var body: some View {
