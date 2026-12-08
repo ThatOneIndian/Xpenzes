@@ -23,5 +23,6 @@ Build order (each is one vertical slice, iOS then Android):
 | 11 | [recurring-and-export](recurring-and-export.md) | `group/[id].tsx`, `utils/csv.ts` | ☑ | ☑ |
 | 12 | [account](account.md) | `(tabs)/settings.tsx`, `profile.tsx`, `change-password.tsx`, `delete-account.tsx` | ☑ | ☑ |
 | 13 | [invite-links](invite-links.md) (https links + web fallback) | `utils/invite.ts` | ☑ | ☑ |
+| 14 | [localization](localization.md) (ja, zh-Hans, zh-Hant) | none | ☐ | ☐ |
 
 Legacy paths are relative to `legacy-expo/`.
