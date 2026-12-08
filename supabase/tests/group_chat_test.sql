@@ -630,6 +630,291 @@ reset role;
 select gc_test.check(not exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('Z')), 'deleted account not queued');
 select gc_test.check(exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('B') and group_id = gc_test.id('g_main')), 'other members still queued');
 
+-- ============================ adversarial QA ============================
+-- Extra users / groups for this section.
+insert into gc_test.ids select k, gen_random_uuid() from unnest(array[
+  'Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'Q9', 'Q10', 'Q11',
+  'qg1', 'qg2', 'qg3', 'qg4']) k;
+insert into auth.users (id, email)
+  select v, lower(k) || '-gcq-' || substr(v::text, 1, 8) || '@example.invalid' from gc_test.ids where k like 'Q%';
+insert into public.profiles (id, full_name) select v, 'Gc ' || k from gc_test.ids where k like 'Q%';
+update public.profiles set full_name = null where id = gc_test.id('Q4');
+insert into public.groups (id, name, created_by, is_direct) values
+  (gc_test.id('qg1'), 'QG1', gc_test.id('Q1'), false), (gc_test.id('qg2'), 'QG2', gc_test.id('Q1'), false),
+  (gc_test.id('qg3'), null, gc_test.id('Q1'), true), (gc_test.id('qg4'), 'QG4', gc_test.id('Q9'), false);
+insert into public.group_members (group_id, user_id, status)
+  select gc_test.id('qg1'), v, 'accepted' from gc_test.ids where k in ('Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8');
+insert into public.group_members (group_id, user_id, status) values
+  (gc_test.id('qg1'), gc_test.id('Q10'), 'pending'),
+  (gc_test.id('qg2'), gc_test.id('Q1'), 'accepted'), (gc_test.id('qg2'), gc_test.id('Q3'), 'accepted'),
+  (gc_test.id('qg2'), gc_test.id('Q10'), 'pending'),
+  (gc_test.id('qg3'), gc_test.id('Q1'), 'accepted'), (gc_test.id('qg3'), gc_test.id('Q3'), 'accepted'),
+  (gc_test.id('qg4'), gc_test.id('Q9'), 'accepted');
+
+-- ---- PostgREST-shaped inserts: server-owned columns cannot be forged ----
+select gc_test.act('Q1');
+insert into gc_test.vars select 'qf1', gc_test.rows(format(
+  'insert into public.group_messages (group_id, author_id, body, created_at, edited_at, deleted_at) values (%L, %L, %L, %L, now(), now())',
+  gc_test.id('qg1'), gc_test.id('Q2'), 'forged', '2001-01-01'));
+select gc_test.check((select author_id = gc_test.id('Q1') and created_at > now() - interval '1 minute' and edited_at is null and deleted_at is null and body = 'forged'
+  from public.group_messages where body = 'forged'), 'insert cannot forge author, created_at, edited_at, deleted_at');
+select gc_test.check(gc_test.fails(format('insert into public.group_messages (group_id, body, deleted_at) values (%L, '''', now())', gc_test.id('qg1'))) like '23514:%', 'insert as pre-deleted empty message rejected');
+select gc_test.check(gc_test.fails(format('insert into public.group_messages (id, group_id, body) values (1, %L, ''x'')', gc_test.id('qg1'))) is not null, 'explicit id rejected (identity always)');
+select gc_test.check(gc_test.fails('insert into public.group_messages (group_id, body) values (null, ''x'')') like '42501:%', 'null group_id rejected as non-member');
+select gc_test.check(gc_test.fails(format('insert into public.group_messages (group_id) values (%L)', gc_test.id('qg1'))) is not null, 'missing body rejected');
+select gc_test.check(gc_test.fails(format('insert into public.group_messages (group_id, body, author_id) values (%L, ''x'', null)', gc_test.id('qg1'))) is null, 'null author_id is overwritten, not an error');
+-- bulk insert of 25 in one statement: the rate limit sees the rows of its own statement; all roll back
+select gc_test.act('Q2');
+select gc_test.check(gc_test.fails(format('insert into public.group_messages (group_id, body) select %L, ''bulk '' || g from generate_series(1, 25) g', gc_test.id('qg1'))) like 'GC429:%', 'bulk insert of 25 in one statement hits the limit');
+select gc_test.check((select count(*) from public.group_messages where author_id = gc_test.id('Q2')) = 0, 'failed bulk insert leaves no rows');
+select gc_test.check(gc_test.rows(format('insert into public.group_messages (group_id, body) select %L, ''bulk '' || g from generate_series(1, 20) g', gc_test.id('qg1'))) = 20, 'bulk insert of exactly 20 works');
+select gc_test.check(gc_test.fails(format('insert into public.group_messages (group_id, body) values (%L, ''21st'')', gc_test.id('qg1'))) like 'GC429:%', 'the next single insert is the 21st');
+select gc_test.check(gc_test.fails(format('insert into public.group_messages (group_id, body) values (%L, '''')', gc_test.id('qg1'))) like 'GC429:%', 'limit check comes before body validation (still blocked)');
+-- same author, other group, still blocked (per author, not per group)
+select gc_test.check(gc_test.fails(format('insert into public.group_messages (group_id, body) values (%L, ''x'')', gc_test.id('qg2'))) is not null, 'Q2 is not even a member of qg2 (sanity)');
+reset role;
+
+-- ---- PostgREST-shaped updates ----
+select gc_test.act('Q1');
+insert into gc_test.vars select 'qe1', gc_test.post('qg1', 'edit me 1');
+insert into gc_test.vars select 'qe2', gc_test.post('qg1', 'edit me 2');
+select gc_test.check(gc_test.rows(format('update public.group_messages set body = %L where id in (%s, %s)', ' both edited ', gc_test.v('qe1'), gc_test.v('qe2'))) = 2, 'multi-row update of own rows');
+select gc_test.check((select count(*) from public.group_messages where id in (gc_test.v('qe1'), gc_test.v('qe2')) and body = 'both edited' and edited_at is not null) = 2, 'both trimmed and edited_at set');
+select gc_test.check(gc_test.fails(format('update public.group_messages set body = null where id = %s', gc_test.v('qe1'))) like '23514:%', 'update to null body rejected');
+select gc_test.check(gc_test.fails(format('update public.group_messages set body = %L where id = %s', repeat(chr(8203), 50000), gc_test.v('qe1'))) like '23514:%', 'update to 50k zero-width rejected');
+select gc_test.check(gc_test.rows(format('update public.group_messages set body = %L where id = %s', repeat(chr(8203), 3) || 'both edited' || chr(12288), gc_test.v('qe1'))) = 1, 'trim-equal update succeeds');
+select gc_test.check((select edited_at from public.group_messages where id = gc_test.v('qe1')) = (select edited_at from public.group_messages where id = gc_test.v('qe2')), 'trim-equal update keeps edited_at (same txn time anyway)');
+-- soft-deleted row cannot be edited through the table
+select public.delete_group_message(gc_test.v('qe1'));
+select gc_test.check(gc_test.fails(format('update public.group_messages set body = ''revive'' where id = %s', gc_test.v('qe1'))) like '23514:%This message was deleted', 'author cannot edit a soft-deleted row');
+select gc_test.check((select body = '' and deleted_at is not null from public.group_messages where id = gc_test.v('qe1')), 'row still deleted and empty');
+reset role;
+select gc_test.check(gc_test.fails(format('update public.group_messages set deleted_at = null, body = ''revive'' where id = %s', gc_test.v('qe1'))) like '23514:%This message was deleted', 'even postgres cannot undelete');
+select gc_test.check((select edited_at is not null from public.group_messages where id = gc_test.v('qe1')), 'delete kept edited_at');
+-- direct postgres update with body AND deleted_at: body cleared
+select gc_test.check(gc_test.rows(format('update public.group_messages set deleted_at = now(), body = ''leaky'' where id = %s', gc_test.v('qe2'))) = 1, 'postgres soft delete with body');
+select gc_test.check((select body = '' from public.group_messages where id = gc_test.v('qe2')), 'body cleared by trigger whatever was sent');
+
+-- ---- every RPC for anon, trigger functions for authenticated ----
+set local role anon;
+select gc_test.check(gc_test.fails('select * from public.delete_group_message(1)') like '42501:%', 'anon delete_group_message');
+select gc_test.check(gc_test.fails(format('select public.mark_group_chat_read(%L)', gc_test.id('qg1'))) like '42501:%', 'anon mark read');
+select gc_test.check(gc_test.fails(format('select public.set_group_chat_muted(%L, true)', gc_test.id('qg1'))) like '42501:%', 'anon mute');
+select gc_test.check(gc_test.fails(format('select public.set_group_chat_open(%L, true)', gc_test.id('qg1'))) like '42501:%', 'anon open');
+reset role;
+select gc_test.act('Q1');
+select gc_test.check(gc_test.fails('select public.group_messages_before_write()') like '42501:%', 'authenticated cannot call the BEFORE trigger function');
+select gc_test.check(gc_test.fails('select public.group_messages_queue_push()') like '42501:%', 'authenticated cannot call the queue trigger function');
+reset role;
+
+-- ---- null / odd RPC arguments ----
+select gc_test.act('Q1');
+select gc_test.check(gc_test.fails('select * from public.get_group_messages(null)') like '42501:%', 'get_group_messages(null group)');
+select gc_test.check(gc_test.fails('select public.mark_group_chat_read(null)') like '42501:%', 'mark read null group');
+select gc_test.check(gc_test.fails('select public.set_group_chat_muted(null, true)') like '42501:%', 'mute null group');
+select gc_test.check(gc_test.fails('select public.set_group_chat_open(null, true)') like '42501:%', 'open null group');
+select gc_test.check(gc_test.fails('select * from public.delete_group_message(null)') like '42501:%', 'delete null id');
+select gc_test.check(gc_test.fails(format('select * from public.get_group_messages(%L, 0, 0)', gc_test.id('qg1'))) is null, 'before_id 0 does not error');
+select gc_test.check((select count(*) from public.get_group_messages(gc_test.id('qg1'), 0)) = 0, 'unknown before_id returns no rows');
+select gc_test.check((select count(*) from public.get_group_messages(gc_test.id('qg1'), null, 0)) = 1, 'limit 0 clamps to 1');
+select gc_test.check((select count(*) from public.get_group_messages(gc_test.id('qg1'), null, -5)) = 1, 'limit -5 clamps to 1');
+select gc_test.check((select count(*) from public.get_group_messages(gc_test.id('qg1'), null, -2147483648)) = 1, 'limit int min clamps to 1');
+select gc_test.check((select count(*) from public.get_group_messages(gc_test.id('qg1'), null, 2147483647)) between 1 and 100, 'limit int max clamps to 100');
+select gc_test.check((select count(*) from public.get_group_messages(gc_test.id('qg1'), null, null)) between 1 and 50, 'limit null = 50');
+-- null muted value: stored as false (never null)
+select public.set_group_chat_muted(gc_test.id('qg1'), true);
+select gc_test.check(public.set_group_chat_muted(gc_test.id('qg1'), null) = false, 'set_group_chat_muted(null) stores false');
+reset role;
+-- 105 old messages for the clamp-to-100 check, by an author with triggers bypassed
+select gc_test.seed('qg4', 'Q9', 'old ' || g, now() - interval '1 day' + g * interval '1 second') from generate_series(1, 105) g;
+select gc_test.act('Q9');
+select gc_test.check((select count(*) from public.get_group_messages(gc_test.id('qg4'), null, 1000)) = 100, 'limit 1000 clamps to 100 with 105 rows');
+select gc_test.check((select count(*) from public.get_group_messages(gc_test.id('qg4'), null, null)) = 50, 'limit null gives 50 with 105 rows');
+select gc_test.check(array_length(gc_test.walk('qg4', 100), 1) = 105 and array_length(gc_test.walk('qg4', 7), 1) = 105, 'walks of 100 and 7 both see all 105 once');
+reset role;
+-- before_id of a deleted message still works as a cursor
+select gc_test.act('Q1');
+insert into gc_test.vars select 'qd1', gc_test.post('qg2', 'cursor one');
+insert into gc_test.vars select 'qd2', gc_test.post('qg2', 'cursor two');
+insert into gc_test.vars select 'qd3', gc_test.post('qg2', 'cursor three');
+select public.delete_group_message(gc_test.v('qd2'));
+select gc_test.check((select array_agg(id order by id) from public.get_group_messages(gc_test.id('qg2'), gc_test.v('qd3'), 50)) = array[gc_test.v('qd1'), gc_test.v('qd2')], 'cursor on a message pages past it; deleted row is listed');
+select gc_test.check((select array_agg(id) from public.get_group_messages(gc_test.id('qg2'), gc_test.v('qd2'), 50)) = array[gc_test.v('qd1')], 'cursor on a deleted message works');
+select gc_test.check((select count(*) from public.get_group_messages(gc_test.id('qg2'), gc_test.v('qe1'), 50)) = 0, 'cursor from another group returns no rows');
+reset role;
+
+-- ---- odd unicode and hostile text ----
+select gc_test.act('Q3');
+insert into gc_test.vars select 'u1', gc_test.post('qg1', 'e' || chr(769) || chr(769) || ' ' || chr(128104) || chr(8205) || chr(128105) || chr(8205) || chr(128103) || chr(65039));
+insert into gc_test.vars select 'u2', gc_test.post('qg1', chr(8205) || chr(128104) || chr(8205) || chr(128105) || chr(8205));
+insert into gc_test.vars select 'u3', gc_test.post('qg1', $t$%s %1$s %I %L \ \n \\ $$ $x$ ' " {"a": [1, null]} ; drop table public.group_messages; --$t$);
+reset role;
+select gc_test.check((select payload ->> 'preview' = case when char_length(m.body) > 80 then left(m.body, 80) || chr(8230) else m.body end and (payload ->> 'message_id')::bigint = m.id
+  from public.group_chat_push_queue q, public.group_messages m where m.id = gc_test.v('u3') and q.recipient_id = gc_test.id('Q5') and q.group_id = gc_test.id('qg1')), 'hostile text lands verbatim in the push preview and payload');
+select gc_test.act('Q3');
+insert into gc_test.vars select 'u4', gc_test.post('qg1', chr(769));
+insert into gc_test.vars select 'u5', gc_test.post('qg1', repeat(chr(128512), 2000));
+reset role;
+select gc_test.check((select body = 'e' || chr(769) || chr(769) || ' ' || chr(128104) || chr(8205) || chr(128105) || chr(8205) || chr(128103) || chr(65039) from public.group_messages where id = gc_test.v('u1')), 'combining marks, ZWJ sequence and VS16 kept');
+select gc_test.check((select body = chr(128104) || chr(8205) || chr(128105) from public.group_messages where id = gc_test.v('u2')), 'leading/trailing ZWJ trimmed, inner ZWJ kept');
+select gc_test.check((select body = $t$%s %1$s %I %L \ \n \\ $$ $x$ ' " {"a": [1, null]} ; drop table public.group_messages; --$t$ from public.group_messages where id = gc_test.v('u3')), 'hostile text stored verbatim');
+select gc_test.check((select jsonb_typeof(payload -> 'preview') = 'string' and (payload ->> 'message_id')::bigint = gc_test.v('u5') from public.group_chat_push_queue where recipient_id = gc_test.id('Q5') and group_id = gc_test.id('qg1')), 'payload stays a flat object; last message is u5');
+select gc_test.check((select body = chr(769) from public.group_messages where id = gc_test.v('u4')), 'a lone combining mark is a valid message');
+select gc_test.check(exists (select 1 from public.group_messages) and to_regclass('public.group_messages') is not null, 'table survived the injection text');
+
+-- ---- preview cut: 80 / 81 code points (astral) and collapsed whitespace ----
+select gc_test.act('Q4');
+insert into gc_test.vars select 'pv80', gc_test.post('qg1', repeat(chr(128512), 80));
+insert into gc_test.vars select 'pv81', gc_test.post('qg1', repeat(chr(128512), 81));
+reset role;
+select gc_test.check((select payload ->> 'preview' = repeat(chr(128512), 80) || chr(8230) and (payload ->> 'message_id')::bigint = gc_test.v('pv81') from public.group_chat_push_queue where recipient_id = gc_test.id('Q5') and group_id = gc_test.id('qg1')), '81 code points: first 80 plus ellipsis (count 2 burst keeps latest)');
+delete from public.group_chat_push_queue where group_id = gc_test.id('qg1');
+select gc_test.act('Q4');
+select gc_test.post('qg1', repeat(chr(128512), 80));
+reset role;
+select gc_test.check((select payload ->> 'preview' = repeat(chr(128512), 80) and payload ->> 'sender' is null and jsonb_typeof(payload -> 'sender') = 'null' from public.group_chat_push_queue where recipient_id = gc_test.id('Q5') and group_id = gc_test.id('qg1')), '80 code points: no ellipsis; null full_name gives JSON null sender');
+select gc_test.act('Q4');
+select gc_test.check((select author_name is null from public.get_group_messages(gc_test.id('qg1'), null, 1)), 'author_name null for a profile without a name');
+reset role;
+delete from public.group_chat_push_queue where group_id = gc_test.id('qg1');
+select gc_test.act('Q6');
+select gc_test.post('qg1', repeat('a', 76) || E'\n\n\t   ' || 'b' || repeat(chr(12288), 4) || 'c');
+reset role;
+select gc_test.check((select payload ->> 'preview' = repeat('a', 76) || ' b c' from public.group_chat_push_queue where recipient_id = gc_test.id('Q5') and group_id = gc_test.id('qg1')), 'collapsed whitespace counts toward the 80 (80 chars, no ellipsis)');
+
+-- ---- queue: two groups, direct group, leave / rejoin, mute / unmute ----
+delete from public.group_chat_push_queue;
+select gc_test.act('Q1');
+select gc_test.post('qg1', 'one');
+select gc_test.post('qg2', 'two');
+select gc_test.post('qg3', 'three');
+reset role;
+select gc_test.check((select count(*) from public.group_chat_push_queue where recipient_id = gc_test.id('Q3')) = 3, 'one row per group for the same recipient');
+select gc_test.check((select (payload ->> 'is_direct')::boolean and payload -> 'group_name' = 'null'::jsonb from public.group_chat_push_queue where recipient_id = gc_test.id('Q3') and group_id = gc_test.id('qg3')), 'direct group payload: is_direct true, null group_name');
+select gc_test.check(not exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('Q10')), 'pending invitee never queued (two groups)');
+select gc_test.check(not exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('Q1')), 'author never queued');
+-- Q3 leaves qg1 and later rejoins
+delete from public.group_chat_push_queue;
+delete from public.group_members where group_id = gc_test.id('qg1') and user_id = gc_test.id('Q3');
+select gc_test.act('Q1');
+select gc_test.post('qg1', 'while Q3 is away');
+reset role;
+select gc_test.check(not exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('Q3') and group_id = gc_test.id('qg1')), 'ex-member not queued');
+insert into public.group_members (group_id, user_id, status) values (gc_test.id('qg1'), gc_test.id('Q3'), 'pending');
+select gc_test.act('Q1');
+select gc_test.post('qg1', 'Q3 is only invited');
+reset role;
+select gc_test.check(not exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('Q3') and group_id = gc_test.id('qg1')), 're-invited (pending) not queued');
+update public.group_members set status = 'accepted' where group_id = gc_test.id('qg1') and user_id = gc_test.id('Q3');
+select gc_test.act('Q3');
+select gc_test.check(gc_test.unread('qg1') >= 2, 'rejoined member sees the messages posted meanwhile as unread');
+select gc_test.check((select count(*) from public.get_group_messages(gc_test.id('qg1'), null, 100)) > 2, 'rejoined member reads the history');
+reset role;
+select gc_test.act('Q1');
+select gc_test.post('qg1', 'Q3 is back');
+reset role;
+select gc_test.check(exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('Q3') and group_id = gc_test.id('qg1')), 'rejoined member queued again');
+-- mute then unmute
+delete from public.group_chat_push_queue;
+select gc_test.act('Q5');
+select public.set_group_chat_muted(gc_test.id('qg1'), true);
+reset role;
+select gc_test.act('Q1');
+select gc_test.post('qg1', 'muted period');
+reset role;
+select gc_test.check(not exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('Q5')), 'muted member not queued');
+select gc_test.check(exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('Q6')), 'unmuted member queued');
+select gc_test.act('Q5');
+select public.set_group_chat_muted(gc_test.id('qg1'), false);
+reset role;
+select gc_test.act('Q1');
+select gc_test.post('qg1', 'unmuted period');
+reset role;
+select gc_test.check(exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('Q5')), 'member unmuted later is queued again');
+-- open, then closed explicitly, then expired window
+select gc_test.act('Q7');
+select public.set_group_chat_open(gc_test.id('qg1'), true);
+select public.set_group_chat_open(gc_test.id('qg1'), true);
+reset role;
+select gc_test.check((select chat_open_until between now() + interval '59 seconds' and now() + interval '61 seconds' from public.group_chat_reads where user_id = gc_test.id('Q7') and group_id = gc_test.id('qg1')), 'repeated open keeps one row, 60 s window');
+delete from public.group_chat_push_queue;
+select gc_test.act('Q1');
+select gc_test.post('qg1', 'Q7 has it open');
+reset role;
+select gc_test.check(not exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('Q7')), 'open chat not queued');
+update public.group_chat_reads set chat_open_until = now() - interval '1 microsecond' where user_id = gc_test.id('Q7') and group_id = gc_test.id('qg1');
+select gc_test.act('Q1');
+select gc_test.post('qg1', 'Q7 window expired');
+reset role;
+select gc_test.check(exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('Q7')), 'expired window counts as closed');
+select gc_test.act('Q8');
+select public.set_group_chat_open(gc_test.id('qg1'), true);
+select public.set_group_chat_open(gc_test.id('qg1'), false);
+reset role;
+select gc_test.check((select chat_open_until is null from public.group_chat_reads where user_id = gc_test.id('Q8') and group_id = gc_test.id('qg1')), 'open then close nulls the window');
+
+-- ---- unread / mark read ----
+select gc_test.act('Q8');
+select gc_test.check(not exists (select 1 from public.get_group_chat_unread() where group_id = gc_test.id('qg4')), 'unread lists only my groups');
+select gc_test.check((select count(*) from public.get_group_chat_unread()) = 1, 'Q8 sees only accepted groups (qg1 only)');
+reset role;
+-- mark read never moves backwards
+update public.group_chat_reads set last_read_at = now() + interval '1 hour' where user_id = gc_test.id('Q8') and group_id = gc_test.id('qg1');
+select gc_test.act('Q8');
+select gc_test.check(public.mark_group_chat_read(gc_test.id('qg1')) = (select now() + interval '1 hour'), 'mark read returns the later stored value');
+select gc_test.check(public.mark_group_chat_read(gc_test.id('qg1')) = (select now() + interval '1 hour'), 'second mark read still does not move back');
+reset role;
+-- mark read twice quickly on a fresh row, and removes only my queue row
+select gc_test.act('Q1');
+select gc_test.post('qg1', 'for queue removal');
+reset role;
+select gc_test.act('Q6');
+select public.mark_group_chat_read(gc_test.id('qg1'));
+select public.mark_group_chat_read(gc_test.id('qg1'));
+reset role;
+select gc_test.check(not exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('Q6') and group_id = gc_test.id('qg1')), 'mark read removed Q6 row');
+select gc_test.check(exists (select 1 from public.group_chat_push_queue where recipient_id = gc_test.id('Q7') and group_id = gc_test.id('qg1')), 'mark read left other members rows');
+
+-- ---- rate limit: boundaries, soft deletes, across groups ----
+insert into public.group_members (group_id, user_id, status) values (gc_test.id('qg1'), gc_test.id('Q11'), 'accepted'), (gc_test.id('qg2'), gc_test.id('Q11'), 'accepted');
+select gc_test.seed('qg1', 'Q11', 'old ' || g, now() - interval '59 seconds') from generate_series(1, 19) g;
+select gc_test.act('Q11');
+select gc_test.check(gc_test.fails(format('insert into public.group_messages (group_id, body) values (%L, ''20th'')', gc_test.id('qg2'))) is null, '19 in the window: the 20th (other group) is allowed');
+select gc_test.check(gc_test.fails(format('insert into public.group_messages (group_id, body) values (%L, ''21st'')', gc_test.id('qg1'))) like 'GC429:%', 'the 21st is blocked across groups');
+reset role;
+-- exactly 60 seconds old does not count (history rewritten as postgres with the BEFORE trigger off)
+alter table public.group_messages disable trigger group_messages_before_write;
+update public.group_messages set created_at = now() - interval '60 seconds' where author_id = gc_test.id('Q11') and body like 'old %';
+alter table public.group_messages enable trigger group_messages_before_write;
+select gc_test.act('Q11');
+select gc_test.check(gc_test.fails(format('insert into public.group_messages (group_id, body) values (%L, ''after boundary'')', gc_test.id('qg1'))) is null, 'messages exactly 60 s old no longer count');
+reset role;
+-- soft-deleted ones count
+alter table public.group_messages disable trigger group_messages_before_write;
+update public.group_messages set created_at = now() - interval '59 seconds', deleted_at = now(), body = '' where author_id = gc_test.id('Q11') and body like 'old %';
+alter table public.group_messages enable trigger group_messages_before_write;
+select gc_test.act('Q11');
+select gc_test.check(gc_test.fails(format('insert into public.group_messages (group_id, body) values (%L, ''x'')', gc_test.id('qg1'))) like 'GC429:%', '19 soft-deleted + 2 live in window blocks');
+reset role;
+-- other authors unaffected while Q11 is blocked
+select gc_test.act('Q8');
+select gc_test.check(gc_test.fails(format('insert into public.group_messages (group_id, body) values (%L, ''fine'')', gc_test.id('qg1'))) is null, 'rate limit is per author');
+reset role;
+
+-- ---- a removed member stays attributed ----
+select gc_test.act('Q1');
+select gc_test.check((select author_name from public.get_group_messages(gc_test.id('qg1'), null, 100) where id = gc_test.v('u1')) = 'Gc Q3', 'removed member message still attributed');
+reset role;
+
+-- ---- real delete_group RPC cascades chat rows ----
+select gc_test.act('Q9');
+select gc_test.post('qg4', 'last words');
+select public.mark_group_chat_read(gc_test.id('qg4'));
+select public.delete_group(gc_test.id('qg4'));
+reset role;
+select gc_test.check(not exists (select 1 from public.group_messages where group_id = gc_test.id('qg4'))
+  and not exists (select 1 from public.group_chat_reads where group_id = gc_test.id('qg4')), 'delete_group removed 106 messages and reads');
+
 -- ============================ EXPLAIN: the paging and unread queries use the index ============================
 create table gc_test.plans (k text primary key, plan text);
 grant select, insert on gc_test.plans to authenticated;
