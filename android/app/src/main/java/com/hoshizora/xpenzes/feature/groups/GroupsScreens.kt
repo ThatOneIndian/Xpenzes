@@ -52,6 +52,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hoshizora.xpenzes.core.money.Currency
+import com.hoshizora.xpenzes.feature.chat.ChatUnreadBadge
+import com.hoshizora.xpenzes.feature.chat.ChatUnreadViewModel
 import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.feature.balances.BalanceSummary
 import com.hoshizora.xpenzes.feature.balances.Prefs
@@ -93,8 +95,12 @@ fun GroupsScreen(
 ) {
     val vm: GroupsViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
+    // Chat unread badges: refreshed on appear and on realtime (specs/group-chat.md rule 11).
+    val chatUnread: ChatUnreadViewModel = viewModel(key = "chat-unread-groups")
+    val unread by chatUnread.unread.collectAsStateWithLifecycle()
     LifecycleResumeEffect(userId) {
         userId?.let { vm.load(it) }
+        chatUnread.start(userId)
         onPauseOrDispose { }
     }
     val summary = userId?.let { BalanceSummary.summarize(state.debts, it, prefs.converter::value) }
@@ -135,6 +141,7 @@ fun GroupsScreen(
                                     net = summary?.netByGroup?.get(group.id) ?: BigDecimal.ZERO,
                                     currency = prefs.homeCurrency,
                                     pinned = group.id in state.pins,
+                                    unread = unread[group.id]?.unreadCount ?: 0,
                                     onOpen = { onOpenGroup(group) },
                                     onPin = { userId?.let { vm.togglePin(group.id, it) } },
                                 )
@@ -156,7 +163,7 @@ fun GroupsScreen(
 }
 
 @Composable
-private fun GroupRow(group: GroupSummary, net: BigDecimal, currency: Currency, pinned: Boolean, onOpen: () -> Unit, onPin: () -> Unit) {
+private fun GroupRow(group: GroupSummary, net: BigDecimal, currency: Currency, pinned: Boolean, unread: Int, onOpen: () -> Unit, onPin: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -171,7 +178,8 @@ private fun GroupRow(group: GroupSummary, net: BigDecimal, currency: Currency, p
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (group.isDirect) Icon(Icons.Filled.Person, contentDescription = null, tint = XpenzesColors.accent, modifier = Modifier.size(14.dp))
                 Text(group.name, color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                ChatUnreadBadge(unread, "group_row_unread_badge_${group.id}")
             }
             Text(str(R.string.owed_n, Money.format(net.max(BigDecimal.ZERO), currency)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
             Text(str(R.string.to_pay_n, Money.format(net.negate().max(BigDecimal.ZERO), currency)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
