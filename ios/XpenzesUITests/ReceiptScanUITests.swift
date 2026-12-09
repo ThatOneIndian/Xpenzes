@@ -36,14 +36,15 @@ final class ReceiptScanUITests: XCTestCase {
     }
 
     private func hideKeyboard() {
-        let done = app.keyboards.buttons["Done"]
+        let done = app.keyboards.buttons["Done"].exists ? app.keyboards.buttons["Done"] : app.buttons["Done"]
         if done.exists { done.tap() }
     }
 
+    /// Taps the confirmation dialog's "Delete group" button. The edit screen's own button has the
+    /// identifier group_delete_button and the same label, so it is excluded by identifier. Cleanup
+    /// always runs in English (relaunched without language arguments).
     private func tapDestructiveConfirm() {
-        let byID = app.buttons.matching(identifier: "none").firstMatch
-        if byID.waitForExistence(timeout: 5) { byID.tap(); return }
-        let confirm = app.sheets.buttons.matching(NSPredicate(format: "label == %@", "Delete group")).firstMatch
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Delete group", "group_delete_button")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "No confirm. Screen:\n\(app.debugDescription)")
         confirm.tap()
     }
@@ -93,20 +94,24 @@ final class ReceiptScanUITests: XCTestCase {
         XCTAssertTrue(any("home_screen").waitForExistence(timeout: 20), "Did not reach Home. Screen:\n\(app.debugDescription)")
     }
 
-    /// From the group detail screen: Add expense > Scan receipt > type the receipt, then verify the
-    /// button is above the keyboard and tappable, tap it, and land on the review screen.
-    private func checkReadTextAboveKeyboard(tag: String) {
-        let addExpense = app.buttons["add_expense_button"]
-        XCTAssertTrue(addExpense.waitForExistence(timeout: 10), "[\(tag)] Screen:\n\(app.debugDescription)")
-        addExpense.tap()
+    /// Group detail (or the Add expense screen) > Scan receipt; returns the "Type or paste" button.
+    @discardableResult
+    private func openScanner(tag: String) -> XCUIElement {
         let scan = app.buttons["scan_receipt_button"]
+        if !scan.exists {
+            let addExpense = app.buttons["add_expense_button"]
+            XCTAssertTrue(addExpense.waitForExistence(timeout: 10), "[\(tag)] Screen:\n\(app.debugDescription)")
+            addExpense.tap()
+        }
         XCTAssertTrue(scan.waitForExistence(timeout: 10))
         for _ in 0..<3 where !scan.isHittable { app.swipeUp() }
         scan.tap()
-
         let enterText = app.buttons["receipt_enter_text_button"]
         XCTAssertTrue(enterText.waitForExistence(timeout: 10), "[\(tag)] Screen:\n\(app.debugDescription)")
-        enterText.tap()
+        return enterText
+    }
+
+    private func focusEditor(tag: String) -> XCUIElement {
         let field = app.textViews["receipt_text_field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "[\(tag)] Screen:\n\(app.debugDescription)")
         for _ in 0..<3 where !app.keyboards.firstMatch.exists {
@@ -115,6 +120,85 @@ final class ReceiptScanUITests: XCTestCase {
         }
         XCTAssertTrue(app.keyboards.firstMatch.exists, "[\(tag)] keyboard did not open. Screen:\n\(app.debugDescription)")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
+        return field
+    }
+
+    /// Adversarial checks on the pinned "Read text" button, all in one scanner session (English).
+    private func checkPinnedButtonEdgeCases() {
+        let tag = "edge"
+        let enterText = openScanner(tag: tag)
+        let read = app.buttons["receipt_read_text_button"]
+        let editor = app.textViews["receipt_text_field"]
+        XCTAssertFalse(read.exists, "Read text must not show before the editor is open")
+
+        // 1. Toggle the editor closed with the keyboard up, then reopen.
+        enterText.tap()
+        _ = focusEditor(tag: tag)
+        XCTAssertTrue(read.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !enterText.isHittable { app.swipeDown() }
+        enterText.tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "editor should be gone")
+        XCTAssertTrue(read.waitForNonExistence(timeout: 5), "pinned button left floating after the editor closed")
+        snap("edge-editor-closed")
+        enterText.tap()
+        XCTAssertTrue(read.waitForExistence(timeout: 5), "button should be back after reopening")
+        let field = focusEditor(tag: tag)
+
+        // 2. Empty, then whitespace-only text, with the keyboard up -> alert, scanner stays usable.
+        for text in [nil, "   \n  "] as [String?] {
+            if let text { field.typeText(text) }
+            XCTAssertTrue(read.isHittable)
+            read.tap()
+            let alert = app.alerts.firstMatch
+            XCTAssertTrue(alert.waitForExistence(timeout: 5), "no alert for empty text. Screen:\n\(app.debugDescription)")
+            snap("edge-nothing-found")
+            alert.buttons.firstMatch.tap()
+            XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+            XCTAssertFalse(any("receipt_confirm_button").exists, "must stay on the chooser")
+            XCTAssertTrue(read.exists && read.isHittable, "button unreachable after the alert")
+            _ = focusEditor(tag: tag)
+        }
+
+        // 4. Keyboard dismissed: the button and the photo entry points are still reachable.
+        hideKeyboard()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "keyboard should be down")
+        XCTAssertTrue(read.exists && read.isHittable, "button not hittable with the keyboard down")
+        let choose = app.buttons["receipt_choose_photo_button"]
+        for _ in 0..<4 where !choose.isHittable { app.swipeDown() }
+        XCTAssertTrue(choose.exists && choose.isHittable, "Choose photo not reachable. Screen:\n\(app.debugDescription)")
+        let take = app.buttons["receipt_take_photo_button"]
+        if take.exists { XCTAssertTrue(take.isHittable, "Take photo not reachable") }
+        snap("edge-keyboard-down")
+
+        // 3. Very long text (90+ lines) with the keyboard up, then 6. a rapid double tap.
+        let long = (1...90).map { "Side dish \($0)   1.00" }.joined(separator: "\n") + "\n" + receiptText
+        let longField = focusEditor(tag: tag)
+        longField.typeText(long)
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.exists)
+        XCTAssertTrue(read.exists && read.isHittable, "button not hittable with long text")
+        XCTAssertLessThanOrEqual(read.frame.maxY, keyboard.frame.minY + 1, "button below the keyboard with long text")
+        snap("edge-long-text")
+        read.doubleTap()
+        XCTAssertTrue(any("receipt_confirm_button").waitForExistence(timeout: 10) || any("receipt_item_row_0").waitForExistence(timeout: 5),
+                      "Review did not appear. Screen:\n\(app.debugDescription)")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertEqual(app.state, .runningForeground, "app crashed on double tap")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "receipt_confirm_button").count, 1, "more than one review screen")
+        XCTAssertFalse(read.exists, "Read text must not remain on the review screen")
+        snap("edge-review-long")
+
+        // Back out to the Add expense screen (nothing is saved).
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["scan_receipt_button"].waitForExistence(timeout: 10), "Screen:\n\(app.debugDescription)")
+    }
+
+    /// From the group detail screen: Add expense > Scan receipt > type the receipt, then verify the
+    /// button is above the keyboard and tappable, tap it, and land on the review screen.
+    private func checkReadTextAboveKeyboard(tag: String) {
+        let enterText = openScanner(tag: tag)
+        enterText.tap()
+        let field = focusEditor(tag: tag)
         field.typeText(receiptText)
 
         let keyboard = app.keyboards.firstMatch
@@ -175,6 +259,7 @@ final class ReceiptScanUITests: XCTestCase {
         XCTAssertTrue(any("group_detail_screen").waitForExistence(timeout: 15), "Screen:\n\(app.debugDescription)")
 
         let width = Int(app.frame.width)
+        checkPinnedButtonEdgeCases()
         checkReadTextAboveKeyboard(tag: "en-w\(width)")
 
         // Other languages: relaunch (the session persists) with a launch-argument language.
