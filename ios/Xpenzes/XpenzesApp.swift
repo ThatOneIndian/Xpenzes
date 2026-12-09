@@ -45,6 +45,7 @@ struct AppRootView: View {
     @Environment(NotificationBadge.self) private var badge
     @Environment(ChatUnreadStore.self) private var chatUnread
     @Environment(LanguageStore.self) private var language
+    @State private var localeSync = LocaleSync()
 
     var body: some View {
         Group {
@@ -69,6 +70,13 @@ struct AppRootView: View {
         .alert(session.notice?.title ?? "", isPresented: .constant(session.notice != nil)) {
             Button("OK") { session.notice = nil }
         } message: { Text(session.notice?.message ?? "") }
+        // specs/localization.md rule 14: save the effective language on the profile after sign-in, on a
+        // restored session and on every language change (fire and forget; never blocks the UI). Keyed
+        // on (user, language), so a change cancels only this waiting task; LocaleSync serializes the
+        // saves, so the newest one still runs. Signed out (or the fake UI-test session, no user) resets.
+        .task(id: LocaleSync.key(isMain: session.route == .main, user: session.userID, language: language.effective)) {
+            await localeSync.apply(LocaleSync.key(isMain: session.route == .main, user: session.userID, language: language.effective))
+        }
         // Rule 8: once fully signed in, load the home currency and today's rates.
         .task(id: session.route == .main ? session.userID : nil) {
             guard session.route == .main, let id = session.userID else {
