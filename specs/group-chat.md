@@ -81,8 +81,9 @@ direct groups, same as group detail).
    the cursor being the oldest message id already shown (`get_group_messages`). The app reverses
    each page for display and prepends older pages without jumping the scroll position.
 8. **Live:** while the chat is open, inserts and updates (edits, soft deletes) from anyone appear
-   without refreshing (realtime, see Data). A new message from someone else while the user is
-   scrolled up does not yank the scroll position; at the bottom it scrolls to show it.
+   without refreshing (realtime, see Data). A new message (from anyone, including the user's own
+   from another device) while the user is scrolled up does not yank the scroll position; at the
+   bottom it scrolls to show it.
 9. **Unread:** a message counts as unread for me when it is in one of my groups, someone else
    wrote it, it isn't deleted, and it is newer than my `last_read_at` for that group (never
    opened = everything counts). Own messages never count. Counts come from

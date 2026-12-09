@@ -278,10 +278,10 @@ final class ChatModel {
         }
         messages = ChatLogic.merge(messages, [message])
         if message.isDeleted, editing?.id == message.id { cancelEdit() }
-        if isNew, message.authorID != me {
-            if isAtBottom { bottomToken += 1 }
-            if isVisible { await markRead() }
-        }
+        // Any new row follows the bottom while the user is there, my own included (sent from
+        // another device): only the markRead is limited to other people's messages.
+        if isNew, isAtBottom { bottomToken += 1 }
+        if isNew, message.authorID != me, isVisible { await markRead() }
         await lookUpName(of: message.authorID)
     }
 

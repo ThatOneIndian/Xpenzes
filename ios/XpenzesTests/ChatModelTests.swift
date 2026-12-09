@@ -364,6 +364,19 @@ struct ChatModelTests {
         #expect(m.bottomToken == base + 1 && fake.markReadCalls == reads + 2)
     }
 
+    @Test func liveInsertOfMyOwnFromAnotherDeviceFollowsBottomWithoutMarkingRead() async {
+        let fake = Fake(); let m = model(fake)
+        await m.load()
+        m.isVisible = true
+        m.isAtBottom = true
+        let base = m.bottomToken, reads = fake.markReadCalls
+        await m.receive(T.msg(12, by: T.ana, body: "from my other phone"))
+        #expect(m.bottomToken == base + 1 && fake.markReadCalls == reads)
+        m.isAtBottom = false
+        await m.receive(T.msg(13, by: T.ana, body: "again"))
+        #expect(m.bottomToken == base + 1)
+    }
+
     @Test func liveInsertWhileHiddenDoesNotMarkRead() async {
         let fake = Fake(); let m = model(fake)
         await m.load()

@@ -137,7 +137,9 @@ struct ChatView: View {
     private var list: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 6) {
+                // Not lazy: estimated heights of unrendered rows made scrollTo(bottom) overshoot and
+                // leave blank space under the newest message. Pages are 50 rows, so this is cheap.
+                VStack(spacing: 6) {
                     if model.hasMore { loadOlderRow }
                     ForEach(model.rows()) { row in
                         rowView(row).id(row.id)
@@ -150,11 +152,25 @@ struct ChatView: View {
             }
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .scrollDismissesKeyboard(.interactively)
-            .onScrollGeometryChange(for: Bool.self) { geometry in
+            // "At the bottom" follows the user's scrolling only (rule 8). A size change (new rows,
+            // keyboard) is not a scroll: if the user was at the bottom they stay pinned there, so a
+            // burst of rows arriving before the previous scrollTo ran can't unstick the list.
+            .onScrollGeometryChange(for: ChatScrollState.self) { geometry in
+                // containerSize excludes the insets (nav bar on top, composer below), so the
+                // bottom is reached at offset = content - container - top inset.
                 let distance = geometry.contentSize.height - geometry.contentOffset.y
-                    - geometry.containerSize.height + geometry.contentInsets.bottom
-                return distance < 80
-            } action: { _, atBottom in model.isAtBottom = atBottom }
+                    - geometry.containerSize.height - geometry.contentInsets.top
+                return ChatScrollState(contentHeight: geometry.contentSize.height,
+                                       containerHeight: geometry.containerSize.height,
+                                       nearBottom: distance < 80)
+            } action: { old, new in
+                let resized = old.contentHeight != new.contentHeight || old.containerHeight != new.containerHeight
+                if resized, model.isAtBottom {
+                    if !new.nearBottom { proxy.scrollTo("chat_bottom", anchor: .bottom) }
+                } else {
+                    model.isAtBottom = new.nearBottom
+                }
+            }
             .onChange(of: model.bottomToken) {
                 Task { @MainActor in proxy.scrollTo("chat_bottom", anchor: .bottom) }
             }
@@ -288,4 +304,12 @@ struct ChatView: View {
         .padding(.horizontal, 16).padding(.vertical, 8)
         .background(Theme.Colors.background)
     }
+}
+
+/// What the chat list watches in its scroll geometry: sizes (to tell content/keyboard changes from
+/// user scrolls) and whether the bottom edge is within reach.
+private struct ChatScrollState: Equatable {
+    var contentHeight: CGFloat
+    var containerHeight: CGFloat
+    var nearBottom: Bool
 }
