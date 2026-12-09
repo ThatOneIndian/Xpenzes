@@ -202,7 +202,7 @@ Settle Up: `settle_pay_with_section`, `settle_pay_loading`, `settle_pay_with_<ki
 `settle_copy_handle_<kind>`, `settle_pay_amount_note_<kind>`, `settle_pay_empty_text`,
 `settle_pay_error_text`, `settle_paid_prompt`.
 Profile card: `member_card_button_<userId>`, `member_card`, `member_card_name`,
-`member_card_pay_<kind>`, `member_card_copy_<kind>`, `member_card_empty_text`, `member_card_loading` (spinner), `settle_pay_loading`, `pay_methods_loading` (spinners),
+`member_card_pay_<kind>`, `member_card_copy_<kind>`, `member_card_empty_text`, `member_card_loading` (spinner), `pay_methods_loading` (How to pay me spinner),
 `member_card_error_text`, `member_card_done`.
 `<kind>` is `venmo`, `cashapp` or `paypal`; `<userId>` is a lowercase UUID.
 
