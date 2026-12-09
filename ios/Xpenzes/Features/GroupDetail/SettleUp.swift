@@ -74,18 +74,58 @@ enum SettleLogic {
 }
 
 enum SettleAPI {
+    /// Localization rule 10: what the notification says, as data (the server fills the rest, rule 13).
+    enum Params: Encodable, Equatable {
+        case settlement(expenseID: Int)
+        case reminder(amount: String, currency: String)
+
+        enum CodingKeys: String, CodingKey { case expense_id, amount, currency }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            switch self {
+            case .settlement(let id): try c.encode(id, forKey: .expense_id)
+            case .reminder(let amount, let currency):
+                try c.encode(amount, forKey: .amount)
+                try c.encode(currency, forKey: .currency)
+            }
+        }
+    }
+
     struct NotificationRow: Encodable {
         let user_id: UUID
         let sender_id: UUID
         let type: String
+        let kind: String
+        let params: Params
         let message: String
         let group_id: UUID
     }
 
+    /// The column is NOT NULL for old servers and the server overwrites it (rule 12); keep it English, <= 500.
+    static func cappedMessage(_ text: String) -> String { String(text.prefix(500)) }
+
+    static func settlementRow(to user: UUID, from sender: UUID, groupID: UUID, groupName: String,
+                              amount: Decimal, currency: Currency, expenseID: Int) -> NotificationRow {
+        NotificationRow(user_id: user, sender_id: sender, type: "settlement", kind: "settlement",
+                        params: .settlement(expenseID: expenseID),
+                        message: cappedMessage(SettleLogic.settlementMessage(amount: amount, currency: currency, group: groupName)),
+                        group_id: groupID)
+    }
+
+    static func reminderRow(to debtor: UUID, from sender: UUID, groupID: UUID, groupName: String, senderName: String,
+                            amount: Decimal, currency: Currency) -> NotificationRow {
+        NotificationRow(user_id: debtor, sender_id: sender, type: "reminder", kind: "reminder",
+                        params: .reminder(amount: ExpenseMath.text(Money.round(amount, to: currency), currency), currency: currency.code),
+                        message: cappedMessage(SettleLogic.reminderMessage(from: senderName, amount: amount, currency: currency, group: groupName)),
+                        group_id: groupID)
+    }
+
     /// Rule 4: an expense paid by the debtor, owed entirely by the creditor, category settlement.
-    static func settle(groupID: UUID, debt: PairDebt, amount: Decimal, rate: Decimal, debtorName: String, creditorName: String) async throws {
+    /// Returns the settlement expense id (nil if the RPC response couldn't be read; the payment is saved).
+    static func settle(groupID: UUID, debt: PairDebt, amount: Decimal, rate: Decimal, debtorName: String, creditorName: String) async throws -> Int? {
         let currency = debt.amountCurrency
-        try await AddExpenseAPI.create(
+        return try await AddExpenseAPI.create(
             .init(group_id: groupID, paid_by: debt.debtorID,
                   description: SettleLogic.description(debtor: debtorName, creditor: creditorName),
                   amount: ExpenseMath.text(amount, currency), currency: currency.code,
@@ -291,18 +331,20 @@ struct SettleUpSheet: View {
         guard let me else { return }
         saving = true
         defer { saving = false }
+        let expenseID: Int?
         do {
-            try await SettleAPI.settle(groupID: model.groupID, debt: debt, amount: amount, rate: prefs.rates.rate(for: currency),
-                                       debtorName: fullName(debt.debtorID), creditorName: fullName(debt.creditorID))
+            expenseID = try await SettleAPI.settle(groupID: model.groupID, debt: debt, amount: amount, rate: prefs.rates.rate(for: currency),
+                                                   debtorName: fullName(debt.debtorID), creditorName: fullName(debt.creditorID))
         } catch {
             alert = (String(localized: "Settlement Failed", bundle: .ui), AuthAPIError.from(error).userMessage) // keep the sheet open to retry
             return
         }
-        // Rule 5: the payment is saved; a failed notification must not undo it.
-        let other = debt.debtorID == me ? debt.creditorID : debt.debtorID
-        try? await SettleAPI.notify(.init(user_id: other, sender_id: me, type: "settlement",
-                                          message: SettleLogic.settlementMessage(amount: amount, currency: currency, group: groupName),
-                                          group_id: model.groupID))
+        // Rule 5: the payment is saved; a failed (or impossible) notification must not undo it.
+        if let expenseID {
+            let other = debt.debtorID == me ? debt.creditorID : debt.debtorID
+            try? await SettleAPI.notify(SettleAPI.settlementRow(to: other, from: me, groupID: model.groupID, groupName: groupName,
+                                                               amount: amount, currency: currency, expenseID: expenseID))
+        }
         await model.load()
         dismiss()
     }
@@ -312,10 +354,9 @@ struct SettleUpSheet: View {
         reminding = true
         defer { reminding = false }
         do {
-            try await SettleAPI.notify(.init(
-                user_id: debt.debtorID, sender_id: me, type: "reminder",
-                message: SettleLogic.reminderMessage(from: firstName(me), amount: debt.amount, currency: currency, group: groupName),
-                group_id: model.groupID))
+            try await SettleAPI.notify(SettleAPI.reminderRow(
+                to: debt.debtorID, from: me, groupID: model.groupID, groupName: groupName, senderName: firstName(me),
+                amount: debt.amount, currency: currency))
             reminded = true
         } catch {
             alert = (String(localized: "Couldn't Send", bundle: .ui), AuthAPIError.from(error).userMessage)

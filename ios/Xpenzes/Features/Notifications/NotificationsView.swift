@@ -24,76 +24,17 @@ enum NotificationsAPI {
         var kind: String? = nil
         var params: Params? = nil
 
-        /// The `params` fields the comment notification needs; anything else in the JSON is ignored.
-        struct Params: Equatable, Sendable, Decodable {
-            /// True when the JSON has a `sender` key at all (null counts); absent means a malformed row.
-            var senderPresent: Bool
-            var sender: String?
-            var description: String?
-            var preview: String?
+        typealias Params = NotificationParams
 
-            enum CodingKeys: String, CodingKey { case sender, description, preview }
-
-            init(senderPresent: Bool = true, sender: String? = nil, description: String? = nil, preview: String? = nil) {
-                self.senderPresent = senderPresent
-                self.sender = sender
-                self.description = description
-                self.preview = preview
-            }
-
-            /// Lenient: a field of the wrong type is treated as missing, never a failed load.
-            init(from decoder: Decoder) throws {
-                let c = try? decoder.container(keyedBy: CodingKeys.self)
-                senderPresent = c?.contains(.sender) ?? false
-                sender = (try? c?.decodeIfPresent(String.self, forKey: .sender)) ?? nil
-                description = (try? c?.decodeIfPresent(String.self, forKey: .description)) ?? nil
-                preview = (try? c?.decodeIfPresent(String.self, forKey: .preview)) ?? nil
-            }
+        private var rendered: NotificationRenderer.Output {
+            NotificationRenderer.render(kind: kind, type: type, message: message, params: params)
         }
 
-        private var isComment: Bool { kind == "comment" }
-
-        /// A comment notification with everything it needs to render its sentence.
-        private var comment: (sender: String?, description: String, preview: String)? {
-            guard isComment, let params, params.senderPresent,
-                  let description = params.description, let preview = params.preview else { return nil }
-            return (params.sender, description, preview)
-        }
-
-        /// The text shown under the title. User text goes in as format arguments only.
-        var text: String {
-            guard let comment else { return message }
-            let name: String
-            if comment.sender == "Deleted user" {
-                name = String(localized: "Deleted user", bundle: .ui)
-            } else if let first = comment.sender?.split(whereSeparator: \.isWhitespace).first {
-                name = String(first)
-            } else {
-                name = String(localized: "Someone", bundle: .ui)
-            }
-            return String(localized: "\(name) commented on \"\(comment.description)\": \(comment.preview)", bundle: .ui)
-        }
-
-        /// Legacy NOTIF_STYLES titles.
-        var title: String {
-            if isComment { return String(localized: "New Comment", bundle: .ui) }
-            return switch type {
-            case "expense": String(localized: "New Expense", bundle: .ui)
-            case "settlement": String(localized: "Payment Received", bundle: .ui)
-            case "reminder": String(localized: "Payment Reminder", bundle: .ui)
-            default: String(localized: "Update", bundle: .ui)
-            }
-        }
-
-        var systemImage: String {
-            if isComment { return "bubble.left" }
-            return switch type {
-            case "expense": "receipt"
-            case "settlement": "banknote"
-            case "reminder": "bell"
-            default: "info.circle"
-            }
-        }
+        /// The text shown under the title: rendered from kind + params, else `message`.
+        var text: String { rendered.text }
+        /// By known kind, else legacy NOTIF_STYLES by type.
+        var title: String { rendered.title }
+        var systemImage: String { rendered.systemImage }
     }
 
     struct Inbox: Equatable, Sendable {
