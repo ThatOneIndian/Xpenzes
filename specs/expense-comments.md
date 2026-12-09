@@ -15,7 +15,7 @@ Comments section in the expense sheet (`expense_comments_section`), under the sp
 - **List:** oldest first, newest last (`expense_comments_list`). Each row
   `expense_comment_row_<id>` shows the author's first name (first word of `profiles.full_name`),
   the relative time (existing strings: "just now" under 1 min, "{1} min ago" under 60 min,
-  "{1} h ago" under 24 h, "{1} d ago" under 7 days, then the localized medium date), "(edited)" after the time when `edited_at` is not null, and the body.
+  "{1} h ago" under 24 h, "{1} d ago" under 7 days, then the localized medium date: "Dec 8, 2026" / "2026年12月8日", the locale's yMMMd pattern), "(edited)" after the time when `edited_at` is not null, and the body.
 - **Composer**, always at the bottom of the section: text field with placeholder "Add a comment"
   (`expense_comment_field`) and a "Send" button (`expense_comment_send`), disabled while the
   trimmed text is empty, over 1000 characters, or a send is in flight.

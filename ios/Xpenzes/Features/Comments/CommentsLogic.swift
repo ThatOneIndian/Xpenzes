@@ -69,7 +69,8 @@ enum CommentsLogic {
         if hours < 24 { return String(localized: "\(hours) h ago", bundle: .ui) }
         let days = hours / 24
         if days < 7 { return String(localized: "\(days) d ago", bundle: .ui) }
-        return date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(L10n.locale))
+        // yMMMd: "Dec 8, 2026" / "2026年12月8日", same as Android.
+        return date.formatted(Date.FormatStyle().year().month(.abbreviated).day().locale(L10n.locale))
     }
 }
 
