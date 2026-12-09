@@ -23,7 +23,7 @@ Build order (each is one vertical slice, iOS then Android):
 | 11 | [recurring-and-export](recurring-and-export.md) | `group/[id].tsx`, `utils/csv.ts` | ☑ | ☑ |
 | 12 | [account](account.md) | `(tabs)/settings.tsx`, `profile.tsx`, `change-password.tsx`, `delete-account.tsx` | ☑ | ☑ |
 | 13 | [invite-links](invite-links.md) (https links + web fallback) | `utils/invite.ts` | ☑ | ☑ |
-| 14 | [localization](localization.md) (ja, zh-Hans, zh-Hant) | none | ☑ slice 1 | ☑ slice 1 |
+| 14 | [localization](localization.md) (ja, zh-Hans, zh-Hant) | none | ☑ slice 1, ☐ slice 2 (notifications; spec 2026-12-09) | ☑ slice 1, ☐ slice 2 |
 | 15 | [expense-comments](expense-comments.md) | none | ☐ | ☐ |
 | 16 | [group-chat](group-chat.md) | none | ☐ | ☐ |
 
