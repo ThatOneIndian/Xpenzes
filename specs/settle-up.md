@@ -35,20 +35,34 @@ Legacy reference: `app/(app)/group/[id].tsx` (settle + reminder handlers)
    mixed-currency debt). A **Show all** toggle lists every row. Grouped by currency with a total
    per currency when there's more than one. Collapsed until tapped.
 
+9. **Pay <first name> with** (decided 2026-12-09, full rules in `pay-links.md`): when the signed-in
+   user is the DEBTOR, the sheet lists the creditor's payment methods from
+   `get_payment_methods(creditor)` (Venmo, Cash App, PayPal), each with an "Open" button that opens the
+   payment app's https link (amount prefilled only where the app documents it and the debt's currency
+   fits, otherwise a line says why) and a copy button for the handle. Empty, loading and error states
+   never block settling. Opening a link records nothing; afterwards the sheet shows "Paid {1}? Record
+   it below so your balance updates." and the payment is recorded only through the flow above. Never
+   shown to the creditor.
+
 ## Data
-RPCs `create_expense_with_splits`, `get_pair_breakdown`; table `notifications` (insert).
+RPCs `create_expense_with_splits`, `get_pair_breakdown`, `get_payment_methods` (rule 9); table
+`notifications` (insert).
 
 ## Accessibility IDs
 `debt_row_<debtorId>_<creditorId>`, `settle_up_button`, `settle_amount_field`,
 `settle_confirm_button`, `remind_button`, `remind_next_text`, `settle_breakdown_toggle`,
 `settle_breakdown_list`, `settle_breakdown_row_<expenseId>`, `settle_breakdown_show_all`,
-`settle_breakdown_total_<currency>`. The debt row itself opens Settle
+`settle_breakdown_total_<currency>`, and for rule 9 `settle_pay_with_section`, `settle_pay_loading`,
+`settle_pay_with_<kind>`, `settle_copy_handle_<kind>`, `settle_pay_amount_note_<kind>`,
+`settle_pay_empty_text`, `settle_pay_error_text`, `settle_paid_prompt` (`pay-links.md`). The debt row itself opens Settle
 up (there is no separate `settle_up_button`).
 
 ## Acceptance flow
 1. B owes A $30. B taps Settle Up, enters 30 → debt disappears for both; A gets a notification.
 2. B enters 40 → overpayment error.
 3. A taps Remind on a debt → B receives a notification and a push.
+4. B (debtor) sees "Pay <A first name> with" in the sheet; A (creditor) does not. See the acceptance
+   flow in `pay-links.md`.
 
 ## Open questions
 - Rate-limit reminders: **once per day** (decided 2026-11-17). One reminder per sender, per

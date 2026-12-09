@@ -1,0 +1,1119 @@
+{
+ "function": "payLinks: normalizeHandle, formatAmount, noteText, percentEncode, buildPayLink",
+ "description": "Golden cases for pay links (specs/pay-links.md). handles: normalize + validate a typed handle per kind (error keys: empty, invalid_characters, too_long, too_short, needs_letter, checked in that order). encoding: strict RFC 3986 unreserved percent-encoding of the UTF-8 bytes. amounts: formatAmount(Decimal) with the currency's decimals, '.' separator, no grouping, HALF_UP. notes: the note text 'Xpenzes: <group name>' (ASCII whitespace trimmed and collapsed, empty name -> 'Xpenzes', cut to 100 Unicode code points). display: displayHandle(kind, handle), which is also the text the copy buttons copy. links: buildPayLink(kind, handle, amount, currency, groupName, context). Money values are strings; never Double/Float.",
+ "handles": [
+  {
+   "kind": "venmo",
+   "input": "alice1",
+   "valid": true,
+   "normalized": "alice1"
+  },
+  {
+   "kind": "venmo",
+   "input": "@alice1",
+   "valid": true,
+   "normalized": "alice1"
+  },
+  {
+   "kind": "venmo",
+   "input": "  @Alice-Smith_01 ",
+   "valid": true,
+   "normalized": "Alice-Smith_01"
+  },
+  {
+   "kind": "venmo",
+   "input": "abcde",
+   "valid": true,
+   "normalized": "abcde"
+  },
+  {
+   "kind": "venmo",
+   "input": "abcd",
+   "valid": false,
+   "error": "too_short"
+  },
+  {
+   "kind": "venmo",
+   "input": "@@alice1",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "venmo",
+   "input": "alice.smith",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "venmo",
+   "input": "alice smith",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "venmo",
+   "input": "$alice1",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "venmo",
+   "input": " ",
+   "valid": false,
+   "error": "empty"
+  },
+  {
+   "kind": "venmo",
+   "input": "@",
+   "valid": false,
+   "error": "empty"
+  },
+  {
+   "kind": "venmo",
+   "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "valid": true,
+   "normalized": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "kind": "venmo",
+   "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "valid": false,
+   "error": "too_long"
+  },
+  {
+   "kind": "venmo",
+   "input": "aliéce",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "venmo",
+   "input": "Ａlice1",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "venmo",
+   "input": "alice1\n",
+   "valid": true,
+   "normalized": "alice1"
+  },
+  {
+   "kind": "venmo",
+   "input": "-_-_-",
+   "valid": true,
+   "normalized": "-_-_-"
+  },
+  {
+   "kind": "venmo",
+   "input": "Alice_Smith-99",
+   "valid": true,
+   "normalized": "Alice_Smith-99"
+  },
+  {
+   "kind": "venmo",
+   "input": "あいうえお",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "cashapp",
+   "input": "jane",
+   "valid": true,
+   "normalized": "jane"
+  },
+  {
+   "kind": "cashapp",
+   "input": "$jane",
+   "valid": true,
+   "normalized": "jane"
+  },
+  {
+   "kind": "cashapp",
+   "input": "  $Jane123\t",
+   "valid": true,
+   "normalized": "Jane123"
+  },
+  {
+   "kind": "cashapp",
+   "input": "a",
+   "valid": true,
+   "normalized": "a"
+  },
+  {
+   "kind": "cashapp",
+   "input": "1",
+   "valid": false,
+   "error": "needs_letter"
+  },
+  {
+   "kind": "cashapp",
+   "input": "123456",
+   "valid": false,
+   "error": "needs_letter"
+  },
+  {
+   "kind": "cashapp",
+   "input": "$",
+   "valid": false,
+   "error": "empty"
+  },
+  {
+   "kind": "cashapp",
+   "input": "$$jane",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "cashapp",
+   "input": "@jane",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "cashapp",
+   "input": "jane_doe",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "cashapp",
+   "input": "jane-doe",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "cashapp",
+   "input": "j ane",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "cashapp",
+   "input": "aaaaaaaaaaaaaaaaaaaa",
+   "valid": true,
+   "normalized": "aaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "kind": "cashapp",
+   "input": "aaaaaaaaaaaaaaaaaaaaa",
+   "valid": false,
+   "error": "too_long"
+  },
+  {
+   "kind": "cashapp",
+   "input": "1111111111111111111a",
+   "valid": true,
+   "normalized": "1111111111111111111a"
+  },
+  {
+   "kind": "cashapp",
+   "input": "11111111111111111111",
+   "valid": false,
+   "error": "needs_letter"
+  },
+  {
+   "kind": "cashapp",
+   "input": "jané",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "cashapp",
+   "input": "ｊane",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "cashapp",
+   "input": "JANE",
+   "valid": true,
+   "normalized": "JANE"
+  },
+  {
+   "kind": "paypal",
+   "input": "jane",
+   "valid": true,
+   "normalized": "jane"
+  },
+  {
+   "kind": "paypal",
+   "input": "Jane123",
+   "valid": true,
+   "normalized": "Jane123"
+  },
+  {
+   "kind": "paypal",
+   "input": "a",
+   "valid": true,
+   "normalized": "a"
+  },
+  {
+   "kind": "paypal",
+   "input": "12345",
+   "valid": true,
+   "normalized": "12345"
+  },
+  {
+   "kind": "paypal",
+   "input": "  jane  ",
+   "valid": true,
+   "normalized": "jane"
+  },
+  {
+   "kind": "paypal",
+   "input": "$jane",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "paypal",
+   "input": "@jane",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "paypal",
+   "input": "jane-doe",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "paypal",
+   "input": "jane_doe",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "paypal",
+   "input": "jane.doe",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "paypal",
+   "input": "jane doe",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "paypal",
+   "input": "aaaaaaaaaaaaaaaaaaaa",
+   "valid": true,
+   "normalized": "aaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "kind": "paypal",
+   "input": "aaaaaaaaaaaaaaaaaaaaa",
+   "valid": false,
+   "error": "too_long"
+  },
+  {
+   "kind": "paypal",
+   "input": "",
+   "valid": false,
+   "error": "empty"
+  },
+  {
+   "kind": "paypal",
+   "input": "jané",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "paypal",
+   "input": "ｊane",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "paypal",
+   "input": "paypal.me/jane",
+   "valid": false,
+   "error": "invalid_characters"
+  },
+  {
+   "kind": "paypal",
+   "input": "https://paypal.me/jane",
+   "valid": false,
+   "error": "invalid_characters"
+  }
+ ],
+ "display": [
+  {
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "expected": "@Alice-V1"
+  },
+  {
+   "kind": "cashapp",
+   "handle": "JaneDoe",
+   "expected": "$JaneDoe"
+  },
+  {
+   "kind": "paypal",
+   "handle": "JaneDoe",
+   "expected": "paypal.me/JaneDoe"
+  }
+ ],
+ "encoding": [
+  {
+   "input": "Xpenzes: Trip",
+   "expected": "Xpenzes%3A%20Trip"
+  },
+  {
+   "input": "Tokyo Weekend Trip",
+   "expected": "Tokyo%20Weekend%20Trip"
+  },
+  {
+   "input": "a b",
+   "expected": "a%20b"
+  },
+  {
+   "input": "&",
+   "expected": "%26"
+  },
+  {
+   "input": "#",
+   "expected": "%23"
+  },
+  {
+   "input": "?",
+   "expected": "%3F"
+  },
+  {
+   "input": "+",
+   "expected": "%2B"
+  },
+  {
+   "input": "=",
+   "expected": "%3D"
+  },
+  {
+   "input": "/",
+   "expected": "%2F"
+  },
+  {
+   "input": "%",
+   "expected": "%25"
+  },
+  {
+   "input": "100% sure",
+   "expected": "100%25%20sure"
+  },
+  {
+   "input": "a&b=c#d?e+f/g%h",
+   "expected": "a%26b%3Dc%23d%3Fe%2Bf%2Fg%25h"
+  },
+  {
+   "input": "-._~",
+   "expected": "-._~"
+  },
+  {
+   "input": "ABCxyz019",
+   "expected": "ABCxyz019"
+  },
+  {
+   "input": "~tilde~",
+   "expected": "~tilde~"
+  },
+  {
+   "input": "!*'();:@$,[]",
+   "expected": "%21%2A%27%28%29%3B%3A%40%24%2C%5B%5D"
+  },
+  {
+   "input": "café",
+   "expected": "caf%C3%A9"
+  },
+  {
+   "input": "🍣",
+   "expected": "%F0%9F%8D%A3"
+  },
+  {
+   "input": "👨‍👩‍👧",
+   "expected": "%F0%9F%91%A8%E2%80%8D%F0%9F%91%A9%E2%80%8D%F0%9F%91%A7"
+  },
+  {
+   "input": "東京旅行",
+   "expected": "%E6%9D%B1%E4%BA%AC%E6%97%85%E8%A1%8C"
+  },
+  {
+   "input": "台北之旅",
+   "expected": "%E5%8F%B0%E5%8C%97%E4%B9%8B%E6%97%85"
+  },
+  {
+   "input": "日本語 と English",
+   "expected": "%E6%97%A5%E6%9C%AC%E8%AA%9E%20%E3%81%A8%20English"
+  },
+  {
+   "input": "line1\nline2",
+   "expected": "line1%0Aline2"
+  },
+  {
+   "input": "tab\there",
+   "expected": "tab%09here"
+  },
+  {
+   "input": "",
+   "expected": ""
+  },
+  {
+   "input": "  ",
+   "expected": "%20%20"
+  },
+  {
+   "input": " nbsp",
+   "expected": "%C2%A0nbsp"
+  },
+  {
+   "input": "é",
+   "expected": "e%CC%81"
+  },
+  {
+   "input": "\"quote\"",
+   "expected": "%22quote%22"
+  },
+  {
+   "input": "<tag>",
+   "expected": "%3Ctag%3E"
+  },
+  {
+   "input": "back\\slash",
+   "expected": "back%5Cslash"
+  },
+  {
+   "input": "🇯🇵",
+   "expected": "%F0%9F%87%AF%F0%9F%87%B5"
+  },
+  {
+   "input": "x",
+   "expected": "x"
+  }
+ ],
+ "amounts": [
+  {
+   "amount": "30",
+   "currency": "USD",
+   "expected": "30.00"
+  },
+  {
+   "amount": "12.5",
+   "currency": "USD",
+   "expected": "12.50"
+  },
+  {
+   "amount": "0.5",
+   "currency": "USD",
+   "expected": "0.50"
+  },
+  {
+   "amount": "12.345",
+   "currency": "USD",
+   "expected": "12.35"
+  },
+  {
+   "amount": "12.344",
+   "currency": "USD",
+   "expected": "12.34"
+  },
+  {
+   "amount": "1000000",
+   "currency": "USD",
+   "expected": "1000000.00"
+  },
+  {
+   "amount": "7.999",
+   "currency": "USD",
+   "expected": "8.00"
+  },
+  {
+   "amount": "1200",
+   "currency": "JPY",
+   "expected": "1200"
+  },
+  {
+   "amount": "1200.4",
+   "currency": "JPY",
+   "expected": "1200"
+  },
+  {
+   "amount": "1200.5",
+   "currency": "JPY",
+   "expected": "1201"
+  },
+  {
+   "amount": "0.4",
+   "currency": "JPY",
+   "expected": "0"
+  },
+  {
+   "amount": "350",
+   "currency": "TWD",
+   "expected": "350"
+  },
+  {
+   "amount": "350.5",
+   "currency": "TWD",
+   "expected": "351"
+  },
+  {
+   "amount": "350.49",
+   "currency": "TWD",
+   "expected": "350"
+  },
+  {
+   "amount": "45.5",
+   "currency": "EUR",
+   "expected": "45.50"
+  },
+  {
+   "amount": "45",
+   "currency": "EUR",
+   "expected": "45.00"
+  },
+  {
+   "amount": "99.999",
+   "currency": "EUR",
+   "expected": "100.00"
+  },
+  {
+   "amount": "8.1",
+   "currency": "GBP",
+   "expected": "8.10"
+  },
+  {
+   "amount": "8",
+   "currency": "GBP",
+   "expected": "8.00"
+  },
+  {
+   "amount": "0.005",
+   "currency": "GBP",
+   "expected": "0.01"
+  }
+ ],
+ "notes": [
+  {
+   "groupName": "Tokyo Trip",
+   "expected": "Xpenzes: Tokyo Trip"
+  },
+  {
+   "groupName": "  Tokyo   Trip  ",
+   "expected": "Xpenzes: Tokyo Trip"
+  },
+  {
+   "groupName": "",
+   "expected": "Xpenzes"
+  },
+  {
+   "groupName": "   ",
+   "expected": "Xpenzes"
+  },
+  {
+   "groupName": "Line\none",
+   "expected": "Xpenzes: Line one"
+  },
+  {
+   "groupName": "東京旅行",
+   "expected": "Xpenzes: 東京旅行"
+  },
+  {
+   "groupName": "Dinner 🍣 & drinks",
+   "expected": "Xpenzes: Dinner 🍣 & drinks"
+  },
+  {
+   "groupName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "expected": "Xpenzes: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "groupName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "expected": "Xpenzes: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "groupName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "expected": "Xpenzes: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "groupName": "🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣",
+   "expected": "Xpenzes: 🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣"
+  },
+  {
+   "groupName": "🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣",
+   "expected": "Xpenzes: 🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣🍣"
+  },
+  {
+   "groupName": " Spaced ",
+   "expected": "Xpenzes:  Spaced "
+  }
+ ],
+ "links": [
+  {
+   "name": "venmo USD whole",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&amount=30.00&note=Xpenzes%3A%20Tokyo%20Trip",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "venmo USD one decimal",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "12.5",
+   "currency": "USD",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&amount=12.50&note=Xpenzes%3A%20Tokyo%20Trip",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "venmo USD two decimals",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "12.50",
+   "currency": "USD",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&amount=12.50&note=Xpenzes%3A%20Tokyo%20Trip",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "venmo USD rounds half up",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "12.345",
+   "currency": "USD",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&amount=12.35&note=Xpenzes%3A%20Tokyo%20Trip",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "venmo JPY: only USD, no amount",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "1200",
+   "currency": "JPY",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&note=Xpenzes%3A%20Tokyo%20Trip",
+   "amountPrefilled": false,
+   "amountNote": "usd_only"
+  },
+  {
+   "name": "venmo TWD: only USD, no amount",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "350",
+   "currency": "TWD",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&note=Xpenzes%3A%20Tokyo%20Trip",
+   "amountPrefilled": false,
+   "amountNote": "usd_only"
+  },
+  {
+   "name": "venmo EUR: only USD, no amount",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "45.5",
+   "currency": "EUR",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&note=Xpenzes%3A%20Tokyo%20Trip",
+   "amountPrefilled": false,
+   "amountNote": "usd_only"
+  },
+  {
+   "name": "venmo GBP: only USD, no amount",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "8",
+   "currency": "GBP",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&note=Xpenzes%3A%20Tokyo%20Trip",
+   "amountPrefilled": false,
+   "amountNote": "usd_only"
+  },
+  {
+   "name": "venmo note with reserved characters",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "R&D #1? a+b=c/d 100%",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&amount=30.00&note=Xpenzes%3A%20R%26D%20%231%3F%20a%2Bb%3Dc%2Fd%20100%25",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "venmo note with emoji",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "Sushi 🍣 night",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&amount=30.00&note=Xpenzes%3A%20Sushi%20%F0%9F%8D%A3%20night",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "venmo note Japanese",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "東京旅行",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&amount=30.00&note=Xpenzes%3A%20%E6%9D%B1%E4%BA%AC%E6%97%85%E8%A1%8C",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "venmo note Chinese",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "台北之旅",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&amount=30.00&note=Xpenzes%3A%20%E5%8F%B0%E5%8C%97%E4%B9%8B%E6%97%85",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "venmo empty group name",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&amount=30.00&note=Xpenzes",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "venmo whitespace-only group name",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "   ",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&amount=30.00&note=Xpenzes",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "venmo group name with newline",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "Line\none",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&amount=30.00&note=Xpenzes%3A%20Line%20one",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "venmo long group name is cut",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&amount=30.00&note=Xpenzes%3A%20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "venmo non-USD with Japanese note",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "1200",
+   "currency": "JPY",
+   "groupName": "東京旅行",
+   "context": "settle",
+   "url": "https://venmo.com/Alice-V1?txn=pay&note=Xpenzes%3A%20%E6%9D%B1%E4%BA%AC%E6%97%85%E8%A1%8C",
+   "amountPrefilled": false,
+   "amountNote": "usd_only"
+  },
+  {
+   "name": "venmo underscore handle",
+   "kind": "venmo",
+   "handle": "a_b-c_d",
+   "amount": "5",
+   "currency": "USD",
+   "groupName": "Trip",
+   "context": "settle",
+   "url": "https://venmo.com/a_b-c_d?txn=pay&amount=5.00&note=Xpenzes%3A%20Trip",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "cashapp USD: no amount in link",
+   "kind": "cashapp",
+   "handle": "JaneDoe",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://cash.app/$JaneDoe",
+   "amountPrefilled": false,
+   "amountNote": "not_supported"
+  },
+  {
+   "name": "cashapp JPY: no amount in link",
+   "kind": "cashapp",
+   "handle": "JaneDoe",
+   "amount": "1200",
+   "currency": "JPY",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://cash.app/$JaneDoe",
+   "amountPrefilled": false,
+   "amountNote": "not_supported"
+  },
+  {
+   "name": "cashapp ignores the note",
+   "kind": "cashapp",
+   "handle": "jane1",
+   "amount": "12.5",
+   "currency": "USD",
+   "groupName": "R&D #1?",
+   "context": "settle",
+   "url": "https://cash.app/$jane1",
+   "amountPrefilled": false,
+   "amountNote": "not_supported"
+  },
+  {
+   "name": "cashapp digits and one letter",
+   "kind": "cashapp",
+   "handle": "1234567890123456789a",
+   "amount": "5",
+   "currency": "USD",
+   "groupName": "",
+   "context": "settle",
+   "url": "https://cash.app/$1234567890123456789a",
+   "amountPrefilled": false,
+   "amountNote": "not_supported"
+  },
+  {
+   "name": "paypal USD whole",
+   "kind": "paypal",
+   "handle": "JaneDoe",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://paypal.me/JaneDoe/30.00USD",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "paypal USD one decimal",
+   "kind": "paypal",
+   "handle": "JaneDoe",
+   "amount": "12.5",
+   "currency": "USD",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://paypal.me/JaneDoe/12.50USD",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "paypal USD rounds half up",
+   "kind": "paypal",
+   "handle": "JaneDoe",
+   "amount": "12.345",
+   "currency": "USD",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://paypal.me/JaneDoe/12.35USD",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "paypal EUR",
+   "kind": "paypal",
+   "handle": "JaneDoe",
+   "amount": "45.5",
+   "currency": "EUR",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://paypal.me/JaneDoe/45.50EUR",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "paypal GBP whole",
+   "kind": "paypal",
+   "handle": "JaneDoe",
+   "amount": "8",
+   "currency": "GBP",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://paypal.me/JaneDoe/8.00GBP",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "paypal JPY zero decimals",
+   "kind": "paypal",
+   "handle": "JaneDoe",
+   "amount": "1200",
+   "currency": "JPY",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://paypal.me/JaneDoe/1200JPY",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "paypal JPY rounds half up",
+   "kind": "paypal",
+   "handle": "JaneDoe",
+   "amount": "1200.5",
+   "currency": "JPY",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://paypal.me/JaneDoe/1201JPY",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "paypal TWD zero decimals",
+   "kind": "paypal",
+   "handle": "JaneDoe",
+   "amount": "350",
+   "currency": "TWD",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://paypal.me/JaneDoe/350TWD",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "paypal TWD rounds half up",
+   "kind": "paypal",
+   "handle": "JaneDoe",
+   "amount": "350.5",
+   "currency": "TWD",
+   "groupName": "Tokyo Trip",
+   "context": "settle",
+   "url": "https://paypal.me/JaneDoe/351TWD",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "paypal large USD amount has no grouping",
+   "kind": "paypal",
+   "handle": "JaneDoe",
+   "amount": "1234567.8",
+   "currency": "USD",
+   "groupName": "Trip",
+   "context": "settle",
+   "url": "https://paypal.me/JaneDoe/1234567.80USD",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "paypal never carries a note",
+   "kind": "paypal",
+   "handle": "JaneDoe",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "R&D #1? 🍣 東京",
+   "context": "settle",
+   "url": "https://paypal.me/JaneDoe/30.00USD",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "paypal short handle",
+   "kind": "paypal",
+   "handle": "a",
+   "amount": "1",
+   "currency": "USD",
+   "groupName": "",
+   "context": "settle",
+   "url": "https://paypal.me/a/1.00USD",
+   "amountPrefilled": true,
+   "amountNote": null
+  },
+  {
+   "name": "venmo card: no amount, no note",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "Tokyo Trip",
+   "context": "card",
+   "url": "https://venmo.com/Alice-V1",
+   "amountPrefilled": false,
+   "amountNote": null
+  },
+  {
+   "name": "cashapp card: no amount, no note",
+   "kind": "cashapp",
+   "handle": "JaneDoe",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "Tokyo Trip",
+   "context": "card",
+   "url": "https://cash.app/$JaneDoe",
+   "amountPrefilled": false,
+   "amountNote": null
+  },
+  {
+   "name": "paypal card: no amount, no note",
+   "kind": "paypal",
+   "handle": "JaneDoe",
+   "amount": "30",
+   "currency": "USD",
+   "groupName": "Tokyo Trip",
+   "context": "card",
+   "url": "https://paypal.me/JaneDoe",
+   "amountPrefilled": false,
+   "amountNote": null
+  },
+  {
+   "name": "venmo card ignores a currency mismatch",
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "amount": "1200",
+   "currency": "JPY",
+   "groupName": "R&D 🍣",
+   "context": "card",
+   "url": "https://venmo.com/Alice-V1",
+   "amountPrefilled": false,
+   "amountNote": null
+  },
+  {
+   "name": "cashapp card",
+   "kind": "cashapp",
+   "handle": "1a",
+   "amount": "0",
+   "currency": "USD",
+   "groupName": "",
+   "context": "card",
+   "url": "https://cash.app/$1a",
+   "amountPrefilled": false,
+   "amountNote": null
+  }
+ ]
+}
