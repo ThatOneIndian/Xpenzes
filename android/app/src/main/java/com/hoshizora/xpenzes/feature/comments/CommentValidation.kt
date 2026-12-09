@@ -1,22 +1,17 @@
 package com.hoshizora.xpenzes.feature.comments
 
-/** specs/expense-comments.md rule 2. The server trims with the same set and is authoritative. */
+import com.hoshizora.xpenzes.core.text.UserText
+
+/** specs/expense-comments.md rule 2: the shared trim ([UserText]) with the 1000-character limit. */
 object CommentValidation {
     const val MAX_LENGTH = 1000
 
-    /** Exact trim set: all single UTF-16 units, so a Char check is exact. */
-    val TRIM_SET: Set<Char> = buildSet {
-        for (c in '\u0009'..'\u000D') add(c)
-        add(' '); add('\u0085'); add('\u00A0'); add('\u1680')
-        for (c in '\u2000'..'\u200A') add(c)
-        add('\u2028'); add('\u2029'); add('\u202F'); add('\u205F'); add('\u3000')
-        add('\u200B'); add('\u200C'); add('\u200D'); add('\u2060'); add('\uFEFF')
-    }
+    val TRIM_SET: Set<Char> get() = UserText.TRIM_SET
 
-    fun trim(text: String): String = text.trim { it in TRIM_SET }
+    fun trim(text: String): String = UserText.trim(text)
 
     /** Length in Unicode code points (Postgres char_length). */
-    fun length(trimmed: String): Int = trimmed.codePointCount(0, trimmed.length)
+    fun length(trimmed: String): Int = UserText.length(trimmed)
 
     sealed interface Result {
         data class Valid(val body: String) : Result
@@ -24,10 +19,9 @@ object CommentValidation {
         data object TooLong : Result
     }
 
-    fun validate(text: String): Result {
-        val trimmed = trim(text)
-        if (trimmed.isEmpty()) return Result.Empty
-        if (length(trimmed) > MAX_LENGTH) return Result.TooLong
-        return Result.Valid(trimmed)
+    fun validate(text: String): Result = when (val r = UserText.validate(text, MAX_LENGTH)) {
+        is UserText.Result.Valid -> Result.Valid(r.body)
+        UserText.Result.Empty -> Result.Empty
+        UserText.Result.TooLong -> Result.TooLong
     }
 }

@@ -36,6 +36,7 @@
     <string name="cancel">取消</string>
     <string name="change_password">變更密碼</string>
     <string name="charged_to_card">信用卡扣款金額</string>
+    <string name="chat">聊天</string>
     <string name="check_the_amount">請檢查金額</string>
     <string name="check_your_email_to_confirm_your_account_then_sign_in">請查看電子郵件確認帳號，然後登入。</string>
     <string name="check_your_new_email_address_to_confirm_the_change">請查看新的電子郵件地址以確認變更。</string>
@@ -66,13 +67,16 @@
     <string name="couldnt_change_password">無法變更密碼</string>
     <string name="couldnt_delete_account">無法刪除帳號</string>
     <string name="couldnt_delete_your_comment">無法刪除你的留言。</string>
+    <string name="couldnt_delete_your_message">無法刪除你的訊息。</string>
     <string name="couldnt_join">無法加入</string>
     <string name="couldnt_load_comments">無法載入留言。</string>
+    <string name="couldnt_load_messages">無法載入訊息。</string>
     <string name="couldnt_post_your_comment">無法發佈你的留言。</string>
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">無法連線到伺服器。請檢查網路連線後再試一次。</string>
     <string name="couldnt_read_receipt">無法辨識收據</string>
     <string name="couldnt_send">傳送失敗</string>
     <string name="couldnt_update_your_comment">無法更新你的留言。</string>
+    <string name="couldnt_update_your_message">無法更新你的訊息。</string>
     <string name="create_account">建立帳號</string>
     <string name="create_group">建立群組</string>
     <string name="create_or_join_a_group_to_start_splitting_expenses">建立或加入群組，開始分攤支出。</string>
@@ -88,6 +92,7 @@
     <string name="delete_this_comment">刪除這則留言？</string>
     <string name="delete_this_expense">要刪除這筆支出嗎？</string>
     <string name="delete_this_group">要刪除這個群組嗎？</string>
+    <string name="delete_this_message">刪除這則訊息？</string>
     <string name="delete_your_account">要刪除你的帳號嗎？</string>
     <string name="deleted_user">已刪除的使用者</string>
     <string name="deleting">正在刪除…</string>
@@ -157,13 +162,18 @@
     <string name="just_now">剛剛</string>
     <string name="language">語言</string>
     <string name="link_expired">連結已過期</string>
+    <string name="loading_earlier_messages">正在載入較早的訊息…</string>
     <string name="members">成員</string>
     <string name="merchant">商家</string>
+    <string name="message">訊息</string>
+    <string name="message_deleted">訊息已刪除</string>
+    <string name="messages_can_be_at_most_2000_characters">訊息最多 2000 個字元。</string>
     <string name="missing_fields">有未填寫的欄位</string>
     <string name="missing_info">資料不完整</string>
     <string name="missing_password">未輸入密碼</string>
     <string name="mixed_currencies_settled_in_usd_n">多種貨幣，以 USD 結清：%1$s</string>
     <string name="monthly">每月</string>
+    <string name="mute">靜音</string>
     <string name="n_commented_on_n2_n3">%1$s 在「%2$s」留言：%3$s</string>
     <plurals name="n_comments">
         <item quantity="other">%1$s 則留言</item>
@@ -177,6 +187,9 @@
     <string name="n_owes_n2">%1$s欠%2$s</string>
     <string name="n_owes_you">%1$s欠你</string>
     <string name="n_paid_n2">%1$s付款 · %2$s</string>
+    <plurals name="n_unread_messages">
+        <item quantity="other">%1$s 則未讀訊息</item>
+    </plurals>
     <string name="n_weekly_next_n2">%1$s 每週 • 下次 %2$s</string>
     <string name="name_username_and_email_are_required">姓名、使用者名稱和電子郵件為必填。</string>
     <string name="new_comment">新留言</string>
@@ -192,6 +205,7 @@
     <string name="no_google_account_is_available_on_this_device">這台裝置上沒有可用的 Google 帳號。</string>
     <string name="no_items">沒有項目</string>
     <string name="no_members_selected">未選擇成員</string>
+    <string name="no_messages_yet_say_hello">還沒有訊息。打個招呼吧！</string>
     <string name="no_pending_friend_requests">沒有待回應的好友邀請。</string>
     <string name="no_pending_group_invites">沒有待回應的群組邀請。</string>
     <string name="no_recent_activity">目前沒有最近動態。</string>
@@ -199,6 +213,7 @@
     <string name="not_found">找不到</string>
     <string name="not_included">未包含</string>
     <string name="not_selected_text">未選取</string>
+    <string name="not_sent_tap_to_retry">未傳送。點一下重試。</string>
     <string name="not_set">未設定</string>
     <string name="nothing_found">找不到內容</string>
     <string name="nothing_to_export">沒有可匯出的內容</string>
@@ -273,6 +288,7 @@
     <string name="send">傳送</string>
     <string name="send_a_new_link">傳送新連結</string>
     <string name="send_code">傳送驗證碼</string>
+    <string name="sending">正在傳送…</string>
     <string name="settings">設定</string>
     <string name="settlement">結清</string>
     <string name="settlement_failed">結清失敗</string>
@@ -330,6 +346,7 @@
     <string name="to_add_a_password_sign_out_and_use_forgot_password">如需新增密碼，請登出並使用「忘記密碼？」。</string>
     <string name="to_change_your_password_go_to_settings_change_password_to_re">如需變更密碼，請前往「設定 → 變更密碼」。如需重設，請先登出。</string>
     <string name="to_pay_n">應付：%1$s</string>
+    <string name="today">今天</string>
     <string name="too_many_attempts">嘗試次數過多</string>
     <string name="too_many_attempts_try_again_in_a_minute">嘗試次數過多，請一分鐘後再試一次。</string>
     <string name="too_short">太短</string>
@@ -349,6 +366,7 @@
     <string name="unknown_group">未知群組</string>
     <string name="unknown_member">未知成員</string>
     <string name="unknown_user">未知使用者</string>
+    <string name="unmute">取消靜音</string>
     <string name="unnamed_group">未命名群組</string>
     <string name="unpin">取消釘選</string>
     <string name="update">動態</string>
@@ -365,6 +383,7 @@
     <string name="what_was_it_for">這筆支出是什麼？</string>
     <string name="whats_this_for">這筆付款是什麼？</string>
     <string name="xpenzes">Xpenzes</string>
+    <string name="yesterday">昨天</string>
     <string name="you">你</string>
     <string name="you_and_n">你和%1$s</string>
     <string name="you_are_already_friends_with_this_user">你們已經是好友了。</string>
@@ -389,5 +408,7 @@
     <string name="your_profile_is_anonymized_and_stays_in_your_groups_as_delet">你的個人資料將被匿名化，並以「Deleted user」的身分保留在群組中，以維持餘額完整。你的好友關係將解除，沒有其他成員的群組將被刪除，你擁有的群組將移交給加入最久的成員。</string>
     <string name="your_share_of_this_months_expenses_will_show_up_here">你本月分攤的支出會顯示在這裡。</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">共同支出會保留，只是你和%1$s不再是好友。</string>
+    <string name="youre_offline_messages_will_send_when_youre_back_online">你目前離線。恢復連線後就會傳送訊息。</string>
+    <string name="youre_sending_messages_too_fast_wait_a_moment_and_try_again">你傳送訊息太快了。請稍候再試。</string>
     <string name="youre_signed_in">你已登入</string>
 </resources>
