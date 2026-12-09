@@ -10,6 +10,8 @@ enum ProfileLocaleAPI {
     }
 
     static func save(_ language: AppLanguage) async {
+        // Unit tests run inside the app; a session left on the test simulator must not write to the live profile.
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         _ = try? await Backend.client.rpc("set_my_locale", params: ["p_locale": wireValue(for: language)]).execute()
     }
 }
