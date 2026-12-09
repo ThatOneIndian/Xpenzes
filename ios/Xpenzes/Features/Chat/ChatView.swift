@@ -41,6 +41,9 @@ struct ChatView: View {
     @State private var scrollPosition = ScrollPosition()
     /// Content height when an older page was requested; the growth past it is the prepended rows.
     @State private var prependBaseHeight: CGFloat?
+    /// Whether the list is near the top now, so a page that finishes loading there can start the next.
+    @State private var isNearTop = false
+    @State private var contentHeight: CGFloat = 0
     @FocusState private var composerFocused: Bool
     let title: String
 
@@ -173,7 +176,11 @@ struct ChatView: View {
             } action: { old, new in
                 // Rule 7: the older page loads when the user scrolls up to the top, not when the
                 // list is built (the stack isn't lazy, so the loader row's onAppear fires at once).
-                if new.nearTop, !old.nearTop, model.hasMore, model.olderState == .idle {
+                // A level, not an edge: reaching the top while a page is still loading (a fast fling)
+                // must still load the next one once that page is in.
+                if new.nearTop != isNearTop { isNearTop = new.nearTop }
+                if new.contentHeight != contentHeight { contentHeight = new.contentHeight }
+                if new.nearTop, prependBaseHeight == nil, model.hasMore, model.olderState == .idle {
                     prependBaseHeight = new.contentHeight
                     Task { await model.loadOlder() }
                 }
@@ -196,7 +203,18 @@ struct ChatView: View {
             .onChange(of: model.bottomToken) {
                 Task { @MainActor in proxy.scrollTo("chat_bottom", anchor: .bottom) }
             }
-            .onChange(of: model.olderState) { if model.olderState == .failed { prependBaseHeight = nil } }
+            .onChange(of: model.olderState) {
+                if model.olderState == .failed { prependBaseHeight = nil }
+                // Still at the top after a page landed (and was offset), with no scroll since: go on.
+                if model.olderState == .idle, isNearTop, prependBaseHeight == nil, model.hasMore {
+                    Task { @MainActor in
+                        // Next run loop: the landed page's geometry update (and its offset) goes first.
+                        guard isNearTop, prependBaseHeight == nil, model.olderState == .idle, model.hasMore else { return }
+                        prependBaseHeight = contentHeight
+                        await model.loadOlder()
+                    }
+                }
+            }
         }
     }
 
