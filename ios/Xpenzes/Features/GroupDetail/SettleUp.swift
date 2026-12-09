@@ -198,6 +198,7 @@ struct SettleUpSheet: View {
     @State private var showAllRows = false
     @State private var breakdown: [BreakdownRow]?
     @State private var breakdownError: String?
+    @State private var payModel = PayOptionsModel()
 
     private var members: [GroupMember] { model.data?.members ?? [] }
     private func fullName(_ id: UUID) -> String { members.first { $0.userID == id }?.fullName ?? String(localized: "Someone", bundle: .ui) }
@@ -301,6 +302,14 @@ struct SettleUpSheet: View {
                 Text("Amount paid").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
                 XTextField(placeholder: "0", text: $amountText, id: "settle_amount_field",
                            keyboard: currency.decimals == 0 ? .numberPad : .decimalPad)
+
+                // pay-links.md rules 10-17: debtor only.
+                if PayOptionsModel.showsSettleSection(debtorID: debt.debtorID, me: me) {
+                    PayOptionsView(model: payModel, target: debt.creditorID, firstName: firstName(debt.creditorID),
+                                   mode: .settle(debt: debt.amount, currency: currency, groupName: groupName, amountText: amountText))
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("settle_pay_with_section")
+                }
                 PrimaryButton(title: "Record payment", id: "settle_confirm_button", isLoading: saving) { Task { await settle() } }
 
                 // Rule 6: creditor only.

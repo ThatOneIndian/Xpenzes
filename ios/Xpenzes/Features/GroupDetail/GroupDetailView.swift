@@ -14,6 +14,7 @@ struct GroupDetailView: View {
     @State private var showInviteLink = false
     @State private var showEdit = false
     @State private var memberToRemove: GroupMember?
+    @State private var cardMember: GroupMember?
     @State private var settling: PairDebt?
     @State private var recurring: [RecurringExpense] = []
     @State private var exportFile: ShareFile?
@@ -73,6 +74,7 @@ struct GroupDetailView: View {
                 }
             }
             .sheet(isPresented: $showInviteFriends) { InviteFriendsSheet(model: model) }
+            .sheet(item: $cardMember) { MemberPayCardSheet(member: $0) }
             .sheet(item: $exportFile) { ShareSheet(url: $0.url) }
             .alert("Nothing to Export", isPresented: $nothingToExport) { Button("OK") {} } message: {
                 Text("This group has no expenses yet.")
@@ -221,6 +223,14 @@ struct GroupDetailView: View {
                             }
                             .disabled(!removable)
                             .accessibilityIdentifier(removable ? "remove_member_button_\(member.userID.uuidString.lowercased())" : "member_\(member.userID.uuidString.lowercased())")
+                            if member.hasPayCard(me: me) {
+                                Button { cardMember = member } label: {
+                                    Image(systemName: "creditcard").font(.caption).foregroundStyle(Theme.Colors.accent)
+                                        .padding(6)
+                                }
+                                .accessibilityLabel("How \(member.firstName) likes to be paid")
+                                .accessibilityIdentifier("member_card_button_\(member.userID.uuidString.lowercased())")
+                            }
                             if !isDirect { friendControl(for: member) }
                         }
                     }
