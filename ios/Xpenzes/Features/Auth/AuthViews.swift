@@ -13,11 +13,11 @@ struct SignInView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     Spacer(minLength: 48)
-                    Text("💸")
-                        .font(.system(size: 32))
-                        .frame(width: 64, height: 64)
-                        .background(Theme.Colors.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: Theme.Radius.lg))
-                        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.lg).stroke(Theme.Colors.accent.opacity(0.2)))
+                    Image("LogoMark")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 72, height: 72)
+                        .accessibilityHidden(true)
                     ScreenTitle(title: "Xpenzes", subtitle: "split expenses, not friendships")
                         .padding(.bottom, 16)
 
