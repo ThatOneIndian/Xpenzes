@@ -49,8 +49,14 @@ Delete Account, and Sign Out.
    5. Needs Supabase → Authentication → "Allow manual linking" on. Uses the existing native
       client IDs; no Apple Services ID or browser OAuth.
 
+**How to pay me** (decided 2026-12-09)
+8. Settings has a row "How to pay me" (`pay_methods_button`) that opens a screen where the user
+   lists how they like to be paid (Venmo, Cash App, PayPal.me): add, edit, reorder, remove. Full
+   rules, validation and screens are in `pay-links.md`. Deleting the account removes these entries
+   (`pay-links.md` rule 18).
+
 ## Data
-`profiles`; `auth.updateUser`; RPC `delete_my_account`.
+`profiles`; `auth.updateUser`; RPC `delete_my_account`; table `payment_methods` (`pay-links.md`).
 
 ## Accessibility IDs
 `home_currency_picker`, `profile_button`, `change_password_button`, `delete_account_button`,
@@ -58,7 +64,8 @@ Delete Account, and Sign Out.
 `profile_save_button`, `current_password_field`, `new_password_field`,
 `confirm_password_field`, `change_password_submit`, `delete_confirmation_field`,
 `delete_account_submit`, `sign_in_method_<email|google|apple>`, `link_google_button`,
-`unlink_google_button`, `link_apple_button`, `unlink_apple_button` (Apple on iOS only)
+`unlink_google_button`, `link_apple_button`, `unlink_apple_button` (Apple on iOS only),
+`pay_methods_button` (the rest of the screen's IDs are in `pay-links.md`)
 
 ## Acceptance flow
 1. Change home currency to JPY → Home totals show ¥ with no decimals.

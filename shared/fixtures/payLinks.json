@@ -1,6 +1,6 @@
 {
  "function": "payLinks: normalizeHandle, formatAmount, noteText, percentEncode, buildPayLink",
- "description": "Golden cases for pay links (specs/pay-links.md). handles: normalize + validate a typed handle per kind (error keys: empty, invalid_characters, too_long, too_short, needs_letter, checked in that order). encoding: strict RFC 3986 unreserved percent-encoding of the UTF-8 bytes. amounts: formatAmount(Decimal) with the currency's decimals, '.' separator, no grouping, HALF_UP. notes: the note text 'Xpenzes: <group name>' (ASCII whitespace trimmed and collapsed, empty name -> 'Xpenzes', cut to 100 Unicode code points). links: buildPayLink(kind, handle, amount, currency, groupName, context). Money values are strings; never Double/Float.",
+ "description": "Golden cases for pay links (specs/pay-links.md). handles: normalize + validate a typed handle per kind (error keys: empty, invalid_characters, too_long, too_short, needs_letter, checked in that order). encoding: strict RFC 3986 unreserved percent-encoding of the UTF-8 bytes. amounts: formatAmount(Decimal) with the currency's decimals, '.' separator, no grouping, HALF_UP. notes: the note text 'Xpenzes: <group name>' (ASCII whitespace trimmed and collapsed, empty name -> 'Xpenzes', cut to 100 Unicode code points). display: displayHandle(kind, handle), which is also the text the copy buttons copy. links: buildPayLink(kind, handle, amount, currency, groupName, context). Money values are strings; never Double/Float.",
  "handles": [
   {
    "kind": "venmo",
@@ -337,6 +337,23 @@
    "input": "https://paypal.me/jane",
    "valid": false,
    "error": "invalid_characters"
+  }
+ ],
+ "display": [
+  {
+   "kind": "venmo",
+   "handle": "Alice-V1",
+   "expected": "@Alice-V1"
+  },
+  {
+   "kind": "cashapp",
+   "handle": "JaneDoe",
+   "expected": "$JaneDoe"
+  },
+  {
+   "kind": "paypal",
+   "handle": "JaneDoe",
+   "expected": "paypal.me/JaneDoe"
   }
  ],
  "encoding": [
