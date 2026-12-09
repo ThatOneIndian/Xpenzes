@@ -229,8 +229,21 @@ private fun MessageList(
         }
     }
     val lastKey = items.lastOrNull()?.key
-    LaunchedEffect(lastKey, state.pending.size) {
+    val failedCount = state.pending.count { it.status == PendingStatus.Failed }
+    LaunchedEffect(lastKey, state.pending.size, failedCount) {
         if (positioned && stick && total > 0) listState.animateScrollToItem(total - 1)
+    }
+    // The list gets shorter when the keyboard opens or a composer error appears. While at the
+    // bottom, stay there, so the newest bubble and its "Not sent" caption aren't hidden behind them.
+    val currentStick by androidx.compose.runtime.rememberUpdatedState(stick)
+    val currentTotal by androidx.compose.runtime.rememberUpdatedState(total)
+    LaunchedEffect(listState, positioned) {
+        if (!positioned) return@LaunchedEffect
+        var lastHeight = -1
+        androidx.compose.runtime.snapshotFlow { listState.layoutInfo.viewportSize.height }.collect { h ->
+            if (lastHeight > 0 && h < lastHeight && currentStick && currentTotal > 0) listState.requestScrollToItem(currentTotal - 1)
+            lastHeight = h
+        }
     }
 
     LazyColumn(
@@ -354,7 +367,6 @@ private fun Composer(state: ChatUiState, vm: ChatViewModel, onSent: () -> Unit) 
             state.composerError == ComposerError.CouldntDelete -> str(R.string.couldnt_delete_your_message)
             else -> null
         }
-        error?.let { Text(it, color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("chat_composer_error")) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
                 value = state.text,
@@ -379,5 +391,7 @@ private fun Composer(state: ChatUiState, vm: ChatViewModel, onSent: () -> Unit) 
                 modifier = Modifier.testTag("chat_send"),
             ) { Text(str(if (state.editing != null) R.string.save else R.string.send)) }
         }
+        // Under the field (group-chat.md, Composer).
+        error?.let { Text(it, color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("chat_composer_error")) }
     }
 }
