@@ -87,6 +87,16 @@ class PayMethodsViewModelTest {
         assertEquals(listOf(PayKind.Venmo, PayKind.CashApp), vm.state.value.methods.map { it.kind })
     }
 
+    @Test fun addAfterRemoveWithGapAppendsAfterTheHighestSortOrder() {
+        // acceptance step 3: Venmo 0, PayPal 1, Cash App 2 -> PayPal removed -> Venmo 0, Cash App 2.
+        val api = FakeApi(listOf(m(PayKind.Venmo, 0), m(PayKind.CashApp, 2)))
+        val vm = PayMethodsViewModel(api)
+        vm.openAdd(); vm.setHandle("AlicePP"); vm.save()
+        assertEquals(listOf(Triple(PayKind.PayPal, "AlicePP", 3)), api.inserts)
+        assertEquals(listOf(PayKind.Venmo, PayKind.CashApp, PayKind.PayPal), vm.state.value.methods.map { it.kind })
+        assertEquals(0, nextSortOrder(emptyList()))
+    }
+
     @Test fun editorKindsExcludeUsedOnesAndEditingFixesTheKind() {
         val vm = PayMethodsViewModel(FakeApi(listOf(m(PayKind.Venmo, 0), m(PayKind.PayPal, 1))))
         vm.openAdd()

@@ -120,7 +120,7 @@ class PayMethodsViewModel(private val api: PayMethodsApi = SupabasePayMethodsApi
         }
         viewModelScope.launch {
             try {
-                if (e.editing == null) api.insert(e.kind, handle, s.methods.size) else api.updateHandle(e.kind, handle)
+                if (e.editing == null) api.insert(e.kind, handle, nextSortOrder(s.methods)) else api.updateHandle(e.kind, handle)
                 closeSavingEditor()
                 fetch(initial = false)
             } catch (t: Throwable) {
@@ -186,3 +186,6 @@ class PayMethodsViewModel(private val api: PayMethodsApi = SupabasePayMethodsApi
 
     fun dismissFailure() = _state.update { it.copy(failure = null) }
 }
+
+/** Rule 5: a new method goes after the highest `sort_order` (0 when none); a removal leaves a gap, so the count could collide. */
+internal fun nextSortOrder(methods: List<PayMethod>): Int = (methods.maxOfOrNull { it.sortOrder } ?: -1) + 1

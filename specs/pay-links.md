@@ -87,7 +87,8 @@ member, friend controls) is unchanged; `group-detail.md` only needs a pointer to
 4. **Display text** (`displayHandle`, also what the copy buttons copy): Venmo `@<handle>`, Cash App
    `$<handle>`, PayPal `paypal.me/<handle>`. The brand names are not translated.
 5. **Order.** Methods are listed by `sort_order`, then `kind`. A new method gets `sort_order` = the
-   number of existing methods (appended); ties in `sort_order` fall back to the kind code
+   highest existing `sort_order` + 1, or 0 when there are none (appended; a removal leaves a gap,
+   so the count of rows would collide); ties in `sort_order` fall back to the kind code
    (`cashapp` < `paypal` < `venmo`, as the RPC orders). Move up / down swaps the row with its neighbour, then the
    client writes `sort_order = 0..n-1` for the rows whose value changed (updates, optimistic, reverted
    on failure with "Something went wrong. Please try again."). Order is per user and is the order

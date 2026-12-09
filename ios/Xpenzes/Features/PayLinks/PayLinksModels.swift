@@ -42,7 +42,10 @@ final class PayMethodsModel {
         }
     }
 
-    /// Rule 6: insert `(kind, handle, sort_order = existing count)`.
+    /// Rule 5: appended after the highest `sort_order` (a removal leaves a gap, so `count` could collide).
+    static func nextSortOrder(_ methods: [PaymentMethod]) -> Int { (methods.map(\.sortOrder).max() ?? -1) + 1 }
+
+    /// Rules 5-6: insert `(kind, handle, sort_order = highest + 1, or 0)`.
     func add(kind: PayKind, input: String) async -> SaveOutcome {
         switch PayLinks.normalizeHandle(kind, input) {
         case .failure(let e): return .invalid(e)
@@ -50,7 +53,7 @@ final class PayMethodsModel {
             guard !busy else { return .failed }
             busy = true; defer { busy = false }
             do {
-                try await service.insert(kind: kind, handle: handle, sortOrder: methods.count)
+                try await service.insert(kind: kind, handle: handle, sortOrder: PayMethodsModel.nextSortOrder(methods))
                 await load()
                 return .saved
             } catch {

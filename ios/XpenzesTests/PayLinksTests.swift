@@ -64,6 +64,19 @@ struct PayMethodsModelTests {
         #expect(await service.calls == ["insert venmo Alice-V1 0", "insert cashapp AliceCash 1", "insert paypal AlicePP 2"])
     }
 
+    @Test("acceptance step 3: remove after a move leaves a gap; re-adding appends after the highest sort_order")
+    func addAfterRemoveWithGapDoesNotCollide() async {
+        // Venmo 0, PayPal 1, Cash App 2 (PayPal moved up), then PayPal removed -> Venmo 0, Cash App 2.
+        let service = FakePayService([.init(kind: .venmo, handle: "Alice-V1", sortOrder: 0),
+                                      .init(kind: .cashapp, handle: "AliceCash", sortOrder: 2)])
+        let model = PayMethodsModel(service: service)
+        await model.load()
+        #expect(await model.add(kind: .paypal, input: "AlicePP") == .saved)
+        #expect(await service.calls == ["insert paypal AlicePP 3"])
+        #expect(model.methods.map(\.kind) == [.venmo, .cashapp, .paypal])
+        #expect(PayMethodsModel.nextSortOrder([]) == 0)
+    }
+
     @Test func invalidHandleSavesNothing() async {
         let service = FakePayService()
         let model = PayMethodsModel(service: service)
