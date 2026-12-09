@@ -55,6 +55,10 @@ expense.
 - Photos are resized to at most 2000 px and JPEG ~70% before upload, then stored at
   `receipts/<groupId>/<uuid>.jpg` when the expense is saved (add-expense rule 9).
 - Extra IDs: `receipt_merchant_field`, `receipt_read_text_button`.
+- iOS: while the paste editor is open, "Read text" is pinned in a bottom safe-area inset, so it stays
+  visible and tappable right above the keyboard however long the pasted text gets (Beta 4 report
+  row 10). `ReceiptScanUITests` checks this on iPhone 17 and 17e in en, ja, zh-Hans and zh-Hant
+  and then taps it with the keyboard still up.
 
 ## Parity checklist
 - [x] iOS: all receipt.json cases pass; scanner UI built
