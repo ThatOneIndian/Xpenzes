@@ -126,8 +126,13 @@ struct ChatTests {
     @Test func olderLabelFollowsTheAppLocale() {
         let now = Self.date(2026, 12, 8, 15)
         let ja = ChatLogic.dayLabel(Self.date(2026, 12, 1), now: now, calendar: Self.utc, locale: Locale(identifier: "ja"))
-        #expect(ja != "Dec 1, 2026")
-        #expect(ja.contains("2026") && ja.contains("12"))
+        #expect(ja == "2026年12月1日")
+        let jaSpec = ChatLogic.dayLabel(Self.date(2026, 12, 8, 1), now: Self.date(2026, 12, 20), calendar: Self.utc,
+                                        locale: Locale(identifier: "ja"))
+        #expect(jaSpec == "2026年12月8日")
+        let enSpec = ChatLogic.dayLabel(Self.date(2026, 12, 8, 1), now: Self.date(2026, 12, 20), calendar: Self.utc,
+                                        locale: Locale(identifier: "en"))
+        #expect(enSpec == "Dec 8, 2026")
     }
 
     @Test func timeFollowsTheAppLocale() {

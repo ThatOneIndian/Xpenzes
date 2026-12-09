@@ -131,8 +131,10 @@ enum ChatLogic {
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
             return String(localized: "Yesterday", bundle: .ui)
         }
-        var style = Date.FormatStyle(date: .abbreviated, time: .omitted).locale(locale)
+        // yMMMd skeleton: "Dec 8, 2026", "2026年12月8日" (the locale's best pattern, like Android).
+        var style = Date.FormatStyle().year().month(.abbreviated).day().locale(locale)
         style.calendar = calendar
+        style.timeZone = calendar.timeZone
         return date.formatted(style)
     }
 

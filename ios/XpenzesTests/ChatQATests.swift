@@ -472,8 +472,8 @@ struct ChatQATests {
         let old = T.date(2026, 12, 1)
         let ja = ChatLogic.dayLabel(old, now: now, calendar: T.utc, locale: Locale(identifier: "ja"))
         let hans = ChatLogic.dayLabel(old, now: now, calendar: T.utc, locale: Locale(identifier: "zh-Hans"))
-        #expect(ja.contains("2026") && ja.contains("12") && ja.contains("1") && ja != "Dec 1, 2026")
-        #expect(hans.contains("2026") && hans.contains("12") && hans != "Dec 1, 2026")
+        #expect(ja == "2026年12月1日")
+        #expect(hans == "2026年12月1日")
         for language in [AppLanguage.ja, .zhHans, .zhHant] {
             let bundle = try #require(Bundle.strings(for: language))
             for key in ["Today", "Yesterday", "Deleted user", "Unknown member"] {
