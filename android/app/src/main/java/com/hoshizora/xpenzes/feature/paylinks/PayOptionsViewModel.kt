@@ -3,11 +3,13 @@ package com.hoshizora.xpenzes.feature.paylinks
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
 
 data class PayOptionsUiState(
     val phase: Phase = Phase.Loading,
@@ -26,16 +28,24 @@ class PayOptionsViewModel(private val target: String, private val api: PayMethod
     private val _state = MutableStateFlow(PayOptionsUiState())
     val state: StateFlow<PayOptionsUiState> = _state.asStateFlow()
 
+    /** Only the newest load may write the screen: an older, slower answer (or failure) is dropped. */
+    private val generation = AtomicInteger(0)
+    private var loadJob: Job? = null
+
     init { load() }
 
     fun load() {
         _state.update { it.copy(phase = PayOptionsUiState.Phase.Loading) }
-        viewModelScope.launch {
+        val mine = generation.incrementAndGet()
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             try {
                 val list = api.loadFor(target)
+                if (mine != generation.get()) return@launch
                 _state.update { it.copy(phase = PayOptionsUiState.Phase.Loaded, methods = list) }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
+                if (mine != generation.get()) return@launch
                 _state.update { it.copy(phase = PayOptionsUiState.Phase.Error) }
             }
         }

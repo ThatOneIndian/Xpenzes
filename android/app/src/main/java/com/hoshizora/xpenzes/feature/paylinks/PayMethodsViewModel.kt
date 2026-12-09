@@ -5,11 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.str
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 data class PayEditorState(
     /** Null when adding; the kind being edited otherwise (fixed, not pickable). */
@@ -42,7 +45,14 @@ class PayMethodsViewModel(private val api: PayMethodsApi = SupabasePayMethodsApi
     val state: StateFlow<PayMethodsUiState> = _state.asStateFlow()
 
     /** A move's writes are in flight: further moves wait (they would build on a list that may be reverted). */
-    private var moving = false
+    private val moving = AtomicBoolean(false)
+
+    /** Only the newest load may write the screen: an older, slower answer (or failure) is dropped. */
+    private val loadGeneration = AtomicInteger(0)
+    private var loadJob: Job? = null
+
+    /** A reload answered while a move was in flight; it would have reverted the optimistic order, so it is redone after the move. */
+    @Volatile private var reloadAfterMove = false
 
     init { load() }
 
@@ -53,14 +63,19 @@ class PayMethodsViewModel(private val api: PayMethodsApi = SupabasePayMethodsApi
     }
 
     private fun fetch(initial: Boolean) {
-        viewModelScope.launch {
+        val generation = loadGeneration.incrementAndGet()
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             try {
                 val list = api.loadMine()
+                if (generation != loadGeneration.get()) return@launch
+                if (moving.get()) { reloadAfterMove = true; return@launch }
                 _state.update { it.copy(phase = PayMethodsUiState.Phase.Loaded, methods = list) }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
-                // A quiet reload after a failed write keeps what is on screen.
-                if (initial) _state.update { it.copy(phase = PayMethodsUiState.Phase.Error) }
+                if (generation != loadGeneration.get()) return@launch
+                // A quiet reload after a failed write keeps what is on screen; but never leave the spinner up forever.
+                _state.update { if (initial || it.phase == PayMethodsUiState.Phase.Loading) it.copy(phase = PayMethodsUiState.Phase.Error) else it }
             }
         }
     }
@@ -96,20 +111,30 @@ class PayMethodsViewModel(private val api: PayMethodsApi = SupabasePayMethodsApi
             is HandleCheck.Invalid -> { updateEditor { copy(error = check.error) }; return }
             is HandleCheck.Valid -> check.normalized
         }
-        updateEditor { copy(saving = true) }
+        // Claim the save atomically: a double tap (or two threads) inserts once.
+        while (true) {
+            val cur = _state.value
+            val ed = cur.editor ?: return
+            if (ed.saving) return
+            if (_state.compareAndSet(cur, cur.copy(editor = ed.copy(saving = true)))) break
+        }
         viewModelScope.launch {
             try {
                 if (e.editing == null) api.insert(e.kind, handle, s.methods.size) else api.updateHandle(e.kind, handle)
-                _state.update { it.copy(editor = null) }
+                closeSavingEditor()
                 fetch(initial = false)
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 // Rule 6: a duplicate kind (23505) or anything else: the generic alert, and reload.
-                _state.update { it.copy(editor = null, failure = str(R.string.something_went_wrong_please_try_again)) }
+                closeSavingEditor()
+                _state.update { it.copy(failure = str(R.string.something_went_wrong_please_try_again)) }
                 fetch(initial = false)
             }
         }
     }
+
+    /** Closes the editor this save belongs to; an editor the user opened afterwards (not saving) stays. */
+    private fun closeSavingEditor() = _state.update { if (it.editor?.saving == true) it.copy(editor = null) else it }
 
     // --- remove ---
 
@@ -134,15 +159,14 @@ class PayMethodsViewModel(private val api: PayMethodsApi = SupabasePayMethodsApi
 
     /** Swaps [kind] with its neighbour; optimistic, writes only the rows whose `sort_order` changed, reverted on failure. */
     fun move(kind: PayKind, up: Boolean) {
-        if (moving) return
+        if (!moving.compareAndSet(false, true)) return
         val before = _state.value.methods
         val i = before.indexOfFirst { it.kind == kind }
         val j = if (up) i - 1 else i + 1
-        if (i < 0 || j !in before.indices) return
+        if (i < 0 || j !in before.indices) { moving.set(false); return }
         val swapped = before.toMutableList().also { it[i] = before[j]; it[j] = before[i] }
         val writes = PayLinksLogic.reorderWrites(before, swapped)
         val after = swapped.mapIndexed { n, m -> m.copy(sortOrder = n) }
-        moving = true
         _state.update { it.copy(methods = after) }
         viewModelScope.launch {
             try {
@@ -150,9 +174,12 @@ class PayMethodsViewModel(private val api: PayMethodsApi = SupabasePayMethodsApi
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 _state.update { it.copy(methods = before, failure = str(R.string.something_went_wrong_please_try_again)) }
+                reloadAfterMove = false
+                moving.set(false) // the reload below must be allowed to replace the reverted list
                 fetch(initial = false)
             } finally {
-                moving = false
+                moving.set(false)
+                if (reloadAfterMove) { reloadAfterMove = false; fetch(initial = false) }
             }
         }
     }

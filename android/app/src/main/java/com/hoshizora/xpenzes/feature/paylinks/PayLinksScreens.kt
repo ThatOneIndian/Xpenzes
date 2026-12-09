@@ -38,7 +38,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -196,8 +195,8 @@ private fun PayMethodEditor(editor: PayEditorState, vm: PayMethodsViewModel) {
 @Composable
 fun SettlePaySection(creditorId: String, creditorName: String, debt: BigDecimal, currency: Currency, groupName: String, amountText: String) {
     ScreenViewModelScope {
-        val visit = remember { java.util.UUID.randomUUID().toString() }
-        val vm: PayOptionsViewModel = viewModel(key = "settle_pay_$visit") { PayOptionsViewModel(creditorId) }
+        // ScreenViewModelScope is already one store per visit; a stable key keeps the loaded list and the "Paid?" prompt across rotation.
+        val vm: PayOptionsViewModel = viewModel(key = "settle_pay_$creditorId") { PayOptionsViewModel(creditorId) }
         val state by vm.state.collectAsStateWithLifecycle()
         val context = LocalContext.current
         // Rule 10: the field's valid amount (<= debt), else the full debt; read again on every tap.
@@ -250,8 +249,7 @@ fun MemberCardSheet(memberId: String, fullName: String, firstName: String, onDis
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(modifier = Modifier.exposeTestTags(), sheetState = sheetState, onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         ScreenViewModelScope {
-            val visit = remember { java.util.UUID.randomUUID().toString() }
-            val vm: PayOptionsViewModel = viewModel(key = "member_card_$visit") { PayOptionsViewModel(memberId) }
+            val vm: PayOptionsViewModel = viewModel(key = "member_card_$memberId") { PayOptionsViewModel(memberId) }
             val state by vm.state.collectAsStateWithLifecycle()
             val context = LocalContext.current
             Column(verticalArrangement = Arrangement.spacedBy(12.dp),
