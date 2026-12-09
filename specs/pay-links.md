@@ -95,7 +95,7 @@ member, friend controls) is unchanged; `group-detail.md` only needs a pointer to
    a server function: add = insert `(kind, handle, sort_order)`; edit = update `handle`; remove =
    delete. `user_id` is never sent (the column default is `auth.uid()` and clients have no privilege on
    it). A duplicate kind (added on another device meanwhile, SQLSTATE 23505) or any other failure shows
-   "Something went wrong. Please try again." and reloads the list.
+   "Something went wrong. Please try again." (a system alert with OK) and reloads the list.
 7. **Who can see a method.** Only the owner (direct select, RLS) and people who share at least one
    group with the owner, both accepted members (RPC `get_payment_methods`, Data). Pending invitees,
    former members, strangers and signed-out callers get an empty list; deleted accounts have none. A
@@ -109,7 +109,8 @@ member, friend controls) is unchanged; `group-detail.md` only needs a pointer to
 10. **Settle Up section** is shown only when the signed-in user is the debtor of the pair being
     settled (never to the creditor, never when viewing someone else's debt). Amount used = the
     value currently in the settle amount field when it is a valid positive amount no larger than
-    the debt (`settle-up.md` rule 3); otherwise the full debt. It is read when a button is tapped,
+    the debt (`settle-up.md` rule 3; strictly `<=` here, without the one-minor-unit slack rule 4
+    allows when recording); otherwise the full debt. It is read when a button is tapped,
     so typing a different amount changes the next link. Currency = the debt's currency, USD for a
     mixed-currency debt (whose amount is already USD, `settle-up.md` rule 4). The group name for the
     note is the group's name.
@@ -134,7 +135,7 @@ member, friend controls) is unchanged; `group-detail.md` only needs a pointer to
 13. **Why-not line.** When `amountPrefilled` is false in `settle` context, the section shows under
     that button: `usd_only` -> "Venmo only takes USD: enter {1} yourself"; `not_supported` ->
     "Cash App can't take an amount from a link: enter {1} yourself"; {1} = the amount used, formatted
-    with the currency symbol like the rest of the app (e.g. "¥1,200", "$30.00").
+    with the currency symbol like the rest of the app (`Money.format`: e.g. "¥1200", "$30.00"; no grouping, like the reminder text).
 14. **Note text** (`noteText(groupName)`): trim ASCII whitespace from the group name, collapse each
     run of ASCII whitespace (U+0009-U+000D, U+0020) to one space; `"Xpenzes: " + name`, or just
     `Xpenzes` when the name is empty; cut to at most 100 Unicode code points (never splitting one).
@@ -200,7 +201,7 @@ Settle Up: `settle_pay_with_section`, `settle_pay_loading`, `settle_pay_with_<ki
 `settle_copy_handle_<kind>`, `settle_pay_amount_note_<kind>`, `settle_pay_empty_text`,
 `settle_pay_error_text`, `settle_paid_prompt`.
 Profile card: `member_card_button_<userId>`, `member_card`, `member_card_name`,
-`member_card_pay_<kind>`, `member_card_copy_<kind>`, `member_card_empty_text`,
+`member_card_pay_<kind>`, `member_card_copy_<kind>`, `member_card_empty_text`, `member_card_loading` (spinner),
 `member_card_error_text`, `member_card_done`.
 `<kind>` is `venmo`, `cashapp` or `paypal`; `<userId>` is a lowercase UUID.
 
@@ -226,7 +227,7 @@ Users A (creditor) and B (debtor) share the group "Tokyo Trip"; B owes A $30.00.
 10. A opens Settle Up on a debt to A: no "Pay ... with" section (A is the creditor).
 11. A removes all methods. B opens Settle Up on a new debt to A: "Alice hasn't added payment methods
     yet".
-12. Group in JPY, B owes A ¥1,200: Venmo shows "Venmo only takes USD: enter ¥1,200 yourself" and opens
+12. Group in JPY, B owes A ¥1200: Venmo shows "Venmo only takes USD: enter ¥1200 yourself" and opens
     `https://venmo.com/Alice-V1?txn=pay&note=Xpenzes%3A%20<group>`; PayPal opens
     `https://paypal.me/AlicePP/1200JPY`.
 13. B: Group detail -> Members -> A's card button -> sheet with "How Alice likes to be paid": Open
