@@ -164,6 +164,11 @@ enum ChatLogic {
                                 kind: .message(message, own: own, showName: !own && lastAuthor != message.authorID)))
             lastAuthor = message.authorID
         }
+        let today = dayID(now, calendar: calendar)
+        if !pending.isEmpty, lastDay != today {
+            // Pending rows land on today: show the "Today" separator now, not when the first one arrives.
+            rows.append(ChatRow(id: "chat_day_separator_\(today)", kind: .separator(label: dayLabel(now, now: now, calendar: calendar, locale: locale))))
+        }
         for item in pending {
             rows.append(ChatRow(id: "chat_message_row_local_\(item.localID.uuidString.lowercased())", kind: .pending(item)))
         }

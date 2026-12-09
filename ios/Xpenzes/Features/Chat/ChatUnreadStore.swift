@@ -2,27 +2,38 @@ import Foundation
 import Observation
 import Supabase
 
+/// Time source for the chat's timers. Tests inject a manual one so nothing depends on real sleeps.
+struct ChatClock: Sendable {
+    var now: @Sendable () -> ContinuousClock.Instant
+    var sleep: @Sendable (Duration) async throws -> Void
+
+    static let live = ChatClock(now: { .now }, sleep: { try await Task.sleep(for: $0) })
+}
+
 /// Runs `action` at most once per `interval`: the first trigger runs at once, triggers during the
 /// wait collapse into one trailing run (specs/group-chat.md rule 11).
 @MainActor
 final class Throttle {
     private let interval: Duration
+    private let clock: ChatClock
     private let action: @MainActor () async -> Void
     private var lastRun: ContinuousClock.Instant?
     private var scheduled: Task<Void, Never>?
 
-    init(interval: Duration = .seconds(1), action: @escaping @MainActor () async -> Void) {
+    init(interval: Duration = .seconds(1), clock: ChatClock = .live, action: @escaping @MainActor () async -> Void) {
         self.interval = interval
+        self.clock = clock
         self.action = action
     }
 
     func trigger() {
         guard scheduled == nil else { return }
-        let wait = lastRun.map { max(.zero, interval - ($0.duration(to: .now))) } ?? .zero
+        let wait = lastRun.map { max(.zero, interval - ($0.duration(to: clock.now()))) } ?? .zero
+        let clock = clock
         scheduled = Task { [weak self] in
-            if wait > .zero { try? await Task.sleep(for: wait) }
+            if wait > .zero { try? await clock.sleep(wait) }
             guard let self, !Task.isCancelled else { return }
-            self.lastRun = .now
+            self.lastRun = clock.now()
             self.scheduled = nil
             await self.action()
         }
@@ -47,9 +58,9 @@ final class ChatUnreadStore {
     private var listener: Task<Void, Never>?
     private var userID: UUID?
 
-    init(interval: Duration = .seconds(1), fetch: @escaping @Sendable () async throws -> [ChatUnreadRow] = { try await ChatAPI.unread() }) {
+    init(interval: Duration = .seconds(1), clock: ChatClock = .live, fetch: @escaping @Sendable () async throws -> [ChatUnreadRow] = { try await ChatAPI.unread() }) {
         self.fetch = fetch
-        self.throttle = Throttle(interval: interval) { [weak self] in await self?.reload() }
+        self.throttle = Throttle(interval: interval, clock: clock) { [weak self] in await self?.reload() }
     }
 
     func count(for groupID: UUID) -> Int { rows[groupID]?.unreadCount ?? 0 }

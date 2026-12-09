@@ -11,41 +11,74 @@ struct ChatUnreadStoreTests {
     }
     let group = UUID()
 
-    func store(_ counter: Counter, interval: Duration = .milliseconds(150), count: Int = 4) -> ChatUnreadStore {
+    func store(_ counter: Counter, time: ManualClock, count: Int = 4) -> ChatUnreadStore {
         let g = group
-        return ChatUnreadStore(interval: interval, fetch: {
+        return ChatUnreadStore(interval: .seconds(1), clock: time.clock, fetch: {
             counter.bump()
             return [ChatUnreadRow(groupID: g, unreadCount: count, muted: false, lastMessageAt: nil)]
         })
     }
 
     @Test func firstRefreshRunsAtOnceAndFillsCounts() async {
-        let c = Counter(); let s = store(c)
+        let c = Counter(), time = ManualClock(); let s = store(c, time: time)
         s.refresh()
-        try? await Task.sleep(for: .milliseconds(60))
-        #expect(c.value == 1 && s.count(for: group) == 4 && s.count(for: UUID()) == 0)
+        #expect(await Wait.until { c.value == 1 && s.count(for: group) == 4 })
+        #expect(s.count(for: UUID()) == 0 && time.waiterCount == 0)
     }
 
     @Test func burstCollapsesToOneImmediateAndOneTrailingCall() async {
-        let c = Counter(); let s = store(c)
-        for _ in 0..<10 { s.refresh(); await Task.yield() }
-        try? await Task.sleep(for: .milliseconds(450))
-        #expect(c.value == 2)
+        let c = Counter(), time = ManualClock(); let s = store(c, time: time)
+        s.refresh()
+        #expect(await Wait.until { c.value == 1 })
+        for _ in 0..<10 { s.refresh() }
+        #expect(await Wait.until { time.waiterCount == 1 })       // one trailing call is waiting
+        await Wait.settle()
+        #expect(c.value == 1)
+        time.advance(by: .seconds(1))
+        #expect(await Wait.until { c.value == 2 })
+        await Wait.settle()
+        #expect(c.value == 2 && time.waiterCount == 0)
     }
 
     @Test func callsAreAtLeastOneIntervalApart() async {
-        let c = Counter(); let s = store(c)
+        let c = Counter(), time = ManualClock(); let s = store(c, time: time)
         s.refresh()
-        try? await Task.sleep(for: .milliseconds(30))
-        s.refresh()                              // within the interval: must wait
-        try? await Task.sleep(for: .milliseconds(30))
+        #expect(await Wait.until { c.value == 1 })
+        time.advance(by: .milliseconds(300))
+        s.refresh()                                              // within the interval: must wait
+        #expect(await Wait.until { time.waiterCount == 1 })
+        time.advance(by: .milliseconds(600))                     // 900 ms after the first call
+        await Wait.settle()
         #expect(c.value == 1)
-        try? await Task.sleep(for: .milliseconds(250))
-        #expect(c.value == 2)
+        time.advance(by: .milliseconds(100))                     // 1000 ms
+        #expect(await Wait.until { c.value == 2 })
+    }
+
+    @Test func aTriggerAfterTheIntervalRunsAtOnce() async {
+        let c = Counter(), time = ManualClock(); let s = store(c, time: time)
+        s.refresh()
+        #expect(await Wait.until { c.value == 1 })
+        time.advance(by: .seconds(5))
+        s.refresh()
+        #expect(await Wait.until { c.value == 2 })
+        #expect(time.waiterCount == 0)
+    }
+
+    @Test func stoppingCancelsTheWaitingTrailingCall() async {
+        let c = Counter(), time = ManualClock(); let s = store(c, time: time)
+        s.refresh()
+        #expect(await Wait.until { c.value == 1 })
+        s.refresh()
+        #expect(await Wait.until { time.waiterCount == 1 })
+        await s.stop()
+        #expect(await Wait.until { time.waiterCount == 0 })
+        time.advance(by: .seconds(5))
+        await Wait.settle()
+        #expect(c.value == 1)
     }
 
     @Test func localMarkReadZeroesTheBadge() async {
-        let c = Counter(); let s = store(c)
+        let c = Counter(); let s = store(c, time: ManualClock())
         await s.reload()
         s.markReadLocally(group)
         #expect(s.count(for: group) == 0)

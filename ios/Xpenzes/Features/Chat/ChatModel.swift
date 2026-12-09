@@ -43,12 +43,17 @@ final class ChatModel {
 
     private let service: ChatService
     private let presenceInterval: Duration
+    private let clock: ChatClock
+    /// Authors whose name lookup is running (one lookup per author, however many rows arrive).
+    private var lookingUp: Set<UUID> = []
     private var tail: Task<Void, Never>?
     private var muteInFlight = false
     private var channel: RealtimeChannelV2?
     private var listeners: [Task<Void, Never>] = []
 
-    init(groupID: UUID, me: UUID, service: ChatService = .live, presenceInterval: Duration = .seconds(30)) {
+    init(groupID: UUID, me: UUID, service: ChatService = .live, presenceInterval: Duration = .seconds(30),
+         clock: ChatClock = .live) {
+        self.clock = clock
         self.groupID = groupID
         self.me = me
         self.service = service
@@ -142,6 +147,8 @@ final class ChatModel {
     func retry(_ localID: UUID) async {
         guard let index = pending.firstIndex(where: { $0.localID == localID }),
               case .failed = pending[index].status else { return }
+        // Sending from the tap on: a second tap (or the network-return retry) can't queue it again.
+        pending[index].status = .sending
         await enqueue(localID)
     }
 
@@ -184,7 +191,9 @@ final class ChatModel {
         isOnline = online
         guard online, !wasOnline else { return }
         let ids = ChatLogic.autoRetryIDs(pending)
-        for id in ids { if let i = pending.firstIndex(where: { $0.localID == id }) { pending[i].autoRetried = true } }
+        for id in ids {
+            if let i = pending.firstIndex(where: { $0.localID == id }) { pending[i].autoRetried = true; pending[i].status = .sending }
+        }
         for id in ids { await enqueue(id) }
     }
 
@@ -256,6 +265,13 @@ final class ChatModel {
     func receive(_ message: ChatMessage) async {
         guard message.groupID == groupID else { return }
         let isNew = !messages.contains { $0.id == message.id }
+        if isNew {
+            // Updates (edits, soft deletes) only apply to rows already shown. A row older than the
+            // oldest loaded one belongs to a page that isn't loaded yet: merging it would put it at
+            // the top and move the paging cursor past the messages in between.
+            if message.editedAt != nil || message.deletedAt != nil { return }
+            if hasMore, let first = messages.first, ChatLogic.areInOrder(message, first) { return }
+        }
         if isNew, message.authorID == me,
            let echo = pending.firstIndex(where: { $0.status == .sending && $0.body == message.body }) {
             pending.remove(at: echo)
@@ -266,11 +282,18 @@ final class ChatModel {
             if isAtBottom { bottomToken += 1 }
             if isVisible { await markRead() }
         }
-        if message.authorID != me, !knownNames.keys.contains(message.authorID) {
-            // Reserve the slot so a burst of messages triggers one lookup.
-            let name = try? await service.profileName(message.authorID)
-            if !knownNames.keys.contains(message.authorID) { knownNames.updateValue(name ?? nil, forKey: message.authorID) }
-        }
+        await lookUpName(of: message.authorID)
+    }
+
+    /// One in-flight lookup per unknown author; a failed lookup leaves the author unknown (retried
+    /// by the next row), a missing profile is remembered as "no profile".
+    private func lookUpName(of author: UUID) async {
+        guard author != me, !knownNames.keys.contains(author), lookingUp.insert(author).inserted else { return }
+        defer { lookingUp.remove(author) }
+        do {
+            let name = try await service.profileName(author)
+            if !knownNames.keys.contains(author) { knownNames.updateValue(name, forKey: author) }
+        } catch {}
     }
 
     func startLive() async {
@@ -319,7 +342,7 @@ final class ChatModel {
     func runPresence() async {
         while !Task.isCancelled {
             try? await service.setOpen(groupID, true)
-            try? await Task.sleep(for: presenceInterval)
+            try? await clock.sleep(presenceInterval)
         }
     }
 

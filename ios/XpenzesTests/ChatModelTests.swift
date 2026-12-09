@@ -15,13 +15,18 @@ struct ChatModelTests {
         var server: [ChatMessage] = []
         var nextID = 1000
         var failPage = false, failSend: Error?, failEdit = false, failDelete = false, failMute = false
-        var holdOlderPage = false, holdSend = false
+        var holdOlderPage = false, holdSend = false, holdProfile = false, holdEdit = false, holdMute = false
+        var failProfile = false
         var mutedOnServer = false
         private(set) var pageCalls: [Int?] = []
         private(set) var sendBodies: [String] = []
         private(set) var markReadCalls = 0
-        private(set) var openCalls: [Bool] = []
-        private(set) var profileCalls: [UUID] = []
+        private var _openCalls: [Bool] = [], _profileCalls: [UUID] = [], _muteCalls = 0, _editCalls = 0
+        var openCalls: [Bool] { lock.lock(); defer { lock.unlock() }; return _openCalls }
+        var profileCalls: [UUID] { lock.lock(); defer { lock.unlock() }; return _profileCalls }
+        var muteCalls: Int { lock.lock(); defer { lock.unlock() }; return _muteCalls }
+        var editCalls: Int { lock.lock(); defer { lock.unlock() }; return _editCalls }
+        private func note(_ change: () -> Void) { lock.lock(); change(); lock.unlock() }
         var profiles: [UUID: String] = [:]
         private var waiters: [CheckedContinuation<Void, Never>] = []
 
@@ -57,6 +62,8 @@ struct ChatModelTests {
                     return m
                 },
                 edit: { [self] id, body in
+                    note { _editCalls += 1 }
+                    if holdEdit { await hold() }
                     if failEdit { throw Boom() }
                     let old = server.first { $0.id == id }!
                     return ChatMessage(id: id, groupID: T.group, authorID: old.authorID, body: body, createdAt: old.createdAt, editedAt: .now, deletedAt: nil)
@@ -69,16 +76,25 @@ struct ChatModelTests {
                 unread: { [self] in [ChatUnreadRow(groupID: T.group, unreadCount: 3, muted: mutedOnServer, lastMessageAt: nil)] },
                 markRead: { [self] _ in markReadCalls += 1 },
                 setMuted: { [self] _, muted in
+                    note { _muteCalls += 1 }
+                    if holdMute { await hold() }
                     if failMute { throw Boom() }
                     mutedOnServer = muted
                     return muted
                 },
-                setOpen: { [self] _, open in openCalls.append(open) },
-                profileName: { [self] id in profileCalls.append(id); return profiles[id] })
+                setOpen: { [self] _, open in note { _openCalls.append(open) } },
+                profileName: { [self] id in
+                    note { _profileCalls.append(id) }
+                    if holdProfile { await hold() }
+                    if failProfile { throw Boom() }
+                    return profiles[id]
+                })
         }
     }
 
-    func model(_ fake: Fake) -> ChatModel { ChatModel(groupID: T.group, me: T.ana, service: fake.service, presenceInterval: .milliseconds(20)) }
+    func model(_ fake: Fake, clock: ChatClock = .live) -> ChatModel {
+        ChatModel(groupID: T.group, me: T.ana, service: fake.service, presenceInterval: .seconds(30), clock: clock)
+    }
 
     // MARK: First page and paging
 
@@ -422,15 +438,23 @@ struct ChatModelTests {
     }
 
     @Test func presenceHeartbeatsThenClosesQuietly() async {
-        let fake = Fake(); let m = model(fake)
+        let fake = Fake(); let time = ManualClock()
+        let m = model(fake, clock: time.clock)
         await m.load()
         let beat = Task { await m.runPresence() }
-        try? await Task.sleep(for: .milliseconds(120))
+        #expect(await Wait.until { fake.openCalls.count == 1 && time.waiterCount == 1 })   // beat at once, then sleeping
+        time.advance(by: .seconds(29))
+        await Wait.settle()
+        #expect(fake.openCalls.count == 1)                                                  // not yet
+        time.advance(by: .seconds(1))
+        #expect(await Wait.until { fake.openCalls.count == 2 && time.waiterCount == 1 })
+        time.advance(by: .seconds(30))
+        #expect(await Wait.until { fake.openCalls.count == 3 && time.waiterCount == 1 })
         beat.cancel(); await beat.value
-        #expect(fake.openCalls.count >= 3 && fake.openCalls.allSatisfy { $0 })
+        #expect(fake.openCalls == [true, true, true] && time.waiterCount == 0)
         m.deactivate()
-        try? await Task.sleep(for: .milliseconds(50))
-        #expect(fake.openCalls.last == false && !m.isVisible)
+        #expect(await Wait.until { fake.openCalls.last == false })
+        #expect(!m.isVisible)
     }
 
     @Test func markedReadCallbackFires() async {
