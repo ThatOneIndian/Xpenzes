@@ -101,7 +101,10 @@ needed. Play language splits are off: the in-app picker needs every language ins
     - Trigger: BEFORE INSERT `notifications_fill_client_params`
       (`public.fill_client_notification_params()`, security definer) runs when `kind` is
       `settlement` or `reminder`. It ignores every client-sent param except the inputs below and
-      rebuilds `params` and `message` from server data: `sender` / `sender_id` from the sender's
+      rebuilds `params` and `message` from server data. It first requires `sender_id` =
+      `auth.uid()`, a `group_id`, a recipient other than the sender, and both people accepted
+      members of the group (it runs before the policy, so these fail with the same generic error,
+      not the RLS error). Then: `sender` / `sender_id` from the sender's
       profile, `group_name` / `is_direct` from the group. `settlement` input is `expense_id` and
       requires an expense with that id, category `settlement`, `group_id` equal to the row's,
       exactly one split, and {paid_by, split user} = {sender, recipient} (either side may be the
@@ -109,7 +112,8 @@ needed. Play language splits are off: the in-app picker needs every language ins
       string or number, text matching `^[0-9]{1,12}(\.[0-9]{1,4})?$`, above 0 after rounding to
       the currency's decimals; stored rounded, e.g. "30.00", "1200") and `currency` (one of USD,
       JPY, EUR, GBP, TWD). Any failure, or `kind` different from `type`, raises one generic error
-      `Invalid notification` (errcode 22023) that reveals nothing about other groups. Rows with
+      `Invalid notification` (errcode 22023) that reveals nothing about other groups. The
+      rebuilt English `message` is cut to 500 characters. Rows with
       kind null pass through untouched. The existing limits (reminder once per 24 h, settlement
       once per 8 h) keep working. Accepted gap: old-app inserts (kind null) still carry
       client-written `message` text.
@@ -199,7 +203,7 @@ English `message`):
 ## Data
 Slice 1: none (the choice is stored on the device).
 
-Slice 2: migration `supabase/migrations/20261209xxxxxx_notification-language.sql` (test
+Slice 2: migration `supabase/migrations/20261209120000_notification-language.sql` (test
 `supabase/tests/notification_language_test.sql`), also reflected in `supabase/schema.sql`:
 - `profiles.locale` + constraint `profiles_locale_valid`; RPC `set_my_locale(p_locale text)`.
 - Insert policy "Users notify people they share a group with" tightened (rule 13) and trigger
