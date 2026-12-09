@@ -17,6 +17,7 @@
     <string name="add_friend">友達を追加</string>
     <string name="add_friends_first_to_invite_them_or_share_the_groups_invite">招待するには先に友達を追加するか、あとでグループの招待リンクを共有してください。</string>
     <string name="add_item">品目を追加</string>
+    <string name="add_payment_method">支払い方法を追加</string>
     <string name="add_tax">税を追加</string>
     <string name="added_by_a_former_member">元メンバーが追加</string>
     <string name="added_by_n">%1$sさんが追加</string>
@@ -33,7 +34,10 @@
     <string name="balances">残高</string>
     <string name="by_person">人別</string>
     <string name="camera_access_needed">カメラへのアクセスが必要です</string>
+    <string name="can_be_at_most_n_characters">%1$s文字以内で入力してください。</string>
     <string name="cancel">キャンセル</string>
+    <string name="cash_app_cant_take_an_amount_from_a_link_enter_n_yourself">Cash App はリンクから金額を入力できません。%1$sを自分で入力してください</string>
+    <string name="cash_app_cashtag">Cash App の $cashtag</string>
     <string name="change_password">パスワードを変更</string>
     <string name="charged_to_card">カードの請求額</string>
     <string name="chat">チャット</string>
@@ -58,6 +62,7 @@
     <string name="continue_text">続ける</string>
     <string name="continue_with_google">Googleで続ける</string>
     <string name="copied">コピーしました</string>
+    <string name="copy">コピー</string>
     <string name="copy_link">リンクをコピー</string>
     <string name="could_not_create_the_csv_file">CSVファイルを作成できませんでした。</string>
     <string name="could_not_detect_any_readable_text_on_the_receipt_try_a_clea">レシートの文字を読み取れませんでした。明るい場所で鮮明な写真を撮り直してください。</string>
@@ -71,6 +76,8 @@
     <string name="couldnt_join">参加できませんでした</string>
     <string name="couldnt_load_comments">コメントを読み込めませんでした。</string>
     <string name="couldnt_load_messages">メッセージを読み込めませんでした。</string>
+    <string name="couldnt_load_payment_options">支払いオプションを読み込めませんでした。</string>
+    <string name="couldnt_load_your_payment_methods">支払い方法を読み込めませんでした。</string>
     <string name="couldnt_post_your_comment">コメントを投稿できませんでした。</string>
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">サーバーに接続できませんでした。接続を確認してもう一度お試しください。</string>
     <string name="couldnt_read_receipt">レシートを読み取れませんでした</string>
@@ -114,6 +121,7 @@
     <string name="email_and_password">メールアドレスとパスワード</string>
     <string name="email_doesnt_match">メールアドレスが一致しません</string>
     <string name="enter_a_new_password">新しいパスワードを入力してください。</string>
+    <string name="enter_a_username">ユーザー名を入力してください。</string>
     <string name="enter_a_valid_email_address">有効なメールアドレスを入力してください。</string>
     <string name="enter_the_code_from_the_email">メールに記載のコードを入力してください。</string>
     <string name="enter_your_current_password">現在のパスワードを入力してください。</string>
@@ -144,6 +152,8 @@
     <string name="groups">グループ</string>
     <string name="home">ホーム</string>
     <string name="home_currency">基準通貨</string>
+    <string name="how_n_likes_to_be_paid">%1$sさんの希望する支払い方法</string>
+    <string name="how_to_pay_me">支払い方法</string>
     <string name="if_an_account_exists_for_n_weve_sent_a_code">%1$s のアカウントが存在する場合、コードを送信しました。</string>
     <string name="included">含む</string>
     <string name="incorrect_password">パスワードが正しくありません</string>
@@ -173,6 +183,10 @@
     <string name="missing_password">パスワードが未入力です</string>
     <string name="mixed_currencies_settled_in_usd_n">複数通貨のため USD で精算：%1$s</string>
     <string name="monthly">毎月</string>
+    <string name="move_down">下へ移動</string>
+    <string name="move_up">上へ移動</string>
+    <string name="must_be_at_least_n_characters">%1$s文字以上で入力してください。</string>
+    <string name="must_include_at_least_one_letter">英字を1文字以上含めてください。</string>
     <string name="mute">ミュート</string>
     <string name="n_added_n2_your_share_is_n3">%1$sさんが「%2$s」を追加しました — あなたの負担額は%3$sです</string>
     <string name="n_commented_on_n2_n3">%1$sさんが「%2$s」にコメントしました: %3$s</string>
@@ -182,6 +196,7 @@
     <string name="n_d_ago">%1$s日前</string>
     <string name="n_h_ago">%1$s時間前</string>
     <string name="n_has_been_reminded">%1$sさんにリマインドしました</string>
+    <string name="n_hasnt_added_payment_methods_yet">%1$sさんはまだ支払い方法を追加していません</string>
     <string name="n_min_ago">%1$s分前</string>
     <string name="n_monthly_next_n2">%1$s 毎月 • 次回 %2$s</string>
     <string name="n_n2_paid">%1$s · %2$sが支払い</string>
@@ -211,6 +226,7 @@
     <string name="no_items">品目がありません</string>
     <string name="no_members_selected">メンバーが選択されていません</string>
     <string name="no_messages_yet_say_hello">まだメッセージはありません。あいさつしてみましょう！</string>
+    <string name="no_payment_methods_yet_add_one_so_people_in_your_groups_can">支払い方法はまだありません。追加すると、グループのメンバーが支払えるようになります。</string>
     <string name="no_pending_friend_requests">保留中の友達リクエストはありません。</string>
     <string name="no_pending_group_invites">保留中のグループ招待はありません。</string>
     <string name="no_recent_activity">最近のアクティビティはありません。</string>
@@ -226,6 +242,7 @@
     <string name="notifications">通知</string>
     <string name="ok">OK</string>
     <string name="only_the_two_people_in_this_debt_can_settle_it">この貸し借りを精算できるのは当事者の2人だけです。</string>
+    <string name="open_n">%1$sを開く</string>
     <string name="or">または</string>
     <string name="overpayment_error">支払い超過エラー</string>
     <string name="owed_n">受け取り：%1$s</string>
@@ -233,11 +250,15 @@
     <string name="paid_by">支払った人</string>
     <string name="paid_by_card_enter_the_amount_on_your_statement">カードで支払いましたか？明細の金額を入力してください。</string>
     <string name="paid_by_n_n2">支払い：%1$s · %2$s</string>
+    <string name="paid_n_record_it_below_so_your_balance_updates">%1$sさんに支払いましたか？残高に反映されるよう、下で記録してください。</string>
     <string name="password">パスワード</string>
     <string name="password_changed">パスワードを変更しました</string>
     <string name="passwords_dont_match">パスワードが一致しません</string>
+    <string name="pay_n_with">%1$sさんへの支払い方法</string>
     <string name="payment_received">支払いを受け取りました</string>
     <string name="payment_reminder">支払いのリマインド</string>
+    <string name="paypal_me_link_name">PayPal.me のリンク名</string>
+    <string name="people_in_your_groups_wont_see_it_in_settle_up_any_more">グループのメンバーには、精算画面に表示されなくなります。</string>
     <string name="percentages_must_be_numbers_from_0_to_100">パーセンテージは0〜100の数値で入力してください。</string>
     <string name="permission_denied">権限がありません</string>
     <string name="pin">ピン留め</string>
@@ -266,6 +287,7 @@
     <string name="remove_item">品目を削除</string>
     <string name="remove_member">メンバーを削除</string>
     <string name="remove_n">%1$sさんを削除</string>
+    <string name="remove_n_2">%1$sを削除しますか？</string>
     <string name="remove_n_from_the_group">%1$sさんをグループから削除しますか？</string>
     <string name="rent">家賃</string>
     <string name="repeating">定期支出</string>
@@ -376,10 +398,14 @@
     <string name="unpin">ピン留めを外す</string>
     <string name="update">お知らせ</string>
     <string name="update_error">更新エラー</string>
+    <string name="use_only_letters_and_numbers">英数字のみ使用できます。</string>
+    <string name="use_only_letters_numbers_and">英数字、- と _ のみ使用できます。</string>
     <string name="use_these_amounts">この金額を使う</string>
     <string name="username">ユーザー名</string>
     <string name="username_taken">ユーザー名は使用済みです</string>
     <string name="utilities">光熱費</string>
+    <string name="venmo_only_takes_usd_enter_n_yourself">Venmo は米ドルのみ対応です。%1$sを自分で入力してください</string>
+    <string name="venmo_username">Venmo ユーザー名</string>
     <string name="view_receipt">レシートを見る</string>
     <string name="wants_to_be_friends">から友達リクエストが届きました</string>
     <string name="weekly">毎週</string>
@@ -388,6 +414,7 @@
     <string name="what_was_it_for">何の支出ですか？</string>
     <string name="whats_this_for">何の支払いですか？</string>
     <string name="xpenzes">Xpenzes</string>
+    <string name="xpenzes_never_asks_for_bank_details_we_only_store_your_publi">Xpenzes は銀行情報を一切求めません。公開ユーザー名のみを保存し、アプリへのリンクを表示します。</string>
     <string name="yesterday">昨日</string>
     <string name="you">あなた</string>
     <string name="you_and_n">あなたと%1$sさん</string>

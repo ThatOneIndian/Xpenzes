@@ -17,6 +17,7 @@
     <string name="add_friend">添加好友</string>
     <string name="add_friends_first_to_invite_them_or_share_the_groups_invite">请先添加好友再邀请，或稍后分享群组邀请链接。</string>
     <string name="add_item">添加项目</string>
+    <string name="add_payment_method">添加收款方式</string>
     <string name="add_tax">添加税费</string>
     <string name="added_by_a_former_member">由前成员添加</string>
     <string name="added_by_n">由%1$s添加</string>
@@ -33,7 +34,10 @@
     <string name="balances">余额</string>
     <string name="by_person">按人</string>
     <string name="camera_access_needed">需要相机权限</string>
+    <string name="can_be_at_most_n_characters">最多 %1$s 个字符。</string>
     <string name="cancel">取消</string>
+    <string name="cash_app_cant_take_an_amount_from_a_link_enter_n_yourself">Cash App 无法通过链接带入金额：请自行输入 %1$s</string>
+    <string name="cash_app_cashtag">Cash App 的 $cashtag</string>
     <string name="change_password">修改密码</string>
     <string name="charged_to_card">卡片扣款金额</string>
     <string name="chat">聊天</string>
@@ -58,6 +62,7 @@
     <string name="continue_text">继续</string>
     <string name="continue_with_google">使用 Google 继续</string>
     <string name="copied">已复制</string>
+    <string name="copy">复制</string>
     <string name="copy_link">复制链接</string>
     <string name="could_not_create_the_csv_file">无法创建 CSV 文件。</string>
     <string name="could_not_detect_any_readable_text_on_the_receipt_try_a_clea">无法识别收据上的文字。请在光线充足处拍一张更清晰的照片。</string>
@@ -71,6 +76,8 @@
     <string name="couldnt_join">无法加入</string>
     <string name="couldnt_load_comments">无法加载评论。</string>
     <string name="couldnt_load_messages">无法加载消息。</string>
+    <string name="couldnt_load_payment_options">无法加载付款选项。</string>
+    <string name="couldnt_load_your_payment_methods">无法加载你的收款方式。</string>
     <string name="couldnt_post_your_comment">无法发布你的评论。</string>
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">无法连接服务器。请检查网络连接后重试。</string>
     <string name="couldnt_read_receipt">无法识别收据</string>
@@ -114,6 +121,7 @@
     <string name="email_and_password">邮箱和密码</string>
     <string name="email_doesnt_match">邮箱不匹配</string>
     <string name="enter_a_new_password">请输入新密码。</string>
+    <string name="enter_a_username">请输入用户名。</string>
     <string name="enter_a_valid_email_address">请输入有效的邮箱地址。</string>
     <string name="enter_the_code_from_the_email">请输入邮件中的验证码。</string>
     <string name="enter_your_current_password">请输入当前密码。</string>
@@ -144,6 +152,8 @@
     <string name="groups">群组</string>
     <string name="home">首页</string>
     <string name="home_currency">主要货币</string>
+    <string name="how_n_likes_to_be_paid">%1$s希望的收款方式</string>
+    <string name="how_to_pay_me">如何向我付款</string>
     <string name="if_an_account_exists_for_n_weve_sent_a_code">如果 %1$s 有对应账号，我们已发送验证码。</string>
     <string name="included">已包含</string>
     <string name="incorrect_password">密码错误</string>
@@ -173,6 +183,10 @@
     <string name="missing_password">未输入密码</string>
     <string name="mixed_currencies_settled_in_usd_n">多种货币，以 USD 结算：%1$s</string>
     <string name="monthly">每月</string>
+    <string name="move_down">下移</string>
+    <string name="move_up">上移</string>
+    <string name="must_be_at_least_n_characters">至少需要 %1$s 个字符。</string>
+    <string name="must_include_at_least_one_letter">至少包含一个字母。</string>
     <string name="mute">静音</string>
     <string name="n_added_n2_your_share_is_n3">%1$s 添加了“%2$s”— 你的分摊金额为 %3$s</string>
     <string name="n_commented_on_n2_n3">%1$s 评论了“%2$s”：%3$s</string>
@@ -182,6 +196,7 @@
     <string name="n_d_ago">%1$s 天前</string>
     <string name="n_h_ago">%1$s 小时前</string>
     <string name="n_has_been_reminded">已提醒%1$s</string>
+    <string name="n_hasnt_added_payment_methods_yet">%1$s还没有添加收款方式</string>
     <string name="n_min_ago">%1$s 分钟前</string>
     <string name="n_monthly_next_n2">%1$s 每月 • 下次 %2$s</string>
     <string name="n_n2_paid">%1$s · %2$s付款</string>
@@ -211,6 +226,7 @@
     <string name="no_items">没有项目</string>
     <string name="no_members_selected">未选择成员</string>
     <string name="no_messages_yet_say_hello">还没有消息。打个招呼吧！</string>
+    <string name="no_payment_methods_yet_add_one_so_people_in_your_groups_can">还没有收款方式。添加后，群组里的人就能向你付款。</string>
     <string name="no_pending_friend_requests">没有待处理的好友请求。</string>
     <string name="no_pending_group_invites">没有待处理的群组邀请。</string>
     <string name="no_recent_activity">暂无最近动态。</string>
@@ -226,6 +242,7 @@
     <string name="notifications">通知</string>
     <string name="ok">好</string>
     <string name="only_the_two_people_in_this_debt_can_settle_it">只有这笔欠款的双方可以结算。</string>
+    <string name="open_n">打开 %1$s</string>
     <string name="or">或</string>
     <string name="overpayment_error">超额付款</string>
     <string name="owed_n">应收：%1$s</string>
@@ -233,11 +250,15 @@
     <string name="paid_by">付款人</string>
     <string name="paid_by_card_enter_the_amount_on_your_statement">用卡支付？请输入账单上的金额。</string>
     <string name="paid_by_n_n2">付款人：%1$s · %2$s</string>
+    <string name="paid_n_record_it_below_so_your_balance_updates">已向%1$s付款？请在下方记录，这样你的余额才会更新。</string>
     <string name="password">密码</string>
     <string name="password_changed">密码已修改</string>
     <string name="passwords_dont_match">密码不一致</string>
+    <string name="pay_n_with">用以下方式向%1$s付款</string>
     <string name="payment_received">已收到付款</string>
     <string name="payment_reminder">付款提醒</string>
+    <string name="paypal_me_link_name">PayPal.me 链接名称</string>
+    <string name="people_in_your_groups_wont_see_it_in_settle_up_any_more">群组里的人将不会再在结算页面看到它。</string>
     <string name="percentages_must_be_numbers_from_0_to_100">百分比必须是 0 到 100 之间的数字。</string>
     <string name="permission_denied">没有权限</string>
     <string name="pin">置顶</string>
@@ -266,6 +287,7 @@
     <string name="remove_item">移除项目</string>
     <string name="remove_member">移除成员</string>
     <string name="remove_n">移除%1$s</string>
+    <string name="remove_n_2">要移除 %1$s 吗？</string>
     <string name="remove_n_from_the_group">将%1$s移出群组？</string>
     <string name="rent">房租</string>
     <string name="repeating">定期支出</string>
@@ -376,10 +398,14 @@
     <string name="unpin">取消置顶</string>
     <string name="update">动态</string>
     <string name="update_error">更新失败</string>
+    <string name="use_only_letters_and_numbers">只能使用字母和数字。</string>
+    <string name="use_only_letters_numbers_and">只能使用字母、数字、- 和 _。</string>
     <string name="use_these_amounts">使用这些金额</string>
     <string name="username">用户名</string>
     <string name="username_taken">用户名已被使用</string>
     <string name="utilities">水电杂费</string>
+    <string name="venmo_only_takes_usd_enter_n_yourself">Venmo 仅支持美元：请自行输入 %1$s</string>
+    <string name="venmo_username">Venmo 用户名</string>
     <string name="view_receipt">查看收据</string>
     <string name="wants_to_be_friends">想加你为好友</string>
     <string name="weekly">每周</string>
@@ -388,6 +414,7 @@
     <string name="what_was_it_for">这笔支出是什么？</string>
     <string name="whats_this_for">这笔付款是什么？</string>
     <string name="xpenzes">Xpenzes</string>
+    <string name="xpenzes_never_asks_for_bank_details_we_only_store_your_publi">Xpenzes 绝不会索取银行信息。我们只保存你的公开用户名，并链接到对应的应用。</string>
     <string name="yesterday">昨天</string>
     <string name="you">你</string>
     <string name="you_and_n">你和%1$s</string>
