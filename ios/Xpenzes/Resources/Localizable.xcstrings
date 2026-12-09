@@ -1,6 +1,29 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ added \"%@\" — your share is %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@さんが「%2$@」を追加しました — あなたの負担額は%3$@です"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 添加了“%2$@”— 你的分摊金额为 %3$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 新增了「%2$@」— 你的分攤金額為 %3$@"
+          }
+        }
+      }
+    },
     "%@ commented on \"%@\": %@": {
       "extractionState": "manual",
       "localizations": {
@@ -135,6 +158,98 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@付款 · %2$@"
+          }
+        }
+      }
+    },
+    "%@ posted a settlement payment of %@ with you in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@さんが「%3$@」であなたとの%2$@の精算を記録しました。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 在“%3$@”中记录了与你之间 %2$@ 的结算付款。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 在「%3$@」中記錄了與你之間 %2$@ 的結清付款。"
+          }
+        }
+      }
+    },
+    "%@ posted a settlement payment of %@ with you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@さんがあなたとの%2$@の精算を記録しました。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 记录了与你之间 %2$@ 的结算付款。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 記錄了與你之間 %2$@ 的結清付款。"
+          }
+        }
+      }
+    },
+    "%@ sent a friendly reminder: you owe %@ in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@さんからのリマインド：「%3$@」で%2$@の支払いが残っています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 提醒你：你在“%3$@”中欠 %2$@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 提醒你：你在「%3$@」中欠 %2$@。"
+          }
+        }
+      }
+    },
+    "%@ sent a friendly reminder: you owe %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@さんからのリマインド：%2$@の支払いが残っています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 提醒你：你欠 %2$@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 提醒你：你欠 %2$@。"
           }
         }
       }

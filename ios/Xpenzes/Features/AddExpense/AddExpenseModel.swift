@@ -115,10 +115,20 @@ enum AddExpenseAPI {
     }
 
     /// Rule 8: all-or-nothing on the server.
-    static func create(_ expense: ExpensePayload, splits: [SplitPayload], frequency: ExpenseFrequency) async throws {
+    /// Returns the new expense id (the RPC returns the created row), or nil if that can't be read:
+    /// the expense is saved either way.
+    @discardableResult
+    static func create(_ expense: ExpensePayload, splits: [SplitPayload], frequency: ExpenseFrequency) async throws -> Int? {
         struct Params: Encodable { let p_expense: ExpensePayload; let p_splits: [SplitPayload]; let p_frequency: String? }
-        try await Backend.client.rpc("create_expense_with_splits", params: Params(
+        let response = try await Backend.client.rpc("create_expense_with_splits", params: Params(
             p_expense: expense, p_splits: splits, p_frequency: frequency == .none ? nil : frequency.rawValue)).execute()
+        return createdID(from: response.data)
+    }
+
+    /// `{"id": 123, ...}` -> 123.
+    static func createdID(from data: Data) -> Int? {
+        struct Created: Decodable { let id: Int }
+        return (try? JSONDecoder().decode(Created.self, from: data))?.id
     }
 
     static func update(id: Int, _ expense: ExpensePayload, splits: [SplitPayload]) async throws {

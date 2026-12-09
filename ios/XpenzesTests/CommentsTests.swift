@@ -202,7 +202,7 @@ struct CommentsTests {
              "description": "Ramen", "group_id": "g", "group_name": "Trip", "preview": "hi…"}}
             """)
         #expect(comment.kind == "comment")
-        #expect(comment.params == .init(senderPresent: true, sender: "Ana Lopez", description: "Ramen", preview: "hi…"))
+        #expect(comment.params == .init(senderPresent: true, sender: "Ana Lopez", description: "Ramen", preview: "hi…", groupName: "Trip", expenseID: 345))
         let nullSender = try decode(Row.self, #"{"kind": "comment", "params": {"sender": null, "description": "R", "preview": "p"}}"#)
         #expect(nullSender.params?.sender == nil && nullSender.params?.senderPresent == true)
         let noSender = try decode(Row.self, #"{"kind": "comment", "params": {"description": "R", "preview": "p"}}"#)
