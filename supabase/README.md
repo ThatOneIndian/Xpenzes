@@ -29,6 +29,7 @@ supabase db pull          # writes a baseline migration from the live schema
 | `reset_group_invite(p_group_id)` → new code | Owner resets link |
 | `get_or_create_direct_group(p_friend)` → group id | 1:1 expense with a friend |
 | `register_push_token(p_token)` | Save device push token |
+| `set_my_locale(p_locale)` | Save the effective app language (`en` / `ja` / `zh-Hans` / `zh-Hant`) so notifications and push read in it; other values raise 'Unsupported language' (22023) |
 | `get_pair_debts(p_group_ids)` → debts (text money) | Balances: who owes whom, per group and pair |
 | `reminder_available_at(p_group_id, p_debtor)` → timestamptz or null | When the next reminder is allowed |
 | `get_group_messages(p_group_id, p_before_id, p_limit)` | Chat page, newest first (keyset on created_at, id; limit 1-100) |
@@ -38,6 +39,29 @@ supabase db pull          # writes a baseline migration from the live schema
 | `set_group_chat_muted(p_group_id, p_muted)` | Mute / unmute pushes of one chat |
 | `set_group_chat_open(p_group_id, p_open)` | Chat open for 60 s (suppresses pushes) / closed |
 | `delete_my_account(p_confirmation)` → `deleted` / `wrong_confirmation` / `too_many_attempts` | Account deletion |
+
+## Running the SQL tests locally (no Docker)
+
+`tests/local/run.sh` starts a throwaway Postgres 17 cluster (unix socket only, temp dir, stopped and
+removed at exit; needs `initdb`/`pg_ctl`/`psql`, e.g. `brew install postgresql@17`), loads
+`tests/local/bootstrap.sql` (a minimal stand-in for Supabase: `anon`/`authenticated`/`service_role`,
+`auth.users` + `auth.uid()`, `storage.objects`, a `net.http_post` that only records requests in
+`net.http_request_queue`, the `supabase_realtime` publication, Supabase's default grants), then
+`schema.sql` (statements retried until their dependencies exist, commented triggers created) and the
+grant/revoke statements of `migrations/`. Each argument is a test; `test:migration` inserts that
+migration at the test's `-- >>> MIGRATION <<<` line (use it for a migration the snapshot doesn't
+include yet, or to check that one re-applies cleanly):
+
+```bash
+supabase/tests/local/run.sh \
+  supabase/tests/notification_language_test.sql:supabase/migrations/20261209120000_notification-language.sql \
+  supabase/tests/expense_comments_test.sql
+```
+
+It is not Supabase (no PostgREST, GoTrue, Storage API or pg_net worker), so a pass here doesn't
+replace the rolled-back run against production before applying. Four older tests fail on the current
+snapshot because they assert behavior later migrations changed (`delete_group_own_receipts_only`,
+`remove_jpy_rate_guard`, `rls_tighten`, `security_hardening`); the other 13 pass.
 
 ## Known issues to fix (found while capturing the schema)
 
@@ -89,6 +113,7 @@ supabase db pull          # writes a baseline migration from the live schema
 | `20261130120000_currency_twd.sql` | New Taiwan dollar: `_currency_decimals` TWD = 0, rate band 0.015-0.06 USD, fallback 1/32, `store_fx_rates` also saves TWD. File is pure ASCII | `tests/currency_twd_test.sql` (passed against production in a rolled-back transaction, 2026-11-30) | applied and verified 2026-11-30 (all four live function bodies identical to the file; `_currency_decimals('TWD')` = 0, fallback 0.03125, a 0.31 TWD rate is rejected, `store_fx_rates` saves TWD) |
 | `20261208120000_expense_comments.sql` | `expense_comments` table (members comment on expenses; written directly via PostgREST, guarded by RLS + a BEFORE trigger that trims/validates and fills `group_id`), notifications for payer and share holders, `notifications.kind`/`params`, realtime. File is pure ASCII | `tests/expense_comments_test.sql` (passed against production in a rolled-back transaction, 2026-12-08) | applied and verified 2026-12-08 (the three live trigger function bodies identical to the file by md5; 4 comment policies, notifications insert policy with `kind is distinct from 'comment'`, 3 triggers, grants select/insert/delete + update(body), realtime publication, 3 indexes; rolled-back smoke test: trimmed body, server group_id, one `comment` notification with params; security advisor shows nothing new) |
 | `20261208130000_group_chat.sql` | Group chat: `group_messages` (RLS + BEFORE trigger: trim/validate, rate limit 20/min with SQLSTATE `GC429`, soft delete), `group_chat_reads`, server-only `group_chat_push_queue` (AFTER INSERT trigger, never blocks), 6 RPCs, realtime. File is pure ASCII | `tests/group_chat_test.sql` | applied 2026-12-08 |
+| `20261209120000_notification-language.sql` | Notifications in the reader's language: `profiles.locale` (CHECK `profiles_locale_valid`) + `set_my_locale`; `create_expense_with_splits` writes kind `expense_added` + params (English message unchanged); client settlement/reminder rows may carry kind = type with only their inputs (`expense_id`; `amount` + `currency`) and the new BEFORE INSERT trigger `notifications_fill_client_params` rebuilds params + English message from server data or raises 'Invalid notification' (22023); insert policy allows only kind null + params null or kind = type (`expense_added`/`comment` server-only); server-only `notification_strings` (seed generated by `scripts/gen_notification_strings.py`, `--check` verifies it) + `render_notification`; `send_push_for_notification` pushes in the recipient's language and adds `kind` to the data; `delete_my_account` clears `locale`. File is pure ASCII | `tests/notification_language_test.sql` (passed on a local Postgres 17 via `tests/local/run.sh`, 2026-12-09; not run against production) | not applied |
 
 ### Currency data fix (2026-11-18)
 

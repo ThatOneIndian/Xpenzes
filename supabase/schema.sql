@@ -6,7 +6,9 @@
 -- Includes migrations/20261117090000_tighten_rls.sql (applied to production 2026-11-17) and later
 -- migrations listed in supabase/README.md, incl. migrations/20261208120000_expense_comments.sql
 -- (expense_comments table, notifications.kind/params) and migrations/20261208130000_group_chat.sql
--- (group_messages, group_chat_reads, group_chat_push_queue, chat RPCs).
+-- (group_messages, group_chat_reads, group_chat_push_queue, chat RPCs) and
+-- migrations/20261209120000_notification-language.sql (profiles.locale, set_my_locale,
+-- notification kinds/params for every writer, notification_strings, render_notification).
 
 -- Extensions in use: pgcrypto, uuid-ossp, pg_net (extensions schema), pg_cron, supabase_vault.
 
@@ -18,7 +20,9 @@ create table public.profiles (
   full_name text,
   profile_pic_url text,
   home_currency text not null default 'USD',
-  updated_at timestamptz default (now() at time zone 'utc')
+  updated_at timestamptz default (now() at time zone 'utc'),
+  locale text                                         -- app language for notifications/push, null = never saved = English (20261209120000)
+    constraint profiles_locale_valid check (locale is null or locale in ('en', 'ja', 'zh-Hans', 'zh-Hant'))
 );
 create index idx_profiles_search on public.profiles (username, full_name);
 create index idx_group_members_user on public.group_members (user_id, status);
@@ -118,7 +122,7 @@ create table public.notifications (
   group_id uuid references public.groups(id) on delete cascade,  -- reminders/settlements (migration 20261117160000)
   is_read boolean default false,
   created_at timestamptz not null default timezone('utc', now()),
-  kind text,                                          -- localization key, e.g. 'comment' (null for old rows; migration 20261208120000)
+  kind text,                                          -- 'expense_added' | 'settlement' | 'reminder' | 'comment' (null for old rows; 20261208120000, 20261209120000)
   params jsonb                                        -- raw values the client puts into the localized text (null for old rows)
 );
 
@@ -191,6 +195,16 @@ create table public.push_tokens (
   updated_at timestamptz not null default now()
 );
 
+-- Translations of notification titles/sentences for push (20261209120000). Server-only: RLS on, no
+-- policies, no anon/authenticated privileges. Seeded by the migration from shared/i18n/strings.json
+-- (supabase/scripts/gen_notification_strings.py); English = the key, not stored.
+create table public.notification_strings (
+  key text not null,
+  locale text not null,
+  value text not null,
+  primary key (key, locale)
+);
+
 create table public.fx_rates (
   currency text primary key,
   rate_to_usd numeric not null,
@@ -227,6 +241,7 @@ alter table public.push_tokens enable row level security;
 alter table public.fx_rates enable row level security;
 alter table public.fx_rate_requests enable row level security;
 alter table public.account_deletion_attempts enable row level security;
+alter table public.notification_strings enable row level security;
 
 -- profiles (readable by every signed-in user: needed for friend search)
 create policy "Allow users to read profiles" on public.profiles for select to authenticated using (true);
@@ -285,7 +300,7 @@ create policy "Users notify people they share a group with" on public.notificati
   with check (sender_id = (select auth.uid()) and user_id <> (select auth.uid())
     and type in ('settlement', 'reminder') and char_length(message) <= 500
     and group_id is not null   -- required since 20261123130000
-    and kind is distinct from 'comment'   -- server-only kind (20261208120000)
+    and ((kind is null and params is null) or (kind = type))   -- old apps, or 'settlement'/'reminder' (20261209120000)
     and public._is_group_member(group_id, (select auth.uid())) and public._is_group_member(group_id, user_id));
 create policy "Users update own notifications" on public.notifications for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "Users can delete own notifications" on public.notifications for delete to authenticated using ((select auth.uid()) = user_id);
@@ -379,6 +394,8 @@ create policy "Group members delete receipts" on storage.objects for delete to a
 --   for each row execute function send_push_for_notification();
 -- create trigger notifications_reminder_limit before insert on public.notifications
 --   for each row execute function enforce_reminder_limit();   -- one reminder / sender / recipient / group / 24h
+-- create trigger notifications_fill_client_params before insert on public.notifications
+--   for each row when (new.kind in ('settlement', 'reminder')) execute function fill_client_notification_params();  -- rebuilds params + message, 'Invalid notification' (22023)
 -- create trigger notifications_settlement_limit before insert on public.notifications
 --   for each row execute function enforce_settlement_notice_limit();  -- one settlement notice / sender / recipient / 8h
 -- create trigger expense_comments_before_write before insert or update on public.expense_comments
@@ -534,6 +551,7 @@ $$;
 revoke execute on function public._check_expense_input(numeric, jsonb) from public, anon, authenticated;
 
 -- SECURITY DEFINER; checks caller, payer and split members are accepted group members.
+-- Expense notifications carry kind 'expense_added' + params (20261209120000).
 create or replace function public.create_expense_with_splits(p_expense jsonb, p_splits jsonb, p_frequency text default null::text)
 returns jsonb
 language plpgsql
@@ -545,6 +563,8 @@ declare
   v_expense public.expenses;
   v_split_total numeric;
   v_sender_name text;
+  v_group_name text;
+  v_is_direct boolean;
 begin
   if auth.uid() is null then
     raise exception 'You need to be signed in';
@@ -599,18 +619,31 @@ begin
 
   -- Tell everyone who owes a share (except the person adding it). Settlements send their own message.
   -- A failure here must never block saving the expense.
+  -- kind 'expense_added' + params let the apps and push show it in the reader's language.
   if v_expense.category <> 'settlement' then
     begin
       select full_name into v_sender_name from public.profiles where id = auth.uid();
-      insert into public.notifications (user_id, sender_id, type, message, group_id)
-      select s.user_id, auth.uid(), 'expense',
+      select g.name, coalesce(g.is_direct, false) into v_group_name, v_is_direct
+      from public.groups g where g.id = v_expense.group_id;
+      insert into public.notifications (user_id, sender_id, type, kind, message, group_id, params)
+      select s.user_id, auth.uid(), 'expense', 'expense_added',
              format('%s added "%s" ' || chr(8212) || ' your share is %s %s',
                     coalesce(v_sender_name, 'Someone'), v_expense.description,
                     trim(to_char(round(s.amount_owed, public._currency_decimals(v_expense.currency)),
                                  case when public._currency_decimals(v_expense.currency) = 0
                                       then 'FM999999999990' else 'FM999999990.00' end)),
                     upper(coalesce(v_expense.currency, 'USD'))),
-             v_expense.group_id
+             v_expense.group_id,
+             jsonb_build_object(
+               'sender', v_sender_name,
+               'sender_id', auth.uid(),
+               'expense_id', v_expense.id,
+               'group_id', v_expense.group_id,
+               'group_name', v_group_name,
+               'is_direct', coalesce(v_is_direct, false),
+               'description', v_expense.description,
+               'amount', round(s.amount_owed, public._currency_decimals(v_expense.currency))::text,
+               'currency', upper(coalesce(v_expense.currency, 'USD')))
       from jsonb_populate_recordset(null::public.expense_splits, p_splits) s
       where s.user_id <> auth.uid() and s.amount_owed > 0;
     exception when others then
@@ -869,21 +902,34 @@ end;
 $function$;
 
 -- Trigger function: sends via EXPO's push service. Must be replaced for native APNs/FCM tokens.
+-- Since 20261209120000 it renders the recipient's language (profiles.locale) via render_notification
+-- when the row has a kind; a native send-push function must use the same rules.
 create or replace function public.send_push_for_notification()
- returns trigger language plpgsql security definer set search_path to 'public'
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
 as $function$
 declare
   v_title text;
+  v_body text;
+  v_locale text;
   v_messages jsonb;
 begin
-  select coalesce(full_name, 'Xpenzes') into v_title from public.profiles where id = new.sender_id;
+  select p.locale into v_locale from public.profiles p where p.id = new.user_id;
+  select r.title, r.body into v_title, v_body
+  from public.render_notification(new.kind, new.params, coalesce(v_locale, 'en')) r;
+  if v_body is null then
+    select coalesce(full_name, 'Xpenzes') into v_title from public.profiles where id = new.sender_id;
+    v_body := new.message;
+  end if;
 
   select jsonb_agg(jsonb_build_object(
            'to', t.token,
            'title', coalesce(v_title, 'Xpenzes'),
-           'body', new.message,
+           'body', v_body,
            'sound', 'default',
-           'data', jsonb_build_object('type', new.type, 'notificationId', new.id)))
+           'data', jsonb_build_object('type', new.type, 'kind', new.kind, 'notificationId', new.id)))
   into v_messages
   from public.push_tokens t
   where t.user_id = new.user_id;
@@ -1328,7 +1374,7 @@ begin
 
   -- 4. Anonymize the profile (shared expenses keep pointing at it as "Deleted user")
   update public.profiles
-  set full_name = 'Deleted user', username = null, profile_pic_url = null
+  set full_name = 'Deleted user', username = null, profile_pic_url = null, locale = null
   where id = v_me;
 
   -- 5. Remove the login
@@ -1867,3 +1913,312 @@ grant execute on function public.get_group_chat_unread() to authenticated;
 grant execute on function public.mark_group_chat_read(uuid) to authenticated;
 grant execute on function public.set_group_chat_muted(uuid, boolean) to authenticated;
 grant execute on function public.set_group_chat_open(uuid, boolean) to authenticated;
+
+-- ───────────────────────────── Notification language (migration 20261209120000) ─────────────────────────────
+-- Saves the caller's effective app language (clients: after sign-in, on start, on every change).
+create or replace function public.set_my_locale(p_locale text)
+returns void
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  if auth.uid() is null then
+    raise exception 'You need to be signed in';
+  end if;
+  if p_locale is null or p_locale not in ('en', 'ja', 'zh-Hans', 'zh-Hant') then
+    raise exception 'Unsupported language' using errcode = '22023';
+  end if;
+  update public.profiles set locale = p_locale where id = auth.uid();
+end;
+$function$;
+
+revoke execute on function public.set_my_locale(text) from public, anon;
+grant execute on function public.set_my_locale(text) to authenticated;
+
+-- Text for p_key in p_locale; the key itself (English) when there is no translation.
+create or replace function public._l10n(p_key text, p_locale text)
+returns text
+language sql
+stable
+security definer
+set search_path to 'public'
+as $function$
+  select coalesce((select s.value from public.notification_strings s where s.key = p_key and s.locale = p_locale), p_key);
+$function$;
+
+-- Replaces {1}..{9} with p_args[n] in one left-to-right pass: inserted text is never rescanned,
+-- so a description containing "{2}" stays literal. A placeholder without an argument is kept.
+create or replace function public._fill_placeholders(p_template text, p_args text[])
+returns text
+language plpgsql
+immutable
+set search_path to ''
+as $function$
+declare
+  v_out text := '';
+  v_i int := 1;
+  v_len int;
+  v_n int;
+begin
+  if p_template is null then
+    return null;
+  end if;
+  v_len := char_length(p_template);
+  while v_i <= v_len loop
+    if substr(p_template, v_i, 1) = '{' and v_i + 2 <= v_len and substr(p_template, v_i + 2, 1) = '}'
+       and substr(p_template, v_i + 1, 1) ~ '^[1-9]$' then
+      v_n := substr(p_template, v_i + 1, 1)::int;
+      if p_args is not null and v_n <= coalesce(array_length(p_args, 1), 0) and p_args[v_n] is not null then
+        v_out := v_out || p_args[v_n];
+      else
+        v_out := v_out || substr(p_template, v_i, 3);
+      end if;
+      v_i := v_i + 3;
+    else
+      v_out := v_out || substr(p_template, v_i, 1);
+      v_i := v_i + 1;
+    end if;
+  end loop;
+  return v_out;
+end;
+$function$;
+
+-- The apps' Money.format: sign, symbol, the currency's fixed decimals, no grouping
+-- ("$12.50", "<yen>1200", "NT$350", "<euro>3.00", "<pound>3.00"). Unknown code or an amount that
+-- isn't a number: "<amount> <CODE>".
+create or replace function public._money_text(p_amount text, p_currency text)
+returns text
+language plpgsql
+immutable
+set search_path to ''
+as $function$
+declare
+  v_code text := upper(coalesce(p_currency, ''));
+  v_symbol text;
+  v_value numeric;
+begin
+  v_symbol := case v_code
+    when 'USD' then '$'
+    when 'JPY' then chr(165)
+    when 'EUR' then chr(8364)
+    when 'GBP' then chr(163)
+    when 'TWD' then 'NT$'
+  end;
+  if v_symbol is null or p_amount is null or p_amount !~ '^-?[0-9]+(\.[0-9]+)?$' then
+    return coalesce(p_amount, '') || ' ' || v_code;
+  end if;
+  v_value := round(p_amount::numeric, case when v_code in ('JPY', 'TWD') then 0 else 2 end);
+  return case when v_value < 0 then '-' else '' end || v_symbol || abs(v_value)::text;
+end;
+$function$;
+
+-- Title and body of a notification in p_locale (en / ja / zh-Hans / zh-Hant; anything else =
+-- English), with the same rules as the apps. Both null when it can't render (unknown kind,
+-- missing or invalid params): callers then use the row's message.
+create or replace function public.render_notification(
+  p_kind text, p_params jsonb, p_locale text, out title text, out body text)
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_loc text := case when p_locale in ('ja', 'zh-Hans', 'zh-Hant') then p_locale else 'en' end;
+  -- Unicode White_Space, as in notify_expense_comment.
+  v_ws text := (select string_agg(chr(c), '' order by c)
+                from unnest(array[9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196,
+                                  8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288]) c);
+  v_name text;
+  v_who text;
+  v_desc text;
+  v_preview text;
+  v_amount text;
+  v_currency text;
+  v_group text;
+  v_direct boolean;
+  v_key text;
+  v_args text[];
+begin
+  title := null;
+  body := null;
+  if p_kind is null or p_params is null or jsonb_typeof(p_params) is distinct from 'object'
+     or p_kind not in ('expense_added', 'settlement', 'reminder', 'comment')
+     or not (p_params ? 'sender') then
+    return;
+  end if;
+
+  -- {1}: first word of the sender's name; exactly 'Deleted user' -> localized; null/blank -> Someone.
+  if jsonb_typeof(p_params -> 'sender') = 'string' then
+    v_name := p_params ->> 'sender';
+  end if;
+  if v_name = 'Deleted user' then
+    v_who := public._l10n('Deleted user', v_loc);
+  else
+    v_who := substring(v_name from '[^' || v_ws || ']+');
+    if v_who is null then
+      v_who := public._l10n('Someone', v_loc);
+    end if;
+  end if;
+
+  if jsonb_typeof(p_params -> 'description') = 'string' then v_desc := p_params ->> 'description'; end if;
+  if jsonb_typeof(p_params -> 'preview') = 'string' then v_preview := p_params ->> 'preview'; end if;
+  if jsonb_typeof(p_params -> 'group_name') = 'string' then v_group := p_params ->> 'group_name'; end if;
+  if jsonb_typeof(p_params -> 'amount') = 'string' and (p_params ->> 'amount') ~ '^-?[0-9]+(\.[0-9]+)?$' then
+    v_amount := p_params ->> 'amount';
+  end if;
+  if jsonb_typeof(p_params -> 'currency') = 'string'
+     and (p_params ->> 'currency') in ('USD', 'JPY', 'EUR', 'GBP', 'TWD') then
+    v_currency := p_params ->> 'currency';
+  end if;
+  v_direct := coalesce(p_params -> 'is_direct' = 'true'::jsonb, false);
+
+  if p_kind = 'expense_added' then
+    if v_desc is null or v_amount is null or v_currency is null then
+      return;
+    end if;
+    title := public._l10n('New Expense', v_loc);
+    v_key := '{1} added "{2}" ' || chr(8212) || ' your share is {3}';
+    v_args := array[v_who, v_desc, public._money_text(v_amount, v_currency)];
+  elsif p_kind in ('settlement', 'reminder') then
+    if v_amount is null or v_currency is null or (not v_direct and v_group is null) then
+      return;
+    end if;
+    if p_kind = 'settlement' then
+      title := public._l10n('Payment Received', v_loc);
+      v_key := case when v_direct then '{1} posted a settlement payment of {2} with you.'
+                    else '{1} posted a settlement payment of {2} with you in {3}.' end;
+    else
+      title := public._l10n('Payment Reminder', v_loc);
+      v_key := case when v_direct then '{1} sent a friendly reminder: you owe {2}.'
+                    else '{1} sent a friendly reminder: you owe {2} in {3}.' end;
+    end if;
+    v_args := array[v_who, public._money_text(v_amount, v_currency), coalesce(v_group, '')];
+  else -- comment
+    if v_desc is null or v_preview is null then
+      return;
+    end if;
+    title := public._l10n('New Comment', v_loc);
+    v_key := '{1} commented on "{2}": {3}';
+    v_args := array[v_who, v_desc, v_preview];
+  end if;
+
+  body := public._fill_placeholders(public._l10n(v_key, v_loc), v_args);
+end;
+$function$;
+
+revoke execute on function public._l10n(text, text) from public, anon, authenticated;
+revoke execute on function public._fill_placeholders(text, text[]) from public, anon, authenticated;
+revoke execute on function public._money_text(text, text) from public, anon, authenticated;
+revoke execute on function public.render_notification(text, jsonb, text) from public, anon, authenticated;
+
+-- Runs for kind 'settlement' / 'reminder' (clients). Keeps only the inputs (settlement:
+-- expense_id; reminder: amount + currency), rebuilds params and the English message from server
+-- data, and raises one generic error for any problem so nothing about other groups leaks.
+-- Rows with kind null (old app versions) never reach it.
+create or replace function public.fill_client_notification_params()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_ok boolean := false;
+  v_name text;
+  v_group_name text;
+  v_direct boolean;
+  v_exp public.expenses;
+  v_split_count int;
+  v_split_user uuid;
+  v_currency text;
+  v_amount_in text;
+  v_amount text;
+  v_params jsonb;
+  v_message text;
+begin
+  begin
+    if new.kind is distinct from new.type
+       or auth.uid() is null or new.sender_id is distinct from auth.uid()
+       or new.user_id is null or new.user_id = new.sender_id or new.group_id is null
+       or new.params is null or jsonb_typeof(new.params) is distinct from 'object' then
+      raise exception 'invalid';
+    end if;
+    select g.name, coalesce(g.is_direct, false) into v_group_name, v_direct
+    from public.groups g where g.id = new.group_id;
+    if not found
+       or not exists (select 1 from public.group_members m where m.group_id = new.group_id
+                      and m.user_id = new.sender_id and m.status = 'accepted')
+       or not exists (select 1 from public.group_members m where m.group_id = new.group_id
+                      and m.user_id = new.user_id and m.status = 'accepted') then
+      raise exception 'invalid';
+    end if;
+    select p.full_name into v_name from public.profiles p where p.id = new.sender_id;
+
+    if new.kind = 'settlement' then
+      -- The settlement expense between the two people in this group (either side records it).
+      if jsonb_typeof(new.params -> 'expense_id') is distinct from 'number' then
+        raise exception 'invalid';
+      end if;
+      select * into v_exp from public.expenses e where e.id = (new.params ->> 'expense_id')::bigint;
+      if not found or v_exp.category is distinct from 'settlement' or v_exp.group_id is distinct from new.group_id then
+        raise exception 'invalid';
+      end if;
+      select count(*), (array_agg(s.user_id))[1] into v_split_count, v_split_user
+      from public.expense_splits s where s.expenses_id = v_exp.id;
+      if v_split_count <> 1
+         or not ((v_exp.paid_by = new.sender_id and v_split_user = new.user_id)
+                 or (v_exp.paid_by = new.user_id and v_split_user = new.sender_id)) then
+        raise exception 'invalid';
+      end if;
+      v_currency := upper(coalesce(v_exp.currency, 'USD'));
+      v_amount := round(v_exp.amount, public._currency_decimals(v_currency))::text;
+    else
+      -- reminder: amount (string or number) and currency from the client, checked and rounded.
+      if jsonb_typeof(new.params -> 'currency') is distinct from 'string'
+         or coalesce(jsonb_typeof(new.params -> 'amount'), '') not in ('string', 'number') then
+        raise exception 'invalid';
+      end if;
+      v_currency := new.params ->> 'currency';
+      v_amount_in := new.params ->> 'amount';
+      if v_currency not in ('USD', 'JPY', 'EUR', 'GBP', 'TWD')
+         or v_amount_in !~ '^[0-9]{1,12}(\.[0-9]{1,4})?$'
+         or round(v_amount_in::numeric, public._currency_decimals(v_currency)) <= 0 then
+        raise exception 'invalid';
+      end if;
+      v_amount := round(v_amount_in::numeric, public._currency_decimals(v_currency))::text;
+    end if;
+
+    v_params := jsonb_build_object(
+      'sender', v_name,
+      'sender_id', new.sender_id,
+      'group_id', new.group_id,
+      'group_name', v_group_name,
+      'is_direct', v_direct,
+      'amount', v_amount,
+      'currency', v_currency);
+    if new.kind = 'settlement' then
+      v_params := v_params || jsonb_build_object('expense_id', v_exp.id);
+      v_message := format('%s posted a settlement payment of %s %s with you%s.',
+                          coalesce(v_name, 'Someone'), v_amount, v_currency,
+                          case when v_direct or v_group_name is null then '' else ' in ' || v_group_name end);
+    else
+      v_message := format('%s sent a friendly reminder: you owe %s %s%s.',
+                          coalesce(v_name, 'Someone'), v_amount, v_currency,
+                          case when v_direct or v_group_name is null then '' else ' in ' || v_group_name end);
+    end if;
+    v_ok := true;
+  exception when others then
+    v_ok := false;
+  end;
+
+  if not v_ok then
+    raise exception 'Invalid notification' using errcode = '22023';
+  end if;
+  new.params := v_params;
+  -- The insert policy allows at most 500 characters (a long name or group name could exceed it).
+  new.message := left(v_message, 500);
+  return new;
+end;
+$function$;
+
+revoke execute on function public.fill_client_notification_params() from public, anon, authenticated;
