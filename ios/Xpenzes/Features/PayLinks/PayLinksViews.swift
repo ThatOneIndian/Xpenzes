@@ -21,7 +21,7 @@ struct PayMethodsScreen: View {
             }
             switch model.phase {
             case .loading:
-                Section { ProgressView().frame(maxWidth: .infinity) }
+                Section { ProgressView().frame(maxWidth: .infinity).accessibilityIdentifier("pay_methods_loading") }
             case .failed:
                 Section {
                     Text("Couldn't load your payment methods.").foregroundStyle(Theme.Colors.danger)
