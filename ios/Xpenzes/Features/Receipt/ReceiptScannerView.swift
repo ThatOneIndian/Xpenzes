@@ -133,7 +133,9 @@ struct ReceiptScannerView: View {
     // MARK: (b) capture
 
     private var chooser: some View {
-        // Scrolls (and drops the keyboard) so "Read text" is reachable once the editor is open.
+        // The content scrolls (and drops the keyboard); "Read text" is pinned in a bottom inset so it
+        // stays right above the keyboard while the paste editor grows (it used to sit under the editor
+        // in the scroll content and ended up behind the keyboard).
         ScrollView { VStack(spacing: 14) {
             Image(systemName: "doc.text.viewfinder").font(.system(size: 48)).foregroundStyle(Theme.Colors.accent)
             Text("Read a receipt on this device, then assign items to people.")
@@ -161,11 +163,18 @@ struct ReceiptScannerView: View {
                     .scrollContentBackground(.hidden)
                     .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
                     .accessibilityIdentifier("receipt_text_field")
-                PrimaryButton(title: "Read text", id: "receipt_read_text_button") { load(text: pastedText, photo: nil) }
             }
         }
         .padding(20) }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if showPaste {
+                PrimaryButton(title: "Read text", id: "receipt_read_text_button") { load(text: pastedText, photo: nil) }
+                    .padding(.horizontal, 20).padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    .background(Theme.Colors.background)
+            }
+        }
     }
 
     private func read(_ image: UIImage) async {
