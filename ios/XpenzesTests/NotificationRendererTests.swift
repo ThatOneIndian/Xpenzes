@@ -343,3 +343,60 @@ struct NotificationRendererTests {
         #expect(calls.saved == [.ja, .zhHant, .zhHant, .zhHant])
     }
 }
+
+/// specs/localization.md rule 14: when the app root saves the language (LocaleSync.key / apply).
+@MainActor
+struct LocaleSyncDecisionTests {
+    final class Calls: @unchecked Sendable {
+        private let lock = NSLock()
+        private var items: [AppLanguage] = []
+        func add(_ l: AppLanguage) { lock.lock(); items.append(l); lock.unlock() }
+        var saved: [AppLanguage] { lock.lock(); defer { lock.unlock() }; return items }
+    }
+
+    @Test func keyIsNilUnlessSignedInOnMain() {
+        let u = UUID()
+        #expect(LocaleSync.key(isMain: false, user: u, language: .ja) == nil)
+        #expect(LocaleSync.key(isMain: true, user: nil, language: .ja) == nil)
+        #expect(LocaleSync.key(isMain: true, user: u, language: .ja) == .init(user: u, language: .ja))
+    }
+
+    @Test func systemIsNeverAKeyValue() {
+        let u = UUID()
+        #expect(LocaleSync.key(isMain: true, user: u, language: .system)?.language == .en)
+        #expect(LocaleSync.Key(user: u, language: .system).language == .en)
+    }
+
+    @Test func signedOutResetsAndDoesNotSave() async {
+        let calls = Calls()
+        let sync = LocaleSync { calls.add($0) }
+        #expect(await sync.apply(nil) == false)
+        #expect(calls.saved.isEmpty)
+    }
+
+    @Test func signInChangeDuplicateAndResignIn() async {
+        let calls = Calls()
+        let sync = LocaleSync { calls.add($0) }
+        let u = UUID()
+        func key(_ l: AppLanguage) -> LocaleSync.Key? { LocaleSync.key(isMain: true, user: u, language: l) }
+        #expect(await sync.apply(key(.ja)))                  // sign-in / restored session
+        #expect(await sync.apply(key(.ja)) == false)         // same key: no duplicate
+        #expect(await sync.apply(key(.zhHant)))              // language change
+        #expect(await sync.apply(key(.system)))              // .system resolves to en, saved as en
+        #expect(await sync.apply(nil) == false)              // sign-out
+        #expect(await sync.apply(key(.en)) )                 // same user signs in again: saves again
+        #expect(calls.saved == [.ja, .zhHant, .en, .en])
+        #expect(!calls.saved.contains(.system))
+    }
+
+    @Test func rapidChangesKeepNewestLast() async {
+        let calls = Calls()
+        let sync = LocaleSync { l in try? await Task.sleep(for: .milliseconds(l == .ja ? 40 : 1)); calls.add(l) }
+        let u = UUID()
+        async let a = sync.apply(.init(user: u, language: .ja))
+        try? await Task.sleep(for: .milliseconds(5))
+        async let b = sync.apply(.init(user: u, language: .zhHans))
+        _ = await (a, b)
+        #expect(calls.saved == [.ja, .zhHans])
+    }
+}

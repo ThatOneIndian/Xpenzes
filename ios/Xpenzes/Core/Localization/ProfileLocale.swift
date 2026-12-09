@@ -10,6 +10,8 @@ enum ProfileLocaleAPI {
     }
 
     static func save(_ language: AppLanguage) async {
+        // Unit tests run inside the app; a session left on the test simulator must not write to the live profile.
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         _ = try? await Backend.client.rpc("set_my_locale", params: ["p_locale": wireValue(for: language)]).execute()
     }
 }
@@ -39,6 +41,31 @@ final class LocaleSync {
         tail = task
         await task.value
         return true
+    }
+
+    /// What the app root watches: set only while fully signed in (route `.main`, real user), else nil.
+    /// `language` is the effective one; `.system` is never a value here (it maps to English).
+    struct Key: Equatable, Sendable {
+        let user: UUID
+        let language: AppLanguage
+
+        init(user: UUID, language: AppLanguage) {
+            self.user = user
+            self.language = language == .system ? .en : language
+        }
+    }
+
+    /// The key for the current state, or nil when signed out / the profile isn't ready (no real user).
+    static func key(isMain: Bool, user: UUID?, language: AppLanguage) -> Key? {
+        guard isMain, let user else { return nil }
+        return Key(user: user, language: language)
+    }
+
+    /// nil (signed out) forgets the memo so the next sign-in saves again; a key saves if new.
+    @discardableResult
+    func apply(_ key: Key?) async -> Bool {
+        guard let key else { reset(); return false }
+        return await sync(user: key.user, language: key.language)
     }
 
     /// Sign-out: the next sign-in saves again (the profile keeps its value; this only resets the memo).
