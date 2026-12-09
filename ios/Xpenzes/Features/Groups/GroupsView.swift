@@ -36,6 +36,7 @@ struct GroupsView: View {
     @Environment(SessionStore.self) private var session
     @Environment(PrefsStore.self) private var prefs
     @Environment(AppRouter.self) private var router
+    @Environment(ChatUnreadStore.self) private var chatUnread
     @State private var model = GroupsModel()
 
     var body: some View {
@@ -55,6 +56,8 @@ struct GroupsView: View {
                     case .createGroup: CreateGroupView()
                     case .join(let code): JoinGroupView(code: code)
                     case .addExpense(let groupID, let expenseID): AddExpenseView(groupID: groupID, expenseID: expenseID)
+                    case .chat(let groupID, let title):
+                        if let me = session.userID { ChatView(groupID: groupID, title: title, me: me) }
                     }
                 }
         }
@@ -83,7 +86,8 @@ struct GroupsView: View {
                             GroupRow(group: group,
                                      net: summary?.netByGroup[group.id] ?? 0,
                                      currency: prefs.homeCurrency,
-                                     isPinned: model.pins.contains(group.id)) {
+                                     isPinned: model.pins.contains(group.id),
+                                     unread: chatUnread.count(for: group.id)) {
                                 if let id = session.userID { model.togglePin(group.id, userID: id) }
                             }
                         }
@@ -107,7 +111,7 @@ struct GroupsView: View {
             .padding(20)
         }
         .screenBackground()
-        .onAppear { Task { await reload() } }
+        .onAppear { Task { await reload() }; chatUnread.refresh() }
     }
 
     private func reload() async {
@@ -121,6 +125,7 @@ private struct GroupRow: View {
     let net: Decimal
     let currency: Currency
     let isPinned: Bool
+    let unread: Int
     let onPin: () -> Void
 
     var body: some View {
@@ -131,6 +136,7 @@ private struct GroupRow: View {
                         if group.isDirect { Image(systemName: "person.fill").font(.caption).foregroundStyle(Theme.Colors.accent) }
                         Text(group.name).font(Theme.body(Theme.FontSize.title, .semibold))
                             .foregroundStyle(Theme.Colors.text).lineLimit(1)
+                        ChatUnreadBadge(count: unread, id: "group_row_unread_badge_\(group.id.uuidString.lowercased())")
                     }
                     Text("Owed: \(Money.format(net > 0 ? net : 0, currency))")
                         .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
