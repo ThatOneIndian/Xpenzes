@@ -55,7 +55,12 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -118,22 +123,56 @@ object SettleLogic {
     class SettleError(val failure: Failure) : Exception(failure.message)
 
     fun description(debtor: String, creditor: String) = "💸 Settle: $debtor ➔ $creditor"
-    fun settlementMessage(amount: BigDecimal, currency: Currency, group: String) =
-        "Just posted a settlement payment of ${Money.format(amount, currency)} with you in $group."
-    fun reminderMessage(sender: String, amount: BigDecimal, currency: Currency, group: String) =
-        "$sender sent a friendly reminder: you owe ${Money.format(amount, currency)} in $group."
+
+    /** Column cap for the English `message` sent with a notification (spec rule 12). */
+    const val MESSAGE_MAX = 500
+
+    private fun who(senderFullName: String?) = senderFullName?.trim()?.takeIf { it.isNotEmpty() } ?: "Someone"
+
+    /**
+     * Rule 12: the English `message` sent with a settlement notification. Wire data for old app
+     * versions (the server overwrites it when `kind` is set), so it is never localized.
+     */
+    fun settlementMessage(senderFullName: String?, amount: BigDecimal, currency: Currency, group: String, isDirect: Boolean): String {
+        val money = "${ExpenseMath.text(amount, currency)} ${currency.code}"
+        val text = "${who(senderFullName)} posted a settlement payment of $money with you" + if (isDirect) "." else " in $group."
+        return cap(text)
+    }
+
+    /** Rule 12: the English `message` sent with a reminder notification (wire data, never localized). */
+    fun reminderMessage(senderFullName: String?, amount: BigDecimal, currency: Currency, group: String, isDirect: Boolean): String {
+        val money = "${ExpenseMath.text(amount, currency)} ${currency.code}"
+        val text = "${who(senderFullName)} sent a friendly reminder: you owe $money" + if (isDirect) "." else " in $group."
+        return cap(text)
+    }
+
+    /** At most [MESSAGE_MAX] UTF-16 units, never ending in half of a surrogate pair (that would not encode as valid UTF-8 JSON). */
+    internal fun cap(text: String): String {
+        if (text.length <= MESSAGE_MAX) return text
+        val end = if (Character.isHighSurrogate(text[MESSAGE_MAX - 1])) MESSAGE_MAX - 1 else MESSAGE_MAX
+        return text.substring(0, end)
+    }
+
+    /** The new expense's id from `create_expense_with_splits`' result (the inserted row, bigint `id`), or null if it can't be read. */
+    fun expenseId(result: JsonElement?): Long? {
+        val row = when (result) {
+            is JsonObject -> result
+            is JsonArray -> result.firstOrNull() as? JsonObject
+            else -> null
+        } ?: return null
+        return (row["id"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull
+    }
 }
 
 object SettleApi {
-    @Serializable data class NotificationRow(
-        @SerialName("user_id") val userId: String, @SerialName("sender_id") val senderId: String,
-        val type: String, val message: String, @SerialName("group_id") val groupId: String,
-    )
-
-    /** Rule 4: an expense paid by the debtor, owed entirely by the creditor, category settlement. */
-    suspend fun settle(groupId: String, debt: PairDebt, amount: BigDecimal, rate: BigDecimal, debtorName: String, creditorName: String) {
+    /**
+     * Rule 4: an expense paid by the debtor, owed entirely by the creditor, category settlement.
+     * Returns the new expense's id for the notification's params, or null if the result can't be
+     * read (the expense is saved either way, so a decoding problem never throws).
+     */
+    suspend fun settle(groupId: String, debt: PairDebt, amount: BigDecimal, rate: BigDecimal, debtorName: String, creditorName: String): Long? {
         val c = debt.amountCurrency
-        Backend.client.postgrest.rpc("create_expense_with_splits", buildJsonObject {
+        val result = Backend.client.postgrest.rpc("create_expense_with_splits", buildJsonObject {
             put("p_expense", buildJsonObject {
                 put("group_id", groupId); put("paid_by", debt.debtorId)
                 put("description", SettleLogic.description(debtorName, creditorName))
@@ -143,9 +182,37 @@ object SettleApi {
             put("p_splits", buildJsonArray { add(buildJsonObject { put("user_id", debt.creditorId); put("amount_owed", ExpenseMath.text(amount, c)) }) })
             put("p_frequency", JsonNull)
         })
+        return try {
+            SettleLogic.expenseId(result.decodeAs<JsonElement>())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
     }
 
-    suspend fun notify(row: NotificationRow) {
+    /**
+     * The `notifications` row for a settlement (localization.md "Client calls"): kind + the new
+     * expense's id; the server trigger fills the rest. With no id (the result couldn't be read)
+     * the row is sent the old way, without `kind` / `params`, so it still arrives as an English message.
+     */
+    fun settlementNotification(userId: String, senderId: String, groupId: String, expenseId: Long?, message: String): JsonObject = buildJsonObject {
+        put("user_id", userId); put("sender_id", senderId); put("type", "settlement")
+        if (expenseId != null) {
+            put("kind", "settlement")
+            put("params", buildJsonObject { put("expense_id", expenseId) })
+        }
+        put("message", message); put("group_id", groupId)
+    }
+
+    /** The `notifications` row for a reminder: kind + amount (string, the currency's fixed decimals) and currency code. */
+    fun reminderNotification(userId: String, senderId: String, groupId: String, amount: BigDecimal, currency: Currency, message: String): JsonObject = buildJsonObject {
+        put("user_id", userId); put("sender_id", senderId); put("type", "reminder"); put("kind", "reminder")
+        put("params", buildJsonObject { put("amount", ExpenseMath.text(amount, currency)); put("currency", currency.code) })
+        put("message", message); put("group_id", groupId)
+    }
+
+    suspend fun notify(row: JsonObject) {
         Backend.client.from("notifications").insert(row)
     }
 
@@ -265,8 +332,9 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
                 val myId = me ?: return@PrimaryButton
                 saving = true
                 scope.launch {
+                    var expenseId: Long?
                     try {
-                        SettleApi.settle(groupId, debt, value, rates.rate(currency),
+                        expenseId = SettleApi.settle(groupId, debt, value, rates.rate(currency),
                             member(debt.debtorId)?.fullName ?: str(R.string.someone), member(debt.creditorId)?.fullName ?: str(R.string.someone))
                     } catch (e: Throwable) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
@@ -276,7 +344,10 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
                     }
                     // Rule 5: the payment is saved; a failed notification must not undo it.
                     val other = if (debt.debtorId == myId) debt.creditorId else debt.debtorId
-                    runCatching { SettleApi.notify(SettleApi.NotificationRow(other, myId, "settlement", SettleLogic.settlementMessage(value, currency, groupName), groupId)) }
+                    runCatching {
+                        SettleApi.notify(SettleApi.settlementNotification(other, myId, groupId, expenseId,
+                            SettleLogic.settlementMessage(member(myId)?.fullName, value, currency, groupName, data.info.isDirect)))
+                    }
                     saving = false
                     onSaved()
                 }
@@ -298,8 +369,8 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
                         val myId = me ?: return@TextButton
                         scope.launch {
                             runCatching {
-                                SettleApi.notify(SettleApi.NotificationRow(debt.debtorId, myId, "reminder",
-                                    SettleLogic.reminderMessage(member(myId)?.firstName ?: "A friend", debt.amount, currency, groupName), groupId))
+                                SettleApi.notify(SettleApi.reminderNotification(debt.debtorId, myId, groupId, debt.amount, currency,
+                                    SettleLogic.reminderMessage(member(myId)?.fullName, debt.amount, currency, groupName, data.info.isDirect)))
                             }.onSuccess { reminded = true }.onFailure {
                                 alert = str(R.string.couldnt_send) to AuthApiError.from(it).userMessage
                                 nextReminder = runCatching { SettleApi.reminderAvailableAt(groupId, debt.debtorId) }.getOrNull()

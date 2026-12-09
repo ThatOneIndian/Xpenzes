@@ -70,6 +70,10 @@ import androidx.compose.runtime.LaunchedEffect
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.str
+import com.hoshizora.xpenzes.core.l10n.AppLanguage
+import com.hoshizora.xpenzes.core.l10n.AppStrings
+import com.hoshizora.xpenzes.core.l10n.LocaleSync
+import com.hoshizora.xpenzes.core.l10n.effective
 
 enum class AppTab(val route: String, val icon: ImageVector) {
     Home("home", Icons.Filled.Home),
@@ -102,6 +106,20 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
         if (route == AppRoute.Main && id != null && prefs.prefs.value.loadedFor != id) prefs.load(id)
         // Live unread badge while fully signed in; stopped on sign-out.
         if (route == AppRoute.Main) badge.start(id) else badge.stop()
+    }
+
+    // Localization rule 14: keep the profile's locale in step with the app language. Keyed on the
+    // effective tag, so it re-runs after every language change (the activity is recreated and
+    // MainActivity.onCreate points AppStrings at the new language before composition), including
+    // "System default" (the tag is the resolved language). LocaleSync skips duplicates.
+    val localeTag = AppLanguage.effective(AppStrings.locale).tag
+    LaunchedEffect(route == AppRoute.Main, userId, localeTag) {
+        val id = userId
+        when (LocaleSync.decide(route == AppRoute.Main, id)) {
+            LocaleSync.Action.Save -> LocaleSync.save(id!!)
+            LocaleSync.Action.Reset -> LocaleSync.reset()
+            LocaleSync.Action.None -> {}
+        }
     }
 
     val notice by session.notice.collectAsStateWithLifecycle()
