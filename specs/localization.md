@@ -167,6 +167,12 @@ English `message`):
   `notifications` `{user_id, sender_id, type: "settlement", kind: "settlement",
   params: {"expense_id": <id returned by create_expense_with_splits>}, message: <English>,
   group_id}`.
+  If the id can't be read from the `create_expense_with_splits` result (should not happen; the
+  payment is saved either way), the app still notifies: it inserts the row the old way, without
+  `kind` and `params` (`{user_id, sender_id, type: "settlement", message: <English>,
+  group_id}`), so the other member gets the English `message` (rule 11) instead of nothing.
+  Both platforms do this. If the server later requires `kind`, that insert is rejected and
+  ignored like any other settlement notify failure.
 - Reminder: insert `{user_id, sender_id, type: "reminder", kind: "reminder",
   params: {"amount": "30.00", "currency": "USD"}, message: <English>, group_id}`.
 - Reading: the `notifications` select must include `kind` and `params`.
