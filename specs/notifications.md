@@ -14,12 +14,15 @@ Legacy reference: `app/(app)/(tabs)/notifications.tsx`, `app/(app)/(tabs)/_layou
 4. Notification rows can be dismissed (deleted, optimistically). Loading the list marks all
    of my unread rows read and clears the badge (verified in legacy). Titles follow legacy:
    "New Expense", "Payment Received" (settlement), "Payment Reminder", otherwise "Update".
+   When a row has a known `kind`, the title and text are chosen and rendered by kind + params in
+   the reader's language (`localization.md` rules 10-11); old rows show `message`.
 5. Tab badge = unread count, kept live with a realtime subscription on my `notifications`
    rows (legacy channel `notifications-<userId>`). While the Notifications tab is showing, a new
    row reloads the list instead (so it appears, and rule 4 marks it read). iOS: the `.badge` goes on
    the `Tab`, not its content, or it is silently ignored (fixed 2026-11-28).
 6. **Push**: ask permission once after full sign-in; save the device token with
    `register_push_token`; delete it on sign-out. Tapping a push opens the Notifications tab.
+   Push text is localized in the recipient's saved language (`localization.md` rule 15).
    Show banners while the app is in the foreground. Simulators/emulators can't receive push.
 
 ## Backend work required (native push)

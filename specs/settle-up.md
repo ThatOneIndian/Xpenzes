@@ -15,13 +15,17 @@ Legacy reference: `app/(app)/group/[id].tsx` (settle + reminder handlers)
    over the debt is accepted as rounding slack (legacy).
 5. After saving, insert a notification for the other person (with `group_id`, which the
    database requires for settlement and reminder notifications). The server does
-   not auto-notify for settlements. The database allows one settlement notification per sender
+   not auto-notify for settlements. The insert sends `kind: "settlement"` and
+   `params: {"expense_id": <the settlement expense id>}` plus an English `message`; the server fills
+   the rest (`localization.md` rules 10-13). The database allows one settlement notification per sender
    and recipient per 8 hours, across all groups (migration `20261123120000_security_hardening.sql`);
    a blocked one is ignored silently. The payment is already saved, so never show an error for it.
 6. **Remind** (creditor only): insert a notification for the debtor (with `group_id`), then
    confirm "<first name> has been reminded". The database allows one reminder per sender,
    recipient and group per 24 hours (migration `20261117160000_reminder_limit.sql`); the
-   sheet shows when the next one is allowed via `reminder_available_at`.
+   sheet shows when the next one is allowed via `reminder_available_at`. The insert sends
+   `kind: "reminder"` and `params: {"amount": "30.00", "currency": "USD"}` plus an English
+   `message` (`localization.md` rules 10-13).
 7. Settlement expenses are excluded from spending-by-category.
 8. **What's this for?** (decided 2026-11-27): the settle-up sheet lists the expenses behind the
    debt, from `get_pair_breakdown(group, debtor, creditor)`. One row per expense or settlement
