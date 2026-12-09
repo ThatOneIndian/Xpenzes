@@ -186,7 +186,7 @@ private fun MessageList(
     vm: ChatViewModel, onDelete: (ChatMessage) -> Unit,
 ) {
     val items = remember(state.messages, state.pending, me) { ChatDisplay.build(state.messages, state.pending, me) }
-    val today = remember { LocalDate.now() }
+    val today = remember(items) { LocalDate.now() } // re-read when the list changes, e.g. after midnight
     val showOlderRow = state.hasMore
     val total = items.size + if (showOlderRow) 1 else 0
 
@@ -200,6 +200,19 @@ private fun MessageList(
     LaunchedEffect(positioned, showOlderRow) {
         if (!positioned || !showOlderRow) return@LaunchedEffect
         androidx.compose.runtime.snapshotFlow { listState.firstVisibleItemIndex }.filter { it == 0 }.collect { vm.loadOlder() }
+    }
+    // Prepending an older page must not move what the user is looking at. The loader row is index 0
+    // and would stay the anchor, so remember the first real item before the load and put it back.
+    var anchor by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    LaunchedEffect(state.loadingOlder) {
+        if (state.loadingOlder) {
+            anchor = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key != "older" }?.let { it.key.toString() to it.offset }
+        } else {
+            val a = anchor ?: return@LaunchedEffect
+            anchor = null
+            val idx = items.indexOfFirst { it.key == a.first }
+            if (idx >= 0) listState.scrollToItem(idx + if (showOlderRow) 1 else 0, -a.second)
+        }
     }
     // Follow the bottom only while already there (rule 8). Item-count changes are not user scrolls.
     LaunchedEffect(listState) {
@@ -306,7 +319,7 @@ private fun Bubble(mine: Boolean, content: @Composable () -> Unit) {
 @Composable
 private fun Avatar(name: String?) {
     Box(Modifier.size(28.dp).background(XpenzesColors.fill, CircleShape), contentAlignment = Alignment.Center) {
-        Text(name?.firstOrNull()?.uppercase().orEmpty(), color = XpenzesColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(name?.takeIf { it.isNotEmpty() }?.let { String(Character.toChars(it.codePointAt(0))).uppercase() }.orEmpty(), color = XpenzesColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

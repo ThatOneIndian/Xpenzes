@@ -69,11 +69,27 @@ object ChatMerge {
 
     private val order = compareBy<ChatMessage>({ it.createdAt }, { it.id })
 
-    /** Insert or replace by id, keeping (created_at, id) order. */
+    /**
+     * Insert or replace by id, keeping (created_at, id) order. Events can arrive out of order (a
+     * realtime UPDATE for an edit after the delete response): a deleted row never comes back to
+     * life, and an older edit never replaces a newer one.
+     */
     fun upsert(list: List<ChatMessage>, message: ChatMessage): List<ChatMessage> {
         val i = list.indexOfFirst { it.id == message.id }
-        if (i >= 0) return list.toMutableList().also { it[i] = message }
+        if (i >= 0) {
+            val old = list[i]
+            if (isStale(old, message)) return list
+            return list.toMutableList().also { it[i] = message }
+        }
         return (list + message).sortedWith(order)
+    }
+
+    private fun isStale(old: ChatMessage, new: ChatMessage): Boolean {
+        if (old.isDeleted) return !new.isDeleted
+        if (new.isDeleted) return false
+        val o = old.editedAt ?: return false
+        val n = new.editedAt ?: return true // an unedited row after an edited one is older news
+        return n < o
     }
 
     /** A server page arrives newest first; reverse it for display and merge it, deduplicating by id. */

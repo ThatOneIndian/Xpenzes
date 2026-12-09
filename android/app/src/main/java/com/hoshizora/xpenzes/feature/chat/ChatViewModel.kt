@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
 enum class ComposerError { RateLimit, CouldntUpdate, CouldntDelete }
@@ -69,6 +71,11 @@ class ChatViewModel(
     private var wasOffline = false
     private val fetchingNames = mutableSetOf<String>()
     private var muteSeq = 0
+    private var confirmedMuted = false
+    private val muteLock = Mutex()
+    private var loadJob: Job? = null
+    private var retryJob: Job? = null
+    private val deleting = mutableSetOf<Long>()
 
     init {
         stopLive = live.messages(viewModelScope, groupId, ::onLive)
@@ -81,8 +88,9 @@ class ChatViewModel(
 
     /** First page (spinner, error, retry). */
     fun load() {
+        if (loadJob?.isActive == true) return // a double tap on "Try again"
         _state.update { it.copy(phase = ChatUiState.Phase.Loading) }
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             try {
                 val page = api.page(groupId, null)
                 _state.update { s ->
@@ -227,7 +235,12 @@ class ChatViewModel(
         viewModelScope.launch {
             try {
                 val updated = api.edit(editing.id, body)
-                _state.update { s -> s.copy(saving = false, text = "", editing = null, messages = ChatMerge.upsert(s.messages, updated)) }
+                _state.update { s ->
+                    // Don't wipe a draft typed after Cancel while this was in flight.
+                    val still = s.editing?.id == editing.id
+                    s.copy(saving = false, text = if (still) "" else s.text, editing = if (still) null else s.editing,
+                        messages = ChatMerge.upsert(s.messages, updated))
+                }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
                 _state.update { it.copy(saving = false, composerError = ComposerError.CouldntUpdate) }
@@ -237,6 +250,7 @@ class ChatViewModel(
 
     fun delete(message: ChatMessage) {
         if (message.authorId != me || message.isDeleted) return
+        if (!deleting.add(message.id)) return // a double tap on Delete
         viewModelScope.launch {
             try {
                 val deleted = api.delete(message.id)
@@ -244,6 +258,8 @@ class ChatViewModel(
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
                 _state.update { it.copy(composerError = ComposerError.CouldntDelete) }
+            } finally {
+                deleting.remove(message.id)
             }
         }
     }
@@ -260,12 +276,16 @@ class ChatViewModel(
 
     /** Failed messages are retried once, in order, one after the other; rate-limited ones are not. */
     private fun retryFailedInOrder() {
-        val ids = _state.value.pending.filter { it.status == PendingStatus.Failed && it.autoRetry }.map { it.localId }
-        if (ids.isEmpty()) return
-        _state.update { s -> s.copy(pending = s.pending.map { if (it.localId in ids) it.copy(status = PendingStatus.Sending) else it }) }
-        viewModelScope.launch {
+        val previous = retryJob
+        // One batch at a time: a second reconnect (flapping) waits for the first, so order holds
+        // and no message is in flight twice.
+        retryJob = viewModelScope.launch {
+            previous?.join()
+            val ids = _state.value.pending.filter { it.status == PendingStatus.Failed && it.autoRetry }.map { it.localId }
+            if (ids.isEmpty()) return@launch
+            _state.update { s -> s.copy(pending = s.pending.map { if (it.localId in ids) it.copy(status = PendingStatus.Sending) else it }) }
             for (id in ids) {
-                val body = _state.value.pending.firstOrNull { it.localId == id }?.body ?: continue
+                val body = _state.value.pending.firstOrNull { it.localId == id && it.status == PendingStatus.Sending }?.body ?: continue
                 attempt(id, body)
             }
         }
@@ -277,7 +297,7 @@ class ChatViewModel(
         viewModelScope.launch {
             try {
                 val row = api.unread().firstOrNull { it.groupId == groupId } ?: return@launch
-                if (muteSeq == 0) _state.update { it.copy(muted = row.muted) }
+                if (muteSeq == 0) { confirmedMuted = row.muted; _state.update { it.copy(muted = row.muted) } }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
             }
@@ -285,17 +305,20 @@ class ChatViewModel(
     }
 
     fun toggleMute() {
-        val previous = _state.value.muted
-        val target = !previous
+        val target = !_state.value.muted
         val seq = ++muteSeq
         _state.update { it.copy(muted = target) }
+        // Serialized, so the server sees the taps in order; only the latest tap decides the toggle.
         viewModelScope.launch {
-            try {
-                val stored = api.setMuted(groupId, target)
-                if (seq == muteSeq) _state.update { it.copy(muted = stored) }
-            } catch (e: Throwable) {
-                if (e is CancellationException) throw e
-                if (seq == muteSeq) _state.update { it.copy(muted = previous) } // silently
+            muteLock.withLock {
+                try {
+                    val stored = api.setMuted(groupId, target)
+                    confirmedMuted = stored
+                    if (seq == muteSeq) _state.update { it.copy(muted = stored) }
+                } catch (e: Throwable) {
+                    if (e is CancellationException) throw e
+                    if (seq == muteSeq) _state.update { it.copy(muted = confirmedMuted) } // silently
+                }
             }
         }
     }
