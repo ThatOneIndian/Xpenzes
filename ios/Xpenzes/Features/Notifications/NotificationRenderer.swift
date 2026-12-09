@@ -155,9 +155,10 @@ enum NotificationRenderer {
     }
 
     /// `Money.format(amount, currency)` when `amount` is a plain decimal string and `currency` a
-    /// supported upper-case code, else nil.
+    /// supported upper-case code, else nil. More whole digits than `Money.maxIntegerDigits` is not an
+    /// amount: `Decimal` would silently drop the extra digits and show a wrong number.
     static func money(_ params: NotificationParams) -> String? {
-        guard let text = params.amount, text.wholeMatch(of: /[0-9]+(\.[0-9]+)?/) != nil,
+        guard let text = params.amount, text.wholeMatch(of: /[0-9]{1,12}(\.[0-9]+)?/) != nil,
               let amount = Money.parse(text),
               let code = params.currency, let currency = Currency(rawValue: code) else { return nil }
         return Money.format(amount, currency)

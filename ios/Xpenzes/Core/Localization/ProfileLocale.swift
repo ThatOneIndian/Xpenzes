@@ -22,6 +22,9 @@ final class LocaleSync {
 
     private let save: Save
     private var last: (user: UUID, language: AppLanguage)?
+    /// Saves run one after another so a slow earlier request can't land after a later one
+    /// and leave the profile on the older language.
+    private var tail: Task<Void, Never>?
 
     init(save: @escaping Save = { await ProfileLocaleAPI.save($0) }) { self.save = save }
 
@@ -30,7 +33,11 @@ final class LocaleSync {
     func sync(user: UUID, language: AppLanguage) async -> Bool {
         if let last, last.user == user, last.language == language { return false }
         last = (user, language)
-        await save(language)
+        let previous = tail
+        let save = save
+        let task = Task { await previous?.value; await save(language) }
+        tail = task
+        await task.value
         return true
     }
 

@@ -103,7 +103,10 @@ enum SettleAPI {
     }
 
     /// The column is NOT NULL for old servers and the server overwrites it (rule 12); keep it English, <= 500.
-    static func cappedMessage(_ text: String) -> String { String(text.prefix(500)) }
+    /// Counted in code points like Postgres `char_length` (an emoji sequence is one Character but several).
+    static func cappedMessage(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.prefix(500)))
+    }
 
     static func settlementRow(to user: UUID, from sender: UUID, groupID: UUID, groupName: String,
                               amount: Decimal, currency: Currency, expenseID: Int) -> NotificationRow {
