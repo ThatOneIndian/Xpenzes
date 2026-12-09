@@ -56,7 +56,7 @@ struct PayMethodsScreen: View {
         .task { await model.load() }
         .sheet(item: $editor) { PayMethodEditor(model: model, editing: $0.kind) }
         .confirmationDialog(removing.map { String(localized: "Remove \($0.brand)?", bundle: .ui) } ?? "",
-                            isPresented: .constant(removing != nil), titleVisibility: .visible, presenting: removing) { kind in
+                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { kind in
             Button("Remove", role: .destructive) {
                 removing = nil
                 Task { await model.remove(kind: kind) }
@@ -219,7 +219,7 @@ struct PayOptionsView: View {
                     .accessibilityIdentifier("settle_paid_prompt")
             }
         }
-        .task { await model.load(target: target) }
+        .task(id: target) { await model.load(target: target) }
     }
 
     private func link(for method: PaymentMethod) -> (link: PayLink, amount: Decimal, currency: Currency) {

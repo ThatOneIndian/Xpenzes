@@ -13,6 +13,8 @@ final class PayMethodsModel {
     /// Shown as the generic "Something went wrong. Please try again." alert.
     var actionFailed = false
     private var busy = false
+    /// Bumped by every load; only the newest load may write (an older, slower response is dropped).
+    private var loadToken = 0
 
     init(service: any PaymentMethodsService = PaymentMethodsAPI()) { self.service = service }
 
@@ -25,12 +27,17 @@ final class PayMethodsModel {
     func load() async {
         // A reload after a failed action keeps the list on screen; only the first load shows the spinner.
         if phase != .loaded { phase = .loading }
+        loadToken += 1
+        let token = loadToken
         do {
-            methods = try await service.listOwn()
+            let fresh = try await service.listOwn()
+            guard token == loadToken else { return }
+            methods = fresh
             phase = .loaded
         } catch is CancellationError {
             return
         } catch {
+            guard token == loadToken else { return }
             if phase != .loaded { phase = .failed }
         }
     }
@@ -122,16 +129,24 @@ final class PayOptionsModel {
     /// Rule 16: set once any pay button was tapped during this sheet visit.
     private(set) var linkOpened = false
 
+    private var loadToken = 0
+
     init(service: any PaymentMethodsService = PaymentMethodsAPI()) { self.service = service }
 
-    /// Rule 8: every time the sheet opens, no caching.
+    /// Rule 8: every time the sheet opens, no caching. A response for an older target never
+    /// overwrites a newer load.
     func load(target: UUID) async {
         phase = .loading
+        loadToken += 1
+        let token = loadToken
         do {
-            phase = .loaded(try await service.methods(of: target))
+            let fresh = try await service.methods(of: target)
+            guard token == loadToken else { return }
+            phase = .loaded(fresh)
         } catch is CancellationError {
             return
         } catch {
+            guard token == loadToken else { return }
             phase = .failed
         }
     }
