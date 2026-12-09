@@ -87,7 +87,8 @@ member, friend controls) is unchanged; `group-detail.md` only needs a pointer to
 4. **Display text** (`displayHandle`, also what the copy buttons copy): Venmo `@<handle>`, Cash App
    `$<handle>`, PayPal `paypal.me/<handle>`. The brand names are not translated.
 5. **Order.** Methods are listed by `sort_order`, then `kind`. A new method gets `sort_order` = the
-   number of existing methods (appended). Move up / down swaps the row with its neighbour, then the
+   number of existing methods (appended); ties in `sort_order` fall back to the kind code
+   (`cashapp` < `paypal` < `venmo`, as the RPC orders). Move up / down swaps the row with its neighbour, then the
    client writes `sort_order = 0..n-1` for the rows whose value changed (updates, optimistic, reverted
    on failure with "Something went wrong. Please try again."). Order is per user and is the order
    others see.
@@ -109,7 +110,7 @@ member, friend controls) is unchanged; `group-detail.md` only needs a pointer to
 10. **Settle Up section** is shown only when the signed-in user is the debtor of the pair being
     settled (never to the creditor, never when viewing someone else's debt). Amount used = the
     value currently in the settle amount field when it is a valid positive amount no larger than
-    the debt (`settle-up.md` rule 3; strictly `<=` here, without the one-minor-unit slack rule 4
+    the debt (parsed and rounded to the currency's decimals as in `settle-up.md` rule 3; strictly `<=` here, without the one-minor-unit slack rule 4
     allows when recording); otherwise the full debt. It is read when a button is tapped,
     so typing a different amount changes the next link. Currency = the debt's currency, USD for a
     mixed-currency debt (whose amount is already USD, `settle-up.md` rule 4). The group name for the
