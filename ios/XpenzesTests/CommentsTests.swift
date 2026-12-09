@@ -92,6 +92,14 @@ struct CommentsTests {
         #expect(!ago(30 * 86400).contains(":"))
     }
 
+    @Test func olderDateMatchesAndroidPattern() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .current
+        let d = cal.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 12))!
+        #expect(d.formatted(Date.FormatStyle().year().month(.abbreviated).day().locale(Locale(identifier: "ja"))) == "2026年12月8日")
+        #expect(d.formatted(Date.FormatStyle().year().month(.abbreviated).day().locale(Locale(identifier: "en_US"))) == "Dec 8, 2026")
+    }
+
     @Test func commentCountPlural() {
         #expect(L10n.comments(1) == "1 comment")
         #expect(L10n.comments(3) == "3 comments")
