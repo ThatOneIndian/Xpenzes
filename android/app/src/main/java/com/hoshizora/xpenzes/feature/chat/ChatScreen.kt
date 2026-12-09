@@ -202,16 +202,19 @@ private fun MessageList(
         androidx.compose.runtime.snapshotFlow { listState.firstVisibleItemIndex }.filter { it == 0 }.collect { vm.loadOlder() }
     }
     // Prepending an older page must not move what the user is looking at. The loader row is index 0
-    // and would stay the anchor, so remember the first real item before the load and put it back.
+    // and would stay the anchor, so remember the first visible message before the load and put it
+    // back. Not a day separator: when the older page has messages from that same day, the separator
+    // moves above them, and anchoring on it would jump to the top of the new page.
     var anchor by remember { mutableStateOf<Pair<String, Int>?>(null) }
     LaunchedEffect(state.loadingOlder) {
         if (state.loadingOlder) {
-            anchor = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key != "older" }?.let { it.key.toString() to it.offset }
+            anchor = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key.toString().startsWith("m_") }?.let { it.key.toString() to it.offset }
         } else {
             val a = anchor ?: return@LaunchedEffect
             anchor = null
             val idx = items.indexOfFirst { it.key == a.first }
-            if (idx >= 0) listState.scrollToItem(idx + if (showOlderRow) 1 else 0, -a.second)
+            // requestScrollToItem, not scrollToItem: the latter is cancelled by a drag still in progress.
+            if (idx >= 0) listState.requestScrollToItem(idx + if (showOlderRow) 1 else 0, -a.second)
         }
     }
     // Follow the bottom only while already there (rule 8). Item-count changes are not user scrolls.
