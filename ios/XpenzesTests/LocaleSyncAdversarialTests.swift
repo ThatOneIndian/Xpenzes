@@ -159,13 +159,19 @@ struct LocaleSyncAdversarialTests {
         #expect(ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil)
     }
 
-    @Test func defaultLocaleSyncUsesTheRealSaveAndReturnsQuicklyWithoutNetwork() async {
-        let sync = LocaleSync()   // the real ProfileLocaleAPI.save
-        let start = ContinuousClock.now
+    @Test func defaultLocaleSyncUsesTheRealSaveAndSkipsTheNetworkInTheTestHost() async {
+        // The default LocaleSync runs the real ProfileLocaleAPI.save path.
+        let sync = LocaleSync()
         let saved = await sync.apply(.init(user: UUID(), language: .ja))
-        let elapsed = ContinuousClock.now - start
         #expect(saved)
-        #expect(elapsed < .seconds(1), "real save took \(elapsed): it is reaching the network from the test host")
-        await ProfileLocaleAPI.save(.zhHant)
+        // The real save reports it did not send the RPC from the test host (no timing involved).
+        let sent = await ProfileLocaleAPI.save(.zhHant)
+        #expect(sent == false, "the real save reached the network from the test host")
+    }
+
+    @Test func saveGuardSendsOnlyWithoutTheXCTestKey() {
+        #expect(ProfileLocaleAPI.shouldSend(environment: [:]))
+        #expect(ProfileLocaleAPI.shouldSend(environment: ["HOME": "/x"]))
+        #expect(!ProfileLocaleAPI.shouldSend(environment: ["XCTestConfigurationFilePath": "/tmp/x.xctestconfiguration"]))
     }
 }

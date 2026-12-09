@@ -9,10 +9,17 @@ enum ProfileLocaleAPI {
         effective == .system ? AppLanguage.en.rawValue : effective.rawValue
     }
 
-    static func save(_ language: AppLanguage) async {
-        // Unit tests run inside the app; a session left on the test simulator must not write to the live profile.
-        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+    /// Unit tests run inside the app; a session left on the test simulator must not write to the live profile.
+    static func shouldSend(environment: [String: String]) -> Bool {
+        environment["XCTestConfigurationFilePath"] == nil
+    }
+
+    /// Returns whether the RPC was actually sent (false in the test host, where the guard skips it).
+    @discardableResult
+    static func save(_ language: AppLanguage) async -> Bool {
+        guard shouldSend(environment: ProcessInfo.processInfo.environment) else { return false }
         _ = try? await Backend.client.rpc("set_my_locale", params: ["p_locale": wireValue(for: language)]).execute()
+        return true
     }
 }
 
@@ -28,7 +35,7 @@ final class LocaleSync {
     /// and leave the profile on the older language.
     private var tail: Task<Void, Never>?
 
-    init(save: @escaping Save = { await ProfileLocaleAPI.save($0) }) { self.save = save }
+    init(save: @escaping Save = { _ = await ProfileLocaleAPI.save($0) }) { self.save = save }
 
     /// Saves `language` for `user` unless it was already saved for them. Returns whether it saved.
     @discardableResult
