@@ -37,6 +37,7 @@
     <string name="cancel">Cancel</string>
     <string name="change_password">Change password</string>
     <string name="charged_to_card">Charged to card</string>
+    <string name="chat">Chat</string>
     <string name="check_the_amount">Check the Amount</string>
     <string name="check_your_email_to_confirm_your_account_then_sign_in">Check your email to confirm your account, then sign in.</string>
     <string name="check_your_new_email_address_to_confirm_the_change">Check your new email address to confirm the change.</string>
@@ -67,13 +68,16 @@
     <string name="couldnt_change_password">Couldn\'t Change Password</string>
     <string name="couldnt_delete_account">Couldn\'t Delete Account</string>
     <string name="couldnt_delete_your_comment">Couldn\'t delete your comment.</string>
+    <string name="couldnt_delete_your_message">Couldn\'t delete your message.</string>
     <string name="couldnt_join">Couldn\'t join</string>
     <string name="couldnt_load_comments">Couldn\'t load comments.</string>
+    <string name="couldnt_load_messages">Couldn\'t load messages.</string>
     <string name="couldnt_post_your_comment">Couldn\'t post your comment.</string>
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">Couldn\'t reach the server. Check your connection and try again.</string>
     <string name="couldnt_read_receipt">Couldn\'t Read Receipt</string>
     <string name="couldnt_send">Couldn\'t Send</string>
     <string name="couldnt_update_your_comment">Couldn\'t update your comment.</string>
+    <string name="couldnt_update_your_message">Couldn\'t update your message.</string>
     <string name="create_account">Create Account</string>
     <string name="create_group">Create group</string>
     <string name="create_or_join_a_group_to_start_splitting_expenses">Create or join a group to start splitting expenses.</string>
@@ -89,6 +93,7 @@
     <string name="delete_this_comment">Delete this comment?</string>
     <string name="delete_this_expense">Delete this expense?</string>
     <string name="delete_this_group">Delete this group?</string>
+    <string name="delete_this_message">Delete this message?</string>
     <string name="delete_your_account">Delete your account?</string>
     <string name="deleted_user">Deleted user</string>
     <string name="deleting">Deleting…</string>
@@ -158,13 +163,18 @@
     <string name="just_now">just now</string>
     <string name="language">Language</string>
     <string name="link_expired">Link expired</string>
+    <string name="loading_earlier_messages">Loading earlier messages…</string>
     <string name="members">Members</string>
     <string name="merchant">Merchant</string>
+    <string name="message">Message</string>
+    <string name="message_deleted">Message deleted</string>
+    <string name="messages_can_be_at_most_2000_characters">Messages can be at most 2000 characters.</string>
     <string name="missing_fields">Missing Fields</string>
     <string name="missing_info">Missing Info</string>
     <string name="missing_password">Missing Password</string>
     <string name="mixed_currencies_settled_in_usd_n">Mixed currencies, settled in USD: %1$s</string>
     <string name="monthly">Monthly</string>
+    <string name="mute">Mute</string>
     <string name="n_commented_on_n2_n3">%1$s commented on \"%2$s\": %3$s</string>
     <plurals name="n_comments">
         <item quantity="one">%1$s comment</item>
@@ -179,6 +189,10 @@
     <string name="n_owes_n2">%1$s owes %2$s</string>
     <string name="n_owes_you">%1$s owes you</string>
     <string name="n_paid_n2">%1$s paid · %2$s</string>
+    <plurals name="n_unread_messages">
+        <item quantity="one">%1$s unread message</item>
+        <item quantity="other">%1$s unread messages</item>
+    </plurals>
     <string name="n_weekly_next_n2">%1$s weekly • next %2$s</string>
     <string name="name_username_and_email_are_required">Name, username and email are required.</string>
     <string name="new_comment">New Comment</string>
@@ -194,6 +208,7 @@
     <string name="no_google_account_is_available_on_this_device">No Google account is available on this device.</string>
     <string name="no_items">No Items</string>
     <string name="no_members_selected">No Members Selected</string>
+    <string name="no_messages_yet_say_hello">No messages yet. Say hello!</string>
     <string name="no_pending_friend_requests">No pending friend requests.</string>
     <string name="no_pending_group_invites">No pending group invites.</string>
     <string name="no_recent_activity">No recent activity.</string>
@@ -201,6 +216,7 @@
     <string name="not_found">Not Found</string>
     <string name="not_included">Not included</string>
     <string name="not_selected_text">Not selected</string>
+    <string name="not_sent_tap_to_retry">Not sent. Tap to retry.</string>
     <string name="not_set">Not set</string>
     <string name="nothing_found">Nothing Found</string>
     <string name="nothing_to_export">Nothing to Export</string>
@@ -275,6 +291,7 @@
     <string name="send">Send</string>
     <string name="send_a_new_link">Send a new link</string>
     <string name="send_code">Send code</string>
+    <string name="sending">Sending…</string>
     <string name="settings">Settings</string>
     <string name="settlement">Settlement</string>
     <string name="settlement_failed">Settlement Failed</string>
@@ -332,6 +349,7 @@
     <string name="to_add_a_password_sign_out_and_use_forgot_password">To add a password, sign out and use “Forgot password?”.</string>
     <string name="to_change_your_password_go_to_settings_change_password_to_re">To change your password, go to Settings → Change password. To reset it instead, sign out first.</string>
     <string name="to_pay_n">To pay: %1$s</string>
+    <string name="today">Today</string>
     <string name="too_many_attempts">Too Many Attempts</string>
     <string name="too_many_attempts_try_again_in_a_minute">Too many attempts. Try again in a minute.</string>
     <string name="too_short">Too Short</string>
@@ -351,6 +369,7 @@
     <string name="unknown_group">Unknown Group</string>
     <string name="unknown_member">Unknown member</string>
     <string name="unknown_user">Unknown User</string>
+    <string name="unmute">Unmute</string>
     <string name="unnamed_group">Unnamed Group</string>
     <string name="unpin">Unpin</string>
     <string name="update">Update</string>
@@ -367,6 +386,7 @@
     <string name="what_was_it_for">What was it for?</string>
     <string name="whats_this_for">What\'s this for?</string>
     <string name="xpenzes">Xpenzes</string>
+    <string name="yesterday">Yesterday</string>
     <string name="you">You</string>
     <string name="you_and_n">You &amp; %1$s</string>
     <string name="you_are_already_friends_with_this_user">You are already friends with this user.</string>
@@ -391,5 +411,7 @@
     <string name="your_profile_is_anonymized_and_stays_in_your_groups_as_delet">Your profile is anonymized and stays in your groups as \"Deleted user\" so their balances stay complete. Your friendships end, groups with nobody else left are deleted, and groups you own pass to their longest-standing member.</string>
     <string name="your_share_of_this_months_expenses_will_show_up_here">Your share of this month\'s expenses will show up here.</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">Your shared expenses stay; you just won\'t be friends with %1$s any more.</string>
+    <string name="youre_offline_messages_will_send_when_youre_back_online">You\'re offline. Messages will send when you\'re back online.</string>
+    <string name="youre_sending_messages_too_fast_wait_a_moment_and_try_again">You\'re sending messages too fast. Wait a moment and try again.</string>
     <string name="youre_signed_in">You\'re signed in</string>
 </resources>

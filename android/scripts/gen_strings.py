@@ -34,6 +34,7 @@ KEYWORDS |= {'selected', 'not_selected'}
 PLURALS = {
     'across {1} groups': {'one': 'across {1} group', 'other': 'across {1} groups'},
     '{1} comments': {'one': '{1} comment', 'other': '{1} comments'},
+    '{1} unread messages': {'one': '{1} unread message', 'other': '{1} unread messages'},
 }
 
 

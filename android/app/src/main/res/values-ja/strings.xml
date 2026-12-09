@@ -36,6 +36,7 @@
     <string name="cancel">キャンセル</string>
     <string name="change_password">パスワードを変更</string>
     <string name="charged_to_card">カードの請求額</string>
+    <string name="chat">チャット</string>
     <string name="check_the_amount">金額を確認してください</string>
     <string name="check_your_email_to_confirm_your_account_then_sign_in">メールを確認してアカウントを認証してから、サインインしてください。</string>
     <string name="check_your_new_email_address_to_confirm_the_change">新しいメールアドレスを確認して、変更を完了してください。</string>
@@ -66,13 +67,16 @@
     <string name="couldnt_change_password">パスワードを変更できませんでした</string>
     <string name="couldnt_delete_account">アカウントを削除できませんでした</string>
     <string name="couldnt_delete_your_comment">コメントを削除できませんでした。</string>
+    <string name="couldnt_delete_your_message">メッセージを削除できませんでした。</string>
     <string name="couldnt_join">参加できませんでした</string>
     <string name="couldnt_load_comments">コメントを読み込めませんでした。</string>
+    <string name="couldnt_load_messages">メッセージを読み込めませんでした。</string>
     <string name="couldnt_post_your_comment">コメントを投稿できませんでした。</string>
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">サーバーに接続できませんでした。接続を確認してもう一度お試しください。</string>
     <string name="couldnt_read_receipt">レシートを読み取れませんでした</string>
     <string name="couldnt_send">送信できませんでした</string>
     <string name="couldnt_update_your_comment">コメントを更新できませんでした。</string>
+    <string name="couldnt_update_your_message">メッセージを更新できませんでした。</string>
     <string name="create_account">アカウントを作成</string>
     <string name="create_group">グループを作成</string>
     <string name="create_or_join_a_group_to_start_splitting_expenses">グループを作成または参加して、割り勘を始めましょう。</string>
@@ -88,6 +92,7 @@
     <string name="delete_this_comment">このコメントを削除しますか？</string>
     <string name="delete_this_expense">この支出を削除しますか？</string>
     <string name="delete_this_group">このグループを削除しますか？</string>
+    <string name="delete_this_message">このメッセージを削除しますか？</string>
     <string name="delete_your_account">アカウントを削除しますか？</string>
     <string name="deleted_user">削除されたユーザー</string>
     <string name="deleting">削除中…</string>
@@ -157,13 +162,18 @@
     <string name="just_now">たった今</string>
     <string name="language">言語</string>
     <string name="link_expired">リンクの有効期限切れ</string>
+    <string name="loading_earlier_messages">以前のメッセージを読み込み中…</string>
     <string name="members">メンバー</string>
     <string name="merchant">店名</string>
+    <string name="message">メッセージ</string>
+    <string name="message_deleted">メッセージは削除されました</string>
+    <string name="messages_can_be_at_most_2000_characters">メッセージは2000文字までです。</string>
     <string name="missing_fields">未入力の項目があります</string>
     <string name="missing_info">未入力の項目があります</string>
     <string name="missing_password">パスワードが未入力です</string>
     <string name="mixed_currencies_settled_in_usd_n">複数通貨のため USD で精算：%1$s</string>
     <string name="monthly">毎月</string>
+    <string name="mute">ミュート</string>
     <string name="n_commented_on_n2_n3">%1$sさんが「%2$s」にコメントしました: %3$s</string>
     <plurals name="n_comments">
         <item quantity="other">コメント%1$s件</item>
@@ -177,6 +187,9 @@
     <string name="n_owes_n2">%1$sさんが%2$sさんに支払い</string>
     <string name="n_owes_you">%1$sさんからの受け取り</string>
     <string name="n_paid_n2">%1$sが支払い · %2$s</string>
+    <plurals name="n_unread_messages">
+        <item quantity="other">未読メッセージ%1$s件</item>
+    </plurals>
     <string name="n_weekly_next_n2">%1$s 毎週 • 次回 %2$s</string>
     <string name="name_username_and_email_are_required">氏名、ユーザー名、メールアドレスは必須です。</string>
     <string name="new_comment">新しいコメント</string>
@@ -192,6 +205,7 @@
     <string name="no_google_account_is_available_on_this_device">この端末で使えるGoogleアカウントがありません。</string>
     <string name="no_items">品目がありません</string>
     <string name="no_members_selected">メンバーが選択されていません</string>
+    <string name="no_messages_yet_say_hello">まだメッセージはありません。あいさつしてみましょう！</string>
     <string name="no_pending_friend_requests">保留中の友達リクエストはありません。</string>
     <string name="no_pending_group_invites">保留中のグループ招待はありません。</string>
     <string name="no_recent_activity">最近のアクティビティはありません。</string>
@@ -199,6 +213,7 @@
     <string name="not_found">見つかりません</string>
     <string name="not_included">含まない</string>
     <string name="not_selected_text">未選択</string>
+    <string name="not_sent_tap_to_retry">送信されませんでした。タップして再試行。</string>
     <string name="not_set">未設定</string>
     <string name="nothing_found">何も見つかりませんでした</string>
     <string name="nothing_to_export">書き出す内容がありません</string>
@@ -273,6 +288,7 @@
     <string name="send">送信</string>
     <string name="send_a_new_link">新しいリンクを送信</string>
     <string name="send_code">コードを送信</string>
+    <string name="sending">送信中…</string>
     <string name="settings">設定</string>
     <string name="settlement">精算</string>
     <string name="settlement_failed">精算に失敗しました</string>
@@ -330,6 +346,7 @@
     <string name="to_add_a_password_sign_out_and_use_forgot_password">パスワードを追加するには、サインアウトして「パスワードをお忘れですか？」を使ってください。</string>
     <string name="to_change_your_password_go_to_settings_change_password_to_re">パスワードを変更するには「設定 → パスワードを変更」へ。再設定する場合は先にサインアウトしてください。</string>
     <string name="to_pay_n">支払い：%1$s</string>
+    <string name="today">今日</string>
     <string name="too_many_attempts">試行回数が多すぎます</string>
     <string name="too_many_attempts_try_again_in_a_minute">試行回数が多すぎます。1分後にもう一度お試しください。</string>
     <string name="too_short">短すぎます</string>
@@ -349,6 +366,7 @@
     <string name="unknown_group">不明なグループ</string>
     <string name="unknown_member">不明なメンバー</string>
     <string name="unknown_user">不明なユーザー</string>
+    <string name="unmute">ミュート解除</string>
     <string name="unnamed_group">名前のないグループ</string>
     <string name="unpin">ピン留めを外す</string>
     <string name="update">お知らせ</string>
@@ -365,6 +383,7 @@
     <string name="what_was_it_for">何の支出ですか？</string>
     <string name="whats_this_for">何の支払いですか？</string>
     <string name="xpenzes">Xpenzes</string>
+    <string name="yesterday">昨日</string>
     <string name="you">あなた</string>
     <string name="you_and_n">あなたと%1$sさん</string>
     <string name="you_are_already_friends_with_this_user">このユーザーとはすでに友達です。</string>
@@ -389,5 +408,7 @@
     <string name="your_profile_is_anonymized_and_stays_in_your_groups_as_delet">プロフィールは匿名化され、残高を保つためにグループ内では「Deleted user」として残ります。友達関係は解除され、他にメンバーのいないグループは削除され、あなたがオーナーのグループは最も古いメンバーに引き継がれます。</string>
     <string name="your_share_of_this_months_expenses_will_show_up_here">今月のあなたの負担額がここに表示されます。</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">共有した支出は残ります。%1$sさんと友達ではなくなるだけです。</string>
+    <string name="youre_offline_messages_will_send_when_youre_back_online">オフラインです。オンラインに戻るとメッセージが送信されます。</string>
+    <string name="youre_sending_messages_too_fast_wait_a_moment_and_try_again">メッセージの送信が速すぎます。少し待ってからもう一度お試しください。</string>
     <string name="youre_signed_in">サインイン中です</string>
 </resources>

@@ -43,6 +43,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,6 +87,8 @@ import com.hoshizora.xpenzes.core.l10n.debtSentence
 import com.hoshizora.xpenzes.core.l10n.dateFormatter
 import com.hoshizora.xpenzes.core.l10n.str
 import com.hoshizora.xpenzes.core.l10n.strPlural
+import com.hoshizora.xpenzes.feature.chat.ChatUnreadBadge
+import com.hoshizora.xpenzes.feature.chat.ChatUnreadViewModel
 import com.hoshizora.xpenzes.feature.comments.CommentsSection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -99,14 +102,19 @@ private val dateFormat: DateTimeFormatter
 fun GroupDetailScreen(
     groupId: String, initialName: String?, userId: String?, prefs: Prefs, onBack: () -> Unit, onDeleted: () -> Unit,
     onAddExpense: (groupId: String, expenseId: Long?) -> Unit,
+    onOpenChat: (title: String) -> Unit = {},
     /** Opened right after joining by invite: suggest adding the members as friends (rule 5). */
     justJoined: Boolean = false,
 ) {
     val app = LocalContext.current.applicationContext as Application
     val vm: GroupDetailViewModel = viewModel(key = "group-$groupId") { GroupDetailViewModel(app, groupId) }
     val state by vm.state.collectAsStateWithLifecycle()
+    // Chat unread badge (specs/group-chat.md rule 11): refreshed on appear and on realtime.
+    val chatUnread: ChatUnreadViewModel = viewModel(key = "chat-unread-group-$groupId")
+    val unreadByGroup by chatUnread.unread.collectAsStateWithLifecycle()
     // Coming back from add/edit: show the change right away (realtime also catches it).
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        chatUnread.start(userId)
         if (vm.state.value.phase == GroupDetailUiState.Phase.Loaded) {
             vm.load()
             vm.loadFriendLinks(userId) // friendships may have changed in Notifications/Friends
@@ -173,8 +181,14 @@ fun GroupDetailScreen(
                     modifier = Modifier.fillMaxSize().testTag("expense_list"),
                 ) {
                     item {
-                        Text(title, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, color = XpenzesColors.text,
-                            modifier = Modifier.testTag("group_title"))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(title, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, color = XpenzesColors.text,
+                                modifier = Modifier.weight(1f).testTag("group_title"))
+                            OutlinedButton(onClick = { onOpenChat(title) }, modifier = Modifier.testTag("group_chat_button")) {
+                                Text(str(R.string.chat), color = XpenzesColors.accent)
+                                ChatUnreadBadge(unreadByGroup[groupId]?.unreadCount ?: 0, "group_chat_unread_badge", Modifier.padding(start = 8.dp))
+                            }
+                        }
                         if (data.info.description != null && !isDirect) {
                             Text(data.info.description, color = XpenzesColors.textMuted, modifier = Modifier.padding(top = 4.dp))
                         }

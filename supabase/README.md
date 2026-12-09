@@ -31,6 +31,12 @@ supabase db pull          # writes a baseline migration from the live schema
 | `register_push_token(p_token)` | Save device push token |
 | `get_pair_debts(p_group_ids)` → debts (text money) | Balances: who owes whom, per group and pair |
 | `reminder_available_at(p_group_id, p_debtor)` → timestamptz or null | When the next reminder is allowed |
+| `get_group_messages(p_group_id, p_before_id, p_limit)` | Chat page, newest first (keyset on created_at, id; limit 1-100) |
+| `delete_group_message(p_message_id)` | Soft-delete own chat message (idempotent) |
+| `get_group_chat_unread()` | Unread count (capped 100), muted flag and last message time for every group of the caller |
+| `mark_group_chat_read(p_group_id)` | Mark the chat read, drop the caller's queued push |
+| `set_group_chat_muted(p_group_id, p_muted)` | Mute / unmute pushes of one chat |
+| `set_group_chat_open(p_group_id, p_open)` | Chat open for 60 s (suppresses pushes) / closed |
 | `delete_my_account(p_confirmation)` → `deleted` / `wrong_confirmation` / `too_many_attempts` | Account deletion |
 
 ## Known issues to fix (found while capturing the schema)
@@ -82,6 +88,7 @@ supabase db pull          # writes a baseline migration from the live schema
 | `20261128140000_notification_dash_encoding.sql` | Re-creates `create_expense_with_splits` unchanged except the notification em dash is `chr(8212)`: 20261128120000 went through a non-UTF-8 clipboard and the live function wrote a garbled dash. File is pure ASCII. Repairs any garbled `notifications` rows | `tests/notification_dash_test.sql` (passed against production in a rolled-back transaction, 2026-11-28) | applied and verified 2026-11-28 (live function body identical to the file; no function or notification row holds the garbled sequence; a new expense notification reads "... — your share is 5.00 USD") |
 | `20261130120000_currency_twd.sql` | New Taiwan dollar: `_currency_decimals` TWD = 0, rate band 0.015-0.06 USD, fallback 1/32, `store_fx_rates` also saves TWD. File is pure ASCII | `tests/currency_twd_test.sql` (passed against production in a rolled-back transaction, 2026-11-30) | applied and verified 2026-11-30 (all four live function bodies identical to the file; `_currency_decimals('TWD')` = 0, fallback 0.03125, a 0.31 TWD rate is rejected, `store_fx_rates` saves TWD) |
 | `20261208120000_expense_comments.sql` | `expense_comments` table (members comment on expenses; written directly via PostgREST, guarded by RLS + a BEFORE trigger that trims/validates and fills `group_id`), notifications for payer and share holders, `notifications.kind`/`params`, realtime. File is pure ASCII | `tests/expense_comments_test.sql` (passed against production in a rolled-back transaction, 2026-12-08) | applied and verified 2026-12-08 (the three live trigger function bodies identical to the file by md5; 4 comment policies, notifications insert policy with `kind is distinct from 'comment'`, 3 triggers, grants select/insert/delete + update(body), realtime publication, 3 indexes; rolled-back smoke test: trimmed body, server group_id, one `comment` notification with params; security advisor shows nothing new) |
+| `20261208130000_group_chat.sql` | Group chat: `group_messages` (RLS + BEFORE trigger: trim/validate, rate limit 20/min with SQLSTATE `GC429`, soft delete), `group_chat_reads`, server-only `group_chat_push_queue` (AFTER INSERT trigger, never blocks), 6 RPCs, realtime. File is pure ASCII | `tests/group_chat_test.sql` | applied 2026-12-08 |
 
 ### Currency data fix (2026-11-18)
 

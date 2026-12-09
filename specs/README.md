@@ -25,5 +25,6 @@ Build order (each is one vertical slice, iOS then Android):
 | 13 | [invite-links](invite-links.md) (https links + web fallback) | `utils/invite.ts` | ☑ | ☑ |
 | 14 | [localization](localization.md) (ja, zh-Hans, zh-Hant) | none | ☑ slice 1 | ☑ slice 1 |
 | 15 | [expense-comments](expense-comments.md) | none | ☐ | ☐ |
+| 16 | [group-chat](group-chat.md) | none | ☐ | ☐ |
 
 Legacy paths are relative to `legacy-expo/`.

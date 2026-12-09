@@ -48,6 +48,7 @@ import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
 import com.hoshizora.xpenzes.feature.home.HomeScreen
 import com.hoshizora.xpenzes.feature.groups.CreateGroupScreen
 import com.hoshizora.xpenzes.feature.groupdetail.GroupDetailScreen
+import com.hoshizora.xpenzes.feature.chat.ChatScreen
 import com.hoshizora.xpenzes.feature.addexpense.AddExpenseScreen
 import com.hoshizora.xpenzes.feature.friends.AddFriendScreen
 import com.hoshizora.xpenzes.feature.friends.FriendsScreen
@@ -148,7 +149,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
     }
 
     fun openGroup(id: String, name: String?, replacing: String? = null, joined: Boolean = false) {
-        val encoded = java.net.URLEncoder.encode(name ?: "", "UTF-8")
+        val encoded = android.net.Uri.encode(name ?: "")
         navController.navigate("groups/group/$id?name=$encoded&joined=$joined") {
             if (replacing != null) popUpTo(replacing) { inclusive = true }
         }
@@ -239,6 +240,21 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                         onDeleted = { navController.navigate("groups/list") { popUpTo("groups/list") { inclusive = true } } },
                         onAddExpense = { gid, eid -> navController.navigate("groups/addExpense/$gid" + (eid?.let { "?expenseId=$it" } ?: "")) },
                         justJoined = entry.arguments?.getString("joined") == "true",
+                        onOpenChat = { title ->
+                            val gid = entry.arguments?.getString("id").orEmpty()
+                            navController.navigate("groups/chat/$gid?name=${android.net.Uri.encode(title)}")
+                        },
+                    )
+                }
+                composable(
+                    "groups/chat/{id}?name={name}",
+                    arguments = listOf(navArgument("name") { defaultValue = "" }),
+                ) { entry ->
+                    ChatScreen(
+                        groupId = entry.arguments?.getString("id").orEmpty(),
+                        title = entry.arguments?.getString("name").orEmpty(),
+                        userId = userId,
+                        onBack = { navController.popBackStack() },
                     )
                 }
             }
