@@ -149,7 +149,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
     }
 
     fun openGroup(id: String, name: String?, replacing: String? = null, joined: Boolean = false) {
-        val encoded = java.net.URLEncoder.encode(name ?: "", "UTF-8")
+        val encoded = android.net.Uri.encode(name ?: "")
         navController.navigate("groups/group/$id?name=$encoded&joined=$joined") {
             if (replacing != null) popUpTo(replacing) { inclusive = true }
         }
@@ -242,7 +242,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                         justJoined = entry.arguments?.getString("joined") == "true",
                         onOpenChat = { title ->
                             val gid = entry.arguments?.getString("id").orEmpty()
-                            navController.navigate("groups/chat/$gid?name=${java.net.URLEncoder.encode(title, "UTF-8")}")
+                            navController.navigate("groups/chat/$gid?name=${android.net.Uri.encode(title)}")
                         },
                     )
                 }
