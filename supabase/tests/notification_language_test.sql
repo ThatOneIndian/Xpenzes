@@ -475,6 +475,226 @@ from (values
   ('reminder', '{"amount": "1", "currency": "USD", "group_name": "G"}')
 ) t (k, p), lateral public.render_notification(k, p, 'ja') r;
 
+-- ============================ adversarial (QA) ============================
+-- settlement: odd expense_id values, the sender's own split, someone else's settlement
+select nl_test.act('A');
+insert into nl_test.vars select 's_self', nl_test.settle('G', 'A', 'A', 5, 'USD', 1);
+select nl_test.check(nl_test.fails(nl_test.notify_sql('settlement', 'settlement', 'A', 'B', 'G',
+  jsonb_build_object('expense_id', nl_test.v('s_self')))) = '22023: Invalid notification', 'settlement whose split user is the sender');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('settlement', 'settlement', 'A', 'C', 'G',
+  jsonb_build_object('expense_id', nl_test.v('s_self')))) = '22023: Invalid notification', 'self settlement to a third person');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('settlement', 'settlement', 'A', 'B', 'G', p::jsonb)) = '22023: Invalid notification', 'bad expense_id ' || p)
+from unnest(array['{"expense_id": 1e30}', '{"expense_id": 9223372036854775808}', '{"expense_id": 1e400}', '{"expense_id": -9223372036854775809}',
+  '{"expense_id": null}', '{"expense_id": true}', '{"expense_id": [1]}', '{"expense_id": {"a": 1}}', '{"expense_id": "123"}',
+  '{"expense_id": 0}', '{"expense_id": 0.5}']) p;
+-- someone else's pair in the same group (B pays C): A cannot use it for A->B / A->C; B and C can (they are the pair)
+select nl_test.check(nl_test.fails(nl_test.notify_sql('settlement', 'settlement', 'A', 'B', 'G',
+  jsonb_build_object('expense_id', nl_test.v('s_bc')))) = '22023: Invalid notification', 'A cannot reuse the B-C settlement towards B');
+reset role;
+select nl_test.act('C');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('settlement', 'settlement', 'C', 'B', 'G',
+  jsonb_build_object('expense_id', nl_test.v('s_bc')))) is null, 'the other side of a settlement may notify');
+reset role;
+select nl_test.check((nl_test.last('B')).params ->> 'sender' = 'Chris Doe' and (nl_test.last('B')).params ->> 'amount' = '5.00', 'C->B settlement params');
+-- the same expense id through the other group (G2) is rejected (group mismatch)
+select nl_test.act('B');
+insert into nl_test.vars select 's_b2', nl_test.settle('G2', 'B', 'A', 8, 'USD', 1);
+select nl_test.check(nl_test.fails(nl_test.notify_sql('settlement', 'settlement', 'B', 'A', 'G',
+  jsonb_build_object('expense_id', nl_test.v('s_b2')))) = '22023: Invalid notification', 'settlement of G2 sent as G');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('settlement', 'settlement', 'B', 'A', 'DG',
+  jsonb_build_object('expense_id', nl_test.v('s_b2')))) = '22023: Invalid notification', 'settlement of G2 sent as DG');
+-- forged extras are all replaced; nothing from the client survives except what the trigger derives
+select nl_test.check(nl_test.fails(nl_test.notify_sql('settlement', 'settlement', 'B', 'A', 'G2',
+  jsonb_build_object('expense_id', nl_test.v('s_b2'), 'description', 'forged', 'preview', 'forged', 'kind', 'comment', 'amount', 1, 'is_direct', true),
+  repeat('x', 5000))) is null, 'long client message with kind set is replaced');
+reset role;
+select nl_test.check((nl_test.last('A')).params = jsonb_build_object('sender', 'Mei Lin', 'sender_id', nl_test.id('B'), 'group_id', nl_test.id('G2'),
+  'group_name', 'NL Other', 'is_direct', false, 'amount', '8.00', 'currency', 'USD', 'expense_id', nl_test.v('s_b2'))
+  and char_length((nl_test.last('A')).message) < 100, 'forged extras gone, message rebuilt');
+delete from public.notifications where user_id in (select v from nl_test.ids);
+
+-- reminder: more bad / borderline amounts and currencies
+select nl_test.act('A');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', 'reminder', 'A', 'B', 'DG', p::jsonb)) = '22023: Invalid notification', 'bad reminder ' || p)
+from unnest(array[
+  '{"amount": "30.", "currency": "USD"}', '{"amount": ".5", "currency": "USD"}', '{"amount": "5\n", "currency": "USD"}',
+  '{"amount": "+5", "currency": "USD"}', '{"amount": "0.004", "currency": "JPY"}', '{"amount": "0.005", "currency": "JPY"}',
+  '{"amount": "0.004", "currency": "TWD"}', '{"amount": 0.001, "currency": "USD"}', '{"amount": 0, "currency": "USD"}',
+  '{"amount": 1e13, "currency": "USD"}', '{"amount": 1e-5, "currency": "USD"}', '{"amount": [5], "currency": "USD"}',
+  '{"amount": {"v": 5}, "currency": "USD"}', '{"amount": "5", "currency": "USD "}', '{"amount": "5", "currency": "Usd"}',
+  '{"amount": "5", "currency": ""}', '{"amount": "5", "currency": null}', '{"amount": "5", "currency": ["USD"]}',
+  '{"amount": "", "currency": "USD"}', '{"amount": "00000000000000", "currency": "USD"}']) p;
+-- borderline amounts that are accepted and how they are rounded
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', 'reminder', 'A', 'B', 'DG',
+  '{"amount": "0.5", "currency": "JPY"}')) is null, '0.5 JPY rounds to 1');
+reset role;
+select nl_test.check((nl_test.last('B')).params ->> 'amount' = '1', '0.5 JPY -> 1');
+delete from public.notifications where user_id in (select v from nl_test.ids);
+select nl_test.act('A');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', 'reminder', 'A', 'B', 'DG',
+  '{"amount": "0.005", "currency": "USD"}')) is null, '0.005 USD rounds to 0.01');
+reset role;
+select nl_test.check((nl_test.last('B')).params ->> 'amount' = '0.01', '0.005 USD -> 0.01');
+delete from public.notifications where user_id in (select v from nl_test.ids);
+select nl_test.act('A');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', 'reminder', 'A', 'B', 'DG',
+  '{"amount": "999999999999.9999", "currency": "TWD"}')) is null, '12 digits + 4 decimals accepted');
+reset role;
+select nl_test.check((nl_test.last('B')).params ->> 'amount' = '1000000000000', '12 digit TWD rounded to 13 digits');
+select nl_test.check(char_length((nl_test.last('B')).message) < 100, 'message fits');
+delete from public.notifications where user_id in (select v from nl_test.ids);
+-- kind / params combinations
+select nl_test.act('A');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', 'reminder', 'A', 'B', 'DG', null)) = '22023: Invalid notification', 'kind reminder with params null');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('settlement', 'settlement', 'A', 'B', 'G', null)) = '22023: Invalid notification', 'kind settlement with params null');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', null, 'A', 'B', 'DG', '{}'::jsonb)) like '42501:%', 'kind null with params {} denied');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('settlement', null, 'A', 'B', 'G', '{}'::jsonb)) like '42501:%', 'settlement kind null with params {} denied');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('settlement', 'reminder', 'A', 'B', 'G', '{"amount": "5", "currency": "USD"}'::jsonb)) = '22023: Invalid notification', 'kind reminder with type settlement');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('expense', null, 'A', 'B', 'G', null)) like '42501:%', 'type expense denied for clients');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('comment', null, 'A', 'B', 'G', null)) like '42501:%', 'type comment denied for clients');
+-- sender id and group checks
+select nl_test.check(nl_test.fails(format($q$insert into public.notifications (user_id, sender_id, type, kind, message, group_id, params)
+  values (%L, null, 'reminder', 'reminder', 'x', %L, '{"amount": "5", "currency": "USD"}')$q$, nl_test.id('B'), nl_test.id('G'))) = '22023: Invalid notification', 'null sender_id');
+select nl_test.check(nl_test.fails(format($q$insert into public.notifications (user_id, sender_id, type, kind, message, group_id, params)
+  values (%L, %L, 'reminder', 'reminder', 'x', null, '{"amount": "5", "currency": "USD"}')$q$, nl_test.id('B'), nl_test.id('A'))) = '22023: Invalid notification', 'null group_id');
+select nl_test.check(nl_test.fails(format($q$insert into public.notifications (user_id, sender_id, type, kind, message, group_id, params)
+  values (%L, %L, 'reminder', 'reminder', 'x', %L, '{"amount": "5", "currency": "USD"}')$q$, nl_test.id('A'), nl_test.id('A'), nl_test.id('G'))) = '22023: Invalid notification', 'notify yourself');
+select nl_test.check(nl_test.fails(format($q$insert into public.notifications (user_id, sender_id, type, kind, message, group_id, params)
+  values (null, %L, 'reminder', 'reminder', 'x', %L, '{"amount": "5", "currency": "USD"}')$q$, nl_test.id('A'), nl_test.id('G'))) = '22023: Invalid notification', 'null recipient');
+reset role;
+-- pending / removed members
+insert into public.group_members (group_id, user_id, status) values (nl_test.id('G'), nl_test.id('D'), 'pending');
+select nl_test.act('A');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', 'reminder', 'A', 'D', 'G', '{"amount": "5", "currency": "USD"}')) = '22023: Invalid notification', 'pending recipient');
+reset role;
+select nl_test.act('D');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', 'reminder', 'D', 'A', 'G', '{"amount": "5", "currency": "USD"}')) = '22023: Invalid notification', 'pending sender');
+reset role;
+update public.group_members set status = 'accepted' where group_id = nl_test.id('G') and user_id = nl_test.id('D');
+select nl_test.act('A');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', 'reminder', 'A', 'D', 'G', '{"amount": "5", "currency": "USD"}')) is null, 'accepted member is a valid recipient');
+reset role;
+delete from public.group_members where group_id = nl_test.id('G') and user_id = nl_test.id('D');
+select nl_test.act('D');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', 'reminder', 'D', 'A', 'G', '{"amount": "5", "currency": "USD"}')) = '22023: Invalid notification', 'removed sender');
+reset role;
+-- a nameless sender (N) is "Someone" in the message and null in params
+select nl_test.act('N');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', 'reminder', 'N', 'A', 'G', '{"amount": "5", "currency": "USD"}')) is null, 'nameless sender can remind');
+reset role;
+select nl_test.check((nl_test.last('A')).params -> 'sender' = 'null'::jsonb and (nl_test.last('A')).message = 'Someone sent a friendly reminder: you owe 5.00 USD in NL Group.', 'nameless sender -> Someone');
+select nl_test.check(nl_test.r('reminder', (nl_test.last('A')).params, 'ja') like U&'%| \8AB0\304B\3055\3093\304B\3089%', 'nameless sender in Japanese');
+-- a sender whose name is huge: message is cut to 500 and still passes the policy
+update public.profiles set full_name = repeat('W', 600) where id = nl_test.id('B');
+select nl_test.act('B');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', 'reminder', 'B', 'C', 'G', '{"amount": "5", "currency": "USD"}')) is null, 'huge sender name');
+reset role;
+select nl_test.check(char_length((nl_test.last('C')).message) = 500, 'message cut to 500');
+update public.profiles set full_name = 'Mei Lin' where id = nl_test.id('B');
+delete from public.notifications where user_id in (select v from nl_test.ids);
+
+-- updating notifications: neither the sender nor a stranger can touch a row; the recipient only their own
+select nl_test.act('A');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', 'reminder', 'A', 'B', 'G', '{"amount": "5", "currency": "USD"}')) is null, 'A reminds B');
+select nl_test.check(nl_test.rows(format($q$update public.notifications set kind = 'comment', params = '{"sender": "x"}', message = 'evil'
+  where user_id = %L$q$, nl_test.id('B'))) = 0, 'sender cannot update the row they sent');
+select nl_test.check(nl_test.rows(format($q$delete from public.notifications where user_id = %L$q$, nl_test.id('B'))) = 0, 'sender cannot delete it');
+reset role;
+select nl_test.check((nl_test.last('B')).kind = 'reminder' and (nl_test.last('B')).message <> 'evil', 'row unchanged after the sender tried');
+select nl_test.act('C');
+select nl_test.check(nl_test.rows(format($q$update public.notifications set kind = 'comment' where user_id = %L$q$, nl_test.id('B'))) = 0, 'stranger cannot update');
+reset role;
+-- the recipient may rewrite their own row (own display only; note, not a boundary)
+select nl_test.act('B');
+select nl_test.check(nl_test.fails(format($q$update public.notifications set kind = 'comment', params = '{"x": 1}' where user_id = %L$q$, nl_test.id('B'))) is null, 'recipient may rewrite their own row (own display only, not a boundary)');
+reset role;
+delete from public.notifications where user_id in (select v from nl_test.ids);
+
+-- locale: more bad values
+select nl_test.act('A');
+select nl_test.check(nl_test.fails(format($q$select public.set_my_locale(%L)$q$, v)) = '22023: Unsupported language', 'set_my_locale rejects ' || quote_literal(v))
+from unnest(array['zh-hans', 'zh_Hans', '', ' ', 'ja ', ' ja', 'EN', 'jp', 'en-US', 'zh']) v;
+select nl_test.check(nl_test.fails(format($q$update public.profiles set locale = %L where id = auth.uid()$q$, v)) like '23514:%profiles_locale_valid%', 'constraint rejects ' || quote_literal(v))
+from unnest(array['xx', '', 'EN', 'zh-hans', 'en-US']) v;
+select nl_test.check((select locale from public.profiles where id = nl_test.id('A')) = 'ja', 'A still ja after all the rejections');
+reset role;
+
+-- _fill_placeholders
+select nl_test.check(public._fill_placeholders(t, a) is not distinct from e, 'fill ' || coalesce(t, 'null'))
+from (values
+  ('{0}', array['a'], '{0}'), ('{10}', array['a'], '{10}'), ('{1', array['a'], '{1'), ('x{1', array['a'], 'x{1'), ('{', array['a'], '{'),
+  ('{1}}', array['a'], 'a}'), ('{{1}}', array['a'], '{a}'), ('{a}', array['a'], '{a}'), ('{1}{1}', array['{2}', 'b'], '{2}{2}'),
+  ('{2}', array['a'], '{2}'), ('{1}', array[null]::text[], '{1}'), ('{1}', null::text[], '{1}'), ('', array['a'], ''), (null, array['a'], null),
+  ('{1} {2} {3}', array['x', '{3}', '{1}'], 'x {3} {1}'), ('{9}', array['1','2','3','4','5','6','7','8','nine'], 'nine'),
+  (U&'{1}\3055\3093 {1}', array[U&'\5927'], U&'\5927\3055\3093 \5927')
+) v (t, a, e);
+
+-- push in the recipient's language
+insert into public.push_tokens (token, user_id) values ('ExponentPushToken[nl-test-c]', nl_test.id('C'));
+select nl_test.act('B');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', 'reminder', 'B', 'A', 'G', '{"amount": "12", "currency": "USD"}')) is null, 'B reminds A (ja)');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('reminder', 'reminder', 'B', 'C', 'G', '{"amount": "12", "currency": "USD"}')) is null, 'B reminds C (no locale)');
+reset role;
+select nl_test.check((select convert_from(q.body, 'utf8')::jsonb -> 0 from net.http_request_queue q
+  where convert_from(q.body, 'utf8') like '%nl-test-a%' and convert_from(q.body, 'utf8') like '%$12.00%' order by q.id desc limit 1)
+  @> jsonb_build_object('title', U&'\652F\6255\3044\306E\30EA\30DE\30A4\30F3\30C9',
+    'body', U&'Mei\3055\3093\304B\3089\306E\30EA\30DE\30A4\30F3\30C9\FF1A\300CNL Group\300D\3067$12.00\306E\652F\6255\3044\304C\6B8B\3063\3066\3044\307E\3059\3002'), 'ja recipient gets Japanese push');
+select nl_test.check((select convert_from(q.body, 'utf8')::jsonb -> 0 from net.http_request_queue q
+  where convert_from(q.body, 'utf8') like '%nl-test-c%' order by q.id desc limit 1)
+  @> jsonb_build_object('title', 'Payment Reminder', 'body', 'Mei sent a friendly reminder: you owe $12.00 in NL Group.',
+    'data', jsonb_build_object('type', 'reminder', 'kind', 'reminder')), 'null-locale recipient gets English push');
+-- a row with a kind that cannot render falls back to sender name + message
+insert into public.notifications (user_id, sender_id, type, kind, message, group_id, params)
+  values (nl_test.id('A'), nl_test.id('B'), 'comment', 'comment', 'fallback text', nl_test.id('G'), '{"sender": "Mei Lin"}');
+select nl_test.check((select convert_from(q.body, 'utf8')::jsonb -> 0 from net.http_request_queue q
+  where convert_from(q.body, 'utf8') like '%fallback text%' order by q.id desc limit 1)
+  @> jsonb_build_object('title', 'Mei Lin', 'body', 'fallback text'), 'unrenderable params: old title and body');
+insert into public.notifications (user_id, sender_id, type, kind, message, group_id, params)
+  values (nl_test.id('A'), nl_test.id('B'), 'expense', 'some_future_kind', 'future text', nl_test.id('G'), '{"sender": "Mei Lin", "amount": "1", "currency": "USD", "group_name": "G"}');
+select nl_test.check((select convert_from(q.body, 'utf8')::jsonb -> 0 from net.http_request_queue q
+  where convert_from(q.body, 'utf8') like '%future text%' order by q.id desc limit 1)
+  @> jsonb_build_object('title', 'Mei Lin', 'body', 'future text'), 'unknown kind: old title and body');
+-- legacy row to a ja recipient is not translated
+select nl_test.act('B');
+select nl_test.check(nl_test.fails(nl_test.notify_sql('settlement', null, 'B', 'A', 'G', null, 'legacy settle text')) is null, 'legacy row to ja');
+reset role;
+select nl_test.check((select convert_from(q.body, 'utf8')::jsonb -> 0 from net.http_request_queue q
+  where convert_from(q.body, 'utf8') like '%legacy settle text%' order by q.id desc limit 1)
+  @> jsonb_build_object('title', 'Mei Lin', 'body', 'legacy settle text'), 'legacy row to ja recipient: old title and body');
+delete from public.notifications where user_id in (select v from nl_test.ids);
+
+-- render_notification: more odd shapes
+select nl_test.check(nl_test.r(k, p, l) is not distinct from e, 'render ' || k || ' ' || p::text || ' ' || coalesce(l, 'null'))
+from (values
+  ('settlement', '{"sender": "Mei", "amount": "5", "currency": "USD", "is_direct": true, "group_name": null}'::jsonb, 'en', 'Payment Received | Mei posted a settlement payment of $5.00 with you.'),
+  ('settlement', '{"sender": "Mei", "amount": "5", "currency": "USD", "group_name": "T"}', 'fr', 'Payment Received | Mei posted a settlement payment of $5.00 with you in T.'),
+  ('settlement', '{"sender": "Mei", "amount": "5", "currency": "USD", "group_name": "T"}', null, 'Payment Received | Mei posted a settlement payment of $5.00 with you in T.'),
+  ('settlement', '{"sender": "Mei", "amount": "5", "currency": "USD", "group_name": "T"}', '', 'Payment Received | Mei posted a settlement payment of $5.00 with you in T.'),
+  ('settlement', '{"sender": "Mei", "amount": "5", "currency": "USD", "group_name": "T"}', 'zh-hans', 'Payment Received | Mei posted a settlement payment of $5.00 with you in T.'),
+  ('settlement', '{"sender": "Mei", "amount": "5", "currency": "USD", "group_name": "T", "is_direct": 1}', 'en', 'Payment Received | Mei posted a settlement payment of $5.00 with you in T.'),
+  ('settlement', '{"sender": "Mei", "amount": "5", "currency": "USD", "group_name": "T", "is_direct": "true"}', 'en', 'Payment Received | Mei posted a settlement payment of $5.00 with you in T.'),
+  ('settlement', '{"sender": "Mei", "amount": "5", "currency": "USD", "group_name": 5}', 'en', null),
+  ('settlement', '{"sender": "Mei", "amount": 5, "currency": "USD", "group_name": "T"}', 'en', null),
+  ('settlement', '{"sender": {"a": 1}, "amount": "5", "currency": "USD", "group_name": "T"}', 'en', 'Payment Received | Someone posted a settlement payment of $5.00 with you in T.'),
+  ('settlement', '{"sender": ["Mei"], "amount": "5", "currency": "USD", "group_name": "T"}', 'en', 'Payment Received | Someone posted a settlement payment of $5.00 with you in T.'),
+  ('settlement', '{"sender": true, "amount": "5", "currency": "USD", "group_name": "T"}', 'en', 'Payment Received | Someone posted a settlement payment of $5.00 with you in T.'),
+  ('settlement', '{"sender": "Mei", "amount": "5", "currency": "USD", "group_name": ""}', 'en', 'Payment Received | Mei posted a settlement payment of $5.00 with you in .'),
+  ('settlement', '{"sender": "Mei", "amount": "-5", "currency": "USD", "group_name": "T"}', 'en', 'Payment Received | Mei posted a settlement payment of -$5.00 with you in T.'),
+  ('settlement', '{"sender": "Mei", "amount": "1000000000000", "currency": "JPY", "group_name": "T"}', 'en', U&'Payment Received | Mei posted a settlement payment of \00A51000000000000 with you in T.'),
+  ('comment', U&'{"sender": "\3000Taro\00A0Yamada", "description": "d", "preview": "p"}', 'en', 'New Comment | Taro commented on "d": p'),
+  ('comment', '{"sender": "\t\n Taro", "description": "d", "preview": "p"}', 'en', 'New Comment | Taro commented on "d": p'),
+  ('comment', '{"sender": ".", "description": "", "preview": ""}', 'en', 'New Comment | . commented on "": '),
+  ('comment', '{"sender": "deleted user", "description": "d", "preview": "p"}', 'en', 'New Comment | deleted commented on "d": p'),
+  ('comment', '{"sender": "Deleted user x", "description": "d", "preview": "p"}', 'en', 'New Comment | Deleted commented on "d": p'),
+  ('comment', '{"sender": "Mei", "description": "d", "preview": "p", "extra": 1}', 'en', 'New Comment | Mei commented on "d": p'),
+  ('expense_added', '{"sender": "Mei", "description": "d", "amount": "0", "currency": "USD"}', 'en', 'New Expense | Mei added "d" ' || chr(8212) || ' your share is $0.00'),
+  ('expense_added', '{"sender": "Mei", "description": "d", "amount": "-0.004", "currency": "USD"}', 'en', 'New Expense | Mei added "d" ' || chr(8212) || ' your share is $0.00'),
+  ('expense_added', '{"sender": "Mei", "description": "d", "amount": "1.2.3", "currency": "USD"}', 'en', null),
+  ('expense_added', '{"sender": "Mei", "description": "d", "amount": "1,5", "currency": "USD"}', 'en', null),
+  ('expense_added', '{"sender": "Mei", "description": "d", "amount": "12", "currency": "TWD"}', 'zh-Hans', U&'\65B0\652F\51FA | Mei \6DFB\52A0\4E86\201Cd\201D\2014 \4F60\7684\5206\644A\91D1\989D\4E3A NT$12'),
+  ('reminder', '[]', 'en', null), ('reminder', '1', 'en', null), ('reminder', 'null', 'en', null), ('reminder', '{}', 'en', null)
+) t (k, p, l, e);
+
 -- ============================ comment trigger unchanged ============================
 select nl_test.act('B');
 insert into public.expense_comments (expense_id, body) values (nl_test.v('e1'), 'thanks {1}');
@@ -482,7 +702,8 @@ reset role;
 select nl_test.check((nl_test.last('A')).kind = 'comment' and (nl_test.last('A')).type = 'comment'
   and (nl_test.last('A')).params ->> 'sender' = 'Mei Lin' and (nl_test.last('A')).params ->> 'preview' = 'thanks {1}', 'comment trigger still writes kind comment');
 select nl_test.check(nl_test.r('comment', (nl_test.last('A')).params, 'ja') = U&'\65B0\3057\3044\30B3\30E1\30F3\30C8 | Mei\3055\3093\304C\300CDinner\300D\306B\30B3\30E1\30F3\30C8\3057\307E\3057\305F: thanks {1}', 'comment in Japanese');
-select nl_test.check((select convert_from(q.body, 'utf8')::jsonb -> 0 from net.http_request_queue q order by q.id desc limit 1)
+select nl_test.check((select convert_from(q.body, 'utf8')::jsonb -> 0 from net.http_request_queue q
+  where convert_from(q.body, 'utf8') like '%nl-test-a%' order by q.id desc limit 1)
   @> jsonb_build_object('to', 'ExponentPushToken[nl-test-a]', 'title', U&'\65B0\3057\3044\30B3\30E1\30F3\30C8',
                         'body', U&'Mei\3055\3093\304C\300CDinner\300D\306B\30B3\30E1\30F3\30C8\3057\307E\3057\305F: thanks {1}'), 'comment push in Japanese');
 
