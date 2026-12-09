@@ -10,6 +10,7 @@
         <item quantity="other">across %1$s groups</item>
     </plurals>
     <string name="add">Add</string>
+    <string name="add_a_comment">Add a comment</string>
     <string name="add_at_least_one_item">Add at least one item.</string>
     <string name="add_expense">Add Expense</string>
     <string name="add_expense_2">Add expense</string>
@@ -46,6 +47,8 @@
     <string name="choose_photo">Choose photo</string>
     <string name="choose_who_paid">Choose who paid.</string>
     <string name="code_from_the_email">Code from the email</string>
+    <string name="comments">Comments</string>
+    <string name="comments_can_be_at_most_1000_characters">Comments can be at most 1000 characters.</string>
     <string name="complete_your_profile">Complete your profile</string>
     <string name="confirm_new_password">Confirm new password</string>
     <string name="confirmation_needed">Confirmation Needed</string>
@@ -63,10 +66,14 @@
     <string name="could_not_stop_this_recurring_expense">Could not stop this recurring expense.</string>
     <string name="couldnt_change_password">Couldn\'t Change Password</string>
     <string name="couldnt_delete_account">Couldn\'t Delete Account</string>
+    <string name="couldnt_delete_your_comment">Couldn\'t delete your comment.</string>
     <string name="couldnt_join">Couldn\'t join</string>
+    <string name="couldnt_load_comments">Couldn\'t load comments.</string>
+    <string name="couldnt_post_your_comment">Couldn\'t post your comment.</string>
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">Couldn\'t reach the server. Check your connection and try again.</string>
     <string name="couldnt_read_receipt">Couldn\'t Read Receipt</string>
     <string name="couldnt_send">Couldn\'t Send</string>
+    <string name="couldnt_update_your_comment">Couldn\'t update your comment.</string>
     <string name="create_account">Create Account</string>
     <string name="create_group">Create group</string>
     <string name="create_or_join_a_group_to_start_splitting_expenses">Create or join a group to start splitting expenses.</string>
@@ -79,9 +86,11 @@
     <string name="delete_account">Delete account</string>
     <string name="delete_group">Delete group</string>
     <string name="delete_my_account">Delete my account</string>
+    <string name="delete_this_comment">Delete this comment?</string>
     <string name="delete_this_expense">Delete this expense?</string>
     <string name="delete_this_group">Delete this group?</string>
     <string name="delete_your_account">Delete your account?</string>
+    <string name="deleted_user">Deleted user</string>
     <string name="deleting">Deleting…</string>
     <string name="description">Description</string>
     <string name="description_optional">Description (optional)</string>
@@ -96,6 +105,7 @@
     <string name="edit_expense">Edit Expense</string>
     <string name="edit_group">Edit group</string>
     <string name="edit_profile">Edit profile</string>
+    <string name="edited">(edited)</string>
     <string name="email">Email</string>
     <string name="email_and_password">Email &amp; password</string>
     <string name="email_doesnt_match">Email Doesn\'t Match</string>
@@ -155,6 +165,11 @@
     <string name="missing_password">Missing Password</string>
     <string name="mixed_currencies_settled_in_usd_n">Mixed currencies, settled in USD: %1$s</string>
     <string name="monthly">Monthly</string>
+    <string name="n_commented_on_n2_n3">%1$s commented on \"%2$s\": %3$s</string>
+    <plurals name="n_comments">
+        <item quantity="one">%1$s comment</item>
+        <item quantity="other">%1$s comments</item>
+    </plurals>
     <string name="n_d_ago">%1$s d ago</string>
     <string name="n_h_ago">%1$s h ago</string>
     <string name="n_has_been_reminded">%1$s has been reminded</string>
@@ -166,11 +181,13 @@
     <string name="n_paid_n2">%1$s paid · %2$s</string>
     <string name="n_weekly_next_n2">%1$s weekly • next %2$s</string>
     <string name="name_username_and_email_are_required">Name, username and email are required.</string>
+    <string name="new_comment">New Comment</string>
     <string name="new_expense">New Expense</string>
     <string name="new_group">New Group</string>
     <string name="new_group_2">New group</string>
     <string name="new_password">New password</string>
     <string name="new_password_at_least_n_characters">New password (at least %1$s characters)</string>
+    <string name="no_comments_yet">No comments yet</string>
     <string name="no_expenses_match">No expenses match.</string>
     <string name="no_expenses_yet_add_the_first_one">No expenses yet. Add the first one!</string>
     <string name="no_friends_yet_add_someone_by_their_username">No friends yet. Add someone by their username.</string>
@@ -255,6 +272,7 @@
     <string name="search_expenses">Search expenses</string>
     <string name="security">Security</string>
     <string name="selected_text">Selected</string>
+    <string name="send">Send</string>
     <string name="send_a_new_link">Send a new link</string>
     <string name="send_code">Send code</string>
     <string name="settings">Settings</string>

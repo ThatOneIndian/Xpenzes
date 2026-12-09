@@ -31,7 +31,10 @@ as fun in is object typealias typeof val var when'''.split())  # Java + Kotlin k
 KEYWORDS |= {'selected', 'not_selected'}
 
 # English plural forms; CJK uses `other` only. Key: shared key.
-PLURALS = {'across {1} groups': {'one': 'across {1} group', 'other': 'across {1} groups'}}
+PLURALS = {
+    'across {1} groups': {'one': 'across {1} group', 'other': 'across {1} groups'},
+    '{1} comments': {'one': '{1} comment', 'other': '{1} comments'},
+}
 
 
 def resource_name(english):

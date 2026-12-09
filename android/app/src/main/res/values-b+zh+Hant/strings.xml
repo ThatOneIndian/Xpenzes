@@ -9,6 +9,7 @@
         <item quantity="other">共 %1$s 個群組</item>
     </plurals>
     <string name="add">新增</string>
+    <string name="add_a_comment">新增留言</string>
     <string name="add_at_least_one_item">請至少新增一個項目。</string>
     <string name="add_expense">新增支出</string>
     <string name="add_expense_2">新增支出</string>
@@ -45,6 +46,8 @@
     <string name="choose_photo">選擇照片</string>
     <string name="choose_who_paid">請選擇付款人。</string>
     <string name="code_from_the_email">電子郵件中的驗證碼</string>
+    <string name="comments">留言</string>
+    <string name="comments_can_be_at_most_1000_characters">留言最多 1000 個字元。</string>
     <string name="complete_your_profile">完成個人資料</string>
     <string name="confirm_new_password">確認新密碼</string>
     <string name="confirmation_needed">需要確認</string>
@@ -62,10 +65,14 @@
     <string name="could_not_stop_this_recurring_expense">無法停止此定期支出。</string>
     <string name="couldnt_change_password">無法變更密碼</string>
     <string name="couldnt_delete_account">無法刪除帳號</string>
+    <string name="couldnt_delete_your_comment">無法刪除你的留言。</string>
     <string name="couldnt_join">無法加入</string>
+    <string name="couldnt_load_comments">無法載入留言。</string>
+    <string name="couldnt_post_your_comment">無法發佈你的留言。</string>
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">無法連線到伺服器。請檢查網路連線後再試一次。</string>
     <string name="couldnt_read_receipt">無法辨識收據</string>
     <string name="couldnt_send">傳送失敗</string>
+    <string name="couldnt_update_your_comment">無法更新你的留言。</string>
     <string name="create_account">建立帳號</string>
     <string name="create_group">建立群組</string>
     <string name="create_or_join_a_group_to_start_splitting_expenses">建立或加入群組，開始分攤支出。</string>
@@ -78,9 +85,11 @@
     <string name="delete_account">刪除帳號</string>
     <string name="delete_group">刪除群組</string>
     <string name="delete_my_account">刪除我的帳號</string>
+    <string name="delete_this_comment">刪除這則留言？</string>
     <string name="delete_this_expense">要刪除這筆支出嗎？</string>
     <string name="delete_this_group">要刪除這個群組嗎？</string>
     <string name="delete_your_account">要刪除你的帳號嗎？</string>
+    <string name="deleted_user">已刪除的使用者</string>
     <string name="deleting">正在刪除…</string>
     <string name="description">說明</string>
     <string name="description_optional">說明（選填）</string>
@@ -95,6 +104,7 @@
     <string name="edit_expense">編輯支出</string>
     <string name="edit_group">編輯群組</string>
     <string name="edit_profile">編輯個人資料</string>
+    <string name="edited">(已編輯)</string>
     <string name="email">電子郵件</string>
     <string name="email_and_password">電子郵件與密碼</string>
     <string name="email_doesnt_match">電子郵件不符</string>
@@ -154,6 +164,10 @@
     <string name="missing_password">未輸入密碼</string>
     <string name="mixed_currencies_settled_in_usd_n">多種貨幣，以 USD 結清：%1$s</string>
     <string name="monthly">每月</string>
+    <string name="n_commented_on_n2_n3">%1$s 在「%2$s」留言：%3$s</string>
+    <plurals name="n_comments">
+        <item quantity="other">%1$s 則留言</item>
+    </plurals>
     <string name="n_d_ago">%1$s 天前</string>
     <string name="n_h_ago">%1$s 小時前</string>
     <string name="n_has_been_reminded">已提醒%1$s</string>
@@ -165,11 +179,13 @@
     <string name="n_paid_n2">%1$s付款 · %2$s</string>
     <string name="n_weekly_next_n2">%1$s 每週 • 下次 %2$s</string>
     <string name="name_username_and_email_are_required">姓名、使用者名稱和電子郵件為必填。</string>
+    <string name="new_comment">新留言</string>
     <string name="new_expense">新支出</string>
     <string name="new_group">新群組</string>
     <string name="new_group_2">新增群組</string>
     <string name="new_password">新密碼</string>
     <string name="new_password_at_least_n_characters">新密碼（至少 %1$s 個字元）</string>
+    <string name="no_comments_yet">還沒有留言</string>
     <string name="no_expenses_match">沒有符合的支出。</string>
     <string name="no_expenses_yet_add_the_first_one">還沒有支出，新增第一筆吧！</string>
     <string name="no_friends_yet_add_someone_by_their_username">還沒有好友。用使用者名稱新增吧。</string>
@@ -254,6 +270,7 @@
     <string name="search_expenses">搜尋支出</string>
     <string name="security">安全性</string>
     <string name="selected_text">已選取</string>
+    <string name="send">傳送</string>
     <string name="send_a_new_link">傳送新連結</string>
     <string name="send_code">傳送驗證碼</string>
     <string name="settings">設定</string>
