@@ -298,7 +298,9 @@ final class ChatModel {
 
     func startLive() async {
         guard channel == nil else { return }
-        let channel = Backend.client.channel("group-chat-\(groupID.uuidString.lowercased())")
+        // A topic per screen instance: leaving and quickly reopening the chat runs the old screen's
+        // stopLive after the new one subscribed, and removing a shared topic would end both.
+        let channel = Backend.client.channel("group-chat-\(groupID.uuidString.lowercased())-\(UUID().uuidString.lowercased())")
         let filter = RealtimePostgresFilter.eq("group_id", value: groupID.uuidString.lowercased())
         let inserts = channel.postgresChange(InsertAction.self, table: "group_messages", filter: filter)
         let updates = channel.postgresChange(UpdateAction.self, table: "group_messages", filter: filter)

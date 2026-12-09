@@ -38,6 +38,9 @@ struct ChatView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: ChatModel
     @State private var toDelete: ChatMessage?
+    @State private var scrollPosition = ScrollPosition()
+    /// Content height when an older page was requested; the growth past it is the prepended rows.
+    @State private var prependBaseHeight: CGFloat?
     @FocusState private var composerFocused: Bool
     let title: String
 
@@ -150,6 +153,7 @@ struct ChatView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("chat_message_list")
             }
+            .scrollPosition($scrollPosition)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .scrollDismissesKeyboard(.interactively)
             // "At the bottom" follows the user's scrolling only (rule 8). A size change (new rows,
@@ -162,11 +166,29 @@ struct ChatView: View {
                     - geometry.containerSize.height - geometry.contentInsets.top
                 return ChatScrollState(contentHeight: geometry.contentSize.height,
                                        containerHeight: geometry.containerSize.height,
-                                       nearBottom: distance < 80)
+                                       offsetY: geometry.contentOffset.y,
+                                       nearBottom: distance < 80,
+                                       gapBelow: distance,
+                                       nearTop: geometry.contentOffset.y + geometry.contentInsets.top < 200)
             } action: { old, new in
+                // Rule 7: the older page loads when the user scrolls up to the top, not when the
+                // list is built (the stack isn't lazy, so the loader row's onAppear fires at once).
+                if new.nearTop, !old.nearTop, model.hasMore, model.olderState == .idle {
+                    prependBaseHeight = new.contentHeight
+                    Task { await model.loadOlder() }
+                }
+                // Older page prepended: shift the offset by exactly the added height so the rows on
+                // screen stay put (rule 7). Works mid-drag, unlike scrollTo(id).
+                if let base = prependBaseHeight, new.contentHeight > base {
+                    prependBaseHeight = nil
+                    scrollPosition.scrollTo(y: new.offsetY + (new.contentHeight - base))
+                    return
+                }
                 let resized = old.contentHeight != new.contentHeight || old.containerHeight != new.containerHeight
                 if resized, model.isAtBottom {
-                    if !new.nearBottom { proxy.scrollTo("chat_bottom", anchor: .bottom) }
+                    // Any gap, not just one past the 80pt "near" threshold: a row's caption or the
+                    // composer's error line growing by a few points must not hide the newest row.
+                    if new.gapBelow > 1 { proxy.scrollTo("chat_bottom", anchor: .bottom) }
                 } else {
                     model.isAtBottom = new.nearBottom
                 }
@@ -174,10 +196,7 @@ struct ChatView: View {
             .onChange(of: model.bottomToken) {
                 Task { @MainActor in proxy.scrollTo("chat_bottom", anchor: .bottom) }
             }
-            // Older page prepended: put the previously first message back where it was (rule 7).
-            .onChange(of: model.anchorToken) {
-                if let id = model.anchorRowID { proxy.scrollTo(id, anchor: .top) }
-            }
+            .onChange(of: model.olderState) { if model.olderState == .failed { prependBaseHeight = nil } }
         }
     }
 
@@ -196,7 +215,6 @@ struct ChatView: View {
         .frame(maxWidth: .infinity).padding(.vertical, 8)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("chat_load_older")
-        .onAppear { if model.olderState == .idle { Task { await model.loadOlder() } } }
     }
 
     // MARK: Rows
@@ -311,5 +329,8 @@ struct ChatView: View {
 private struct ChatScrollState: Equatable {
     var contentHeight: CGFloat
     var containerHeight: CGFloat
+    var offsetY: CGFloat
     var nearBottom: Bool
+    var gapBelow: CGFloat
+    var nearTop: Bool
 }

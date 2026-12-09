@@ -28,8 +28,8 @@ final class Throttle {
 
     func trigger() {
         guard scheduled == nil else { return }
+        let clock = self.clock
         let wait = lastRun.map { max(.zero, interval - ($0.duration(to: clock.now()))) } ?? .zero
-        let clock = clock
         scheduled = Task { [weak self] in
             if wait > .zero { try? await clock.sleep(wait) }
             guard let self, !Task.isCancelled else { return }
@@ -80,13 +80,13 @@ final class ChatUnreadStore {
         }
     }
 
-    /// Subscribes to `group-chat-unread-<userId>`; safe to call again for the same user.
+    /// Subscribes to `group-chat-unread-<userId>-<random>` (a topic per subscription, as on Android); safe to call again for the same user.
     func start(userID: UUID) async {
         guard self.userID != userID else { return }
         await stop()
         self.userID = userID
         refresh()
-        let channel = Backend.client.channel("group-chat-unread-\(userID.uuidString.lowercased())")
+        let channel = Backend.client.channel("group-chat-unread-\(userID.uuidString.lowercased())-\(UUID().uuidString.lowercased())")
         // RLS limits the events to my groups, so no filter.
         let inserts = channel.postgresChange(InsertAction.self, table: "group_messages")
         let updates = channel.postgresChange(UpdateAction.self, table: "group_messages")
