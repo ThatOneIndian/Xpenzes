@@ -347,7 +347,7 @@ Non-blocking:
 - [x] Backend: migration + `schema.sql` + SQL test (passed against production in rolled-back
       transactions, 2026-12-08); applied to live 2026-12-08, live function bodies match the file
 - [x] Strings added to `shared/i18n/strings.json`
-- [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
-- [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
-- [ ] Screenshots of both attached to the PR
-- [ ] Spec updated with anything learned
+- [x] iOS implemented, unit tests pass, acceptance flow passes on simulator
+- [x] Android implemented, unit tests pass, acceptance flow passes on emulator
+- [x] Screenshots of both attached to the PR
+- [x] Spec updated with anything learned
