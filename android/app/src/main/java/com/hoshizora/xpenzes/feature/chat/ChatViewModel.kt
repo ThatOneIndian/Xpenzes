@@ -325,8 +325,9 @@ class ChatViewModel(
 
     // Read state and presence (rules 10, 13)
 
+    /** In [bestEffort] so leaving the chat right after it loaded can't cancel it (badges clear on back). */
     private fun markRead() {
-        viewModelScope.launch {
+        bestEffort.launch {
             try { api.markRead(groupId) } catch (e: Throwable) { if (e is CancellationException) throw e }
         }
     }
