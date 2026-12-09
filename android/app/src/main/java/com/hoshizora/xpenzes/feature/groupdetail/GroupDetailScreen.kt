@@ -59,6 +59,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import com.hoshizora.xpenzes.feature.paylinks.MemberCardSheet
+import com.hoshizora.xpenzes.feature.paylinks.PayLinksLogic
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -138,6 +140,7 @@ fun GroupDetailScreen(
     var showInviteLink by rememberSaveable { mutableStateOf(false) }
     var showEdit by rememberSaveable { mutableStateOf(false) }
     var memberToRemove by remember { mutableStateOf<GroupMember?>(null) }
+    var cardMember by remember { mutableStateOf<GroupMember?>(null) }
     var settling by remember { mutableStateOf<com.hoshizora.xpenzes.feature.balances.PairDebt?>(null) }
     var notInvolved by remember { mutableStateOf(false) }
     var nothingToExport by remember { mutableStateOf(false) }
@@ -201,6 +204,7 @@ fun GroupDetailScreen(
                             onAddFriend = { vm.sendFriendRequest(it, me) },
                             onAcceptFriend = { id, m -> vm.acceptFriendRequest(id, m, me) },
                             showJoinHint = showJoinHint, onDismissJoinHint = { showJoinHint = false },
+                            onOpenCard = { cardMember = it },
                         )
                     }
                     item {
@@ -230,6 +234,7 @@ fun GroupDetailScreen(
         ExpenseSheet(e, data, me, onDismiss = { selected = null }, onEdit = { selected = null; onAddExpense(groupId, e.id) },
             onDelete = { vm.deleteExpense(e); selected = null })
     }
+    cardMember?.let { m -> MemberCardSheet(m.userId, m.fullName, m.firstName) { cardMember = null } }
     if (showInviteFriends && userId != null) InviteFriendsSheet(userId, groupId, vm) { showInviteFriends = false }
     if (showInviteLink && data != null) InviteLinkSheet(data, isOwner, vm) { showInviteLink = false }
     if (showEdit && data != null) EditGroupSheet(data, vm, userId, onDismiss = { showEdit = false }, onDeleted = { showEdit = false; onDeleted() })
@@ -267,6 +272,7 @@ private fun Members(
     data: GroupDetailData, me: String?, isOwner: Boolean, isDirect: Boolean, onInvite: () -> Unit, onRemove: (GroupMember) -> Unit,
     friendState: (GroupMember) -> MemberFriendState?, onAddFriend: (GroupMember) -> Unit,
     onAcceptFriend: (requestId: Long, GroupMember) -> Unit, showJoinHint: Boolean, onDismissJoinHint: () -> Unit,
+    onOpenCard: (GroupMember) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showJoinHint && !isDirect && data.members.any { friendState(it) == MemberFriendState.NotFriends }) {
@@ -305,6 +311,14 @@ private fun Members(
                     if (removable) Icon(Icons.Filled.Close, contentDescription = str(R.string.remove), tint = XpenzesColors.textMuted, modifier = Modifier.size(14.dp))
                 }
                 if (!isDirect) MemberFriendControl(m, friendState(m), onAddFriend, onAcceptFriend)
+                // specs/pay-links.md: how this member likes to be paid (not for me, not for "Deleted user").
+                if (PayLinksLogic.showsCardButton(m.userId, m.fullName, me)) {
+                    val label = str(R.string.how_n_likes_to_be_paid, m.firstName)
+                    IconButton(onClick = { onOpenCard(m) }, modifier = Modifier.size(32.dp).testTag("member_card_button_${m.userId.lowercase()}")
+                        .semantics { contentDescription = label }) {
+                        Text("💸", fontSize = 14.sp)
+                    }
+                }
                 }
             }
         }
