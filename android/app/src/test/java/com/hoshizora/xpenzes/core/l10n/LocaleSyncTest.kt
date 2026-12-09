@@ -119,9 +119,9 @@ class LocaleSyncTest {
         val slow = LocaleSync.save("u1", Locale.JAPAN)!!
         advanceUntilIdle()
         val newer = LocaleSync.save("u1", Locale.US)!!
-        newer.join()
-        gate.complete(Unit)
+        gate.complete(Unit) // calls run one at a time: the newer one waits for the older one to end
         slow.join()
+        newer.join()
         assertEquals(1, sent.size)
         assertNull("en is still remembered as sent", LocaleSync.save("u1", Locale.US))
     }

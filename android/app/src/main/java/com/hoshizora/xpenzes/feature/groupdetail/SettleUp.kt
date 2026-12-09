@@ -136,14 +136,21 @@ object SettleLogic {
     fun settlementMessage(senderFullName: String?, amount: BigDecimal, currency: Currency, group: String, isDirect: Boolean): String {
         val money = "${ExpenseMath.text(amount, currency)} ${currency.code}"
         val text = "${who(senderFullName)} posted a settlement payment of $money with you" + if (isDirect) "." else " in $group."
-        return text.take(MESSAGE_MAX)
+        return cap(text)
     }
 
     /** Rule 12: the English `message` sent with a reminder notification (wire data, never localized). */
     fun reminderMessage(senderFullName: String?, amount: BigDecimal, currency: Currency, group: String, isDirect: Boolean): String {
         val money = "${ExpenseMath.text(amount, currency)} ${currency.code}"
         val text = "${who(senderFullName)} sent a friendly reminder: you owe $money" + if (isDirect) "." else " in $group."
-        return text.take(MESSAGE_MAX)
+        return cap(text)
+    }
+
+    /** At most [MESSAGE_MAX] UTF-16 units, never ending in half of a surrogate pair (that would not encode as valid UTF-8 JSON). */
+    internal fun cap(text: String): String {
+        if (text.length <= MESSAGE_MAX) return text
+        val end = if (Character.isHighSurrogate(text[MESSAGE_MAX - 1])) MESSAGE_MAX - 1 else MESSAGE_MAX
+        return text.substring(0, end)
     }
 
     /** The new expense's id from `create_expense_with_splits`' result (the inserted row, bigint `id`), or null if it can't be read. */

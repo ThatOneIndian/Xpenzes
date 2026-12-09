@@ -4,6 +4,7 @@ import com.hoshizora.xpenzes.core.AppScope
 import com.hoshizora.xpenzes.core.Backend
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -31,9 +32,10 @@ object LocaleSync {
 
     private val lock = Any()
     private var last: Pair<String, String>? = null
+    private var tail: Job? = null
 
     /** Forget what was sent (sign-out), so the next sign-in saves again. */
-    fun reset() = synchronized(lock) { last = null }
+    fun reset() = synchronized(lock) { last = null; tail = null }
 
     /**
      * Saves [locale]'s effective language for [userId], unless that exact pair was already sent
@@ -43,20 +45,28 @@ object LocaleSync {
     fun save(userId: String, locale: Locale = AppStrings.locale): Job? {
         val tag = AppLanguage.effective(locale).tag ?: return null
         val key = userId to tag
+        // Calls run one after another, so the server's last write is always the newest choice
+        // (two parallel requests could land in either order).
+        val job: Job
         synchronized(lock) {
             if (last == key) return null
             last = key
-        }
-        return scope.launch {
-            try {
-                rpc(payload(tag))
-            } catch (e: CancellationException) {
-                forget(key)
-                throw e
-            } catch (_: Throwable) {
-                forget(key)
+            val previous = tail
+            job = scope.launch(start = CoroutineStart.LAZY) {
+                previous?.join()
+                try {
+                    rpc(payload(tag))
+                } catch (e: CancellationException) {
+                    forget(key)
+                    throw e
+                } catch (_: Throwable) {
+                    forget(key)
+                }
             }
+            tail = job
         }
+        job.start()
+        return job
     }
 
     private fun forget(key: Pair<String, String>) = synchronized(lock) { if (last == key) last = null }
