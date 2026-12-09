@@ -172,13 +172,12 @@ fun ScreenTitle(title: String, subtitle: String? = null) {
 
 @Composable
 fun LogoMark() {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(64.dp)
-            .background(XpenzesColors.accent.copy(alpha = 0.1f), RoundedCornerShape(Radii.lg))
-            .border(1.dp, XpenzesColors.accent.copy(alpha = 0.2f), RoundedCornerShape(Radii.lg)),
-    ) { Text("💸", fontSize = 32.sp) }
+    // The eclipse mark (shared/design/logo/mark-on-night.svg). Decorative: the title names the app.
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(com.hoshizora.xpenzes.R.drawable.logo_mark),
+        contentDescription = null,
+        modifier = Modifier.size(72.dp),
+    )
 }
 
 /**
