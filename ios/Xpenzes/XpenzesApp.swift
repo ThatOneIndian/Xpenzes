@@ -7,6 +7,7 @@ struct XpenzesApp: App {
     @State private var prefs = PrefsStore()
     @State private var router = AppRouter()
     @State private var badge = NotificationBadge()
+    @State private var chatUnread = ChatUnreadStore()
     @State private var language = LanguageStore.shared
 
     var body: some Scene {
@@ -16,6 +17,7 @@ struct XpenzesApp: App {
                 .environment(prefs)
                 .environment(router)
                 .environment(badge)
+                .environment(chatUnread)
                 .environment(language)
                 .preferredColorScheme(.dark)
                 .tint(Theme.Colors.accent)
@@ -41,6 +43,7 @@ struct AppRootView: View {
     @Environment(PrefsStore.self) private var prefs
     @Environment(AppRouter.self) private var router
     @Environment(NotificationBadge.self) private var badge
+    @Environment(ChatUnreadStore.self) private var chatUnread
     @Environment(LanguageStore.self) private var language
 
     var body: some View {
@@ -71,10 +74,12 @@ struct AppRootView: View {
             guard session.route == .main, let id = session.userID else {
                 router.resetForSignedOut()
                 await badge.stop()
+                await chatUnread.stop()
                 return
             }
             router.openPendingInviteIfAny()
             await badge.start(userID: id)
+            await chatUnread.start(userID: id)
             if prefs.loadedFor != id { await prefs.load(userID: id) }
         }
     }

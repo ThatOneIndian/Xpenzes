@@ -30,6 +30,7 @@ SPEC = re.compile(r'%%|%(?:\d+\$)?(@|lld|ld|d)')
 PLURALS = {
     'across %lld groups': {'one': 'across %lld group', 'other': 'across %lld groups'},
     '%lld comments': {'one': '%lld comment', 'other': '%lld comments'},
+    '%lld unread messages': {'one': '%lld unread message', 'other': '%lld unread messages'},
 }
 
 # Permission prompts (Info.plist). Same translations file, keyed by the English text.
