@@ -34,6 +34,16 @@ object LocaleSync {
     private var last: Pair<String, String>? = null
     private var tail: Job? = null
 
+    /** What [AppRoot] should do for the current session state. */
+    enum class Action { Save, Reset, None }
+
+    /** Save only when fully signed in (route Main, profile exists); reset when signed out; else wait. */
+    fun decide(isMain: Boolean, userId: String?): Action = when {
+        userId == null -> Action.Reset
+        isMain -> Action.Save
+        else -> Action.None
+    }
+
     /** Forget what was sent (sign-out), so the next sign-in saves again. */
     fun reset() = synchronized(lock) { last = null; tail = null }
 
