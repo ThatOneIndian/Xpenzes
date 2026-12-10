@@ -324,7 +324,10 @@ source documents it; otherwise the method is "Open the profile link + Copy the h
 - **Venmo prefill** relies on a retired official page plus the live redirect behaviour above. If
   Venmo stops honoring `txn` / `amount` / `note`, drop to the profile link and copy only (a one-line
   change in `buildPayLink` and the fixture). Verify on a real phone with the Venmo app installed
-  during the owner's TestFlight pass.
+  during the owner's TestFlight pass. Seen 2026-12-09: in the iOS **simulator** (no Venmo app),
+  Safari shows "address is invalid" for `venmo.com/<h>?txn=pay...` (Venmo redirects to an app
+  scheme); the plain profile link loads, and Android Chrome follows the same URL to
+  `account.venmo.com/payment-link`. Real-device check needed before release.
 - **PayPal.Me** pages were not fetched in full (HTTP 403); the amount-and-currency format comes from
   PayPal's own help excerpts. A receiver whose PayPal account cannot accept a currency will see
   PayPal's own message; not handled by Xpenzes.
@@ -333,8 +336,12 @@ source documents it; otherwise the method is "Open the profile link + Copy the h
 - Premium ideas stay parked (free core stays free).
 
 ## Parity checklist
-- [ ] iOS implemented, unit tests pass (incl. `payLinks.json`), acceptance flow passes on simulator
-- [ ] Android implemented, unit tests pass (incl. `payLinks.json`), acceptance flow passes on emulator
-- [ ] Backend: migration applied to production, `tests/payment_methods_test.sql` passes
-- [ ] Screenshots of both attached to the PR
-- [ ] Spec updated with anything learned
+- [x] iOS implemented, unit tests pass (incl. `payLinks.json`), acceptance flow passes on simulator
+  (2026-12-09, iPhone 17 Pro Max; `PayLinksUITests` covers steps 1-3; Venmo query link not loadable
+  in simulator Safari, see Open questions)
+- [x] Android implemented, unit tests pass (incl. `payLinks.json`), acceptance flow passes on emulator
+  (2026-12-09, QA_Pixel)
+- [x] Backend: migration applied to production 2026-12-09, `tests/payment_methods_test.sql` passes
+  (before and after the apply, rolled back)
+- [x] Screenshots of both attached to the PR
+- [x] Spec updated with anything learned (sort_order after a removal, link amount rounding, ids)

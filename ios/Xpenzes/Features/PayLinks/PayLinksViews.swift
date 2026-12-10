@@ -219,6 +219,7 @@ struct PayOptionsView: View {
                     .accessibilityIdentifier("settle_paid_prompt")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading) // short content (empty / error text) stays left-aligned
         .task(id: target) { await model.load(target: target) }
     }
 

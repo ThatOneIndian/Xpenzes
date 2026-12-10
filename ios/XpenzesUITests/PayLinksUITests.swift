@@ -26,7 +26,16 @@ final class PayLinksUITests: XCTestCase {
         let passwordField = app.secureTextFields["password_field"]
         passwordField.tap(); passwordField.typeText(password)
         app.buttons["sign_in_button"].tap()
-        XCTAssertTrue(any("home_screen").waitForExistence(timeout: 20), "Did not reach Home. Screen:\n\(app.debugDescription)")
+        XCTAssertTrue(any("home_screen").waitForExistence(timeout: 20), "Did not reach Home.")
+        dismissSavePasswordPrompt()
+    }
+
+    /// iOS may offer "Save Password?" after a password sign-in; it covers the tab bar. Never save.
+    private func dismissSavePasswordPrompt() {
+        let notNow = app.buttons["Not Now"]
+        if notNow.waitForExistence(timeout: 4) { notNow.tap() }
+        let springboardNotNow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Not Now"]
+        if springboardNotNow.waitForExistence(timeout: 1) { springboardNotNow.tap() }
     }
 
     private func add(_ kind: String, _ text: String) {
@@ -44,7 +53,7 @@ final class PayLinksUITests: XCTestCase {
             let delete = app.buttons["pay_method_delete_\(kind)"]
             if delete.waitForExistence(timeout: 1) {
                 delete.tap()
-                let confirm = app.buttons["pay_method_delete_confirm"]
+                let confirm = app.buttons["pay_method_delete_confirm"].firstMatch
                 if confirm.waitForExistence(timeout: 3) { confirm.tap() }
                 _ = !delete.waitForExistence(timeout: 3)
             }
@@ -54,14 +63,18 @@ final class PayLinksUITests: XCTestCase {
     func testAddValidateReorderRemove() throws {
         try signIn()
         app.buttons["tab_settings"].tap()
-        let open = app.buttons["pay_methods_button"]
-        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        let open = any("pay_methods_button")
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "No pay_methods_button")
         open.tap()
         XCTAssertTrue(any("pay_methods_screen").waitForExistence(timeout: 10))
         XCTAssertTrue(any("pay_methods_bank_note").exists, "the bank note always shows")
         addTeardownBlock { [self] in
             if app.buttons["pay_method_delete_venmo"].exists || app.buttons["pay_method_delete_paypal"].exists
                 || app.buttons["pay_method_delete_cashapp"].exists { removeAll() }
+            // Leave the simulator signed out (the account is shared with other tests).
+            app.terminate(); app.launch()
+            let settings = app.buttons["tab_settings"].firstMatch
+            if settings.waitForExistence(timeout: 10) { settings.tap(); app.tapSignOut() }
         }
         removeAll() // leftovers of an earlier run
         XCTAssertTrue(any("pay_methods_empty_text").waitForExistence(timeout: 5))
@@ -84,7 +97,7 @@ final class PayLinksUITests: XCTestCase {
         let paypalY = any("pay_method_row_paypal").frame.minY, cashY = any("pay_method_row_cashapp").frame.minY
         XCTAssertLessThan(paypalY, cashY, "order is now Venmo, PayPal, Cash App")
         app.buttons["pay_method_delete_paypal"].tap()
-        app.buttons["pay_method_delete_confirm"].tap()
+        app.buttons["pay_method_delete_confirm"].firstMatch.tap()
         XCTAssertTrue(app.buttons["pay_method_add"].waitForExistence(timeout: 10))
         add("paypal", "AlicePP")
         XCTAssertTrue(any("pay_method_row_paypal").waitForExistence(timeout: 10))
