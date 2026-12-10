@@ -78,8 +78,15 @@ final class AppRouter {
             selectedTab = .notifications
         case .chat(let groupID):
             selectedTab = .groups
-            pendingChatGroupID = groupID
-            groupsPath = [.group(id: groupID, name: nil)]
+            switch groupsPath.last {
+            case .chat(let id, _) where id == groupID:
+                pendingChatGroupID = nil // already in that chat
+            case .group(let id, _) where id == groupID:
+                pendingChatGroupID = groupID // GroupDetailView is showing: it reacts to the change
+            default:
+                pendingChatGroupID = groupID
+                groupsPath = [.group(id: groupID, name: nil)]
+            }
         }
     }
 

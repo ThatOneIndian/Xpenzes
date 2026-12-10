@@ -196,9 +196,9 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                 launchSingleTop = true
             }
+            // No launchSingleTop: a fresh entry, so openChat runs even if this group is already open.
             is PushRoute.Chat -> navController.navigate("groups/group/${push.groupId}?name=&joined=false&openChat=true") {
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
             }
         }
     }

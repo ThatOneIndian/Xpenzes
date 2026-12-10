@@ -177,6 +177,7 @@ final class SessionStore {
     func signOut() async {
         // notifications.md P3: delete this device's push token while still signed in.
         await PushManager.shared.unregister()
+        PushManager.shared.pendingRoute = nil // a tapped push must not carry over to the next user
         do {
             try await client.auth.signOut()
         } catch {

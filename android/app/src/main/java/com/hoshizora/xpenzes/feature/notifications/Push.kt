@@ -104,7 +104,7 @@ object PushRegistry {
         saveIfNeeded()
     }
 
-    fun signedOut() {
+    suspend fun signedOut() = lock.withLock {
         userId = null
         registered = null
     }

@@ -109,4 +109,31 @@ struct PushTests {
         r.resetForSignedOut()
         #expect(r.takePendingChat(for: id) == false)
     }
+
+    @Test func chatPushWhileThatGroupIsOpenKeepsTheStack() {
+        let r = AppRouter(defaults: UserDefaults(suiteName: "push-router-\(UUID())")!)
+        let id = UUID()
+        r.groupsPath = [.group(id: id, name: "Trip")]
+        r.open(.chat(groupID: id))
+        #expect(r.groupsPath == [.group(id: id, name: "Trip")])
+        #expect(r.pendingChatGroupID == id)
+    }
+
+    @Test func chatPushWhileInThatChatDoesNothing() {
+        let r = AppRouter(defaults: UserDefaults(suiteName: "push-router-\(UUID())")!)
+        let id = UUID()
+        r.groupsPath = [.group(id: id, name: nil), .chat(groupID: id, title: "Trip")]
+        r.open(.chat(groupID: id))
+        #expect(r.groupsPath.count == 2)
+        #expect(r.pendingChatGroupID == nil)
+    }
+
+    @Test func chatPushForAnotherGroupReplacesTheStack() {
+        let r = AppRouter(defaults: UserDefaults(suiteName: "push-router-\(UUID())")!)
+        let a = UUID(), b = UUID()
+        r.groupsPath = [.group(id: a, name: nil), .chat(groupID: a, title: "A")]
+        r.open(.chat(groupID: b))
+        #expect(r.groupsPath == [.group(id: b, name: nil)])
+        #expect(r.pendingChatGroupID == b)
+    }
 }
