@@ -6,6 +6,11 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Push (specs/notifications.md P2): FCM config comes from the git-ignored app/google-services.json
+// (Firebase project xpenzes-b1325, apps com.hoshizora.xpenzes and .dev). Without it (CI) the app still
+// builds; push just stays off because Firebase isn't initialized.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 // Supabase URL + publishable key live in the git-ignored local.properties.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
@@ -125,6 +130,8 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services)
     implementation(libs.googleid)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

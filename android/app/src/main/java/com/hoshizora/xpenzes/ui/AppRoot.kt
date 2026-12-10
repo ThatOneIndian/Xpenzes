@@ -59,6 +59,11 @@ import com.hoshizora.xpenzes.feature.account.ProfileScreen
 import com.hoshizora.xpenzes.feature.account.SettingsScreen
 import com.hoshizora.xpenzes.feature.notifications.NotificationBadgeViewModel
 import com.hoshizora.xpenzes.feature.notifications.NotificationsScreen
+import com.hoshizora.xpenzes.feature.notifications.PushPermission
+import com.hoshizora.xpenzes.feature.notifications.PushRegistry
+import com.hoshizora.xpenzes.feature.notifications.PushRoute
+import com.hoshizora.xpenzes.feature.notifications.PushRouter
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import com.hoshizora.xpenzes.feature.groups.GroupsScreen
@@ -106,6 +111,32 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
         if (route == AppRoute.Main && id != null && prefs.prefs.value.loadedFor != id) prefs.load(id)
         // Live unread badge while fully signed in; stopped on sign-out.
         if (route == AppRoute.Main) badge.start(id) else badge.stop()
+    }
+
+    // specs/notifications.md P1-P3: ask for notification permission once after full sign-in
+    // (Android 13+), then save this device's FCM token; forget it when the tabs go away.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pushScope = androidx.compose.runtime.rememberCoroutineScope()
+    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val id = session.userId.value
+        if (granted && id != null) pushScope.launch { PushRegistry.signedIn(id) }
+    }
+    LaunchedEffect(route == AppRoute.Main, userId) {
+        val id = userId
+        if (route != AppRoute.Main || id == null || forceSignedIn) {
+            PushRegistry.signedOut()
+            return@LaunchedEffect
+        }
+        when (PushPermission.decide(context)) {
+            PushPermission.Action.Ask -> {
+                PushPermission.markAsked(context)
+                permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+            PushPermission.Action.Register -> PushRegistry.signedIn(id)
+            PushPermission.Action.Skip -> {}
+        }
     }
 
     // Localization rule 14: keep the profile's locale in step with the app language. Keyed on the
@@ -156,6 +187,21 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
     val prefs by prefsVm.prefs.collectAsStateWithLifecycle()
     val pendingInvite by invites.pending.collectAsStateWithLifecycle()
     val unread by badge.unread.collectAsStateWithLifecycle()
+
+    // A tapped push (specs/notifications.md P5): Notifications tab, or the group's chat.
+    val pendingPush by PushRouter.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingPush) {
+        when (val push = PushRouter.take() ?: return@LaunchedEffect) {
+            PushRoute.Notifications -> navController.navigate(AppTab.Notifications.route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+            }
+            is PushRoute.Chat -> navController.navigate("groups/group/${push.groupId}?name=&joined=false&openChat=true") {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+            }
+        }
+    }
 
     // Invite links (stored first, opened here once the tabs show): Groups tab -> Join.
     LaunchedEffect(pendingInvite) {
@@ -246,8 +292,11 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                     )
                 }
                 composable(
-                    "groups/group/{id}?name={name}&joined={joined}",
-                    arguments = listOf(navArgument("name") { defaultValue = "" }, navArgument("joined") { defaultValue = "false" }),
+                    "groups/group/{id}?name={name}&joined={joined}&openChat={openChat}",
+                    arguments = listOf(
+                        navArgument("name") { defaultValue = "" }, navArgument("joined") { defaultValue = "false" },
+                        navArgument("openChat") { defaultValue = "false" },
+                    ),
                 ) { entry ->
                     GroupDetailScreen(
                         groupId = entry.arguments?.getString("id").orEmpty(),
@@ -258,6 +307,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                         onDeleted = { navController.navigate("groups/list") { popUpTo("groups/list") { inclusive = true } } },
                         onAddExpense = { gid, eid -> navController.navigate("groups/addExpense/$gid" + (eid?.let { "?expenseId=$it" } ?: "")) },
                         justJoined = entry.arguments?.getString("joined") == "true",
+                        openChat = entry.arguments?.getString("openChat") == "true",
                         onOpenChat = { title ->
                             val gid = entry.arguments?.getString("id").orEmpty()
                             navController.navigate("groups/chat/$gid?name=${android.net.Uri.encode(title)}")
