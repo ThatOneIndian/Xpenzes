@@ -23,7 +23,8 @@ Legacy reference: `app/(app)/(tabs)/notifications.tsx`, `app/(app)/(tabs)/_layou
    the `Tab`, not its content, or it is silently ignored (fixed 2026-11-28).
 6. **Push**: see "Native push" below. Tapping a push opens the Notifications tab (or the chat
    for a chat push). Push text is localized in the recipient's saved language
-   (`localization.md` rule 15). Simulators/emulators can't receive real pushes.
+   (`localization.md` rule 15). The iOS Simulator on an Apple-silicon Mac gets real APNs sandbox
+   pushes (verified 2026-12-10); the Android emulator needs a Google Play system image for FCM.
 
 ## Native push
 Credentials (2026-12-10): APNs token key (team 3N3U6U7U32, environments Sandbox & Production) and the
@@ -113,7 +114,8 @@ uses FCM HTTP v1.
 - [ ] Backend push migration + edge function (`send-push`) + SQL test
 - [x] iOS in-app list, accept/decline/dismiss, mark read, live badge
 - [x] Android the same; tab checked on the emulator (`android/screenshots/notifications-empty.png`)
-- [ ] iOS: permission, token save/unregister, foreground banner, tap routing (P1-P5)
+- [x] iOS: permission, token save/unregister, foreground banner, tap routing (P1-P5); real APNs
+  sandbox pushes on the simulator, chat flush end to end (`ios/screenshots/push-*.png`, 2026-12-10)
 - [ ] Android: the same + channel (P1-P6)
 - [ ] Acceptance flow 3 on real devices
 - [ ] Acceptance flow 1-2 with two real accounts
