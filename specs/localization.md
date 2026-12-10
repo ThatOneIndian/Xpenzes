@@ -259,29 +259,29 @@ Slice 1
 - [x] Review sheet exported to `shared/i18n/review.csv` (native-speaker review still to do)
 
 Slice 2
-- [ ] Migration (`profiles.locale`, `set_my_locale`, forgery policy + trigger, `expense_added` kind, `notification_strings` + `render_notification`, push function) + schema.sql + SQL test
-- [ ] iOS and Android render `kind` + `params`, save `profiles.locale`
-- [ ] Mixed-language group: Japanese sender, Chinese recipient sees Chinese
+- [x] Migration (`profiles.locale`, `set_my_locale`, forgery policy + trigger, `expense_added` kind, `notification_strings` + `render_notification`, push function) + schema.sql + SQL test
+- [x] iOS and Android render `kind` + `params`, save `profiles.locale`
+- [x] Mixed-language group: Japanese sender, Chinese recipient sees Chinese
 
 Slice 2 acceptance (two accounts, A's app in 日本語, B's app in 繁體中文; run each line on iOS and on Android)
-1. [ ] iOS: B adds an expense with A's share -> A sees the Japanese sentence and title.
-2. [ ] Android: same as 1.
-3. [ ] iOS: A adds an expense with B's share -> B sees the Traditional Chinese sentence.
-4. [ ] Android: same as 3.
-5. [ ] iOS: A records a settlement in a normal group -> B sees Traditional Chinese with the group name; B records one -> A sees Japanese.
-6. [ ] Android: same as 5.
-7. [ ] iOS: A records a settlement in a direct (friend) group -> B sees the variant without a group name; and the reverse.
-8. [ ] Android: same as 7.
-9. [ ] iOS: B sends a reminder -> A sees Japanese (normal group, and the direct-group variant); A reminds B -> B sees Traditional.
-10. [ ] Android: same as 9.
-11. [ ] iOS: comments both ways (A comments -> B Traditional; B comments -> A Japanese).
-12. [ ] Android: same as 11.
-13. [ ] iOS: A switches the app to 简体中文 -> existing rows re-render in Simplified Chinese at once.
-14. [ ] Android: same as 13.
-15. [ ] iOS: an old row with kind null shows its English `message`.
-16. [ ] Android: same as 15.
-17. [ ] iOS: `profiles.locale` is saved on sign-in and changes on each language switch (check in the database; "System default" saves the resolved language).
-18. [ ] Android: same as 17.
-19. [ ] iOS: Japanese sender's reminder reads in Chinese for a Chinese reader (mixed-language group).
-20. [ ] Android: same as 19.
-21. [ ] SQL test `notification_language_test.sql` passes (forgery rejected with `Invalid notification`, push text localized, English when locale is null).
+1. [x] iOS: B adds an expense with A's share -> A sees the Japanese sentence and title. (test-reports/2026-12-09-notif-acceptance/01-ios-expense-A-ja.png)
+2. [x] Android: same as 1. (test-reports/2026-12-09-notif-acceptance/02-android-expense-A-ja.png)
+3. [x] iOS: A adds an expense with B's share -> B sees the Traditional Chinese sentence. (test-reports/2026-12-09-notif-acceptance/03-ios-expense-B-zhHant.png)
+4. [x] Android: same as 3. (test-reports/2026-12-09-notif-acceptance/04-android-expense-B-zhHant.png)
+5. [x] iOS: A records a settlement in a normal group -> B sees Traditional Chinese with the group name; B records one -> A sees Japanese. (test-reports/2026-12-09-notif-acceptance/05-ios-settlement-A-to-B-zhHant.png, test-reports/2026-12-09-notif-acceptance/05-ios-settlement-B-to-A-ja.png)
+6. [x] Android: same as 5. (test-reports/2026-12-09-notif-acceptance/06-android-settlement-A-to-B-zhHant.png, test-reports/2026-12-09-notif-acceptance/06-android-settlement-B-to-A-ja.png)
+7. [x] iOS: A records a settlement in a direct (friend) group -> B sees the variant without a group name; and the reverse. (test-reports/2026-12-09-notif-acceptance/07-ios-settlement-direct-A-to-B-zhHant.png, test-reports/2026-12-09-notif-acceptance/07-ios-settlement-direct-B-to-A-ja.png)
+8. [x] Android: same as 7. (test-reports/2026-12-09-notif-acceptance/08-android-settlement-direct-A-to-B-zhHant.png, test-reports/2026-12-09-notif-acceptance/08-android-settlement-direct-B-to-A-ja.png)
+9. [x] iOS: B sends a reminder -> A sees Japanese (normal group, and the direct-group variant); A reminds B -> B sees Traditional. (test-reports/2026-12-09-notif-acceptance/09-ios-reminder-A-to-B-zhHant.png, test-reports/2026-12-09-notif-acceptance/09-ios-reminder-direct-B-to-A-ja.png)
+10. [x] Android: same as 9. (test-reports/2026-12-09-notif-acceptance/10-android-reminder-A-to-B-zhHant.png, test-reports/2026-12-09-notif-acceptance/10-android-reminder-direct-B-to-A-ja.png)
+11. [x] iOS: comments both ways (A comments -> B Traditional; B comments -> A Japanese). (test-reports/2026-12-09-notif-acceptance/11-ios-comment-A-to-B-zhHant.png, test-reports/2026-12-09-notif-acceptance/11-ios-comment-B-to-A-ja.png)
+12. [x] Android: same as 11. (test-reports/2026-12-09-notif-acceptance/12-android-comment-A-to-B-zhHant.png, test-reports/2026-12-09-notif-acceptance/12-android-comment-B-to-A-ja.png)
+13. [x] iOS: A switches the app to 简体中文 -> existing rows re-render in Simplified Chinese at once. (test-reports/2026-12-09-notif-acceptance/13-ios-switch-zhHans-rerender.png)
+14. [x] Android: same as 13. (test-reports/2026-12-09-notif-acceptance/14-android-switch-zhHans-rerender.png)
+15. [x] iOS: an old row with kind null shows its English `message`. (test-reports/2026-12-09-notif-acceptance/15-ios-old-row-english.png)
+16. [x] Android: same as 15. (test-reports/2026-12-09-notif-acceptance/16-android-old-row-english.png)
+17. [x] iOS: `profiles.locale` is saved on sign-in and changes on each language switch (check in the database; "System default" saves the resolved language). (database checks, test-reports/2026-12-09-notif-acceptance/results.md)
+18. [x] Android: same as 17. (database checks, test-reports/2026-12-09-notif-acceptance/results.md)
+19. [x] iOS: Japanese sender's reminder reads in Chinese for a Chinese reader (mixed-language group). (test-reports/2026-12-09-notif-acceptance/09-ios-reminder-A-to-B-zhHant.png)
+20. [x] Android: same as 19. (test-reports/2026-12-09-notif-acceptance/20-android-mixed-language-ja-sender-zhHant-reader.png)
+21. [x] SQL test `notification_language_test.sql` passes (forgery rejected with `Invalid notification`, push text localized, English when locale is null). (test-reports/2026-12-09-notif-sql/live-sql-test.txt, rolled-back transaction on live)

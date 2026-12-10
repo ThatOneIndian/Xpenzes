@@ -279,3 +279,174 @@ struct NotificationAdversarialTests {
         #expect(ProfileLocaleAPI.wireValue(for: .system) == "en")
     }
 }
+
+/// QA: the payload shapes the live server writes (specs/localization.md "Notification kinds"),
+/// decoded the way `NotificationsAPI.load` does and rendered through `NotificationsAPI.Item`.
+/// No network. Expected English sentences are the spec's.
+@Suite("Notification live payload shapes")
+struct NotificationLivePayloadTests {
+    private struct Row: Decodable {
+        let kind: String?; let type: String; let params: NotificationParams?
+    }
+
+    /// One `notifications` row as PostgREST returns it, turned into the Item the inbox shows.
+    private func item(kind: String?, type: String, params: String, message: String = "ENGLISH MESSAGE") throws -> NotificationsAPI.Item {
+        let kindJSON = kind.map { "\"\($0)\"" } ?? "null"
+        let json = #"{"kind": \#(kindJSON), "type": "\#(type)", "params": \#(params)}"#
+        let row = try JSONDecoder().decode(Row.self, from: Data(json.utf8))
+        return NotificationsAPI.Item(id: 1, type: row.type, message: message, createdAt: .now, isRead: false, kind: row.kind, params: row.params)
+    }
+
+    private func text(_ kind: String, _ params: String) throws -> String {
+        try item(kind: kind, type: kind == "expense_added" ? "expense" : kind, params: params).text
+    }
+
+    private func live(_ fields: String, direct: Bool? = nil, group: String = "Tokyo Trip", amount: String = "20.00", currency: String = "USD",
+                      sender: String = "\"Jane Doe\"") -> String {
+        let isDirect = direct.map { ", \"is_direct\": \($0)" } ?? ""
+        return #"{"sender": \#(sender), "sender_id": "5f3b7a8e-0000-4000-8000-000000000001", "expense_id": 345, "group_id": "g1", "group_name": "\#(group)", "amount": "\#(amount)", "currency": "\#(currency)"\#(isDirect)\#(fields)}"#
+    }
+
+    // MARK: Direct groups
+
+    @Test func directSettlementWithGroupNameDirectUsesTheNoGroupSentence() throws {
+        let params = live("", direct: true, group: "Direct")
+        let out = try item(kind: "settlement", type: "settlement", params: params)
+        #expect(out.text == "Jane posted a settlement payment of $20.00 with you.")
+        #expect(!out.text.contains("Direct"))
+        #expect(out.title == "Payment Received")
+    }
+
+    @Test func directReminderWithGroupNameDirectUsesTheNoGroupSentence() throws {
+        let params = live("", direct: true, group: "Direct")
+        #expect(try text("reminder", params) == "Jane sent a friendly reminder: you owe $20.00.")
+    }
+
+    @Test func groupNameDirectInARealGroupStillShowsTheGroup() throws {
+        // is_direct false: "Direct" is just a group someone named that.
+        #expect(try text("settlement", live("", direct: false, group: "Direct")) == "Jane posted a settlement payment of $20.00 with you in Direct.")
+    }
+
+    // MARK: is_direct shapes
+
+    @Test func isDirectShapes() throws {
+        // string "true": the row is invalid, never treated as direct, never "in Direct".
+        #expect(try text("settlement", live(#", "is_direct": "true""#, group: "Direct")) == "ENGLISH MESSAGE")
+        #expect(try text("reminder", live(#", "is_direct": "false""#)) == "ENGLISH MESSAGE")
+        #expect(try text("settlement", live(#", "is_direct": 1"#)) == "ENGLISH MESSAGE")
+        // absent = false: needs the group name.
+        #expect(try text("reminder", live("")) == "Jane sent a friendly reminder: you owe $20.00 in Tokyo Trip.")
+        #expect(try text("reminder", #"{"sender": "A", "amount": "1.00", "currency": "USD"}"#) == "ENGLISH MESSAGE")
+    }
+
+    // MARK: expense_id
+
+    @Test func expenseIDAsNumberStringOrOddIsIgnoredByRendering() throws {
+        for id in ["345", "\"345\"", "null", "1.5", "[1]", "99999999999999999999"] {
+            let params = live("").replacingOccurrences(of: #""expense_id": 345"#, with: #""expense_id": \#(id)"#)
+            #expect(try text("settlement", params + "") == "Jane posted a settlement payment of $20.00 with you in Tokyo Trip.", "expense_id \(id)")
+        }
+        let p = try JSONDecoder().decode(NotificationParams.self, from: Data(live("").utf8))
+        #expect(p.expenseID == 345)
+        let s = try JSONDecoder().decode(NotificationParams.self, from: Data(live("").replacingOccurrences(of: "345", with: "\"345\"").utf8))
+        #expect(s.expenseID == nil)
+    }
+
+    // MARK: Amounts
+
+    @Test func tooManyDecimalsForZeroDecimalCurrenciesRoundInsteadOfBreaking() throws {
+        #expect(try text("settlement", live("", direct: true, amount: "1500.5", currency: "JPY")) == "Jane posted a settlement payment of ¥1501 with you.")
+        #expect(try text("settlement", live("", direct: true, amount: "1500.49", currency: "JPY")) == "Jane posted a settlement payment of ¥1500 with you.")
+        #expect(try text("reminder", live("", direct: true, amount: "350.5", currency: "TWD")) == "Jane sent a friendly reminder: you owe NT$351.")
+        #expect(try text("expense_added", live(#", "description": "Ramen""#, amount: "1500.5", currency: "JPY")) == "Jane added \"Ramen\" — your share is ¥1501")
+    }
+
+    @Test func badAmountsFallBackToTheMessageOnEveryKind() throws {
+        let bad = ["-12.50", "-0", "abc", "1,500", "", "12.50 USD", "$12.50", "NaN", "Infinity", "0x1F", "1e2", "{1}", "{3}", "%@"]
+        for amount in bad {
+            for (kind, extra) in [("expense_added", #", "description": "R""#), ("settlement", ""), ("reminder", "")] {
+                let out = try item(kind: kind, type: kind == "expense_added" ? "expense" : kind, params: live(extra, direct: true, amount: amount))
+                #expect(out.text == "ENGLISH MESSAGE", "\(kind) amount '\(amount)' -> \(out.text)")
+                #expect(!out.text.contains("{1}") && !out.text.contains("{2}") && !out.text.contains("{3}"))
+            }
+        }
+    }
+
+    @Test func unknownCurrencyCodesFallBack() throws {
+        for code in ["CHF", "XXX", "BTC", "usd", "US", "", "null"] {
+            let params = code == "null"
+                ? #"{"sender": "A", "amount": "1.00", "currency": null, "is_direct": true}"#
+                : live("", direct: true, currency: code)
+            #expect(try text("reminder", params) == "ENGLISH MESSAGE", "currency '\(code)'")
+        }
+        for code in ["USD", "JPY", "EUR", "GBP", "TWD"] {
+            #expect(try text("reminder", live("", direct: true, amount: "5", currency: code)) != "ENGLISH MESSAGE", "\(code)")
+        }
+    }
+
+    // MARK: Sender, extras, long text
+
+    @Test func nullSenderReadsAsSomeoneOnEveryKind() throws {
+        #expect(try text("expense_added", live(#", "description": "R""#, sender: "null")) == "Someone added \"R\" — your share is $20.00")
+        #expect(try text("settlement", live("", direct: true, sender: "null")) == "Someone posted a settlement payment of $20.00 with you.")
+        #expect(try text("reminder", live("", sender: "null")) == "Someone sent a friendly reminder: you owe $20.00 in Tokyo Trip.")
+        #expect(try text("comment", #"{"sender": null, "description": "d", "preview": "p"}"#) == "Someone commented on \"d\": p")
+    }
+
+    @Test func unexpectedExtraKeysAreIgnored() throws {
+        let extras = #", "future": {"a": [1, 2, {"b": null}]}, "tags": ["x"], "is_group": 3, "version": 2"#
+        #expect(try text("settlement", live(extras)) == "Jane posted a settlement payment of $20.00 with you in Tokyo Trip.")
+        #expect(try text("expense_added", live(extras + #", "description": "Ramen""#)) == "Jane added \"Ramen\" — your share is $20.00")
+    }
+
+    @Test func veryLongDescriptionAndPreviewRenderVerbatim() throws {
+        let long = String(repeating: "寿司 ", count: 20_000)
+        #expect(try text("expense_added", live(#", "description": "\#(long)""#)) == "Jane added \"\(long)\" — your share is $20.00")
+        let out = try text("comment", #"{"sender": "Jane Doe", "description": "d", "preview": "\#(long)"}"#)
+        #expect(out == "Jane commented on \"d\": \(long)")
+    }
+
+    // MARK: kind / params / type combinations
+
+    @Test func kindWithNullOrNonObjectParamsShowsTheMessageWithTheKindTitle() throws {
+        for params in ["null", "[]", "\"x\"", "5", "true"] {
+            let out = try item(kind: "settlement", type: "settlement", params: params)
+            #expect(out.text == "ENGLISH MESSAGE", "params \(params)")
+            #expect(out.title == "Payment Received")
+            #expect(out.systemImage == "banknote")
+        }
+    }
+
+    @Test func kindAndTypeMismatchFollowTheKind() throws {
+        let out = try item(kind: "reminder", type: "expense", params: live("", direct: true))
+        #expect(out.title == "Payment Reminder")
+        #expect(out.systemImage == "bell")
+        #expect(out.text == "Jane sent a friendly reminder: you owe $20.00.")
+        // Unknown kind: the type decides, the message is shown, params are not used.
+        let unknown = try item(kind: "future_kind", type: "reminder", params: live("", direct: true))
+        #expect(unknown.title == "Payment Reminder")
+        #expect(unknown.systemImage == "bell")
+        #expect(unknown.text == "ENGLISH MESSAGE")
+    }
+
+    @Test func oldRowWithNullKindIgnoresParams() throws {
+        let out = try item(kind: nil, type: "settlement", params: live("", direct: true), message: "Jane Doe posted a settlement payment of 20.00 USD with you.")
+        #expect(out.text == "Jane Doe posted a settlement payment of 20.00 USD with you.")
+        #expect(out.title == "Payment Received")
+        #expect(out.systemImage == "banknote")
+        let none = try item(kind: nil, type: "expense", params: "null", message: "old text")
+        #expect(none.text == "old text" && none.title == "New Expense")
+    }
+
+    // MARK: No crash on hostile shapes
+
+    @Test func everyKindSurvivesEveryParamShape() throws {
+        let shapes = ["null", "{}", "[]", "\"s\"", "0", "false", #"{"sender": {"a": 1}}"#, #"{"sender": [], "amount": {}, "currency": [], "description": {}, "preview": 0, "group_name": [], "is_direct": {}}"#]
+        for kind in ["expense_added", "settlement", "reminder", "comment", "bogus"] {
+            for params in shapes {
+                let out = try item(kind: kind, type: kind, params: params)
+                #expect(out.text == "ENGLISH MESSAGE", "\(kind) \(params)")
+            }
+        }
+    }
+}
