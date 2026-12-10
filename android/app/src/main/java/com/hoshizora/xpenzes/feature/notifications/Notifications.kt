@@ -74,25 +74,18 @@ import java.time.OffsetDateTime
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.RelativeTime
 import com.hoshizora.xpenzes.core.l10n.str
-import com.hoshizora.xpenzes.feature.comments.DELETED_USER_NAME
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 object NotificationsApi {
     data class FriendRequest(val id: Long, val senderId: String, val name: String, val username: String?)
     data class GroupInvite(val id: Long, val groupName: String)
     data class Item(val id: Long, val type: String, val message: String, val createdAt: Instant, val isRead: Boolean,
                     val kind: String? = null, val params: JsonObject? = null) {
-        /** expense-comments.md rule 11: a comment notification rendered from params, else null (show [message]). */
-        private val commentText: String? get() = CommentNotification.render(kind, params)
-
-        /** Legacy NOTIF_STYLES titles. */
-        val title: String get() = when (type) {
-            "comment" -> str(R.string.new_comment); "expense" -> str(R.string.new_expense); "settlement" -> str(R.string.payment_received); "reminder" -> str(R.string.payment_reminder); else -> str(R.string.update)
-        }
-        /** The line under the title; built when shown so it follows the app language. */
-        val text: String get() = commentText ?: message
-        val emoji: String get() = when (type) { "comment" -> "💬"; "expense" -> "🧾"; "settlement" -> "💸"; "reminder" -> "🔔"; else -> "ℹ️" }
+        /** Rules 10-11 of specs/localization.md: the localized title, by kind when known, else by type. */
+        val title: String get() = NotificationRenderer.title(kind, type)
+        /** The line under the title, rendered from kind + params when shown so it follows the app language; else the English message. */
+        val text: String get() = NotificationRenderer.text(kind, params) ?: message
+        val emoji: String get() = NotificationRenderer.emoji(kind, type)
     }
     data class Inbox(val requests: List<FriendRequest> = emptyList(), val invites: List<GroupInvite> = emptyList(), val items: List<Item> = emptyList())
 
@@ -192,24 +185,10 @@ class NotificationBadgeViewModel : ViewModel() {
     override fun onCleared() = stop()
 }
 
-/** Rule 11 of specs/expense-comments.md. User text only ever goes in as format arguments. */
+/** Rule 11 of specs/expense-comments.md: a comment notification rendered from params, else null (show `message`). */
 object CommentNotification {
-    private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
-
-    /** Null when this isn't a renderable comment notification (unknown kind, missing params): show `message`. */
-    fun render(kind: String?, params: JsonObject?): String? {
-        if (kind != "comment" || params == null) return null
-        // The server writes "sender": null when the sender has no name; a missing key is a malformed row.
-        if ("sender" !in params) return null
-        val description = params.string("description") ?: return null
-        val preview = params.string("preview") ?: return null
-        return str(R.string.n_commented_on_n2_n3, firstName(params.string("sender")), description, preview)
-    }
-
-    private fun firstName(sender: String?): String {
-        val name = sender?.trim()?.takeIf { it.isNotEmpty() } ?: return str(R.string.someone)
-        return if (name == DELETED_USER_NAME) str(R.string.deleted_user) else name.split(Regex("\\s+")).first()
-    }
+    fun render(kind: String?, params: JsonObject?): String? =
+        if (kind == "comment") NotificationRenderer.text(kind, params) else null
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

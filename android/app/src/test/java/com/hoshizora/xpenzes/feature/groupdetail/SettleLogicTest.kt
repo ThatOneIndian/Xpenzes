@@ -28,10 +28,10 @@ class SettleLogicTest {
     @Test fun messages() {
         assertEquals("💸 Settle: Sam Lee ➔ Alex Kim", SettleLogic.description("Sam Lee", "Alex Kim"))
         assertTrue(HomeStats.isSettlement("general", SettleLogic.description("a", "b")))
-        assertEquals("Just posted a settlement payment of €30.00 with you in Tokyo trip.",
-            SettleLogic.settlementMessage(BigDecimal(30), Currency.EUR, "Tokyo trip"))
-        assertEquals("Alex sent a friendly reminder: you owe ¥1200 in Tokyo trip.",
-            SettleLogic.reminderMessage("Alex", BigDecimal(1200), Currency.JPY, "Tokyo trip"))
+        assertEquals("Sam Lee posted a settlement payment of 30.00 EUR with you in Tokyo trip.",
+            SettleLogic.settlementMessage("Sam Lee", BigDecimal(30), Currency.EUR, "Tokyo trip", false))
+        assertEquals("Alex Kim sent a friendly reminder: you owe 1200 JPY in Tokyo trip.",
+            SettleLogic.reminderMessage("Alex Kim", BigDecimal(1200), Currency.JPY, "Tokyo trip", false))
     }
 
     // The same pair history as supabase/tests/pair_breakdown_test.sql (debtor's side).

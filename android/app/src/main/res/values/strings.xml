@@ -175,6 +175,7 @@
     <string name="mixed_currencies_settled_in_usd_n">Mixed currencies, settled in USD: %1$s</string>
     <string name="monthly">Monthly</string>
     <string name="mute">Mute</string>
+    <string name="n_added_n2_your_share_is_n3">%1$s added \"%2$s\" — your share is %3$s</string>
     <string name="n_commented_on_n2_n3">%1$s commented on \"%2$s\": %3$s</string>
     <plurals name="n_comments">
         <item quantity="one">%1$s comment</item>
@@ -189,6 +190,10 @@
     <string name="n_owes_n2">%1$s owes %2$s</string>
     <string name="n_owes_you">%1$s owes you</string>
     <string name="n_paid_n2">%1$s paid · %2$s</string>
+    <string name="n_posted_a_settlement_payment_of_n2_with_you">%1$s posted a settlement payment of %2$s with you.</string>
+    <string name="n_posted_a_settlement_payment_of_n2_with_you_in_n3">%1$s posted a settlement payment of %2$s with you in %3$s.</string>
+    <string name="n_sent_a_friendly_reminder_you_owe_n2">%1$s sent a friendly reminder: you owe %2$s.</string>
+    <string name="n_sent_a_friendly_reminder_you_owe_n2_in_n3">%1$s sent a friendly reminder: you owe %2$s in %3$s.</string>
     <plurals name="n_unread_messages">
         <item quantity="one">%1$s unread message</item>
         <item quantity="other">%1$s unread messages</item>
