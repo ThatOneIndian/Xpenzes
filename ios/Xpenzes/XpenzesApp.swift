@@ -3,6 +3,8 @@ import SwiftUI
 
 @main
 struct XpenzesApp: App {
+    @UIApplicationDelegateAdaptor(PushAppDelegate.self) private var pushDelegate
+    @State private var push = PushManager.shared
     @State private var session = SessionStore()
     @State private var prefs = PrefsStore()
     @State private var router = AppRouter()
@@ -19,6 +21,7 @@ struct XpenzesApp: App {
                 .environment(badge)
                 .environment(chatUnread)
                 .environment(language)
+                .environment(push)
                 .preferredColorScheme(.dark)
                 .tint(Theme.Colors.accent)
                 .task { await session.start() }
@@ -45,6 +48,7 @@ struct AppRootView: View {
     @Environment(NotificationBadge.self) private var badge
     @Environment(ChatUnreadStore.self) private var chatUnread
     @Environment(LanguageStore.self) private var language
+    @Environment(PushManager.self) private var push
     @State private var localeSync = LocaleSync()
 
     var body: some View {
@@ -67,6 +71,12 @@ struct AppRootView: View {
         .environment(\.locale, language.locale)
         .id(language.effective)
         .animation(.default, value: session.route)
+        // notifications.md P5: a push tapped while the tabs are showing.
+        .onChange(of: push.pendingRoute) { _, route in
+            guard route != nil, session.route == .main, session.userID != nil,
+                  let route = push.takePendingRoute() else { return }
+            router.open(route)
+        }
         .alert(session.notice?.title ?? "", isPresented: .constant(session.notice != nil)) {
             Button("OK") { session.notice = nil }
         } message: { Text(session.notice?.message ?? "") }
@@ -80,12 +90,15 @@ struct AppRootView: View {
         // Rule 8: once fully signed in, load the home currency and today's rates.
         .task(id: session.route == .main ? session.userID : nil) {
             guard session.route == .main, let id = session.userID else {
+                push.signedOut()
                 router.resetForSignedOut()
                 await badge.stop()
                 await chatUnread.stop()
                 return
             }
             router.openPendingInviteIfAny()
+            if let route = push.takePendingRoute() { router.open(route) }
+            Task { await push.signedIn(userID: id) }
             await badge.start(userID: id)
             await chatUnread.start(userID: id)
             if prefs.loadedFor != id { await prefs.load(userID: id) }

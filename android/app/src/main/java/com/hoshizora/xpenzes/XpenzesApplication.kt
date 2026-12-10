@@ -14,5 +14,7 @@ class XpenzesApplication : Application() {
         super.onCreate()
         AppStrings.use(this)
         Backend.init(this)
+        // specs/notifications.md P6: the channel pushes post into.
+        com.hoshizora.xpenzes.feature.notifications.PushNotifications.ensureChannel(this)
     }
 }

@@ -65,6 +65,36 @@ final class AppRouter {
         selectedTab = .home
         groupsPath = []
         justJoinedGroupID = nil
+        pendingChatGroupID = nil
+    }
+
+    /// Set by a tapped chat push: GroupDetailView opens its chat once it knows the title.
+    var pendingChatGroupID: UUID?
+
+    /// A tapped push (specs/notifications.md P5).
+    func open(_ route: PushRoute) {
+        switch route {
+        case .notifications:
+            selectedTab = .notifications
+        case .chat(let groupID):
+            selectedTab = .groups
+            switch groupsPath.last {
+            case .chat(let id, _) where id == groupID:
+                pendingChatGroupID = nil // already in that chat
+            case .group(let id, _) where id == groupID:
+                pendingChatGroupID = groupID // GroupDetailView is showing: it reacts to the change
+            default:
+                pendingChatGroupID = groupID
+                groupsPath = [.group(id: groupID, name: nil)]
+            }
+        }
+    }
+
+    /// GroupDetailView asks once its data is loaded; true means "push the chat now".
+    func takePendingChat(for groupID: UUID) -> Bool {
+        guard pendingChatGroupID == groupID else { return false }
+        pendingChatGroupID = nil
+        return true
     }
 
     func backToGroups() {

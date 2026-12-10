@@ -175,7 +175,9 @@ final class SessionStore {
     // MARK: Sign out (rule 6)
 
     func signOut() async {
-        // TODO(notifications slice): unregister this device's push token first.
+        // notifications.md P3: delete this device's push token while still signed in.
+        await PushManager.shared.unregister()
+        PushManager.shared.pendingRoute = nil // a tapped push must not carry over to the next user
         do {
             try await client.auth.signOut()
         } catch {

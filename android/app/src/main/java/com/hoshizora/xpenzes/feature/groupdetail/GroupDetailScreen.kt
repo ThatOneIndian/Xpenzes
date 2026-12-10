@@ -107,6 +107,8 @@ fun GroupDetailScreen(
     onOpenChat: (title: String) -> Unit = {},
     /** Opened right after joining by invite: suggest adding the members as friends (rule 5). */
     justJoined: Boolean = false,
+    /** Opened from a tapped chat push (notifications.md P5): open the chat once the title is known. */
+    openChat: Boolean = false,
 ) {
     val app = LocalContext.current.applicationContext as Application
     val vm: GroupDetailViewModel = viewModel(key = "group-$groupId") { GroupDetailViewModel(app, groupId) }
@@ -133,6 +135,14 @@ fun GroupDetailScreen(
         data == null -> initialName ?: str(R.string.group)
         isDirect -> str(R.string.you_and_n, data.members.firstOrNull { it.userId != me }?.firstName ?: str(R.string.friend))
         else -> data.info.name
+    }
+
+    var chatOpened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openChat, data != null) {
+        if (openChat && data != null && !chatOpened) {
+            chatOpened = true
+            onOpenChat(title)
+        }
     }
 
     var selected by remember { mutableStateOf<GroupExpense?>(null) }

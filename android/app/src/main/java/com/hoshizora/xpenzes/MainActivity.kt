@@ -17,6 +17,8 @@ import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
 import com.hoshizora.xpenzes.feature.groups.Invite
 import com.hoshizora.xpenzes.feature.groups.InviteViewModel
 import com.hoshizora.xpenzes.feature.notifications.NotificationBadgeViewModel
+import com.hoshizora.xpenzes.feature.notifications.PushRoute
+import com.hoshizora.xpenzes.feature.notifications.PushRouter
 import com.hoshizora.xpenzes.ui.AppRoot
 import com.hoshizora.xpenzes.ui.theme.XpenzesTheme
 
@@ -56,6 +58,8 @@ class MainActivity : ComponentActivity() {
     // Invites (join/<code>) are stored and opened once the tabs show (auth rule 7). Auth links
     // (auth/reset, auth/callback) go to the session.
     private fun handleDeepLink(intent: Intent?) {
+        // A tapped push (specs/notifications.md P5): opened once the main tabs show.
+        PushRoute.from(intent)?.let { PushRouter.received(it); return }
         val url = intent?.dataString ?: return
         val code = Invite.code(url)
         if (code != null) invites.received(code) else session.handleLink(url)

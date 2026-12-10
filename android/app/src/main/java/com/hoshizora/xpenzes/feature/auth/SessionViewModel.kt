@@ -206,7 +206,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signOut() {
         viewModelScope.launch {
-            // TODO(notifications slice): unregister this device's push token first.
+            // notifications.md P3: delete this device's push token while still signed in.
+            com.hoshizora.xpenzes.feature.notifications.PushRegistry.unregister()
+            // A tapped push must not carry over to the next user.
+            com.hoshizora.xpenzes.feature.notifications.PushRouter.take()
             try {
                 client.auth.signOut()
             } catch (e: Throwable) {

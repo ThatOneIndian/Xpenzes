@@ -34,4 +34,11 @@ PROVISIONING_PROFILE_SPECIFIER[config=Release][sdk=iphoneos*] = Xpenzes App Stor
 APPLE_SIGN_IN_ENABLED = YES
 CODE_SIGN_ENTITLEMENTS = Config/Xpenzes.entitlements
 
+// Push (specs/notifications.md P2). Debug builds get APNs sandbox tokens, Release builds (TestFlight /
+// App Store) production tokens; the app sends the matching value with its token. The App ID needs the
+// Push Notifications capability, and the "Xpenzes App Store" profile must be regenerated after adding it.
+CODE_SIGN_ENTITLEMENTS[config=Release] = Config/Xpenzes-Release.entitlements
+APNS_ENVIRONMENT = sandbox
+APNS_ENVIRONMENT[config=Release] = production
+
 #include? "../Secrets.xcconfig"

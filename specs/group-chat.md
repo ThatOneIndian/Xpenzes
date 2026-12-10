@@ -105,19 +105,17 @@ direct groups, same as group detail).
     after the last `true`.
 14. **No notification rows:** chat messages never create rows in `notifications`. The badges
     are the in-app signal.
-15. **Push (server-side only, no delivery yet):** native push is blocked on credentials
-    (`notifications.md`). On each new message the server queues one pending push per
-    (recipient, group) in `group_chat_push_queue`; a future `send-push` function will send and
-    delete those rows. Recipients: accepted members except the author, members who muted the
+15. **Push:** sent by `flush_group_chat_pushes()` every minute (`notifications.md` P9). On each new message the server queues one pending push per
+    (recipient, group) in `group_chat_push_queue`; the flush sends and deletes those rows. Recipients: accepted members except the author, members who muted the
     chat, members with the chat open, and deleted accounts. A burst collapses into the same row
     (count + latest preview). Reading the chat (`mark_group_chat_read`) and muting it
     (`set_group_chat_muted(.., true)`) remove the caller's pending push for that group.
     Deleted text is never pushed: soft-deleting the message a pending push previews drops that
     push when it was the only message, otherwise the push falls back to the newest earlier live
     message of the burst from someone else (count - 1), or is dropped if there is none.
-    Queueing never blocks or fails the message. The future `send-push` must re-check at send
+    Queueing never blocks or fails the message. The flush re-checks at send
     time that the recipient is still an accepted member, hasn't muted the chat and isn't a
-    deleted account, and drop the row otherwise (leaving a group does not clear queued rows).
+    deleted account, and drops the row otherwise (leaving a group does not clear queued rows).
 16. **Deleted author:** `delete_my_account` keeps the profile as "Deleted user", so messages
     stay; the app maps `author_name` exactly "Deleted user" (or a missing profile) to the
     localized "Deleted user"; any other blank name shows "Unknown member".

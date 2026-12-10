@@ -55,8 +55,19 @@ struct GroupDetailView: View {
                     router.justJoinedGroupID = nil
                 }
                 await model.load()
+                // A tapped chat push (notifications.md P5): open the chat once the title is known.
+                if model.data != nil, router.takePendingChat(for: model.groupID) {
+                    router.groupsPath.append(.chat(groupID: model.groupID, title: title))
+                } else if model.data == nil, router.pendingChatGroupID == model.groupID {
+                    router.pendingChatGroupID = nil // couldn't load: don't jump into the chat later
+                }
                 await model.loadFriendLinks(me: me)
                 await model.startLive()
+            }
+            // A chat push tapped while this group is already showing.
+            .onChange(of: router.pendingChatGroupID) { _, id in
+                guard id == model.groupID, model.data != nil, router.takePendingChat(for: model.groupID) else { return }
+                router.groupsPath.append(.chat(groupID: model.groupID, title: title))
             }
             // Coming back from add/edit: show the change right away (realtime also catches it).
             .onAppear {
