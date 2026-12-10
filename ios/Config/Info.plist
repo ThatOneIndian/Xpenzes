@@ -27,6 +27,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>ApnsEnvironment</key>
+	<string>$(APNS_ENVIRONMENT)</string>
 	<key>AppleSignInEnabled</key>
 	<string>$(APPLE_SIGN_IN_ENABLED)</string>
 	<key>GoogleSignInEnabled</key>

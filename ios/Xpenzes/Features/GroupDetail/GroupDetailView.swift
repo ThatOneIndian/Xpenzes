@@ -55,6 +55,10 @@ struct GroupDetailView: View {
                     router.justJoinedGroupID = nil
                 }
                 await model.load()
+                // A tapped chat push (notifications.md P5): open the chat once the title is known.
+                if model.data != nil, router.takePendingChat(for: model.groupID) {
+                    router.groupsPath.append(.chat(groupID: model.groupID, title: title))
+                }
                 await model.loadFriendLinks(me: me)
                 await model.startLive()
             }
