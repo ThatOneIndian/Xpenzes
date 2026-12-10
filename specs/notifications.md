@@ -1,6 +1,7 @@
 # Notifications tab, realtime and push
 
-Status: REVIEWED for the in-app part (rules 1-5, built). Push (rule 6) is blocked on accounts; see below.
+Status: REVIEWED for the in-app part (rules 1-5, built). Native push (rule 6, "Native push" rules P1-P12)
+being built 2026-12-10; credentials exist as edge-function secrets.
 Legacy reference: `app/(app)/(tabs)/notifications.tsx`, `app/(app)/(tabs)/_layout.tsx`,
 `utils/push.ts`
 
@@ -20,28 +21,70 @@ Legacy reference: `app/(app)/(tabs)/notifications.tsx`, `app/(app)/(tabs)/_layou
    rows (legacy channel `notifications-<userId>`). While the Notifications tab is showing, a new
    row reloads the list instead (so it appears, and rule 4 marks it read). iOS: the `.badge` goes on
    the `Tab`, not its content, or it is silently ignored (fixed 2026-11-28).
-6. **Push**: ask permission once after full sign-in; save the device token with
-   `register_push_token`; delete it on sign-out. Tapping a push opens the Notifications tab.
-   Push text is localized in the recipient's saved language (`localization.md` rule 15).
-   Show banners while the app is in the foreground. Simulators/emulators can't receive push.
+6. **Push**: see "Native push" below. Tapping a push opens the Notifications tab (or the chat
+   for a chat push). Push text is localized in the recipient's saved language
+   (`localization.md` rule 15). Simulators/emulators can't receive real pushes.
 
-## Backend work required (native push)
-The current trigger sends only through Expo's push service. Before this slice:
-1. Migration: add `platform text` (`'ios' | 'android' | 'expo'`) to `push_tokens`, default
-   `'expo'` for existing rows; `register_push_token` takes the platform.
-2. Edge function `send-push` that sends to APNs (token-based .p8 auth) and FCM (HTTP v1),
-   called from the `notifications` insert trigger via `pg_net`. Keep the Expo path for
-   `platform = 'expo'` until old installs are gone.
-3. Store APNs/FCM credentials as edge-function secrets, never in git.
+## Native push
+Credentials (2026-12-10): APNs token key (team 3N3U6U7U32, environments Sandbox & Production) and the
+Firebase project `xpenzes-b1325` (apps `com.hoshizora.xpenzes` and `.dev`). They live only as
+Supabase edge-function secrets `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`,
+`FCM_SERVICE_ACCOUNT`, never in git. iOS sends straight to APNs (no Firebase SDK on iOS); Android
+uses FCM HTTP v1.
 
-## Push: what's blocking it (2026-11-17)
-- **iOS (APNs):** needs the Push Notifications capability on App ID `com.hoshizora.xpenzes.app`
-  and an APNs .p8 key from team 3N3U6U7U32.
-- **Android (FCM):** needs a Firebase project with the app `com.hoshizora.xpenzes` (and
-  `.dev` for debug builds), its `google-services.json` (git-ignored), and a service account
-  key for the HTTP v1 API stored as an edge-function secret.
-- Until then the in-app list and live badge work; the server keeps sending Expo pushes to old
-  installs. Build the "Backend work required" steps above once the credentials exist.
+**Clients**
+- P1. Ask for notification permission once, after full sign-in (signed in, profile complete), not
+  on the sign-in screen. Android 13+ asks for `POST_NOTIFICATIONS`; Android 12 and lower need no
+  prompt. If the user declines, don't ask again; the app works as before (in-app list + badge).
+- P2. When permission is granted, register for remote notifications and save the token with
+  `register_push_token(p_token, p_platform, p_apns_env)`: iOS sends the APNs device token as
+  lowercase hex, `p_platform = 'ios'`, `p_apns_env = 'sandbox'` for Debug builds run from Xcode
+  and `'production'` for Release (TestFlight / App Store) builds. Android sends the FCM
+  registration token, `p_platform = 'android'`, `p_apns_env = null`. Save again on every launch
+  with a session and whenever the OS gives a new token (the server keeps one row per token).
+- P3. On sign-out, call `unregister_push_token(p_token)` **before** ending the session, then
+  forget the token locally. Signing in as someone else re-registers the same token for the new
+  user (the row moves to them).
+- P4. Foreground: show the banner (iOS `willPresent` returns banner + sound + list; Android shows
+  the notification while the app is open). The in-app list still updates through realtime.
+- P5. Tap: the payload's `data.type` decides where the app goes. `chat_message` opens that
+  group's chat (`data.group_id`); anything else opens the Notifications tab. A cold start from a
+  tap goes to the same place after sign-in restores.
+- P6. Android posts into the channel `default` ("Notifications"); Xpenzes creates it on start.
+
+**Server**
+- P7. `push_tokens (token, user_id, platform, apns_env, updated_at)`: `platform` is `ios`,
+  `android` or `expo` (old installs, default for existing rows); `apns_env` is `sandbox` or
+  `production` for `ios` and null otherwise. Token shapes are checked by constraints: iOS 64-200 hex
+  chars, Android 20-4096 chars of `[A-Za-z0-9:_-]`, Expo `ExponentPushToken[...]`. RLS: own rows
+  only. `register_push_token` (signed in only) upserts by token and moves it to the caller;
+  `unregister_push_token` deletes the caller's own row for that token (no error when absent).
+- P8. Notification push: the `notifications` AFTER INSERT trigger renders title + body once in the
+  recipient's locale (as before) and sends Expo tokens to Expo (unchanged) and native tokens to the
+  edge function `send-push` through `pg_net`. A push problem never blocks the insert.
+- P9. Chat push: a `pg_cron` job every minute calls `flush_group_chat_pushes()`. It takes queue rows
+  last updated at least 10 seconds ago (so a burst collapses), deletes each row, and sends it only
+  if the recipient is still an accepted member, hasn't muted the chat, doesn't have it open
+  (`chat_open_until`), and isn't a deleted account (`group-chat.md` rule 15). Text, in the
+  recipient's language: normal group: title = group name (with ` (<count>)` when count > 1),
+  body = `<sender first name>: <preview>`; direct chat: title = sender first name, body = preview.
+- P10. `send-push` (edge function, `verify_jwt` off) accepts only POSTs carrying the shared secret
+  header `x-push-secret` (vault secret `push_webhook_secret` on the database side, function secret
+  `PUSH_WEBHOOK_SECRET`); anything else gets 401 and sends nothing. Body:
+  `{"messages": [{"token", "platform", "apns_env", "title", "body", "data", "thread_id"}]}`, at most
+  500 messages.
+- P11. APNs: ES256 JWT from the .p8 (reused up to 50 minutes), `api.push.apple.com` for
+  `production`, `api.sandbox.push.apple.com` for `sandbox`, topic `com.hoshizora.xpenzes.app`,
+  `apns-push-type: alert`, priority 10, `aps.alert {title, body}`, `sound: default`, `thread-id`,
+  custom keys from `data`. FCM: OAuth token from the service account (reused until it expires),
+  `messages:send` with `notification {title, body}`, `data` (all values strings),
+  `android.priority: high`, channel `default`, `tag` = thread id.
+- P12. Dead tokens are deleted: APNs 410, or 400 `BadDeviceToken` / `DeviceTokenNotForTopic`;
+  FCM 404 `UNREGISTERED`, or 400 `INVALID_ARGUMENT` about the token. Other errors are logged and
+  dropped (no retry queue); the in-app notification is the record.
+- Payload `data` for every push: `type` (`expense`, `settlement`, `reminder`, `comment`, ... or
+  `chat_message`), `kind` (may be empty), `notification_id` (empty for chat), `group_id` (may be
+  empty). All strings.
 
 ## Accessibility IDs
 `notifications_list`, `friend_request_accept_<id>`, `friend_request_decline_<id>`,
@@ -52,12 +95,25 @@ The current trigger sends only through Expo's push service. Before this slice:
 1. B adds an expense involving A → A's badge increments without refreshing; the row reads
    `<B> added "<desc>" — your share is <amount> <CUR>`.
 2. A opens the tab → badge clears.
-3. On real devices: A receives a push; tapping it opens Notifications.
+3. Real devices (push needs a physical iPhone and an Android phone):
+   - A signs in and allows notifications -> one `push_tokens` row for A with the right platform
+     (iOS: `apns_env = sandbox` from Xcode, `production` from TestFlight).
+   - B adds an expense with A's share -> A's phone shows "New Expense" / `<B> added "<desc>" -- your
+     share is <amount>` in A's app language, app closed or in the background. Tap -> Notifications.
+   - Same with the app open: the banner shows and the list updates.
+   - B settles up / reminds / comments -> A gets each push, localized.
+   - B sends 3 chat messages within 10 s in a normal group -> about a minute later A gets one push,
+     title `<group> (3)`, body `<B>: <last message>`; tap -> that chat. A has the chat open -> no push.
+     A muted the chat -> no push.
+   - A signs out -> A's token row is gone; B's next expense pushes nothing to A's phone.
+   - A uninstalls the app -> after the next push to that token, its row is deleted (P12).
 
 ## Parity checklist
-- [ ] Backend push migration + edge function (blocked: credentials)
+- [ ] Backend push migration + edge function (`send-push`) + SQL test
 - [x] iOS in-app list, accept/decline/dismiss, mark read, live badge
 - [x] Android the same; tab checked on the emulator (`android/screenshots/notifications-empty.png`)
-- [ ] Native push on devices (blocked: credentials)
+- [ ] iOS: permission, token save/unregister, foreground banner, tap routing (P1-P5)
+- [ ] Android: the same + channel (P1-P6)
+- [ ] Acceptance flow 3 on real devices
 - [ ] Acceptance flow 1-2 with two real accounts
 - [x] Spec updated
