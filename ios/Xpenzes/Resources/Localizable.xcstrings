@@ -70,6 +70,29 @@
         }
       }
     },
+    "%@ hasn't added payment methods yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@さんはまだ支払い方法を追加していません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@还没有添加收款方式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@還沒有新增收款方式"
+          }
+        }
+      }
+    },
     "%@ monthly • next %@": {
       "extractionState": "manual",
       "localizations": {
@@ -911,6 +934,29 @@
         }
       }
     },
+    "Add payment method": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払い方法を追加"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加收款方式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增收款方式"
+          }
+        }
+      }
+    },
     "Add tax": {
       "extractionState": "manual",
       "localizations": {
@@ -1302,6 +1348,29 @@
         }
       }
     },
+    "Can be at most %lld characters.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld文字以内で入力してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最多 %lld 个字符。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最多 %lld 個字元。"
+          }
+        }
+      }
+    },
     "Cancel": {
       "extractionState": "manual",
       "localizations": {
@@ -1321,6 +1390,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消"
+          }
+        }
+      }
+    },
+    "Cash App $cashtag": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash App の $cashtag"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash App 的 $cashtag"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash App 的 $cashtag"
+          }
+        }
+      }
+    },
+    "Cash App can't take an amount from a link: enter %@ yourself": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash App はリンクから金額を入力できません。%@を自分で入力してください"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash App 无法通过链接带入金额：请自行输入 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash App 無法透過連結帶入金額：請自行輸入 %@"
           }
         }
       }
@@ -1854,6 +1969,29 @@
         }
       }
     },
+    "Copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コピー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複製"
+          }
+        }
+      }
+    },
     "Copy link": {
       "extractionState": "manual",
       "localizations": {
@@ -2218,6 +2356,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法載入訊息。"
+          }
+        }
+      }
+    },
+    "Couldn't load payment options.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払いオプションを読み込めませんでした。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载付款选项。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法載入付款選項。"
+          }
+        }
+      }
+    },
+    "Couldn't load your payment methods.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払い方法を読み込めませんでした。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载你的收款方式。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法載入你的收款方式。"
           }
         }
       }
@@ -3188,6 +3372,29 @@
         }
       }
     },
+    "Enter a username.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ユーザー名を入力してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入用户名。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請輸入使用者名稱。"
+          }
+        }
+      }
+    },
     "Enter a valid email address.": {
       "extractionState": "manual",
       "localizations": {
@@ -3851,6 +4058,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "主要貨幣"
+          }
+        }
+      }
+    },
+    "How %@ likes to be paid": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@さんの希望する支払い方法"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@希望的收款方式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@偏好的收款方式"
+          }
+        }
+      }
+    },
+    "How to pay me": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払い方法"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如何向我付款"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如何向我付款"
           }
         }
       }
@@ -4522,6 +4775,98 @@
         }
       }
     },
+    "Move down": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下へ移動"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下移"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下移"
+          }
+        }
+      }
+    },
+    "Move up": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上へ移動"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上移"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上移"
+          }
+        }
+      }
+    },
+    "Must be at least %lld characters.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld文字以上で入力してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至少需要 %lld 个字符。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至少需要 %lld 個字元。"
+          }
+        }
+      }
+    },
+    "Must include at least one letter.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英字を1文字以上含めてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至少包含一个字母。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至少包含一個字母。"
+          }
+        }
+      }
+    },
     "Mute": {
       "extractionState": "manual",
       "localizations": {
@@ -4867,6 +5212,29 @@
         }
       }
     },
+    "No payment methods yet. Add one so people in your groups can pay you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払い方法はまだありません。追加すると、グループのメンバーが支払えるようになります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有收款方式。添加后，群组里的人就能向你付款。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還沒有收款方式。新增後，群組中的人就能向你付款。"
+          }
+        }
+      }
+    },
     "No pending friend requests.": {
       "extractionState": "manual",
       "localizations": {
@@ -5166,6 +5534,29 @@
         }
       }
     },
+    "Open %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を開く"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟 %@"
+          }
+        }
+      }
+    },
     "Overpayment Error": {
       "extractionState": "manual",
       "localizations": {
@@ -5208,6 +5599,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "應收：%@"
+          }
+        }
+      }
+    },
+    "Paid %@? Record it below so your balance updates.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@さんに支払いましたか？残高に反映されるよう、下で記録してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已向%@付款？请在下方记录，这样你的余额才会更新。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已向%@付款？請在下方記錄，這樣你的餘額才會更新。"
           }
         }
       }
@@ -5350,6 +5764,52 @@
         }
       }
     },
+    "Pay %@ with": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@さんへの支払い方法"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用以下方式向%@付款"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用以下方式向%@付款"
+          }
+        }
+      }
+    },
+    "PayPal.me link name": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PayPal.me のリンク名"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PayPal.me 链接名称"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PayPal.me 連結名稱"
+          }
+        }
+      }
+    },
     "Payment Received": {
       "extractionState": "manual",
       "localizations": {
@@ -5392,6 +5852,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "付款提醒"
+          }
+        }
+      }
+    },
+    "People in your groups won't see it in Settle Up any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループのメンバーには、精算画面に表示されなくなります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群组里的人将不会再在结算页面看到它。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群組中的人將不會再在結清畫面看到它。"
           }
         }
       }
@@ -5921,6 +6404,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "要將%@移出群組嗎？"
+          }
+        }
+      }
+    },
+    "Remove %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を削除しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要移除 %@ 吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要移除 %@ 嗎？"
           }
         }
       }
@@ -8478,6 +8984,52 @@
         }
       }
     },
+    "Use only letters and numbers.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英数字のみ使用できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只能使用字母和数字。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只能使用字母和數字。"
+          }
+        }
+      }
+    },
+    "Use only letters, numbers, - and _.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英数字、- と _ のみ使用できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只能使用字母、数字、- 和 _。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只能使用字母、數字、- 和 _。"
+          }
+        }
+      }
+    },
     "Use these amounts": {
       "extractionState": "manual",
       "localizations": {
@@ -8566,6 +9118,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "水電費"
+          }
+        }
+      }
+    },
+    "Venmo only takes USD: enter %@ yourself": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Venmo は米ドルのみ対応です。%@を自分で入力してください"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Venmo 仅支持美元：请自行输入 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Venmo 僅支援美元：請自行輸入 %@"
+          }
+        }
+      }
+    },
+    "Venmo username": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Venmo ユーザー名"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Venmo 用户名"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Venmo 使用者名稱"
           }
         }
       }
@@ -8727,6 +9325,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Xpenzes"
+          }
+        }
+      }
+    },
+    "Xpenzes never asks for bank details. We only store your public username and link to the app.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xpenzes は銀行情報を一切求めません。公開ユーザー名のみを保存し、アプリへのリンクを表示します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xpenzes 绝不会索取银行信息。我们只保存你的公开用户名，并链接到对应的应用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xpenzes 絕不會索取銀行資訊。我們只儲存你的公開使用者名稱，並連結到對應的 App。"
           }
         }
       }

@@ -26,5 +26,6 @@ Build order (each is one vertical slice, iOS then Android):
 | 14 | [localization](localization.md) (ja, zh-Hans, zh-Hant) | none | ☑ slice 1, ☐ slice 2 (notifications; spec 2026-12-09) | ☑ slice 1, ☐ slice 2 |
 | 15 | [expense-comments](expense-comments.md) | none | ☐ | ☐ |
 | 16 | [group-chat](group-chat.md) | none | ☐ | ☐ |
+| 17 | [pay-links](pay-links.md) | none | ☐ | ☐ |
 
 Legacy paths are relative to `legacy-expo/`.

@@ -48,6 +48,7 @@ import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import com.hoshizora.xpenzes.feature.auth.AuthValidation
 import com.hoshizora.xpenzes.feature.auth.SessionViewModel
 import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
+import com.hoshizora.xpenzes.feature.paylinks.PayMethodsScreen
 import com.hoshizora.xpenzes.ui.components.PrimaryButton
 import com.hoshizora.xpenzes.ui.components.XTextField
 import com.hoshizora.xpenzes.ui.theme.DisplayFont
@@ -164,6 +165,7 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
     var profile by remember { mutableStateOf<AccountApi.Profile?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var currencyOpen by remember { mutableStateOf(false) }
+    var showPayMethods by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(userId) { userId?.let { profile = runCatching { AccountApi.profile(it) }.getOrNull() } }
     // Rule 7: sign-in methods, refreshed after every connect / disconnect.
@@ -187,6 +189,12 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
         }
     }
 
+    // specs/pay-links.md: Settings -> How to pay me (a screen inside Settings; fresh ViewModel per visit).
+    if (showPayMethods) {
+        androidx.activity.compose.BackHandler { showPayMethods = false }
+        com.hoshizora.xpenzes.ui.ScreenViewModelScope { PayMethodsScreen(onBack = { showPayMethods = false }) }
+        return
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("settings_screen")) {
         Header(str(R.string.settings), null)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(20.dp)) {
@@ -196,6 +204,7 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
                 email?.let { Text(it, color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall) }
             }
             RowButton(str(R.string.edit_profile), "profile_button", onClick = onProfile)
+            RowButton(str(R.string.how_to_pay_me), "pay_methods_button", onClick = { showPayMethods = true })
             Text(str(R.string.preferences), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
             Box {
                 Row(Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).clickable { currencyOpen = true }

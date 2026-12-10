@@ -89,6 +89,7 @@ struct SettingsView: View {
                         if let e = session.email { Text(e).font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted) }
                     }
                     NavigationLink("Edit profile") { ProfileView() }.accessibilityIdentifier("profile_button")
+                    NavigationLink("How to pay me") { PayMethodsScreen() }.accessibilityIdentifier("pay_methods_button")
                 }
                 Section("Preferences") {
                     Picker("Home currency", selection: Binding(

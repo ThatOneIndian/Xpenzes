@@ -45,6 +45,8 @@ import com.hoshizora.xpenzes.core.money.RatesToUsd
 import com.hoshizora.xpenzes.feature.addexpense.ExpenseMath
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import com.hoshizora.xpenzes.feature.balances.PairDebt
+import com.hoshizora.xpenzes.feature.paylinks.PayLinksLogic
+import com.hoshizora.xpenzes.feature.paylinks.SettlePaySection
 import com.hoshizora.xpenzes.ui.components.PrimaryButton
 import com.hoshizora.xpenzes.ui.components.XTextField
 import com.hoshizora.xpenzes.ui.theme.DisplayFont
@@ -325,6 +327,8 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
             }
             XTextField(amount, { amount = it }, "0", "settle_amount_field",
                 keyboardType = if (currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal)
+            // specs/pay-links.md rule 10: only the debtor; the links use the amount typed above.
+            if (PayLinksLogic.showsPaySection(debt.debtorId, me)) SettlePaySection(debt.creditorId, creditor, debt.amount, currency, groupName, amount)
             PrimaryButton(str(R.string.record_payment), "settle_confirm_button", {
                 val value = SettleLogic.validate(amount, debt.amount, currency).getOrElse {
                     val f = (it as SettleLogic.SettleError).failure; alert = f.title to f.message; return@PrimaryButton

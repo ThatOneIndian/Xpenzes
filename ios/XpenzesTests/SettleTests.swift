@@ -65,3 +65,29 @@ struct SettleBreakdownTests {
         #expect(SettleLogic.signedText(1000, .jpy) == "+¥1000")
     }
 }
+
+@Suite("Settle up: notification when the expense id is unreadable")
+struct SettlementNotificationFallbackTests {
+    private let me = UUID(), other = UUID(), group = UUID()
+
+    @Test("localization.md Client calls: nil expense id -> English-only row without kind/params keys")
+    func nilExpenseIDOmitsKindAndParams() throws {
+        let row = SettleAPI.settlementRow(to: other, from: me, groupID: group, groupName: "Trip", amount: 30, currency: .usd, expenseID: nil)
+        let data = try JSONEncoder().encode(row)
+        let obj = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(Set(obj.keys) == ["user_id", "sender_id", "type", "message", "group_id"])
+        #expect(obj["kind"] == nil && obj["params"] == nil)
+        #expect(!String(decoding: data, as: UTF8.self).contains("null"))
+        #expect(obj["type"] as? String == "settlement")
+        #expect(obj["user_id"] as? String == other.uuidString && obj["sender_id"] as? String == me.uuidString)
+        #expect(obj["group_id"] as? String == group.uuidString)
+        #expect(obj["message"] as? String == "Just posted a settlement payment of $30.00 with you in Trip.")
+    }
+
+    @Test func readableExpenseIDStillSendsKindAndParams() throws {
+        let data = try JSONEncoder().encode(SettleAPI.settlementRow(to: other, from: me, groupID: group, groupName: "Trip", amount: 30, currency: .usd, expenseID: 7))
+        let obj = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(obj["kind"] as? String == "settlement")
+        #expect((obj["params"] as? [String: Any])?["expense_id"] as? Int == 7)
+    }
+}

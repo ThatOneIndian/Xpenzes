@@ -96,10 +96,24 @@ enum SettleAPI {
         let user_id: UUID
         let sender_id: UUID
         let type: String
-        let kind: String
-        let params: Params
+        /// nil = the old English-only row (no `kind`/`params` keys at all, not JSON null).
+        let kind: String?
+        let params: Params?
         let message: String
         let group_id: UUID
+
+        enum CodingKeys: String, CodingKey { case user_id, sender_id, type, kind, params, message, group_id }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(user_id, forKey: .user_id)
+            try c.encode(sender_id, forKey: .sender_id)
+            try c.encode(type, forKey: .type)
+            try c.encodeIfPresent(kind, forKey: .kind)
+            try c.encodeIfPresent(params, forKey: .params)
+            try c.encode(message, forKey: .message)
+            try c.encode(group_id, forKey: .group_id)
+        }
     }
 
     /// The column is NOT NULL for old servers and the server overwrites it (rule 12); keep it English, <= 500.
@@ -109,9 +123,10 @@ enum SettleAPI {
     }
 
     static func settlementRow(to user: UUID, from sender: UUID, groupID: UUID, groupName: String,
-                              amount: Decimal, currency: Currency, expenseID: Int) -> NotificationRow {
-        NotificationRow(user_id: user, sender_id: sender, type: "settlement", kind: "settlement",
-                        params: .settlement(expenseID: expenseID),
+                              amount: Decimal, currency: Currency, expenseID: Int?) -> NotificationRow {
+        // localization.md "Client calls": an unreadable expense id still notifies, as the old English-only row.
+        NotificationRow(user_id: user, sender_id: sender, type: "settlement", kind: expenseID == nil ? nil : "settlement",
+                        params: expenseID.map { .settlement(expenseID: $0) },
                         message: cappedMessage(SettleLogic.settlementMessage(amount: amount, currency: currency, group: groupName)),
                         group_id: groupID)
     }
@@ -183,6 +198,7 @@ struct SettleUpSheet: View {
     @State private var showAllRows = false
     @State private var breakdown: [BreakdownRow]?
     @State private var breakdownError: String?
+    @State private var payModel = PayOptionsModel()
 
     private var members: [GroupMember] { model.data?.members ?? [] }
     private func fullName(_ id: UUID) -> String { members.first { $0.userID == id }?.fullName ?? String(localized: "Someone", bundle: .ui) }
@@ -286,6 +302,14 @@ struct SettleUpSheet: View {
                 Text("Amount paid").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
                 XTextField(placeholder: "0", text: $amountText, id: "settle_amount_field",
                            keyboard: currency.decimals == 0 ? .numberPad : .decimalPad)
+
+                // pay-links.md rules 10-17: debtor only.
+                if PayOptionsModel.showsSettleSection(debtorID: debt.debtorID, me: me) {
+                    PayOptionsView(model: payModel, target: debt.creditorID, firstName: firstName(debt.creditorID),
+                                   mode: .settle(debt: debt.amount, currency: currency, groupName: groupName, amountText: amountText))
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("settle_pay_with_section")
+                }
                 PrimaryButton(title: "Record payment", id: "settle_confirm_button", isLoading: saving) { Task { await settle() } }
 
                 // Rule 6: creditor only.
@@ -343,11 +367,10 @@ struct SettleUpSheet: View {
             return
         }
         // Rule 5: the payment is saved; a failed (or impossible) notification must not undo it.
-        if let expenseID {
-            let other = debt.debtorID == me ? debt.creditorID : debt.debtorID
-            try? await SettleAPI.notify(SettleAPI.settlementRow(to: other, from: me, groupID: model.groupID, groupName: groupName,
-                                                               amount: amount, currency: currency, expenseID: expenseID))
-        }
+        // An unreadable expense id (nil) still notifies with the English-only row (localization.md "Client calls").
+        let other = debt.debtorID == me ? debt.creditorID : debt.debtorID
+        try? await SettleAPI.notify(SettleAPI.settlementRow(to: other, from: me, groupID: model.groupID, groupName: groupName,
+                                                           amount: amount, currency: currency, expenseID: expenseID))
         await model.load()
         dismiss()
     }

@@ -18,6 +18,7 @@
     <string name="add_friend">Add friend</string>
     <string name="add_friends_first_to_invite_them_or_share_the_groups_invite">Add friends first to invite them, or share the group\'s invite link later.</string>
     <string name="add_item">Add item</string>
+    <string name="add_payment_method">Add payment method</string>
     <string name="add_tax">Add tax</string>
     <string name="added_by_a_former_member">Added by a former member</string>
     <string name="added_by_n">Added by %1$s</string>
@@ -34,7 +35,10 @@
     <string name="balances">Balances</string>
     <string name="by_person">By person</string>
     <string name="camera_access_needed">Camera Access Needed</string>
+    <string name="can_be_at_most_n_characters">Can be at most %1$s characters.</string>
     <string name="cancel">Cancel</string>
+    <string name="cash_app_cant_take_an_amount_from_a_link_enter_n_yourself">Cash App can\'t take an amount from a link: enter %1$s yourself</string>
+    <string name="cash_app_cashtag">Cash App $cashtag</string>
     <string name="change_password">Change password</string>
     <string name="charged_to_card">Charged to card</string>
     <string name="chat">Chat</string>
@@ -59,6 +63,7 @@
     <string name="continue_text">Continue</string>
     <string name="continue_with_google">Continue with Google</string>
     <string name="copied">Copied</string>
+    <string name="copy">Copy</string>
     <string name="copy_link">Copy link</string>
     <string name="could_not_create_the_csv_file">Could not create the CSV file.</string>
     <string name="could_not_detect_any_readable_text_on_the_receipt_try_a_clea">Could not detect any readable text on the receipt. Try a clearer photo with good lighting.</string>
@@ -72,6 +77,8 @@
     <string name="couldnt_join">Couldn\'t join</string>
     <string name="couldnt_load_comments">Couldn\'t load comments.</string>
     <string name="couldnt_load_messages">Couldn\'t load messages.</string>
+    <string name="couldnt_load_payment_options">Couldn\'t load payment options.</string>
+    <string name="couldnt_load_your_payment_methods">Couldn\'t load your payment methods.</string>
     <string name="couldnt_post_your_comment">Couldn\'t post your comment.</string>
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">Couldn\'t reach the server. Check your connection and try again.</string>
     <string name="couldnt_read_receipt">Couldn\'t Read Receipt</string>
@@ -115,6 +122,7 @@
     <string name="email_and_password">Email &amp; password</string>
     <string name="email_doesnt_match">Email Doesn\'t Match</string>
     <string name="enter_a_new_password">Enter a new password.</string>
+    <string name="enter_a_username">Enter a username.</string>
     <string name="enter_a_valid_email_address">Enter a valid email address.</string>
     <string name="enter_the_code_from_the_email">Enter the code from the email.</string>
     <string name="enter_your_current_password">Enter your current password.</string>
@@ -145,6 +153,8 @@
     <string name="groups">Groups</string>
     <string name="home">Home</string>
     <string name="home_currency">Home currency</string>
+    <string name="how_n_likes_to_be_paid">How %1$s likes to be paid</string>
+    <string name="how_to_pay_me">How to pay me</string>
     <string name="if_an_account_exists_for_n_weve_sent_a_code">If an account exists for %1$s, we\'ve sent a code.</string>
     <string name="included">Included</string>
     <string name="incorrect_password">Incorrect Password</string>
@@ -174,6 +184,10 @@
     <string name="missing_password">Missing Password</string>
     <string name="mixed_currencies_settled_in_usd_n">Mixed currencies, settled in USD: %1$s</string>
     <string name="monthly">Monthly</string>
+    <string name="move_down">Move down</string>
+    <string name="move_up">Move up</string>
+    <string name="must_be_at_least_n_characters">Must be at least %1$s characters.</string>
+    <string name="must_include_at_least_one_letter">Must include at least one letter.</string>
     <string name="mute">Mute</string>
     <string name="n_added_n2_your_share_is_n3">%1$s added \"%2$s\" — your share is %3$s</string>
     <string name="n_commented_on_n2_n3">%1$s commented on \"%2$s\": %3$s</string>
@@ -184,6 +198,7 @@
     <string name="n_d_ago">%1$s d ago</string>
     <string name="n_h_ago">%1$s h ago</string>
     <string name="n_has_been_reminded">%1$s has been reminded</string>
+    <string name="n_hasnt_added_payment_methods_yet">%1$s hasn\'t added payment methods yet</string>
     <string name="n_min_ago">%1$s min ago</string>
     <string name="n_monthly_next_n2">%1$s monthly • next %2$s</string>
     <string name="n_n2_paid">%1$s · %2$s paid</string>
@@ -214,6 +229,7 @@
     <string name="no_items">No Items</string>
     <string name="no_members_selected">No Members Selected</string>
     <string name="no_messages_yet_say_hello">No messages yet. Say hello!</string>
+    <string name="no_payment_methods_yet_add_one_so_people_in_your_groups_can">No payment methods yet. Add one so people in your groups can pay you.</string>
     <string name="no_pending_friend_requests">No pending friend requests.</string>
     <string name="no_pending_group_invites">No pending group invites.</string>
     <string name="no_recent_activity">No recent activity.</string>
@@ -229,6 +245,7 @@
     <string name="notifications">Notifications</string>
     <string name="ok">OK</string>
     <string name="only_the_two_people_in_this_debt_can_settle_it">Only the two people in this debt can settle it.</string>
+    <string name="open_n">Open %1$s</string>
     <string name="or">or</string>
     <string name="overpayment_error">Overpayment Error</string>
     <string name="owed_n">Owed: %1$s</string>
@@ -236,11 +253,15 @@
     <string name="paid_by">Paid by</string>
     <string name="paid_by_card_enter_the_amount_on_your_statement">Paid by card? Enter the amount on your statement.</string>
     <string name="paid_by_n_n2">Paid by %1$s · %2$s</string>
+    <string name="paid_n_record_it_below_so_your_balance_updates">Paid %1$s? Record it below so your balance updates.</string>
     <string name="password">Password</string>
     <string name="password_changed">Password Changed</string>
     <string name="passwords_dont_match">Passwords Don\'t Match</string>
+    <string name="pay_n_with">Pay %1$s with</string>
     <string name="payment_received">Payment Received</string>
     <string name="payment_reminder">Payment Reminder</string>
+    <string name="paypal_me_link_name">PayPal.me link name</string>
+    <string name="people_in_your_groups_wont_see_it_in_settle_up_any_more">People in your groups won\'t see it in Settle Up any more.</string>
     <string name="percentages_must_be_numbers_from_0_to_100">Percentages must be numbers from 0 to 100.</string>
     <string name="permission_denied">Permission Denied</string>
     <string name="pin">Pin</string>
@@ -269,6 +290,7 @@
     <string name="remove_item">Remove item</string>
     <string name="remove_member">Remove member</string>
     <string name="remove_n">Remove %1$s</string>
+    <string name="remove_n_2">Remove %1$s?</string>
     <string name="remove_n_from_the_group">Remove %1$s from the group?</string>
     <string name="rent">Rent</string>
     <string name="repeating">Repeating</string>
@@ -379,10 +401,14 @@
     <string name="unpin">Unpin</string>
     <string name="update">Update</string>
     <string name="update_error">Update Error</string>
+    <string name="use_only_letters_and_numbers">Use only letters and numbers.</string>
+    <string name="use_only_letters_numbers_and">Use only letters, numbers, - and _.</string>
     <string name="use_these_amounts">Use these amounts</string>
     <string name="username">Username</string>
     <string name="username_taken">Username Taken</string>
     <string name="utilities">Utilities</string>
+    <string name="venmo_only_takes_usd_enter_n_yourself">Venmo only takes USD: enter %1$s yourself</string>
+    <string name="venmo_username">Venmo username</string>
     <string name="view_receipt">View receipt</string>
     <string name="wants_to_be_friends">wants to be friends</string>
     <string name="weekly">Weekly</string>
@@ -391,6 +417,7 @@
     <string name="what_was_it_for">What was it for?</string>
     <string name="whats_this_for">What\'s this for?</string>
     <string name="xpenzes">Xpenzes</string>
+    <string name="xpenzes_never_asks_for_bank_details_we_only_store_your_publi">Xpenzes never asks for bank details. We only store your public username and link to the app.</string>
     <string name="yesterday">Yesterday</string>
     <string name="you">You</string>
     <string name="you_and_n">You &amp; %1$s</string>

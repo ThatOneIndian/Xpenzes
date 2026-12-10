@@ -17,6 +17,8 @@ Everything about one group: balances, expenses, members, invites and group setti
 5. **Members**: list accepted members; owner can remove a member; invite friends
    (adds them as `pending`). Removing a member (or withdrawing an invite) resets the invite
    link on the server, so reload the group afterwards to show the new link.
+   Each other accepted member has a profile-card button (`member_card_button_<userId>`), see
+   [pay-links](pay-links.md).
    Next to each other member (not in direct groups), a friend control (decided 2026-11-27, no
    automatic friendships): **+ Friend** sends a friend request (`friends.md` rule 2),
    **Accept** accepts the request they sent me (rule 3), **Requested** while mine is pending,

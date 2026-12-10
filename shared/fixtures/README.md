@@ -22,3 +22,4 @@ Conventions:
 | `receipt.json` | `parseReceiptText`, `calculateMemberSplits`, `rowsFromOcrLines` | `utils/receiptScanner.ts` |
 | `amountMath.json` | `AmountExpression.evaluate`, `hasOperator` (native only, 2026-11-29) | none (new) |
 | `customSplit.json` | `ExpenseMath.splitRemaining`, `percentSplitRemaining`, % mode `validate` + `splitsForSave` (native only, 2026-11-29) | none (new) |
+| `payLinks.json` | `normalizeHandle`, `displayHandle`, `percentEncode`, `formatAmount`, `noteText`, `buildPayLink` (native only, 2026-12-09) | none (new) |
