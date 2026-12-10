@@ -63,7 +63,8 @@ uses FCM HTTP v1.
   recipient's locale (as before) and sends Expo tokens to Expo (unchanged) and native tokens to the
   edge function `send-push` through `pg_net`. A push problem never blocks the insert.
 - P9. Chat push: a `pg_cron` job every minute calls `flush_group_chat_pushes()`. It takes queue rows
-  last updated at least 10 seconds ago (so a burst collapses), deletes each row, and sends it only
+  last updated at least 10 seconds ago (so a burst collapses), deletes each row, drops rows last
+  updated more than 1 hour ago unsent (stale), and sends the rest only
   if the recipient is still an accepted member, hasn't muted the chat, doesn't have it open
   (`chat_open_until`), and isn't a deleted account (`group-chat.md` rule 15). Text, in the
   recipient's language: normal group: title = group name (with ` (<count>)` when count > 1),
