@@ -200,7 +200,7 @@ class XpenzesMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val n = message.notification ?: return
         PushNotifications.show(
-            this, n.title ?: str(R.string.app_name), n.body ?: return,
+            this, n.title ?: applicationInfo.loadLabel(packageManager).toString(), n.body ?: return,
             message.data, n.tag ?: message.data["group_id"],
         )
     }
