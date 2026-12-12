@@ -30,7 +30,7 @@ android {
         // Must stay above every versionCode Play has seen. EAS auto-incremented remotely and Play
         // rejected 10 as already used (2026-11-26), so the native app starts at 100. Raise by 1
         // for every upload.
-        versionCode = 103
+        versionCode = 104
         versionName = "1.0.0"
 
         buildConfigField("String", "SUPABASE_URL", "\"${secret("SUPABASE_URL")}\"")
