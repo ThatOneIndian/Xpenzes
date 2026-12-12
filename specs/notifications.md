@@ -77,7 +77,10 @@ uses FCM HTTP v1.
   `PUSH_WEBHOOK_SECRET`); anything else gets 401 and sends nothing. Body:
   `{"messages": [{"token", "platform", "apns_env", "title", "body", "data", "thread_id"}]}`, at most
   500 messages.
-- P11. APNs: ES256 JWT from the .p8 (reused up to 50 minutes), `api.push.apple.com` for
+- P11. APNs: ES256 JWT from the .p8, byte-identical in every edge isolate for 40 minutes (`iat` is
+  the start of the window, deterministic signature), because Apple answers 429
+  `TooManyProviderTokenUpdates` when the token changes more than once per 20 minutes (fixed
+  2026-12-11: each cold isolate signed its own and pushes were dropped). `api.push.apple.com` for
   `production`, `api.sandbox.push.apple.com` for `sandbox`, topic `com.hoshizora.xpenzes.app`,
   `apns-push-type: alert`, priority 10, `aps.alert {title, body}`, `sound: default`, `thread-id`,
   custom keys from `data`. FCM: OAuth token from the service account (reused until it expires),

@@ -1,5 +1,6 @@
 // Pure helpers for send-push (specs/notifications.md P10-P12). No network or env access here, so
 // lib_test.ts can test them with `deno test`.
+import { p256 } from "npm:@noble/curves@1.9.7/nist";
 
 export const APNS_TOPIC = "com.hoshizora.xpenzes.app";
 export const MAX_MESSAGES = 500;
@@ -77,7 +78,7 @@ export function base64url(bytes: Uint8Array | string): string {
 }
 
 /** PKCS#8 PEM ("-----BEGIN PRIVATE KEY-----") to DER bytes. Accepts literal "\n" escapes. */
-export function pemToDer(pem: string): Uint8Array {
+export function pemToDer(pem: string): Uint8Array<ArrayBuffer> {
   const b64 = pem
     .replace(/\\n/g, "\n")
     .replace(/-----BEGIN [A-Z ]+-----/, "")
@@ -95,6 +96,31 @@ export function jwtSigningInput(header: object, payload: object): string {
 }
 
 // ---- APNs -----------------------------------------------------------------------------------------
+
+/**
+ * Apple answers 429 TooManyProviderTokenUpdates when the provider token changes more than about once
+ * every 20 minutes, and rejects tokens older than 60. Edge isolates live for about a minute and can't
+ * share memory, so every isolate must build the same token: `iat` is the start of a 40-minute window
+ * and the ECDSA signature is deterministic (RFC 6979; WebCrypto's is random).
+ */
+export const APNS_TOKEN_WINDOW_S = 40 * 60;
+
+export async function apnsProviderToken(pem: string, keyId: string, teamId: string, nowS: number): Promise<string> {
+  // Extractable only to read the private scalar; it never leaves this function.
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    pemToDer(pem),
+    { name: "ECDSA", namedCurve: "P-256" },
+    true,
+    ["sign"],
+  );
+  const { d } = await crypto.subtle.exportKey("jwk", key);
+  const secret = Uint8Array.from(atob(d!.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  const iat = Math.floor(nowS / APNS_TOKEN_WINDOW_S) * APNS_TOKEN_WINDOW_S;
+  const input = jwtSigningInput({ alg: "ES256", kid: keyId }, { iss: teamId, iat });
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input)));
+  return `${input}.${base64url(p256.sign(hash, secret, { prehash: false }).toCompactRawBytes())}`;
+}
 
 export function apnsHost(env: "sandbox" | "production"): string {
   return env === "production" ? "https://api.push.apple.com" : "https://api.sandbox.push.apple.com";

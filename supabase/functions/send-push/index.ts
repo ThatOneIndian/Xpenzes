@@ -4,6 +4,8 @@
 // FCM_SERVICE_ACCOUNT, PUSH_WEBHOOK_SECRET. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided
 // by the platform and used only to delete dead tokens.
 import {
+  APNS_TOKEN_WINDOW_S,
+  apnsProviderToken,
   apnsRequest,
   base64url,
   classifyApns,
@@ -19,23 +21,15 @@ import {
 
 const env = (k: string) => Deno.env.get(k) ?? "";
 
-// ---- APNs JWT (ES256), reused up to 50 minutes ----------------------------------------------------
-let apnsJwt: { token: string; at: number } | null = null;
-let apnsKey: CryptoKey | null = null;
+// ---- APNs JWT (ES256): the same token from every isolate for 40 minutes (P11) ---------------------
+let apnsJwt: { token: Promise<string>; window: number } | null = null;
 
-async function getApnsJwt(): Promise<string> {
+function getApnsJwt(): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  if (apnsJwt && now - apnsJwt.at < 50 * 60) return apnsJwt.token;
-  apnsKey ??= await crypto.subtle.importKey(
-    "pkcs8",
-    pemToDer(env("APNS_PRIVATE_KEY")),
-    { name: "ECDSA", namedCurve: "P-256" },
-    false,
-    ["sign"],
-  );
-  const input = jwtSigningInput({ alg: "ES256", kid: env("APNS_KEY_ID") }, { iss: env("APNS_TEAM_ID"), iat: now });
-  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, apnsKey, new TextEncoder().encode(input));
-  apnsJwt = { token: `${input}.${base64url(new Uint8Array(sig))}`, at: now };
+  const window = Math.floor(now / APNS_TOKEN_WINDOW_S);
+  if (apnsJwt?.window !== window) {
+    apnsJwt = { token: apnsProviderToken(env("APNS_PRIVATE_KEY"), env("APNS_KEY_ID"), env("APNS_TEAM_ID"), now), window };
+  }
   return apnsJwt.token;
 }
 
