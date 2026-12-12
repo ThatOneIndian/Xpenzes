@@ -1,6 +1,8 @@
 // deno test supabase/functions/send-push/lib_test.ts
 import { assertEquals } from "jsr:@std/assert@1";
 import {
+  APNS_TOKEN_WINDOW_S,
+  apnsProviderToken,
   apnsRequest,
   base64url,
   classifyApns,
@@ -69,6 +71,28 @@ Deno.test("base64url and pemToDer", () => {
   assertEquals(base64url("hi"), "aGk");
   const pem = "-----BEGIN PRIVATE KEY-----\\nAQID\\n-----END PRIVATE KEY-----";
   assertEquals(Array.from(pemToDer(pem)), [1, 2, 3]);
+});
+
+Deno.test("apnsProviderToken: identical across isolates in a window, valid ES256, new in the next (P11)", async () => {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const der = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
+  const pem = `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...der))}\n-----END PRIVATE KEY-----`;
+  const start = APNS_TOKEN_WINDOW_S * 1000;
+  const first = await apnsProviderToken(pem, "KID", "TEAM", start);
+  assertEquals(await apnsProviderToken(pem, "KID", "TEAM", start + APNS_TOKEN_WINDOW_S - 1), first);
+  assertEquals((await apnsProviderToken(pem, "KID", "TEAM", start + APNS_TOKEN_WINDOW_S)) === first, false);
+
+  const [h, p, s] = first.split(".");
+  const bytes = (x: string) => Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  assertEquals(JSON.parse(new TextDecoder().decode(bytes(h))), { alg: "ES256", kid: "KID" });
+  assertEquals(JSON.parse(new TextDecoder().decode(bytes(p))), { iss: "TEAM", iat: start });
+  const ok = await crypto.subtle.verify(
+    { name: "ECDSA", hash: "SHA-256" },
+    pair.publicKey,
+    bytes(s),
+    new TextEncoder().encode(`${h}.${p}`),
+  );
+  assertEquals(ok, true);
 });
 
 Deno.test("apnsRequest picks host by environment and sets headers", () => {
