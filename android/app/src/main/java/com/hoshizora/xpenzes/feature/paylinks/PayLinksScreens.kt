@@ -114,10 +114,10 @@ fun PayMethodsScreen(onBack: () -> Unit, vm: PayMethodsViewModel = viewModel()) 
 
     state.editor?.let { PayMethodEditor(it, vm) }
     state.confirmDelete?.let { kind ->
-        AlertDialog(modifier = Modifier.exposeTestTags().testTag("pay_method_delete_confirm"), onDismissRequest = vm::cancelDelete,
+        AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = vm::cancelDelete,
             title = { Text(str(R.string.remove_n_2, kind.brand)) },
             text = { Text(str(R.string.people_in_your_groups_wont_see_it_in_settle_up_any_more)) },
-            confirmButton = { TextButton(onClick = vm::confirmDelete) { Text(str(R.string.remove), color = XpenzesColors.danger) } },
+            confirmButton = { TextButton(onClick = vm::confirmDelete, modifier = Modifier.testTag("pay_method_delete_confirm")) { Text(str(R.string.remove), color = XpenzesColors.danger) } },
             dismissButton = { TextButton(onClick = vm::cancelDelete) { Text(str(R.string.cancel)) } })
     }
     state.failure?.let {
