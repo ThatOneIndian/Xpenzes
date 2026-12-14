@@ -23,7 +23,10 @@ object NotificationRenderer {
     private const val SETTLEMENT = "settlement"
     private const val REMINDER = "reminder"
     private const val COMMENT = "comment"
-    private val KNOWN_KINDS = setOf(EXPENSE_ADDED, SETTLEMENT, REMINDER, COMMENT)
+    /** specs/pending-expenses.md rule 6. */
+    private const val EXPENSE_PENDING_ADDED = "expense_pending_added"
+    private const val EXPENSE_FINALIZED = "expense_finalized"
+    private val KNOWN_KINDS = setOf(EXPENSE_ADDED, EXPENSE_PENDING_ADDED, EXPENSE_FINALIZED, SETTLEMENT, REMINDER, COMMENT)
 
     /** Same code points as the server's `v_ws` list (Unicode White_Space). */
     private val WHITESPACE: Set<Int> = (listOf(9, 10, 11, 12, 13, 32, 133, 160, 5760, 8232, 8233, 8239, 8287, 12288) + (8192..8202)).toSet()
@@ -47,6 +50,18 @@ object NotificationRenderer {
                 if (description == null || amount == null || currency == null) return null
                 strings(R.string.n_added_n2_your_share_is_n3, arrayOf(who, description, Money.format(amount, currency)))
             }
+            EXPENSE_PENDING_ADDED -> {
+                if (description == null || amount == null || currency == null) return null
+                strings(R.string.n_added_n2_pending_your_share_will_be_about_n3, arrayOf(who, description, Money.format(amount, currency)))
+            }
+            EXPENSE_FINALIZED -> {
+                if (description == null || amount == null || currency == null) return null
+                val money = Money.format(amount, currency)
+                // "(quoted …)" only when the share changed; an unusable old amount just leaves it out.
+                val quoted = params.string("old_amount")?.takeIf { AMOUNT.matches(it) }?.let { Money.format(BigDecimal(it), currency) }
+                if (quoted != null && quoted != money) strings(R.string.n_finalized_n2_your_share_is_n3_quoted_4, arrayOf(who, description, money, quoted))
+                else strings(R.string.n_finalized_n2_your_share_is_n3, arrayOf(who, description, money))
+            }
             SETTLEMENT, REMINDER -> {
                 if (amount == null || currency == null || (!direct && group == null)) return null
                 val money = Money.format(amount, currency)
@@ -68,7 +83,8 @@ object NotificationRenderer {
 
     /** By kind when it is one we know, else by type as before ("Update" for anything else). */
     fun title(kind: String?, type: String, strings: StringLookup = AppStrings::get): String = when (if (kind in KNOWN_KINDS) kind else type) {
-        EXPENSE_ADDED, "expense" -> strings(R.string.new_expense, emptyArray())
+        EXPENSE_ADDED, EXPENSE_PENDING_ADDED, "expense" -> strings(R.string.new_expense, emptyArray())
+        EXPENSE_FINALIZED -> strings(R.string.expense_finalized, emptyArray())
         SETTLEMENT -> strings(R.string.payment_received, emptyArray())
         REMINDER -> strings(R.string.payment_reminder, emptyArray())
         COMMENT -> strings(R.string.new_comment, emptyArray())
@@ -76,7 +92,8 @@ object NotificationRenderer {
     }
 
     fun emoji(kind: String?, type: String): String = when (if (kind in KNOWN_KINDS) kind else type) {
-        EXPENSE_ADDED, "expense" -> "🧾"
+        EXPENSE_ADDED, EXPENSE_PENDING_ADDED, "expense" -> "🧾"
+        EXPENSE_FINALIZED -> "✅"
         SETTLEMENT -> "💸"
         REMINDER -> "🔔"
         COMMENT -> "💬"

@@ -4,6 +4,9 @@ import Foundation
 /// in its own language, and shows the English `message` when it can't.
 enum NotificationKind: String, CaseIterable, Sendable {
     case expenseAdded = "expense_added"
+    /// specs/pending-expenses.md rule 6.
+    case expensePendingAdded = "expense_pending_added"
+    case expenseFinalized = "expense_finalized"
     case settlement
     case reminder
     case comment
@@ -19,6 +22,8 @@ struct NotificationParams: Equatable, Sendable, Decodable {
     var preview: String?
     /// A JSON string only; a JSON number reads as nil (invalid).
     var amount: String?
+    /// expense_finalized: the share of the quote (same rules as `amount`).
+    var oldAmount: String?
     var currency: String?
     var groupName: String?
     /// nil = key absent (counts as false).
@@ -29,6 +34,7 @@ struct NotificationParams: Equatable, Sendable, Decodable {
 
     enum CodingKeys: String, CodingKey {
         case sender, description, preview, amount, currency
+        case oldAmount = "old_amount"
         case groupName = "group_name"
         case isDirect = "is_direct"
         case expenseID = "expense_id"
@@ -36,7 +42,7 @@ struct NotificationParams: Equatable, Sendable, Decodable {
 
     init(senderPresent: Bool = true, sender: String? = nil, description: String? = nil, preview: String? = nil,
          amount: String? = nil, currency: String? = nil, groupName: String? = nil,
-         isDirect: Bool? = nil, isDirectInvalid: Bool = false, expenseID: Int? = nil) {
+         isDirect: Bool? = nil, isDirectInvalid: Bool = false, expenseID: Int? = nil, oldAmount: String? = nil) {
         self.senderPresent = senderPresent
         self.sender = sender
         self.description = description
@@ -47,6 +53,7 @@ struct NotificationParams: Equatable, Sendable, Decodable {
         self.isDirect = isDirect
         self.isDirectInvalid = isDirectInvalid
         self.expenseID = expenseID
+        self.oldAmount = oldAmount
     }
 
     init(from decoder: Decoder) throws {
@@ -57,6 +64,7 @@ struct NotificationParams: Equatable, Sendable, Decodable {
         description = string(.description)
         preview = string(.preview)
         amount = string(.amount)
+        oldAmount = string(.oldAmount)
         currency = string(.currency)
         groupName = string(.groupName)
         expenseID = (try? c?.decodeIfPresent(Int.self, forKey: .expenseID)) ?? nil
@@ -92,7 +100,8 @@ enum NotificationRenderer {
     static func title(known: NotificationKind?, type: String, bundle: Bundle) -> String {
         if let known {
             return switch known {
-            case .expenseAdded: String(localized: "New Expense", bundle: bundle)
+            case .expenseAdded, .expensePendingAdded: String(localized: "New Expense", bundle: bundle)
+            case .expenseFinalized: String(localized: "Expense Finalized", bundle: bundle)
             case .settlement: String(localized: "Payment Received", bundle: bundle)
             case .reminder: String(localized: "Payment Reminder", bundle: bundle)
             case .comment: String(localized: "New Comment", bundle: bundle)
@@ -108,7 +117,8 @@ enum NotificationRenderer {
 
     static func systemImage(known: NotificationKind?, type: String) -> String {
         switch known?.rawValue ?? type {
-        case "expense", "expense_added": "receipt"
+        case "expense", "expense_added", "expense_pending_added": "receipt"
+        case "expense_finalized": "checkmark.seal"
         case "settlement": "banknote"
         case "reminder": "bell"
         case "comment": "bubble.left"
@@ -129,6 +139,18 @@ enum NotificationRenderer {
         case .expenseAdded:
             guard let description = params.description, let money = money(params) else { return nil }
             return String(localized: "\(name) added \"\(description)\" — your share is \(money)", bundle: bundle)
+        case .expensePendingAdded:
+            guard let description = params.description, let money = money(params) else { return nil }
+            return String(localized: "\(name) added \"\(description)\" (pending) — your share will be about \(money)", bundle: bundle)
+        case .expenseFinalized:
+            guard let description = params.description, let money = money(params) else { return nil }
+            // "(quoted …)" only when the share changed; an unusable old amount just leaves it out.
+            var old = params
+            old.amount = params.oldAmount
+            if let quoted = Self.money(old), quoted != money {
+                return String(localized: "\(name) finalized \"\(description)\" — your share is \(money) (quoted \(quoted))", bundle: bundle)
+            }
+            return String(localized: "\(name) finalized \"\(description)\" — your share is \(money)", bundle: bundle)
         case .settlement:
             guard let money = money(params) else { return nil }
             if params.isDirect == true {

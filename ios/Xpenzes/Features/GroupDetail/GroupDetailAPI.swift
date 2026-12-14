@@ -32,6 +32,10 @@ struct GroupExpense: Identifiable, Equatable, Sendable {
     var createdBy: UUID? = nil
     /// Comments on it (`expense_comments(count)`); the row's bubble shows when above 0.
     var commentCount: Int = 0
+    /// specs/pending-expenses.md: the amount is a quote, left out of balances until finalized.
+    var isPending = false
+    /// The quote, kept after finalizing ("Quoted ¥12000"); nil for ordinary expenses.
+    var quotedAmount: Decimal? = nil
 
     var isSettlement: Bool { HomeStats.isSettlement(category: category, description: description) }
 }
@@ -80,6 +84,8 @@ enum GroupDetailAPI {
         let receipt_path: String?
         let created_at: Date
         let exchange_rate_to_usd: String?
+        let is_pending: Bool?
+        let quoted_amount: String?
         /// `[{"count": 2}]`; empty or absent means none.
         let expense_comments: [CommentCount]?
 
@@ -116,7 +122,7 @@ enum GroupDetailAPI {
             .select("id, user_id, profiles(full_name)").eq("group_id", value: groupID).eq("status", value: "accepted")
             .execute().value
         async let expenses: [ExpenseRow] = client.from("expenses")
-            .select("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, expense_comments(count)")
+            .select("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, expense_comments(count)")
             .eq("group_id", value: groupID).order("created_at", ascending: false)
             .execute().value
         async let debts = BalancesAPI.pairDebts(groupIDs: [groupID])
@@ -134,7 +140,8 @@ enum GroupDetailAPI {
                                 currency: Currency(code: row.currency), category: row.category,
                                 receiptPath: row.receipt_path, createdAt: row.created_at,
                                 rateToUSD: Money.parse(row.exchange_rate_to_usd), createdBy: row.created_by,
-                                commentCount: row.commentCount)
+                                commentCount: row.commentCount, isPending: row.is_pending ?? false,
+                                quotedAmount: Money.parse(row.quoted_amount))
         }
         // Only debts between current members (legacy behavior).
         let memberIDs = Set(data.members.map(\.userID))

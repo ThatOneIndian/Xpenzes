@@ -30,7 +30,7 @@ enum CSV {
 /// specs/recurring-and-export.md rule 5: columns and order from the legacy export.
 enum GroupCSV {
     static func build(expenses: [GroupExpense], members: [GroupMember], shares: [ExpenseShare]) -> String {
-        let header: [String?] = ["Date", "Description", "Category", "Paid by", "Amount", "Currency", "Rate to USD", "Amount (USD)"]
+        let header: [String?] = ["Date", "Description", "Category", "Paid by", "Amount", "Currency", "Rate to USD", "Amount (USD)", "Status"]
             + members.map { "\($0.fullName) owes" }
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(identifier: "UTC")!
@@ -49,6 +49,7 @@ enum GroupCSV {
                 e.currency.code,
                 "\(rate)",
                 ExpenseMath.text(Money.round(e.amount * rate, scale: 2), .usd),
+                e.isPending ? "Pending" : "", // pending-expenses.md rule 9
             ] + memberShares
         }
         return CSV.make([header] + rows)

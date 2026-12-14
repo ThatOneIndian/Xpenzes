@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(SessionStore.self) private var session
     @Environment(PrefsStore.self) private var prefs
+    @Environment(AppRouter.self) private var router
     @State private var model = HomeModel()
 
     var body: some View {
@@ -85,6 +86,40 @@ struct HomeView: View {
                        note: "Shown in \(home.code)", id: "home_owe_total")
             }
             RatioBar(owed: summary.owed, owe: summary.owe)
+        }
+
+        // pending-expenses.md rule 8: pending expenses I paid or added; tap opens the group.
+        if !model.toFinalize.isEmpty {
+            Card {
+                HStack {
+                    Image(systemName: "hourglass").foregroundStyle(Theme.Colors.warning)
+                    Text("To finalize: \(model.toFinalize.count)")
+                        .font(Theme.body(Theme.FontSize.title, .medium)).foregroundStyle(Theme.Colors.text)
+                    Spacer()
+                }
+                ForEach(model.toFinalize) { item in
+                    Button {
+                        router.selectedTab = .groups
+                        router.groupsPath = [.group(id: item.groupID, name: item.groupName)]
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.description).font(Theme.body(Theme.FontSize.body, .medium))
+                                    .foregroundStyle(Theme.Colors.text).lineLimit(1)
+                                if let group = item.groupName {
+                                    Text(group).font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+                                }
+                            }
+                            Spacer()
+                            Text(PendingLogic.amountText(item.amount, item.currency, pending: true))
+                                .font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(Theme.Colors.text)
+                        }
+                    }
+                    .accessibilityIdentifier("home_to_finalize_item_\(item.id)")
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("home_to_finalize_row")
         }
 
         Card {
