@@ -26,9 +26,11 @@ is only allowed once that member owes nobody in the group and nobody owes them.
    the invitation as today (notifications), which is not "leaving".
 2. **When it's allowed.** Checked in this order, on the device before confirming (from what group
    detail already loaded) and again on the server (`leave_group`), which has the final say:
-   1. **Balance is zero**: no open pair debt in this group has me as debtor or creditor, in any
-      currency (the same debts `get_pair_debts` returns, so exactly what the Balances section
-      shows). Otherwise: "You can leave once your balance in this group is zero. Settle up with
+   1. **Balance is zero**: no open pair debt in this group between me and a current member, in
+      any currency (the debts `get_pair_debts` returns, limited to current members, so exactly
+      what the Balances section shows, `group-detail.md` rule 8). A debt with someone the owner
+      removed doesn't block leaving: the app can't settle it (decided 2026-12-15 after the
+      feature test found it would block leaving forever). Otherwise: "You can leave once your balance in this group is zero. Settle up with
       everyone first." (`balance_not_zero`)
    2. **No pending expense involves me**: I'm not the payer of a pending expense in this group
       and have no share above 0 in one (`pending-expenses.md`; they don't count in balances
@@ -60,7 +62,8 @@ is only allowed once that member owes nobody in the group and nobody owes them.
 6. **Former members' names.** Old expenses keep showing the names of people who left (or were
    removed): payer, shares, "Added by" and CSV look their names up in `profiles` when they
    aren't current members. Before this they showed "Someone". Balances still list only debts
-   between current members (`group-detail.md` rule 8); a former member has none (rule 2.1).
+   between current members (`group-detail.md` rule 8). Someone who left had none (rule 2.1);
+   someone the owner removed may still have one, which stays out of Balances as before.
 7. **Others' screens.** Members who have the group open see the member list update live (the
    existing `group_members` realtime subscription). No notification is sent (open question 1).
 8. **Direct table writes closed.** Accepted members can no longer delete their own membership
@@ -99,7 +102,11 @@ Group "Tokyo trip": owner A, members B and C (in that order). A paid ¥3000 dinn
 ## Open questions
 1. Tell the others when someone leaves (a notification or a line in the chat)? Not in this draft.
 2. Should the owner's "remove member" get the same zero-balance rule? Today the owner can remove
-   anyone; this draft doesn't change that.
+   anyone, even with open debts (which then disappear from Balances); this draft doesn't change
+   that.
+3. Expenses added while someone is leaving: the expense RPCs check membership without locking it,
+   so a share added in the same instant could leave a debt behind. Owner removal has the same
+   gap. Not fixed here.
 
 ## Parity checklist
 - [x] Migration + schema.sql + SQL test (`supabase/tests/leave_group_test.sql`, passes on the local runner); not applied to production

@@ -108,6 +108,8 @@ delete from public.group_members where group_id = lg_test.id('G') and user_id = 
 reset role;
 select lg_test.check(lg_test.member('A', 'G'), 'the owner cannot delete their own row either');
 
+create table lg_test.code as select invite_code as code from public.groups where id = lg_test.id('G');
+grant select on lg_test.code to authenticated;
 -- B settles: B pays A 1000 yen (the cleaning's first run is still open).
 select lg_test.add('B', 'G', 'Settle up', 1000, 'JPY', '{"A": "1000"}', false, 'settlement');
 
@@ -128,7 +130,7 @@ select lg_test.check((select count(*) from public.expense_splits sp join public.
                       where e.group_id = lg_test.id('G') and sp.user_id = lg_test.id('B')) = 2
                      and exists (select 1 from public.expenses where group_id = lg_test.id('G') and paid_by = lg_test.id('B')),
                      'past expenses and splits stay');
-select lg_test.check((select invite_code from public.groups where id = lg_test.id('G')) is not null, 'group has its code');
+select lg_test.check((select invite_code from public.groups where id = lg_test.id('G')) = (select code from lg_test.code), 'leaving keeps the invite link');
 select lg_test.check(lg_test.leave('B', 'G') = 'not_member', 'leaving twice');
 select lg_test.act('B');
 select lg_test.check(not exists (select 1 from public.expenses where group_id = lg_test.id('G')), 'B no longer reads G');
@@ -155,6 +157,19 @@ select lg_test.check(not exists (select 1 from public.recurring_expenses where g
 -- Only A and deleted D remain.
 select lg_test.check(lg_test.leave('A', 'G') = 'last_member', 'A is the last real member');
 select lg_test.check(lg_test.member('A', 'G'), 'A stays');
+
+-- ---------------------------------------------------------------- rule 2.1 removed member
+-- In H, X joins and owes B $15; owner A removes X. B's debt with X is out of Balances, so it
+-- doesn't block B (B is square with everyone still in H).
+insert into public.group_members (group_id, user_id, status) values (lg_test.id('H'), lg_test.id('X'), 'accepted');
+select lg_test.add('B', 'H', 'Taxi', 15, 'USD', '{"X": "15"}');
+select lg_test.check(lg_test.leave('B', 'H') = 'balance_not_zero', 'B is owed by member X: blocked');
+select lg_test.act('A');
+delete from public.group_members where group_id = lg_test.id('H') and user_id = lg_test.id('X');
+reset role;
+savepoint removed_member;
+select lg_test.check(lg_test.leave('B', 'H') = 'left', 'debt with a removed member does not block');
+rollback to savepoint removed_member;
 
 -- ---------------------------------------------------------------- rule 3.2 owner hands over
 select lg_test.check(lg_test.leave('A', 'H') = 'left', 'owner A leaves H');

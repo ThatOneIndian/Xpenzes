@@ -957,10 +957,14 @@ begin
     return 'direct_group';
   end if;
 
-  -- Rule 2.1: the same open debts the Balances section shows.
+  -- Rule 2.1: the same open debts the Balances section shows, so only with current members (a
+  -- debt with someone the owner removed can't be settled in the app and doesn't block leaving).
   if exists (
     select 1 from public.get_pair_debts(array[p_group_id]) d
     where v_me in (d.debtor_id, d.creditor_id)
+      and exists (select 1 from public.group_members m
+                  where m.group_id = p_group_id and m.status = 'accepted'
+                    and m.user_id = case when d.debtor_id = v_me then d.creditor_id else d.debtor_id end)
   ) then
     return 'balance_not_zero';
   end if;

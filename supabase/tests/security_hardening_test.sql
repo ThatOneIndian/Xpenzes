@@ -138,7 +138,7 @@ select sec_test.check(sec_test.must_fail(format('select public.delete_expense(%s
 select sec_test.check(sec_test.must_fail(format('select public.join_group_by_invite(%L)', (select v from sec_test.vals where k = 'G1code')),
   'rejoin with old link') = 'This invite link is invalid or has been reset', 'old link dead');
 -- Leaving a group yourself keeps its link.
-delete from public.group_members where group_id = sec_test.id('G2') and user_id = sec_test.id('B');
+select public.leave_group(sec_test.id('G2'));  -- 20261215120000: direct deletes of an accepted row are closed
 select sec_test.check(sec_test.invite_code('G2') = (select v from sec_test.vals where k = 'G2code'), 'leaving keeps invite code');
 reset role;
 

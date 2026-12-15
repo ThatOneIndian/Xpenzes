@@ -134,7 +134,7 @@ object RecurringApi {
         }.decodeList<Row>().mapNotNull { r ->
             Money.parse(r.amount)?.let {
                 RecurringExpense(r.id, r.description, it, Currency.of(r.currency), r.frequency, LocalDate.parse(r.nextRun), r.paidBy,
-                    r.splits.orEmpty().filter { s -> (s.amount?.signum() ?: 0) > 0 }.mapNotNull { s -> s.userId }.toSet())
+                    r.splits.orEmpty().filter { s -> (s.amount?.signum() ?: 0) > 0 }.mapNotNull { s -> s.userId?.lowercase() }.toSet())
             }
         }
 
