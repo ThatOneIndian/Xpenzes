@@ -109,6 +109,8 @@ fun GroupDetailScreen(
     justJoined: Boolean = false,
     /** Opened from a tapped chat push (notifications.md P5): open the chat once the title is known. */
     openChat: Boolean = false,
+    /** Opened from a tapped comment push or row (notifications.md P13): this expense's sheet, once loaded. */
+    openExpense: Long? = null,
 ) {
     val app = LocalContext.current.applicationContext as Application
     val vm: GroupDetailViewModel = viewModel(key = "group-$groupId") { GroupDetailViewModel(app, groupId) }
@@ -146,6 +148,14 @@ fun GroupDetailScreen(
     }
 
     var selected by remember { mutableStateOf<GroupExpense?>(null) }
+    // P13: open the expense once the list is loaded. Not in the list (deleted since): stay on the group.
+    var expenseOpened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openExpense, data != null) {
+        if (openExpense != null && data != null && !expenseOpened) {
+            expenseOpened = true
+            selected = data.expenses.firstOrNull { it.id == openExpense }
+        }
+    }
     var showInviteFriends by rememberSaveable { mutableStateOf(false) }
     var showInviteLink by rememberSaveable { mutableStateOf(false) }
     var showEdit by rememberSaveable { mutableStateOf(false) }

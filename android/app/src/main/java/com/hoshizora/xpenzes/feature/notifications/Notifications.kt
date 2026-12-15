@@ -1,6 +1,7 @@
 package com.hoshizora.xpenzes.feature.notifications
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -86,6 +88,8 @@ object NotificationsApi {
         /** The line under the title, rendered from kind + params when shown so it follows the app language; else the English message. */
         val text: String get() = NotificationRenderer.text(kind, params) ?: message
         val emoji: String get() = NotificationRenderer.emoji(kind, type)
+        /** notifications.md P13: a comment row opens its expense when tapped. */
+        val commentTarget: CommentTarget? get() = CommentTarget.from(kind, params)
     }
     data class Inbox(val requests: List<FriendRequest> = emptyList(), val invites: List<GroupInvite> = emptyList(), val items: List<Item> = emptyList())
 
@@ -97,6 +101,7 @@ object NotificationsApi {
                                              @SerialName("is_read") val isRead: Boolean? = null,
                                              val kind: String? = null, val params: JsonObject? = null)
     @Serializable private data class IdRow(val id: Long)
+    @Serializable private data class KindRow(val kind: String? = null, val params: JsonObject? = null)
     @Serializable private data class NewFriend(@SerialName("user_id") val userId: String, @SerialName("friend_id") val friendId: String, val status: String)
 
     /** Rule 1. */
@@ -121,6 +126,15 @@ object NotificationsApi {
             items.await().map { Item(it.id, it.type, it.message, OffsetDateTime.parse(it.createdAt).toInstant(), it.isRead ?: false, it.kind, it.params) },
         )
     }
+
+    /**
+     * P13: the expense a tapped comment push points at, read from my own notification row. Null when the
+     * row is gone (comment or expense deleted, row dismissed) or has no usable target.
+     */
+    suspend fun commentTarget(notificationId: Long): CommentTarget? =
+        Backend.client.from("notifications").select(Columns.list("kind", "params")) {
+            filter { eq("id", notificationId) }; limit(1)
+        }.decodeList<KindRow>().firstOrNull()?.let { CommentTarget.from(it.kind, it.params) }
 
     suspend fun markAllRead(me: String) {
         Backend.client.from("notifications").update(mapOf("is_read" to true)) { filter { eq("user_id", me); eq("is_read", false) } }
@@ -193,7 +207,7 @@ object CommentNotification {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotificationsScreen(userId: String?, badge: NotificationBadgeViewModel) {
+fun NotificationsScreen(userId: String?, badge: NotificationBadgeViewModel, onOpenExpense: (CommentTarget) -> Unit = {}) {
     var inbox by remember { mutableStateOf<NotificationsApi.Inbox?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
@@ -249,7 +263,10 @@ fun NotificationsScreen(userId: String?, badge: NotificationBadgeViewModel) {
                 item { Section(str(R.string.recent_activity)) }
                 if (box.items.isEmpty()) item { Empty(str(R.string.no_recent_activity)) }
                 items(box.items, key = { "n${it.id}" }) { n ->
-                    Row_(n.emoji, n.title, n.text, RelativeTime.format(n.createdAt), unread = !n.isRead, tag = "notification_row_${n.id}") {
+                    // P13: a comment row opens its expense; other rows do nothing on tap.
+                    val target = n.commentTarget
+                    Row_(n.emoji, n.title, n.text, RelativeTime.format(n.createdAt), unread = !n.isRead, tag = "notification_row_${n.id}",
+                        onClick = target?.let { t -> { onOpenExpense(t) } }) {
                         IconButton(onClick = {
                             inbox = box.copy(items = box.items.filterNot { it.id == n.id }) // optimistic, like legacy
                             scope.launch { runCatching { NotificationsApi.dismiss(n) } }
@@ -266,9 +283,11 @@ fun NotificationsScreen(userId: String?, badge: NotificationBadgeViewModel) {
 
 @Composable
 private fun Row_(emoji: String, title: String, subtitle: String, date: String? = null, unread: Boolean = false, tag: String? = null,
-                 trailing: @Composable () -> Unit) {
+                 onClick: (() -> Unit)? = null, trailing: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).padding(12.dp)
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.md))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).padding(12.dp)
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
         Text(emoji, fontSize = 20.sp)
         Column(Modifier.weight(1f)) {

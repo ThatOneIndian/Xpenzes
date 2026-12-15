@@ -27,23 +27,36 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.UUID
 
-/** Where a tapped push opens (specs/notifications.md P5). */
+/** Where a tapped push opens (specs/notifications.md P5, P13). */
 sealed interface PushRoute {
     data object Notifications : PushRoute
     data class Chat(val groupId: String) : PushRoute
+    /** A comment push, before its notification row has been read (P13); see [resolve]. */
+    data class Comment(val notificationId: Long, val groupId: String) : PushRoute
+    /** The group's detail screen with this expense's sheet open (P13). */
+    data class Expense(val groupId: String, val expenseId: Long) : PushRoute
 
     companion object {
-        /** `type == "chat_message"` with a valid `group_id` opens that chat; anything else opens Notifications. */
+        /**
+         * `type == "chat_message"` with a valid `group_id` opens that chat; `comment` with a numeric
+         * `notification_id` and a valid `group_id` opens the expense (after a lookup); anything else
+         * (including a malformed chat or comment push) opens Notifications.
+         */
         fun from(data: Map<String, String?>): PushRoute {
-            val gid = data["group_id"]
-            if (data["type"] == "chat_message" && gid != null &&
-                runCatching { UUID.fromString(gid) }.getOrNull()?.toString() == gid.lowercase()
-            ) return Chat(gid.lowercase())
-            return Notifications
+            val gid = uuidOrNull(data["group_id"]) ?: return Notifications
+            return when (data["type"]) {
+                "chat_message" -> Chat(gid)
+                "comment" -> data["notification_id"]?.takeIf { NUMBER.matches(it) }?.toLongOrNull()
+                    ?.let { Comment(it, gid) } ?: Notifications
+                else -> Notifications
+            }
         }
 
         /** A push intent carries `from_push` (our own foreground notification) or FCM's `google.message_id`. */
@@ -51,10 +64,43 @@ sealed interface PushRoute {
             val extras = intent?.extras ?: return null
             val isPush = extras.getBoolean(EXTRA_FROM_PUSH, false) || extras.containsKey("google.message_id")
             if (!isPush) return null
-            return from(mapOf("type" to extras.getString("type"), "group_id" to extras.getString("group_id")))
+            return from(mapOf("type" to extras.getString("type"), "group_id" to extras.getString("group_id"),
+                "notification_id" to extras.getString("notification_id")))
         }
 
+        /**
+         * P13: a comment push becomes the expense its notification row points at; no row, no usable
+         * target, or a failed read means Notifications. Other routes are returned unchanged.
+         */
+        suspend fun resolve(route: PushRoute, lookup: suspend (Long) -> CommentTarget?): PushRoute {
+            if (route !is Comment) return route
+            val target = try { lookup(route.notificationId) } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                null
+            } ?: return Notifications
+            return Expense(target.groupId, target.expenseId)
+        }
+
+        /** The lowercase uuid, or null when [raw] isn't one. */
+        internal fun uuidOrNull(raw: String?): String? =
+            raw?.takeIf { runCatching { UUID.fromString(it) }.getOrNull()?.toString() == it.lowercase() }?.lowercase()
+
+        private val NUMBER = Regex("[0-9]{1,18}")
         const val EXTRA_FROM_PUSH = "from_push"
+    }
+}
+
+/** The expense a comment notification points at (specs/notifications.md P13). */
+data class CommentTarget(val groupId: String, val expenseId: Long) {
+    companion object {
+        /** Only `kind == "comment"` rows whose params carry a valid `group_id` and a whole-number `expense_id`. */
+        fun from(kind: String?, params: JsonObject?): CommentTarget? {
+            if (kind != "comment" || params == null) return null
+            val gid = (params["group_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                ?.let(PushRoute::uuidOrNull) ?: return null
+            val eid = (params["expense_id"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull ?: return null
+            return CommentTarget(gid, eid)
+        }
     }
 }
 

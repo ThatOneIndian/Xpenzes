@@ -58,6 +58,7 @@ import com.hoshizora.xpenzes.feature.account.LanguageScreen
 import com.hoshizora.xpenzes.feature.account.ProfileScreen
 import com.hoshizora.xpenzes.feature.account.SettingsScreen
 import com.hoshizora.xpenzes.feature.notifications.NotificationBadgeViewModel
+import com.hoshizora.xpenzes.feature.notifications.NotificationsApi
 import com.hoshizora.xpenzes.feature.notifications.NotificationsScreen
 import com.hoshizora.xpenzes.feature.notifications.PushPermission
 import com.hoshizora.xpenzes.feature.notifications.PushRegistry
@@ -188,10 +189,11 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
     val pendingInvite by invites.pending.collectAsStateWithLifecycle()
     val unread by badge.unread.collectAsStateWithLifecycle()
 
-    // A tapped push (specs/notifications.md P5): Notifications tab, or the group's chat.
+    // A tapped push (specs/notifications.md P5, P13): Notifications tab, the group's chat, or an expense.
     val pendingPush by PushRouter.pending.collectAsStateWithLifecycle()
-    LaunchedEffect(pendingPush) {
-        when (val push = PushRouter.take() ?: return@LaunchedEffect) {
+    val pushScope = androidx.compose.runtime.rememberCoroutineScope()
+    fun openPush(push: PushRoute) {
+        when (push) {
             PushRoute.Notifications -> navController.navigate(AppTab.Notifications.route) {
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                 launchSingleTop = true
@@ -200,7 +202,19 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
             is PushRoute.Chat -> navController.navigate("groups/group/${push.groupId}?name=&joined=false&openChat=true") {
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
             }
+            // A fresh group entry that opens this expense's sheet once its list is loaded.
+            is PushRoute.Expense -> navController.navigate("groups/group/${push.groupId}?name=&joined=false&openChat=false&openExpense=${push.expenseId}") {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            }
+            // Read the notification row first. Not in the effect below: take() changes its key, which
+            // would cancel the read. This scope ends with these tabs (sign out / another account).
+            is PushRoute.Comment -> pushScope.launch {
+                openPush(PushRoute.resolve(push) { NotificationsApi.commentTarget(it) })
+            }
         }
+    }
+    LaunchedEffect(pendingPush) {
+        openPush(PushRouter.take() ?: return@LaunchedEffect)
     }
 
     // Invite links (stored first, opened here once the tabs show): Groups tab -> Join.
@@ -292,10 +306,10 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                     )
                 }
                 composable(
-                    "groups/group/{id}?name={name}&joined={joined}&openChat={openChat}",
+                    "groups/group/{id}?name={name}&joined={joined}&openChat={openChat}&openExpense={openExpense}",
                     arguments = listOf(
                         navArgument("name") { defaultValue = "" }, navArgument("joined") { defaultValue = "false" },
-                        navArgument("openChat") { defaultValue = "false" },
+                        navArgument("openChat") { defaultValue = "false" }, navArgument("openExpense") { defaultValue = "" },
                     ),
                 ) { entry ->
                     GroupDetailScreen(
@@ -308,6 +322,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                         onAddExpense = { gid, eid -> navController.navigate("groups/addExpense/$gid" + (eid?.let { "?expenseId=$it" } ?: "")) },
                         justJoined = entry.arguments?.getString("joined") == "true",
                         openChat = entry.arguments?.getString("openChat") == "true",
+                        openExpense = entry.arguments?.getString("openExpense")?.toLongOrNull(),
                         onOpenChat = { title ->
                             val gid = entry.arguments?.getString("id").orEmpty()
                             navController.navigate("groups/chat/$gid?name=${android.net.Uri.encode(title)}")
@@ -326,7 +341,9 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                     )
                 }
             }
-            composable(AppTab.Notifications.route) { NotificationsScreen(userId, badge) }
+            composable(AppTab.Notifications.route) {
+                NotificationsScreen(userId, badge) { openPush(PushRoute.Expense(it.groupId, it.expenseId)) }
+            }
             navigation(startDestination = "settings/main", route = AppTab.Settings.route) {
                 composable("settings/main") {
                     SettingsScreen(session, prefsVm,
