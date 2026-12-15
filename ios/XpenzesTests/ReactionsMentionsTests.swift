@@ -160,8 +160,8 @@ struct ReactionsMentionsModelTests {
         }
     }
 
-    static let sam = MentionCandidate(userID: UUID(), fullName: "Sam Lee", username: "slee")
-    static let directory = MentionDirectory(isDirect: false, candidates: [sam])
+    nonisolated static let sam = MentionCandidate(userID: UUID(), fullName: "Sam Lee", username: "slee")
+    nonisolated static let directory = MentionDirectory(isDirect: false, candidates: [sam])
 
     private func settle() async { for _ in 0..<50 { await Task.yield() } }
 
