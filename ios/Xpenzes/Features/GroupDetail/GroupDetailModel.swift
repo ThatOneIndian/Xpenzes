@@ -149,13 +149,14 @@ final class GroupDetailModel {
     }
 
     /// Rule 4: name can't be empty.
-    func update(name: String, description: String) async -> Bool {
+    func update(name: String, description: String, defaultCurrency: Currency? = nil) async -> Bool {
         guard let name = name.nilIfBlank else {
             actionError = String(localized: "Group name cannot be empty.", bundle: .ui)
             return false
         }
         let ok = await perform {
-            try await GroupDetailAPI.update(groupID: groupID, name: name, description: description.nilIfBlank)
+            try await GroupDetailAPI.update(groupID: groupID, name: name, description: description.nilIfBlank,
+                                            defaultCurrency: defaultCurrency)
         }
         if ok {
             data?.info.name = name

@@ -68,9 +68,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hoshizora.xpenzes.core.money.ExpenseCategory
+import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.feature.balances.Prefs
 import com.hoshizora.xpenzes.feature.groups.FriendProfile
+import com.hoshizora.xpenzes.feature.groups.GroupCurrency
+import com.hoshizora.xpenzes.feature.groups.GroupCurrencyPicker
 import com.hoshizora.xpenzes.feature.groups.Invite
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.MessageText
@@ -571,12 +574,16 @@ private fun EditGroupSheet(data: GroupDetailData, vm: GroupDetailViewModel, user
     var name by rememberSaveable { mutableStateOf(data.info.name) }
     var description by rememberSaveable { mutableStateOf(data.info.description.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // specs/group-currency.md rule 3; null (row hidden) until loaded, or if it can't be (rule 7).
+    var currency by remember { mutableStateOf<Currency?>(null) }
+    LaunchedEffect(data.info.id) { if (currency == null) currency = GroupCurrency.load(data.info.id) }
     ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
             Text(str(R.string.edit_group), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
             XTextField(name, { name = it }, str(R.string.group_name), "group_name_field")
             XTextField(description, { description = it }, str(R.string.description), "group_description_field")
-            PrimaryButton(str(R.string.save), "group_save_button", { vm.update(name, description, onDismiss) })
+            currency?.let { current -> GroupCurrencyPicker(current) { currency = it } }
+            PrimaryButton(str(R.string.save), "group_save_button", { vm.update(name, description, currency, onDismiss) })
             TextButton(onClick = { confirmDelete = true }, modifier = Modifier.padding(top = 16.dp).testTag("group_delete_button")) {
                 Text(str(R.string.delete_group), color = XpenzesColors.danger)
             }

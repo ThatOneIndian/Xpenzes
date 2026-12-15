@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hoshizora.xpenzes.core.AppScope
 import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import com.hoshizora.xpenzes.feature.groups.FriendProfile
 import com.hoshizora.xpenzes.feature.groups.GroupPins
@@ -170,12 +171,12 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
     }
 
     /** Rule 4: name can't be empty. */
-    fun update(name: String, description: String, onDone: () -> Unit) {
+    fun update(name: String, description: String, defaultCurrency: Currency?, onDone: () -> Unit) {
         val n = name.trim()
         if (n.isEmpty()) { showError(str(R.string.group_name_cannot_be_empty)); return }
         val d = description.trim().ifEmpty { null }
         perform(after = onDone) {
-            GroupDetailApi.update(groupId, n, d)
+            GroupDetailApi.update(groupId, n, d, defaultCurrency)
             _state.update { s -> s.copy(data = s.data?.copy(info = s.data.info.copy(name = n, description = d))) }
         }
     }

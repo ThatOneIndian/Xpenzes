@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.groups
 
+import com.hoshizora.xpenzes.core.money.Currency
 import android.app.Application
 import android.content.Context
 import androidx.core.content.edit
@@ -96,10 +97,14 @@ data class CreateGroupUiState(
     val description: String = "",
     val friends: List<FriendProfile> = emptyList(),
     val selected: Set<String> = emptySet(),
+    /** specs/group-currency.md rule 2: null = not picked yet, the home currency is shown. */
+    val currency: Currency? = null,
     val isSaving: Boolean = false,
     val error: String? = null,
     val createdId: String? = null,
-)
+) {
+    fun currencyOrHome(home: Currency): Currency = currency ?: home
+}
 
 class CreateGroupViewModel : ViewModel() {
     private val _state = MutableStateFlow(CreateGroupUiState())
@@ -107,6 +112,7 @@ class CreateGroupViewModel : ViewModel() {
 
     fun onName(v: String) = _state.update { it.copy(name = v) }
     fun onDescription(v: String) = _state.update { it.copy(description = v) }
+    fun onCurrency(c: Currency) = _state.update { it.copy(currency = c) }
     fun toggle(id: String) = _state.update { it.copy(selected = if (id in it.selected) it.selected - id else it.selected + id) }
 
     fun loadFriends(userId: String) {
@@ -115,7 +121,7 @@ class CreateGroupViewModel : ViewModel() {
         }
     }
 
-    fun create(creator: String?) {
+    fun create(creator: String?, homeCurrency: Currency) {
         val s = _state.value
         val name = s.name.trim()
         if (name.isEmpty()) { _state.update { it.copy(error = str(R.string.group_name_is_required)) }; return }
@@ -123,7 +129,7 @@ class CreateGroupViewModel : ViewModel() {
         _state.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
             try {
-                val id = GroupsApi.createGroup(name, s.description.trim().ifEmpty { null }, creator, s.selected.toList())
+                val id = GroupsApi.createGroup(name, s.description.trim().ifEmpty { null }, s.currencyOrHome(homeCurrency), creator, s.selected.toList())
                 _state.update { it.copy(isSaving = false, createdId = id) }
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e

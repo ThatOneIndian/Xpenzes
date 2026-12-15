@@ -278,6 +278,8 @@ final class AddExpenseModel {
 
     func load(me: UUID?) async {
         do {
+            // specs/group-currency.md rule 4: new expenses start in the group's default (best effort).
+            let groupDefault: Task<Currency?, Never>? = expenseID == nil ? Task { await GroupCurrency.load(groupID: groupID) } : nil
             members = try await AddExpenseAPI.members(groupID: groupID)
             if let expenseID {
                 guard let existing = try await AddExpenseAPI.expense(id: expenseID) else {
@@ -288,7 +290,12 @@ final class AddExpenseModel {
             } else {
                 paidBy = me ?? members.first?.id
                 involved = Set(members.map(\.id))
-                if let draft = ExpenseDraft.load(groupID) { restore(draft) }
+                let draft = ExpenseDraft.load(groupID)
+                if let draft { restore(draft) }
+                let draftCurrency = draft.flatMap {
+                    GroupCurrency.draftCurrency(description: $0.description, amount: $0.amount, currency: $0.currency)
+                }
+                currency = GroupCurrency.starting(draftCurrency: draftCurrency, groupDefault: await groupDefault?.value)
                 draftReady = true
             }
             isLoading = false

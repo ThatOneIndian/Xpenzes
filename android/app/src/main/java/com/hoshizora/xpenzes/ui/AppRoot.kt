@@ -267,7 +267,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                     )
                 }
                 composable("groups/create") {
-                    CreateGroupScreen(userId, onBack = { navController.popBackStack() },
+                    CreateGroupScreen(userId, prefs.homeCurrency, onBack = { navController.popBackStack() },
                         onCreated = { id, name -> openGroup(id, name, replacing = "groups/create") })
                 }
                 composable("groups/join/{code}") { entry ->

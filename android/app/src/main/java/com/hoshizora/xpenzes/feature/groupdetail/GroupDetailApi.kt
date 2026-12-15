@@ -123,6 +123,9 @@ object GroupDetailApi {
     @Serializable private data class UserRow(@SerialName("user_id") val userId: String)
     @Serializable private data class NewMember(@SerialName("group_id") val groupId: String, @SerialName("user_id") val userId: String, val status: String)
     @Serializable private data class GroupUpdate(val name: String, val description: String?)
+    @Serializable private data class GroupUpdateWithCurrency(
+        val name: String, val description: String?, @SerialName("default_currency") val defaultCurrency: String,
+    )
 
     private fun String?.nonBlank() = this?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -184,8 +187,11 @@ object GroupDetailApi {
         if (paths.isNotEmpty()) runCatching { Backend.client.storage.from("receipts").delete(paths) }
     }
 
-    suspend fun update(groupId: String, name: String, description: String?) {
-        Backend.client.from("groups").update(GroupUpdate(name, description)) { filter { eq("id", groupId) } }
+    /** [defaultCurrency] null leaves it unchanged (specs/group-currency.md rule 7). */
+    suspend fun update(groupId: String, name: String, description: String?, defaultCurrency: Currency? = null) {
+        val groups = Backend.client.from("groups")
+        if (defaultCurrency == null) groups.update(GroupUpdate(name, description)) { filter { eq("id", groupId) } }
+        else groups.update(GroupUpdateWithCurrency(name, description, defaultCurrency.code)) { filter { eq("id", groupId) } }
     }
 
     suspend fun resetInvite(groupId: String): String =
