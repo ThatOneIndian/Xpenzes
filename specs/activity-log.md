@@ -88,7 +88,7 @@ asking around.
 9. **Offline / network error:** the error state above; nothing is cached.
 
 ## Data
-Migration `supabase/migrations/20261215120000_group_activity.sql`; test
+Migration `supabase/migrations/20261215180000_group_activity.sql`; test
 `supabase/tests/group_activity_test.sql`.
 
 **Table `public.group_activity`**

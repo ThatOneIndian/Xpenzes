@@ -156,7 +156,7 @@ create index idx_expense_comments_expense on public.expense_comments (expense_id
 create index idx_expense_comments_group on public.expense_comments (group_id);
 create index idx_expense_comments_author on public.expense_comments (author_id);
 
--- Group activity log (migration 20261215120000, specs/activity-log.md). Written only by
+-- Group activity log (migration 20261215180000, specs/activity-log.md). Written only by
 -- _log_expense_activity (called by the expense RPCs and process_recurring_expenses); members read.
 create table public.group_activity (
   id bigint generated always as identity primary key,
@@ -393,7 +393,7 @@ create policy "Authors delete own comments" on public.expense_comments for delet
 grant select, insert, delete on public.expense_comments to authenticated;
 grant update (body) on public.expense_comments to authenticated;
 
--- group_activity: members read; no client writes (20261215120000)
+-- group_activity: members read; no client writes (20261215180000)
 create policy "Members read group activity" on public.group_activity for select to authenticated
   using (public._is_group_member(group_id, (select auth.uid())));
 grant select on public.group_activity to authenticated;
@@ -649,7 +649,7 @@ $$;
 
 revoke execute on function public._check_expense_input(numeric, jsonb) from public, anon, authenticated;
 
--- Activity log writer (20261215120000, specs/activity-log.md).
+-- Activity log writer (20261215180000, specs/activity-log.md).
 -- Settlement: category 'settlement', or a legacy description starting with the money-wings emoji.
 create or replace function public._is_settlement_expense(p_category text, p_description text)
 returns boolean

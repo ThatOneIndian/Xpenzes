@@ -1,8 +1,8 @@
--- Tests for migrations/20261215120000_group_activity.sql (specs/activity-log.md).
+-- Tests for migrations/20261215180000_group_activity.sql (specs/activity-log.md).
 -- One transaction, ends in ROLLBACK.
 --
 --   supabase/tests/local/run.sh \
---     supabase/tests/group_activity_test.sql:supabase/migrations/20261215120000_group_activity.sql
+--     supabase/tests/group_activity_test.sql:supabase/migrations/20261215180000_group_activity.sql
 --
 -- Cast: A owns G; B and C are members; X is in no group. Two expenses exist before the
 -- migration (direct inserts, so nothing logs them): they are backfilled.
