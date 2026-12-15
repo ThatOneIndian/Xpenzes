@@ -24,6 +24,7 @@
     <string name="added_by_you">由你新增</string>
     <string name="all_allocated">已全部分配 ✓</string>
     <string name="all_of_its_expenses_and_receipt_photos_are_deleted_for_every">所有支出和收據照片將對所有人刪除。此動作無法復原。</string>
+    <string name="all_time">全部期間</string>
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">你的好友都已在這個群組中，或你還沒有新增好友。</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">請在設定中允許取用相機以拍攝收據。</string>
     <string name="already_have_an_account_sign_in">已有帳號？登入</string>
@@ -32,6 +33,7 @@
     <string name="back">返回</string>
     <string name="balance_by_currency">依貨幣顯示餘額</string>
     <string name="balances">餘額</string>
+    <string name="by_category">依類別</string>
     <string name="by_person">依成員</string>
     <string name="camera_access_needed">需要相機權限</string>
     <string name="can_be_at_most_n_characters">最多 %1$s 個字元。</string>
@@ -143,6 +145,7 @@
     <string name="finalize_n">確定%1$s</string>
     <string name="food_and_drink">餐飲</string>
     <string name="forgot_password">忘記密碼？</string>
+    <string name="former_member">前成員</string>
     <string name="friend">好友</string>
     <string name="friend_request_sent">好友邀請已送出！</string>
     <string name="friend_requests">好友邀請</string>
@@ -164,6 +167,7 @@
     <string name="how_n_likes_to_be_paid">%1$s偏好的收款方式</string>
     <string name="how_to_pay_me">如何向我付款</string>
     <string name="if_an_account_exists_for_n_weve_sent_a_code">如果 %1$s 有對應的帳號，我們已寄出驗證碼。</string>
+    <string name="in_n_settle_ups_and_pending_expenses_arent_counted">以 %1$s 顯示。不含結清和待定支出。</string>
     <string name="included">已包含</string>
     <string name="incorrect_password">密碼錯誤</string>
     <string name="invalid_amount">金額無效</string>
@@ -204,6 +208,7 @@
         <item quantity="other">%1$s 則留言</item>
     </plurals>
     <string name="n_d_ago">%1$s 天前</string>
+    <string name="n_expenses">%1$s 筆支出</string>
     <string name="n_finalized_n2_your_share_is_n3">%1$s 確定了「%2$s」— 你的分攤金額為 %3$s</string>
     <string name="n_finalized_n2_your_share_is_n3_quoted_4">%1$s 確定了「%2$s」— 你的分攤金額為 %3$s（報價 %4$s）</string>
     <string name="n_h_ago">%1$s 小時前</string>
@@ -215,6 +220,7 @@
     <string name="n_owes_n2">%1$s欠%2$s</string>
     <string name="n_owes_you">%1$s欠你</string>
     <string name="n_paid_n2">%1$s付款 · %2$s</string>
+    <string name="n_pending_expenses_arent_counted_yet">%1$s 筆待定支出尚未計入。</string>
     <string name="n_posted_a_settlement_payment_of_n2_with_you">%1$s 記錄了與你之間 %2$s 的結清付款。</string>
     <string name="n_posted_a_settlement_payment_of_n2_with_you_in_n3">%1$s 在「%3$s」中記錄了與你之間 %2$s 的結清付款。</string>
     <string name="n_sent_a_friendly_reminder_you_owe_n2">%1$s 提醒你：你欠 %2$s。</string>
@@ -243,6 +249,7 @@
     <string name="no_pending_friend_requests">沒有待回應的好友邀請。</string>
     <string name="no_pending_group_invites">沒有待回應的群組邀請。</string>
     <string name="no_recent_activity">目前沒有最近動態。</string>
+    <string name="no_spending_in_this_period">此期間沒有支出。</string>
     <string name="nobody_assigned">未分配給任何人</string>
     <string name="not_found">找不到</string>
     <string name="not_in_balances_yet">尚未計入餘額</string>
@@ -266,6 +273,7 @@
     <string name="paid_by_card_enter_the_amount_on_your_statement">用卡片付款？請輸入帳單上的金額。</string>
     <string name="paid_by_n_n2">付款人：%1$s · %2$s</string>
     <string name="paid_n_record_it_below_so_your_balance_updates">已向%1$s付款？請在下方記錄，這樣你的餘額才會更新。</string>
+    <string name="paid_n_share_n2">已付 %1$s · 分攤 %2$s</string>
     <string name="password">密碼</string>
     <string name="password_changed">密碼已變更</string>
     <string name="passwords_dont_match">密碼不一致</string>
@@ -317,6 +325,8 @@
     <string name="reset_link">重設連結</string>
     <string name="reset_password">重設密碼</string>
     <string name="s_100_percent_allocated">已分配 100%% ✓</string>
+    <string name="s_1_expense">1 筆支出</string>
+    <string name="s_1_pending_expense_isnt_counted_yet">1 筆待定支出尚未計入。</string>
     <string name="same_password">密碼相同</string>
     <string name="save">儲存</string>
     <string name="save_changes">儲存變更</string>
@@ -338,6 +348,7 @@
     <string name="settlement">結清</string>
     <string name="settlement_failed">結清失敗</string>
     <string name="share">分享</string>
+    <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">分攤額是每個人應負擔的支出部分。不含結清，因此這不是任何人的欠款。</string>
     <string name="shares_scale_with_tax_so_they_add_up_to_the_total">每人分攤額會隨稅金按比例調整，使總和等於總額。</string>
     <string name="shopping">購物</string>
     <string name="show_all">顯示全部</string>
@@ -350,6 +361,7 @@
     <string name="something_went_wrong">發生錯誤</string>
     <string name="something_went_wrong_2">發生錯誤。</string>
     <string name="something_went_wrong_please_try_again">發生錯誤，請再試一次。</string>
+    <string name="spending_summary">支出摘要</string>
     <string name="split">分攤</string>
     <string name="split_expenses_not_friendships">分攤帳單，不分友情</string>
     <string name="split_remaining">分攤剩餘金額</string>
@@ -360,6 +372,7 @@
     <string name="stop_repeating">停止重複</string>
     <string name="submission_error">送出失敗</string>
     <string name="success">成功</string>
+    <string name="summary">摘要</string>
     <string name="system_default">跟隨系統</string>
     <string name="take_photo">拍照</string>
     <string name="tax">稅金</string>
@@ -383,6 +396,7 @@
     <string name="this_group_has_no_expenses_yet">這個群組還沒有支出。</string>
     <string name="this_group_has_no_invite_link">這個群組沒有邀請連結。</string>
     <string name="this_is_permanent">此動作是永久性的。</string>
+    <string name="this_month">本月</string>
     <string name="this_months_spending">本月支出</string>
     <string name="this_n_account_is_already_linked_to_another_xpenzes_account">此 %1$s 帳號已連結到另一個 Xpenzes 帳號。</string>
     <string name="this_reset_link_is_no_longer_valid_request_a_new_one_on_this">此重設連結已失效。請在這台裝置上重新申請。</string>
@@ -399,6 +413,7 @@
     <string name="too_short">太短</string>
     <string name="total">總計</string>
     <string name="total_n">總計 %1$s</string>
+    <string name="total_spent">總支出</string>
     <string name="total_with_tax_n">含稅總計：%1$s</string>
     <string name="total_youve_paid">你已支付的總額</string>
     <string name="transport">交通</string>
@@ -433,6 +448,7 @@
     <string name="well_email_you_a_code_to_set_a_new_one">我們會寄送驗證碼到你的電子郵件，用來設定新密碼。</string>
     <string name="what_was_it_for">這筆支出是什麼？</string>
     <string name="whats_this_for">這筆付款是什麼？</string>
+    <string name="who_paid_what">誰付了多少</string>
     <string name="xpenzes">Xpenzes</string>
     <string name="xpenzes_never_asks_for_bank_details_we_only_store_your_publi">Xpenzes 絕不會索取銀行資訊。我們只儲存你的公開使用者名稱，並連結到對應的 App。</string>
     <string name="yesterday">昨天</string>
