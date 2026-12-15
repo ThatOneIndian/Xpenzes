@@ -85,7 +85,7 @@ Group "Tokyo trip" with A (home USD), B and C:
 7. Remove C from the group → C's row reads "Former member" and still shows their share.
 
 ## Fixtures
-`shared/fixtures/groupSummary.json`, function `GroupSummary.compute(expenses, shares, members,
+`shared/fixtures/groupSummary.json`, function `SpendingSummary.compute(expenses, shares, members,
 since, toHome)`. Each expense carries `homeRate` (home units per unit of its currency), so the
 test's converter is `amount × homeRate`.
 

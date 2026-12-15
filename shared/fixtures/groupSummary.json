@@ -1,5 +1,5 @@
 {
- "function": "GroupSummary.compute",
+ "function": "SpendingSummary.compute",
  "description": "specs/group-summary.md. Counted expenses: not settlements (category 'settlement' or description starting with 💸), not pending, createdAt >= since (since null = all time). Convert each amount with its expense's homeRate (home units per 1 unit of the expense currency). total, each person's paid and share, and each category are summed at full precision, then rounded half away from zero to homeDecimals; net = rounded paid - rounded share. People: every member (even at zero) plus anyone else whose rounded paid or share is non-zero (former: true). Order: biggest share first, ties in member order, former members after members on a tie, by id. Categories: missing category = general, rounded-zero rows hidden, biggest first, ties in the standard order (general, food, groceries, transport, travel, rent, utilities, entertainment, shopping). pendingCount = pending, non-settlement expenses in the period.",
  "cases": [
   { "name": "equal dinner and a two-person taxi", "homeDecimals": 2, "since": null, "members": ["a", "b", "c"],

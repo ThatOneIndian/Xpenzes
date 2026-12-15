@@ -7,7 +7,7 @@ struct GroupSummarySheet: View {
     let me: UUID?
     @Environment(PrefsStore.self) private var prefs
     @Environment(\.dismiss) private var dismiss
-    @State private var period: GroupSummary.Period = .all
+    @State private var period: SpendingSummary.Period = .all
 
     var body: some View {
         NavigationStack {
@@ -27,7 +27,7 @@ struct GroupSummarySheet: View {
     @ViewBuilder private func content(_ data: GroupDetailData) -> some View {
         let home = prefs.homeCurrency
         let converter = prefs.converter
-        let summary = GroupSummary.compute(
+        let summary = SpendingSummary.compute(
             expenses: data.expenses, shares: data.shares, members: data.members.map(\.userID),
             since: period == .month ? HomeStats.startOfMonth(.now) : nil, scale: home.decimals
         ) { expense, amount in converter.value(amount, expense.currency, savedRateToUSD: expense.rateToUSD) }
@@ -73,7 +73,7 @@ struct GroupSummarySheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(spacing: 12) {
                     ForEach(summary.people) { person in
-                        PersonRow(name: name(person, members: data.members), person: person, currency: home)
+                        SummaryPersonRow(name: name(person, members: data.members), person: person, currency: home)
                     }
                 }
                 .accessibilityElement(children: .contain)
@@ -85,7 +85,7 @@ struct GroupSummarySheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(spacing: 12) {
                     ForEach(summary.categories) { row in
-                        CategoryRow(category: .of(row.id), amount: row.amount, percent: summary.percent(row), currency: home)
+                        SummaryCategoryRow(category: .of(row.id), amount: row.amount, percent: summary.percent(row), currency: home)
                     }
                 }
                 .accessibilityElement(children: .contain)
@@ -97,7 +97,7 @@ struct GroupSummarySheet: View {
     /// Two buttons (not a segmented Picker) so each period has its own accessibility ID.
     private var periodPicker: some View {
         HStack(spacing: 4) {
-            ForEach(GroupSummary.Period.allCases) { option in
+            ForEach(SpendingSummary.Period.allCases) { option in
                 let on = period == option
                 let title: LocalizedStringKey = option == .all ? "All time" : "This month"
                 Button(title) { period = option }
@@ -112,15 +112,15 @@ struct GroupSummarySheet: View {
         }
     }
 
-    private func name(_ person: GroupSummary.Person, members: [GroupMember]) -> String {
+    private func name(_ person: SpendingSummary.Person, members: [GroupMember]) -> String {
         if person.id == me { return String(localized: "You", bundle: .ui) }
         return members.first { $0.userID == person.id }?.firstName ?? String(localized: "Former member", bundle: .ui)
     }
 }
 
-private struct PersonRow: View {
+private struct SummaryPersonRow: View {
     let name: String
-    let person: GroupSummary.Person
+    let person: SpendingSummary.Person
     let currency: Currency
 
     var body: some View {
@@ -140,7 +140,7 @@ private struct PersonRow: View {
     }
 }
 
-private struct CategoryRow: View {
+private struct SummaryCategoryRow: View {
     let category: ExpenseCategory
     let amount: Decimal
     let percent: Int

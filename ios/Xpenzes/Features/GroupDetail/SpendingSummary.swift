@@ -2,7 +2,7 @@ import Foundation
 
 /// Pure numbers for a group's spending summary (specs/group-summary.md,
 /// shared/fixtures/groupSummary.json). All amounts are in the home currency, rounded to `scale`.
-struct GroupSummary: Equatable {
+struct SpendingSummary: Equatable {
     struct Person: Equatable, Identifiable {
         let id: UUID
         let paid: Decimal
@@ -59,8 +59,8 @@ struct GroupSummary: Equatable {
         since: Date?,
         scale: Int,
         toHome: (GroupExpense, Decimal) -> Decimal
-    ) -> GroupSummary {
-        var summary = GroupSummary()
+    ) -> SpendingSummary {
+        var summary = SpendingSummary()
         let counted = expenses.filter { isCounted($0, since: since) }
         summary.count = counted.count
         summary.pendingCount = expenses.filter { !$0.isSettlement && $0.isPending && inPeriod($0, since: since) }.count

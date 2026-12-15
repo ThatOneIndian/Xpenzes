@@ -58,7 +58,7 @@ struct GroupSummaryFixtureTests {
                              createdAt: Self.date(e.createdAt), isPending: e.isPending)
             }
             let shares = c.shares.map { ExpenseShare(expenseID: $0.expenseId, userID: Self.uuid($0.userId), amount: Money.parse($0.amount)!) }
-            let summary = GroupSummary.compute(
+            let summary = SpendingSummary.compute(
                 expenses: expenses, shares: shares, members: c.members.map(Self.uuid),
                 since: c.since.map(Self.date), scale: c.homeDecimals
             ) { expense, amount in amount * rates[expense.id]! }
@@ -80,10 +80,10 @@ struct GroupSummaryFixtureTests {
 
     @Test("percent of the total is a whole number; nothing spent is 0")
     func percent() {
-        var summary = GroupSummary()
+        var summary = SpendingSummary()
         summary.total = Decimal(string: "109.50")!
         #expect(summary.percent(.init(id: "transport", amount: Decimal(string: "19.50")!)) == 18)
         #expect(summary.percent(.init(id: "food", amount: 90)) == 82)
-        #expect(GroupSummary().percent(.init(id: "food", amount: 0)) == 0)
+        #expect(SpendingSummary().percent(.init(id: "food", amount: 0)) == 0)
     }
 }

@@ -39,7 +39,7 @@ class GroupSummaryFixtureTest {
                 )
             }
             val shares = c.list("shares").map { ExpenseShare(it.getValue("expenseId").jsonPrimitive.long, it.str("userId"), BigDecimal(it.str("amount"))) }
-            val summary = GroupSummary.compute(
+            val summary = SpendingSummary.compute(
                 expenses, shares, c.getValue("members").jsonArray.map { it.jsonPrimitive.content },
                 since = c.strOrNull("since")?.let(Instant::parse), scale = c.getValue("homeDecimals").jsonPrimitive.int,
             ) { e, amount -> amount * rates.getValue(e.id) }
@@ -64,9 +64,9 @@ class GroupSummaryFixtureTest {
     }
 
     @Test fun percentIsAWholeNumberOfTheTotal() {
-        val summary = GroupSummary(total = BigDecimal("109.50"))
-        assertEquals(18, summary.percent(GroupSummary.CategoryRow("transport", BigDecimal("19.50"))))
-        assertEquals(82, summary.percent(GroupSummary.CategoryRow("food", BigDecimal("90.00"))))
-        assertEquals(0, GroupSummary().percent(GroupSummary.CategoryRow("food", BigDecimal.ZERO)))
+        val summary = SpendingSummary(total = BigDecimal("109.50"))
+        assertEquals(18, summary.percent(SpendingSummary.CategoryRow("transport", BigDecimal("19.50"))))
+        assertEquals(82, summary.percent(SpendingSummary.CategoryRow("food", BigDecimal("90.00"))))
+        assertEquals(0, SpendingSummary().percent(SpendingSummary.CategoryRow("food", BigDecimal.ZERO)))
     }
 }

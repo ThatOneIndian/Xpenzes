@@ -51,7 +51,7 @@ import java.time.Instant
  * Pure numbers for a group's spending summary (specs/group-summary.md,
  * shared/fixtures/groupSummary.json). Amounts are in the home currency, rounded to `scale`.
  */
-data class GroupSummary(
+data class SpendingSummary(
     val total: BigDecimal = BigDecimal.ZERO,
     /** Counted expenses (rule 3). */
     val count: Int = 0,
@@ -93,7 +93,7 @@ data class GroupSummary(
             since: Instant?,
             scale: Int,
             toHome: (GroupExpense, BigDecimal) -> BigDecimal,
-        ): GroupSummary {
+        ): SpendingSummary {
             fun round(v: BigDecimal) = v.setScale(scale, RoundingMode.HALF_UP)
             val counted = expenses.filter { isCounted(it, since) }
             val pendingCount = expenses.count { !it.isSettlement && it.isPending && inPeriod(it, since) }
@@ -130,7 +130,7 @@ data class GroupSummary(
                 .filter { it.amount.signum() != 0 }
                 .sortedWith(compareByDescending<CategoryRow> { it.amount }.thenBy { rank(it.id) }.thenBy { it.id })
 
-            return GroupSummary(round(total), counted.size, pendingCount, people, categories)
+            return SpendingSummary(round(total), counted.size, pendingCount, people, categories)
         }
     }
 }
@@ -139,12 +139,12 @@ data class GroupSummary(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onDismiss: () -> Unit) {
-    var period by rememberSaveable { mutableStateOf(GroupSummary.Period.ALL) }
+    var period by rememberSaveable { mutableStateOf(SpendingSummary.Period.ALL) }
     val home = prefs.homeCurrency
     val converter = prefs.converter
-    val summary = GroupSummary.compute(
+    val summary = SpendingSummary.compute(
         data.expenses, data.shares, data.members.map { it.userId },
-        since = if (period == GroupSummary.Period.MONTH) HomeStats.startOfMonth() else null, scale = home.decimals,
+        since = if (period == SpendingSummary.Period.MONTH) HomeStats.startOfMonth() else null, scale = home.decimals,
     ) { e, amount -> converter.value(amount, e.currency, e.rateToUsd) }
 
     ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
@@ -155,10 +155,10 @@ fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onDismis
             Text(str(R.string.spending_summary), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
 
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                GroupSummary.Period.entries.forEach { option ->
+                SpendingSummary.Period.entries.forEach { option ->
                     val on = period == option
                     Text(
-                        str(if (option == GroupSummary.Period.ALL) R.string.all_time else R.string.this_month),
+                        str(if (option == SpendingSummary.Period.ALL) R.string.all_time else R.string.this_month),
                         color = if (on) XpenzesColors.background else XpenzesColors.text, fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.background(if (on) XpenzesColors.accent else XpenzesColors.fill, CircleShape)
