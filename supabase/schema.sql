@@ -75,7 +75,7 @@ create table public.expenses (
   description text,
   amount numeric constraint expenses_amount_positive check (amount > 0),
   currency text,                                      -- 'USD' | 'EUR' | 'GBP' | 'JPY' | 'TWD'
-  exchange_rate_to_usd numeric default 1.0,           -- 1 unit of currency = X USD, saved at creation.
+  exchange_rate_to_usd numeric(12,6) default 1.0,     -- 1 unit of currency = X USD, saved at creation.
                                                       -- CHECK expenses_rate_plausible (below): the 1.0
                                                       -- default is only valid for USD.
   category text not null default 'general',           -- 'settlement' marks Settle Up payments

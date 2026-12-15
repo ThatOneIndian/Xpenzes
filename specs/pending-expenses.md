@@ -153,7 +153,7 @@ Start with no debts in the group.
 4. A's Home shows "To finalize: 1" with "Car rental · Tokyo trip · ≈¥12000"; tapping it opens the group.
 5. A opens Finalize → final amount `12000+1201` → "= ¥13201"; charged $88.47 → preview
    A ¥4000 → ¥4401, B ¥4000 → ¥4400, C ¥4000 → ¥4400 → Save. Saved rate
-   0.006701765017801681690781001439284903 (88.47 ÷ 13201). Chip gone; "Quoted ¥12000" in detail.
+   0.006702 (88.47 ÷ 13201, stored as `numeric(12,6)` so rounded to 6 decimals). Chip gone; "Quoted ¥12000" in detail.
 6. B and C each get "A finalized "Car rental" — your share is ¥4400 (quoted ¥4000)". B and C
    now each owe A ¥4400; the pending notes and "To finalize" are gone.
 7. Finalize again is not offered; calling the RPC directly → "This expense is already final".
@@ -199,11 +199,16 @@ Home row, no reminder push, no receipt button in the finalize sheet.
 - The Finalize button sits in the expense's detail sheet (where Edit and Delete are).
 - Old builds editing a pending expense keep it pending: `update_expense_with_splits` never
   touches `is_pending`.
+- `expenses.exchange_rate_to_usd` is `numeric(12,6)` in production, so the saved rate is rounded
+  to 6 decimals (schema.sql said plain `numeric`; fixed in this PR).
+- Device run 2026-12-15 (two test accounts, so the flow was run with 2 members: ¥12000 →
+  6000/6000, finalized ¥13201 → 6601/6600): every step passed on both platforms. Not run: step 12
+  (needs a Beta 5 build) and custom-split finalize on Android.
 
 ## Parity checklist
 - [x] Migration + schema.sql + SQL test (`supabase/tests/pending_expenses_test.sql`, passes on the local runner; applied to production 2026-12-15)
-- [ ] iOS implemented, pendingExpense.json passes, acceptance flow passes on simulator
-- [ ] Android implemented, pendingExpense.json passes, acceptance flow passes on emulator
-- [ ] ja / zh-Hans / zh-Hant strings
+- [x] iOS implemented, pendingExpense.json passes, acceptance flow passes on simulator
+- [x] Android implemented, pendingExpense.json passes, acceptance flow passes on emulator (custom-split finalize not run)
+- [x] ja / zh-Hans / zh-Hant strings
 - [ ] Screenshots of both attached to the PR
-- [ ] Spec updated with anything learned
+- [x] Spec updated with anything learned

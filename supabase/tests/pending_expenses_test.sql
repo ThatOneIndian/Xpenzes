@@ -155,7 +155,7 @@ select pe_test.act('A');
 select pe_test.finalize('car', 13201, 0.006701765017801681690781001439284903, pe_test.splits(4401, 4400, 4400));
 reset role;
 select pe_test.check((select not is_pending and amount = 13201 and quoted_amount = 12000
-                             and exchange_rate_to_usd = 0.006701765017801681690781001439284903
+                             and exchange_rate_to_usd = 0.006702  -- numeric(12,6) rounds it
                              and finalized_by = pe_test.id('A') and finalized_at is not null
                       from public.expenses where id = pe_test.eid('car')), 'finalized row');
 select pe_test.check((select string_agg(amount_owed::text, '/' order by amount_owed desc) from public.expense_splits
