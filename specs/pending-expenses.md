@@ -201,7 +201,7 @@ Home row, no reminder push, no receipt button in the finalize sheet.
   touches `is_pending`.
 
 ## Parity checklist
-- [x] Migration + schema.sql + SQL test (`supabase/tests/pending_expenses_test.sql`, passes on the local runner; not yet applied to production)
+- [x] Migration + schema.sql + SQL test (`supabase/tests/pending_expenses_test.sql`, passes on the local runner; applied to production 2026-12-15)
 - [ ] iOS implemented, pendingExpense.json passes, acceptance flow passes on simulator
 - [ ] Android implemented, pendingExpense.json passes, acceptance flow passes on emulator
 - [ ] ja / zh-Hans / zh-Hant strings
