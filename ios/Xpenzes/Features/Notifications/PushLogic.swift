@@ -5,12 +5,13 @@ enum PushRoute: Equatable, Sendable {
     case notifications
     case chat(groupID: UUID)
 
-    /// `data.type == "chat_message"` with a valid `group_id` opens that chat; anything else
+    /// `data.type == "chat_message"` (or `"chat_mention"`) with a valid `group_id` opens that chat; anything else
     /// (including a malformed chat push) opens the Notifications tab. APNs puts the custom
     /// keys at the top level of userInfo, next to `aps`.
     static func from(userInfo: [AnyHashable: Any]) -> PushRoute {
         let type = userInfo["type"] as? String
-        if type == "chat_message",
+        // A chat mention (specs/reactions-mentions.md M8) opens the chat too.
+        if type == "chat_message" || type == "chat_mention",
            let raw = userInfo["group_id"] as? String,
            let id = UUID(uuidString: raw) {
             return .chat(groupID: id)

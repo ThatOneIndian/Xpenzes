@@ -22,6 +22,8 @@ data class ChatMessage(
     val createdAt: Instant,
     val editedAt: Instant?,
     val deletedAt: Instant?,
+    /** Mentioned user ids (specs/reactions-mentions.md M1). */
+    val mentions: List<String> = emptyList(),
 ) {
     val isDeleted: Boolean get() = deletedAt != null
 }
@@ -45,6 +47,8 @@ data class PendingMessage(
     val status: PendingStatus,
     /** False after GC429: no automatic retry (rule 4). */
     val autoRetry: Boolean = true,
+    /** Mentioned users, sent with the message (M3). */
+    val mentions: List<String> = emptyList(),
 )
 
 /** Validation for a chat body (rule 2): the shared trim, 1..2000 code points. */

@@ -84,6 +84,7 @@
     <string name="couldnt_send">傳送失敗</string>
     <string name="couldnt_update_your_comment">無法更新你的留言。</string>
     <string name="couldnt_update_your_message">無法更新你的訊息。</string>
+    <string name="couldnt_update_your_reaction">無法更新你的回應。</string>
     <string name="create_account">建立帳號</string>
     <string name="create_group">建立群組</string>
     <string name="create_or_join_a_group_to_start_splitting_expenses">建立或加入群組，開始分攤支出。</string>
@@ -209,6 +210,8 @@
     <string name="n_h_ago">%1$s 小時前</string>
     <string name="n_has_been_reminded">已提醒%1$s</string>
     <string name="n_hasnt_added_payment_methods_yet">%1$s還沒有新增收款方式</string>
+    <string name="n_mentioned_you_in_n2_n3">%1$s 在 %2$s 中提到了你：%3$s</string>
+    <string name="n_mentioned_you_on_n2_n3">%1$s 在「%2$s」中提到了你：%3$s</string>
     <string name="n_min_ago">%1$s 分鐘前</string>
     <string name="n_monthly_next_n2">%1$s 每月 • 下次 %2$s</string>
     <string name="n_n2_paid">%1$s · %2$s付款</string>
@@ -228,6 +231,7 @@
     <string name="new_expense">新支出</string>
     <string name="new_group">新群組</string>
     <string name="new_group_2">新增群組</string>
+    <string name="new_mention">新提及</string>
     <string name="new_password">新密碼</string>
     <string name="new_password_at_least_n_characters">新密碼（至少 %1$s 個字元）</string>
     <string name="new_shares">新的分攤金額</string>

@@ -39,7 +39,7 @@ KEYS = [
     '{1} added "{2}" (pending) \u2014 your share will be about {3}',
     '{1} finalized "{2}" \u2014 your share is {3} (quoted {4})',
     '{1} finalized "{2}" \u2014 your share is {3}',
-    # reactions and mentions (20261215120000)
+    # reactions and mentions (20261215170000)
     '{1} mentioned you on "{2}": {3}',
     '{1} mentioned you in {2}: {3}',
 ]

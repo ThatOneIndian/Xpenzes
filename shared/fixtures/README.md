@@ -24,3 +24,4 @@ Conventions:
 | `customSplit.json` | `ExpenseMath.splitRemaining`, `percentSplitRemaining`, % mode `validate` + `splitsForSave` (native only, 2026-11-29) | none (new) |
 | `payLinks.json` | `normalizeHandle`, `displayHandle`, `percentEncode`, `formatAmount`, `noteText`, `buildPayLink` (native only, 2026-12-09) | none (new) |
 | `pendingExpense.json` | `finalizeShares` (native only, 2026-12-14, `specs/pending-expenses.md` rule 5.3) | none (new) |
+| `mentions.json` | `MentionText.query`, `insert`, `resolve`, `ranges`, `matches` (native only, 2026-12-15, `specs/reactions-mentions.md` M2-M3) | none (new) |

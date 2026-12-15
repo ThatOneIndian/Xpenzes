@@ -107,7 +107,7 @@ P5/P8 (push), `localization.md` rules 10-11 and 15 (kind + params, server-render
 - M12. User text is data (same as comments rule 12 and chat rule 18).
 
 ## Data
-Migration `supabase/migrations/20261215120000_reactions_mentions.sql`; test
+Migration `supabase/migrations/20261215170000_reactions_mentions.sql`; test
 `supabase/tests/reactions_mentions_test.sql`.
 
 **Columns**

@@ -13,7 +13,7 @@
 -- _payment_handle_ok; pay links, specs/pay-links.md) and
 -- migrations/20261210140000_native-push.sql (push_tokens.platform/apns_env, register/unregister_push_token,
 -- send-push edge function sender, flush_group_chat_pushes + cron; specs/notifications.md P7-P12) and
--- migrations/20261215120000_reactions_mentions.sql (mentions columns, comment/message reactions,
+-- migrations/20261215170000_reactions_mentions.sql (mentions columns, comment/message reactions,
 -- comment_mention/chat_mention notifications; specs/reactions-mentions.md).
 
 -- Extensions in use: pgcrypto, uuid-ossp, pg_net (extensions schema), pg_cron, supabase_vault.
@@ -153,7 +153,7 @@ create table public.expense_comments (
     constraint expense_comments_body_length check (char_length(body) between 1 and 1000),
   created_at timestamptz not null default now(),
   edited_at timestamptz,
-  mentions uuid[] not null default '{}'               -- normalized by expense_comments_mentions (20261215120000)
+  mentions uuid[] not null default '{}'               -- normalized by expense_comments_mentions (20261215170000)
 );
 create index idx_expense_comments_expense on public.expense_comments (expense_id, created_at);
 create index idx_expense_comments_group on public.expense_comments (group_id);
@@ -170,7 +170,7 @@ create table public.group_messages (
   created_at timestamptz not null default now(),
   edited_at timestamptz,
   deleted_at timestamptz,
-  mentions uuid[] not null default '{}',              -- normalized by group_messages_mentions; {} once deleted (20261215120000)
+  mentions uuid[] not null default '{}',              -- normalized by group_messages_mentions; {} once deleted (20261215170000)
   constraint group_messages_body_valid check (
     (deleted_at is null and char_length(body) between 1 and 2000)
     or (deleted_at is not null and body = '')
@@ -192,7 +192,7 @@ create table public.group_chat_reads (
 
 create index idx_group_chat_reads_user on public.group_chat_reads (user_id);
 
--- Reactions (migration 20261215120000, specs/reactions-mentions.md). Written directly via PostgREST:
+-- Reactions (migration 20261215170000, specs/reactions-mentions.md). Written directly via PostgREST:
 -- RLS + *_reactions_before_insert (caller, group_id, created_at, membership; no reactions on deleted messages).
 -- Palette (spec R1): thumbs up, red heart (with VS16), tears of joy, open mouth, crying, party popper.
 create table public.expense_comment_reactions (
@@ -2840,7 +2840,7 @@ $function$;
 revoke all on function public.get_payment_methods(uuid) from public, anon;
 grant execute on function public.get_payment_methods(uuid) to authenticated;
 
--- ───── reactions and mentions (20261215120000) ─────
+-- ───── reactions and mentions (20261215170000) ─────
 
 create or replace function public._normalize_mentions(p_ids uuid[], p_group uuid, p_author uuid)
 returns uuid[]

@@ -1,7 +1,7 @@
--- Tests for migrations/20261215120000_reactions_mentions.sql (specs/reactions-mentions.md).
+-- Tests for migrations/20261215170000_reactions_mentions.sql (specs/reactions-mentions.md).
 -- One transaction, ends in ROLLBACK.
 --   supabase/tests/local/run.sh \
---     supabase/tests/reactions_mentions_test.sql:supabase/migrations/20261215120000_reactions_mentions.sql
+--     supabase/tests/reactions_mentions_test.sql:supabase/migrations/20261215170000_reactions_mentions.sql
 
 begin;
 

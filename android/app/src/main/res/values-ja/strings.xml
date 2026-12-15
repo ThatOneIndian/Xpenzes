@@ -84,6 +84,7 @@
     <string name="couldnt_send">送信できませんでした</string>
     <string name="couldnt_update_your_comment">コメントを更新できませんでした。</string>
     <string name="couldnt_update_your_message">メッセージを更新できませんでした。</string>
+    <string name="couldnt_update_your_reaction">リアクションを更新できませんでした。</string>
     <string name="create_account">アカウントを作成</string>
     <string name="create_group">グループを作成</string>
     <string name="create_or_join_a_group_to_start_splitting_expenses">グループを作成または参加して、割り勘を始めましょう。</string>
@@ -209,6 +210,8 @@
     <string name="n_h_ago">%1$s時間前</string>
     <string name="n_has_been_reminded">%1$sさんにリマインドしました</string>
     <string name="n_hasnt_added_payment_methods_yet">%1$sさんはまだ支払い方法を追加していません</string>
+    <string name="n_mentioned_you_in_n2_n3">%1$sさんが%2$sであなたをメンションしました: %3$s</string>
+    <string name="n_mentioned_you_on_n2_n3">%1$sさんが「%2$s」であなたをメンションしました: %3$s</string>
     <string name="n_min_ago">%1$s分前</string>
     <string name="n_monthly_next_n2">%1$s 毎月 • 次回 %2$s</string>
     <string name="n_n2_paid">%1$s · %2$sが支払い</string>
@@ -228,6 +231,7 @@
     <string name="new_expense">新しい支出</string>
     <string name="new_group">新しいグループ</string>
     <string name="new_group_2">新しいグループ</string>
+    <string name="new_mention">新しいメンション</string>
     <string name="new_password">新しいパスワード</string>
     <string name="new_password_at_least_n_characters">新しいパスワード（%1$s文字以上）</string>
     <string name="new_shares">新しい負担額</string>

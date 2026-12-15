@@ -24,12 +24,15 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.JsonArray
+import com.hoshizora.xpenzes.feature.mentions.Reaction
+import com.hoshizora.xpenzes.feature.mentions.ReactionLogic
 
 /** One row of `get_group_chat_unread()`. */
 data class GroupUnread(val groupId: String, val unreadCount: Int, val muted: Boolean, val lastMessageAt: java.time.Instant?)
 
-/** A message row plus the author name when the RPC returned one. */
-data class ChatRow(val message: ChatMessage, val author: AuthorName?)
+/** A message row plus the author name and reactions when the RPC returned them. */
+data class ChatRow(val message: ChatMessage, val author: AuthorName?, val reactions: List<Reaction> = emptyList())
 
 @Serializable
 internal data class MessageDto(
@@ -41,10 +44,12 @@ internal data class MessageDto(
     @SerialName("created_at") val createdAt: String,
     @SerialName("edited_at") val editedAt: String? = null,
     @SerialName("deleted_at") val deletedAt: String? = null,
+    val mentions: List<String>? = null,
+    val reactions: List<Reaction>? = null,
 ) {
     fun toMessage() = ChatMessage(
         id, groupId, authorId, body, ChatTime.parse(createdAt),
-        editedAt?.let(ChatTime::parse), deletedAt?.let(ChatTime::parse),
+        editedAt?.let(ChatTime::parse), deletedAt?.let(ChatTime::parse), mentions.orEmpty(),
     )
 }
 
@@ -58,8 +63,8 @@ internal data class UnreadDto(
     fun toUnread() = GroupUnread(groupId, unreadCount, muted, lastMessageAt?.let(ChatTime::parse))
 }
 
-@Serializable private data class NewMessage(@SerialName("group_id") val groupId: String, val body: String)
-@Serializable private data class BodyUpdate(val body: String)
+@Serializable private data class NewMessage(@SerialName("group_id") val groupId: String, val body: String, val mentions: List<String>)
+@Serializable private data class MessageChange(val body: String, val mentions: List<String>)
 @Serializable private data class ProfileName(@SerialName("full_name") val fullName: String? = null)
 
 interface ChatApi {
@@ -74,11 +79,15 @@ interface ChatApi {
     suspend fun setOpen(groupId: String, open: Boolean)
     /** `profiles.full_name` for [userId]; null when there is no such profile row. */
     suspend fun authorName(userId: String): AuthorName
+
+    /** With mentions (specs/reactions-mentions.md); fakes that don't care keep the two-argument calls. */
+    suspend fun send(groupId: String, body: String, mentions: List<String>): ChatMessage = send(groupId, body)
+    suspend fun edit(messageId: Long, body: String, mentions: List<String>): ChatMessage = edit(messageId, body)
 }
 
 /** specs/group-chat.md "Client calls", exactly. */
 object SupabaseChatApi : ChatApi {
-    private const val SELECT = "id, group_id, author_id, body, created_at, edited_at, deleted_at"
+    private const val SELECT = "id, group_id, author_id, body, mentions, created_at, edited_at, deleted_at"
     private val pg get() = Backend.client.postgrest
 
     override suspend fun page(groupId: String, beforeId: Long?, limit: Int): List<ChatRow> =
@@ -86,14 +95,20 @@ object SupabaseChatApi : ChatApi {
             put("p_group_id", groupId)
             put("p_before_id", beforeId)
             put("p_limit", limit)
-        }).decodeList<MessageDto>().map { ChatRow(it.toMessage(), AuthorName(it.authorName, missing = it.authorName == null)) }
+        }).decodeList<MessageDto>().map {
+            ChatRow(it.toMessage(), AuthorName(it.authorName, missing = it.authorName == null), it.reactions.orEmpty())
+        }
 
-    override suspend fun send(groupId: String, body: String): ChatMessage =
-        Backend.client.from("group_messages").insert(NewMessage(groupId, body)) { select(Columns.raw(SELECT)) }
+    override suspend fun send(groupId: String, body: String): ChatMessage = send(groupId, body, emptyList())
+
+    override suspend fun edit(messageId: Long, body: String): ChatMessage = edit(messageId, body, emptyList())
+
+    override suspend fun send(groupId: String, body: String, mentions: List<String>): ChatMessage =
+        Backend.client.from("group_messages").insert(NewMessage(groupId, body, mentions)) { select(Columns.raw(SELECT)) }
             .decodeSingle<MessageDto>().toMessage()
 
-    override suspend fun edit(messageId: Long, body: String): ChatMessage =
-        Backend.client.from("group_messages").update(BodyUpdate(body)) {
+    override suspend fun edit(messageId: Long, body: String, mentions: List<String>): ChatMessage =
+        Backend.client.from("group_messages").update(MessageChange(body, mentions)) {
             select(Columns.raw(SELECT))
             filter { eq("id", messageId) }
         }.decodeSingle<MessageDto>().toMessage()
@@ -129,6 +144,9 @@ interface ChatLive {
 
     /** Any insert or update on a message I can see (channel `group-chat-unread-<userId>`). */
     fun unreadChanges(scope: CoroutineScope, userId: String, onChange: () -> Unit): () -> Unit
+
+    /** Reactions added / removed in the group (specs/reactions-mentions.md R5): (messageId, reaction, added). */
+    fun reactions(scope: CoroutineScope, groupId: String, onReaction: (Long, Reaction, Boolean) -> Unit): () -> Unit = {}
 }
 
 object SupabaseChatLive : ChatLive {
@@ -149,6 +167,19 @@ object SupabaseChatLive : ChatLive {
         }.launchIn(scope)
         scope.launch { runCatching { ch.subscribe() } }
         // The ViewModel scope is cancelled by the time this runs; unsubscribe on the client's own scope.
+        return { AppScope.launch { runCatching { Backend.client.realtime.removeChannel(ch) } } }
+    }
+
+    override fun reactions(scope: CoroutineScope, groupId: String, onReaction: (Long, Reaction, Boolean) -> Unit): () -> Unit {
+        val ch = Backend.client.channel("group-chat-reactions-$groupId-${java.util.UUID.randomUUID()}")
+        ch.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+            table = "group_message_reactions"
+            filter("group_id", FilterOperator.EQ, groupId)
+        }.onEach { a -> ReactionLogic.decode(a.record, "message_id")?.let { (id, r) -> onReaction(id, r, true) } }.launchIn(scope)
+        // Deletes can't be filtered; the old record is the whole primary key (message_id, user_id, emoji).
+        ch.postgresChangeFlow<PostgresAction.Delete>(schema = "public") { table = "group_message_reactions" }
+            .onEach { a -> ReactionLogic.decode(a.oldRecord, "message_id")?.let { (id, r) -> onReaction(id, r, false) } }.launchIn(scope)
+        scope.launch { runCatching { ch.subscribe() } }
         return { AppScope.launch { runCatching { Backend.client.realtime.removeChannel(ch) } } }
     }
 
@@ -173,6 +204,7 @@ internal object RealtimeRecords {
             createdAt = ChatTime.parse(text("created_at") ?: return null),
             editedAt = text("edited_at")?.let(ChatTime::parse),
             deletedAt = text("deleted_at")?.let(ChatTime::parse),
+            mentions = (record["mentions"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty(),
         )
     }.getOrNull()
 }

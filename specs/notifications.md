@@ -50,8 +50,9 @@ uses FCM HTTP v1.
   user (the row moves to them).
 - P4. Foreground: show the banner (iOS `willPresent` returns banner + sound + list; Android shows
   the notification while the app is open). The in-app list still updates through realtime.
-- P5. Tap: the payload's `data.type` decides where the app goes. `chat_message` opens that
-  group's chat (`data.group_id`); anything else opens the Notifications tab. A cold start from a
+- P5. Tap: the payload's `data.type` decides where the app goes. `chat_message` and `chat_mention`
+  open that group's chat (`data.group_id`; `chat_mention` added by
+  [reactions-mentions](reactions-mentions.md) M8); anything else opens the Notifications tab. A cold start from a
   tap goes to the same place after sign-in restores.
 - P6. Android posts into the channel `default` ("Notifications"); Xpenzes creates it on start.
 
