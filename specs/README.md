@@ -28,5 +28,6 @@ Build order (each is one vertical slice, iOS then Android):
 | 16 | [group-chat](group-chat.md) | none | ☐ | ☐ |
 | 17 | [pay-links](pay-links.md) | none | ☐ | ☐ |
 | 18 | [pending-expenses](pending-expenses.md) | none | ☑ | ☑ |
+| 19 | [activity-log](activity-log.md) | none | ◐ built, not yet run on device | ◐ built, not yet run on device |
 
 Legacy paths are relative to `legacy-expo/`.

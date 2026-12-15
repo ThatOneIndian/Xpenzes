@@ -20,6 +20,8 @@ struct GroupDetailView: View {
     @State private var exportFile: ShareFile?
     @State private var nothingToExport = false
     @State private var notInvolved = false
+    /// specs/activity-log.md
+    @State private var showActivity = false
     /// Rule 5: right after joining by invite, suggest adding the members as friends (once).
     @State private var showJoinHint = false
 
@@ -95,6 +97,7 @@ struct GroupDetailView: View {
                 Text("Only the two people in this debt can settle it.")
             }
             .sheet(isPresented: $showInviteLink) { InviteLinkSheet(model: model, isOwner: isOwner) }
+            .sheet(isPresented: $showActivity) { ActivitySheet(groupID: model.groupID) }
             .sheet(isPresented: $showEdit) { EditGroupSheet(model: model) { router.backToGroups() } }
             .confirmationDialog("Remove member", isPresented: .constant(memberToRemove != nil), presenting: memberToRemove) { member in
                 Button("Remove \(member.firstName)", role: .destructive) {
@@ -124,6 +127,11 @@ struct GroupDetailView: View {
                 Button { export(data) } label: { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel("Export CSV")
                     .accessibilityIdentifier("export_csv_button")
+            }
+            if model.data != nil {
+                Button { showActivity = true } label: { Image(systemName: "clock.arrow.circlepath") }
+                    .accessibilityLabel("Activity")
+                    .accessibilityIdentifier("group_activity_button")
             }
             if model.data != nil, !isDirect {
                 Button { showInviteLink = true } label: { Image(systemName: "qrcode") }

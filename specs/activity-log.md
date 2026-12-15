@@ -11,8 +11,9 @@ when. It answers "who changed the dinner to $80?" and "where did that expense go
 asking around.
 
 ## Screens & states
-- **Group detail**: a toolbar button "Activity" (clock icon, `group_activity_button`), shown in
-  every group, direct (friend) groups included.
+- **Group detail**: a toolbar icon button labelled "Activity" (`group_activity_button`; iOS
+  `clock.arrow.circlepath`, Android `Icons.Filled.List`), shown in every group, direct (friend)
+  groups included.
 - **Activity sheet** (`group_activity_screen`): title "Activity", a "Done" button
   (`group_activity_done`), the list newest first.
   - **Loading:** spinner.
@@ -26,7 +27,8 @@ asking around.
     medium date, exactly as comments show it).
   - **Paging:** 50 entries per page. When a page comes back full, a "Load more" button
     (`group_activity_load_more`) ends the list and loads the next 50 older ones.
-  - Pull to refresh reloads the first page. The sheet loads when opened; it is not live.
+  - The sheet loads each time it opens; it is not live and has no pull to refresh (in a sheet the
+    pull gesture closes the sheet on Android).
 
 ## Behavior
 1. **Who can read:** accepted members of the group, the whole history (also what happened
@@ -46,9 +48,11 @@ asking around.
    (same rule as notifications). *(proposed)*
 4. **Sentences.** {actor}, {payer}, {recipient} are first names (first word of
    `profiles.full_name`); a missing profile or exactly "Deleted user" shows the localized
-   "Deleted user"; another blank name shows "Unknown member" (same rule as comments). The current
+   "Deleted user"; another blank name shows "Unknown member" (same rule as comments); no id at
+   all (an old row with neither creator nor payer) shows "Someone". The current
    user is shown by first name too (the Japanese templates add さん, so "You" would read wrong).
-   Money is `Money.format(amount, currency)` (`≈` prefix not used; the sentence says "about").
+   Money is `Money.format(amount, currency)` ("$60.00", "¥12000": no thousands separators; no `≈`
+   prefix, the pending sentence says "about").
    An unsupported currency code shows `<amount> <CODE>`.
    - Expense added: `{actor} added "{desc}" ({money})`
    - Pending expense added: `{actor} added "{desc}" (pending, about {money})`
@@ -72,9 +76,9 @@ asking around.
    - `category`: `Category changed`
    - `receipt`: `Receipt changed`
    Saving an edit that changes none of these writes no entry.
-6. **Icons:** added `plus.circle` / `Icons.Outlined.AddCircle`; edited `pencil` / `Edit`;
-   deleted `trash` / `Delete`; finalized `checkmark.seal` / `Verified`; any settlement
-   `banknote` / `Payments`.
+6. **Icons** (iOS / Android, material-icons-core only): added `plus.circle` / `Add`; edited
+   `pencil` / `Edit`; deleted `trash` / `Delete`; finalized `checkmark.seal` / `CheckCircle`;
+   any settlement `banknote` / `Send`. Deleted rows are tinted danger, settlements success.
 7. **Backfill** *(proposed)*: the migration writes one `added` entry per existing expense, dated
    at its `created_at`, by `created_by` (or the payer for rows older than `created_by`), with the
    expense as it is now; finalized pending expenses also get their `finalized` entry (added with
@@ -162,7 +166,7 @@ New keys in `shared/i18n/strings.json` (ja, zh-Hans, zh-Hant Taiwan):
 | Category changed | カテゴリーを変更 | 类别已更改 | 類別已變更 |
 | Receipt changed | レシートを変更 | 收据已更改 | 收據已變更 |
 
-Already in `strings.json` (reuse): "Done", "Try again", "Deleted user", "Unknown member",
+Already in `strings.json` (reuse): "Done", "Try again", "Deleted user", "Unknown member", "Someone",
 "just now", "{1} min ago", "{1} h ago", "{1} d ago".
 
 ## Acceptance flow
@@ -175,8 +179,8 @@ Two accounts A and B in group G (A owner), USD unless noted.
 4. B settles up with A for $40 → "B paid A $40.00" (banknote icon).
 5. A deletes "Team dinner" → "A deleted "Team dinner" ($80.00)".
 6. A adds a pending ¥12000 expense "Car rental", then finalizes it at ¥13201 →
-   "A added "Car rental" (pending, about ¥12,000)" then
-   "A finalized "Car rental" at ¥13,201 (quoted ¥12,000)".
+   "A added "Car rental" (pending, about ¥12000)" then
+   "A finalized "Car rental" at ¥13201 (quoted ¥12000)".
 7. On B's phone the same entries show with the same text (B sees "A …").
 8. A group with more than 50 entries shows "Load more"; tapping it appends older entries, no
    duplicates; the last page has no button.
@@ -197,9 +201,9 @@ Non-blocking:
 - Realtime updates while the sheet is open.
 
 ## Parity checklist
-- [ ] Backend: migration + `schema.sql` + SQL test (local run passes); applied to live
+- [ ] Backend: migration + `schema.sql` + SQL test (local run passes 2026-12-15); applied to live
 - [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
 - [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
 - [ ] Screenshots of both attached to the PR
-- [x] Strings added to `shared/i18n/strings.json`
+- [x] Strings added to `shared/i18n/strings.json` (iOS catalog + Android strings.xml regenerated)
 - [ ] Spec updated with anything learned

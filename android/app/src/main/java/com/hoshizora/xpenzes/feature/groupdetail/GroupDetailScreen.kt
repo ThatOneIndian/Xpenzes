@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -155,6 +156,7 @@ fun GroupDetailScreen(
     var settling by remember { mutableStateOf<com.hoshizora.xpenzes.feature.balances.PairDebt?>(null) }
     var notInvolved by remember { mutableStateOf(false) }
     var nothingToExport by remember { mutableStateOf(false) }
+    var showActivity by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().testTag("group_detail_screen")) {
         Column(Modifier.fillMaxSize()) {
@@ -163,6 +165,10 @@ fun GroupDetailScreen(
                     Icon(Icons.Filled.ArrowBack, contentDescription = str(R.string.back), tint = XpenzesColors.text)
                 }
                 Spacer(Modifier.weight(1f))
+                // specs/activity-log.md
+                if (data != null) IconButton(onClick = { showActivity = true }, modifier = Modifier.testTag("group_activity_button")) {
+                    Icon(Icons.Filled.List, contentDescription = str(R.string.activity), tint = XpenzesColors.accent)
+                }
                 if (data != null) {
                     val ctx = LocalContext.current
                     TextButton(onClick = {
@@ -253,6 +259,7 @@ fun GroupDetailScreen(
     cardMember?.let { m -> MemberCardSheet(m.userId, m.fullName, m.firstName) { cardMember = null } }
     if (showInviteFriends && userId != null) InviteFriendsSheet(userId, groupId, vm) { showInviteFriends = false }
     if (showInviteLink && data != null) InviteLinkSheet(data, isOwner, vm) { showInviteLink = false }
+    if (showActivity && data != null) com.hoshizora.xpenzes.feature.activity.ActivitySheet(data.info.id) { showActivity = false }
     if (showEdit && data != null) EditGroupSheet(data, vm, userId, onDismiss = { showEdit = false }, onDeleted = { showEdit = false; onDeleted() })
     settling?.let { d ->
         if (data != null) SettleUpSheet(d, groupId, title, data, me, prefs.rates,
