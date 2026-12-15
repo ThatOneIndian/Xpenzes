@@ -13,7 +13,7 @@
 -- _payment_handle_ok; pay links, specs/pay-links.md) and
 -- migrations/20261210140000_native-push.sql (push_tokens.platform/apns_env, register/unregister_push_token,
 -- send-push edge function sender, flush_group_chat_pushes + cron; specs/notifications.md P7-P12) and
--- migrations/20261215120000_group_default_currency.sql (groups.default_currency; specs/group-currency.md).
+-- migrations/20261215140000_group_default_currency.sql (groups.default_currency; specs/group-currency.md).
 
 -- Extensions in use: pgcrypto, uuid-ossp, pg_net (extensions schema), pg_cron, supabase_vault.
 
@@ -57,7 +57,7 @@ create table public.groups (
   is_direct boolean not null default false,          -- true = hidden 1:1 group for friend expenses
   invite_code text unique default substr(md5(gen_random_uuid()::text), 1, 10),
   created_at timestamptz not null default now(),
-  default_currency text not null default 'USD'       -- new expenses start in it (20261215120000, specs/group-currency.md)
+  default_currency text not null default 'USD'       -- new expenses start in it (20261215140000, specs/group-currency.md)
     constraint groups_default_currency_valid check (default_currency in ('USD', 'JPY', 'EUR', 'GBP', 'TWD'))
 );
 

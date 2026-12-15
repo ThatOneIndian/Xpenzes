@@ -44,7 +44,7 @@ new expense in JPY instead of USD. The currency can still be changed on each exp
 `groups.default_currency text not null default 'USD'`, CHECK in
 (`USD`, `JPY`, `EUR`, `GBP`, `TWD`). The owner may update it (column grant + existing RLS
 "Owner updates group"); members read it. Migration
-`supabase/migrations/20261215120000_group_default_currency.sql`, tests
+`supabase/migrations/20261215140000_group_default_currency.sql`, tests
 `supabase/tests/group_default_currency_test.sql`.
 
 ## Accessibility IDs

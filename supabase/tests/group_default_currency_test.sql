@@ -1,7 +1,7 @@
--- Tests for migrations/20261215120000_group_default_currency.sql. One transaction, ends in ROLLBACK.
+-- Tests for migrations/20261215140000_group_default_currency.sql. One transaction, ends in ROLLBACK.
 --
 --   supabase/tests/local/run.sh \
---     supabase/tests/group_default_currency_test.sql:supabase/migrations/20261215120000_group_default_currency.sql
+--     supabase/tests/group_default_currency_test.sql:supabase/migrations/20261215140000_group_default_currency.sql
 
 begin;
 
