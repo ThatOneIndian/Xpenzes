@@ -13,7 +13,8 @@ is only allowed once that member owes nobody in the group and nobody owes them.
   bottom of the screen, under the expenses. Shown to every accepted member of a normal group.
   Not shown in direct (1:1) groups.
 - **Blocked**: tapping it when leaving isn't allowed shows an alert titled "You can't leave yet"
-  (`leave_group_blocked_alert`) with the reason (rule 2) and an OK button. Nothing else happens.
+  (`leave_group_blocked_alert` on Android; SwiftUI alerts take no identifier, so iOS UI tests find
+  it by its title) with the reason (rule 2) and an OK button. Nothing else happens.
 - **Confirm**: otherwise a confirmation titled "Leave <group name>?" with the message from rule 4
   and a destructive **Leave** button (`leave_group_confirm_button`) plus Cancel.
 - **Leaving**: the Leave button shows progress; on success the app goes back to the Groups list,
@@ -101,8 +102,10 @@ Group "Tokyo trip": owner A, members B and C (in that order). A paid ¥3000 dinn
    anyone; this draft doesn't change that.
 
 ## Parity checklist
-- [ ] Migration + schema.sql + SQL test (`supabase/tests/leave_group_test.sql`); not applied to production
-- [ ] iOS implemented, leaveGroup.json passes, acceptance flow passes on simulator
-- [ ] Android implemented, leaveGroup.json passes, acceptance flow passes on emulator
-- [ ] ja / zh-Hans / zh-Hant strings
+- [x] Migration + schema.sql + SQL test (`supabase/tests/leave_group_test.sql`, passes on the local runner); not applied to production
+- [x] iOS implemented, leaveGroup.json test written (CI runs it)
+- [ ] iOS acceptance flow on simulator
+- [x] Android implemented, leaveGroup.json test written (CI runs it)
+- [ ] Android acceptance flow on emulator
+- [x] ja / zh-Hans / zh-Hant strings (machine-translated, like the rest)
 - [ ] Spec updated with anything learned

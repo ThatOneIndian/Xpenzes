@@ -180,6 +180,9 @@
     <string name="joining_group">正在加入群组…</string>
     <string name="just_now">刚刚</string>
     <string name="language">语言</string>
+    <string name="leave">退出</string>
+    <string name="leave_group">退出群组</string>
+    <string name="leave_n">退出%1$s？</string>
     <string name="link_expired">链接已过期</string>
     <string name="loading_earlier_messages">正在加载更早的消息…</string>
     <string name="members">成员</string>
@@ -199,6 +202,7 @@
     <string name="mute">静音</string>
     <string name="n_added_n2_pending_your_share_will_be_about_n3">%1$s 添加了“%2$s”（待定）— 你的分摊金额约为 %3$s</string>
     <string name="n_added_n2_your_share_is_n3">%1$s 添加了“%2$s”— 你的分摊金额为 %3$s</string>
+    <string name="n_becomes_the_owner">%1$s将成为群主。</string>
     <string name="n_commented_on_n2_n3">%1$s 评论了“%2$s”：%3$s</string>
     <plurals name="n_comments">
         <item quantity="other">%1$s 条评论</item>
@@ -309,6 +313,7 @@
     <string name="remove_n_from_the_group">将%1$s移出群组？</string>
     <string name="rent">房租</string>
     <string name="repeating">定期支出</string>
+    <string name="repeating_expenses_youre_part_of_will_stop">与你相关的定期支出将停止。</string>
     <string name="requested">已请求</string>
     <string name="resend">重新发送</string>
     <string name="resend_in_n_s">%1$s 秒后重新发送</string>
@@ -442,8 +447,11 @@
     <string name="you_are_owed">应收</string>
     <string name="you_arent_in_any_groups_yet_create_one">你还没有加入任何群组。创建一个吧！</string>
     <string name="you_can_also_tap_the_link_in_the_email_on_this_phone">你也可以在本手机上点击邮件中的链接。</string>
+    <string name="you_can_leave_once_your_balance_in_this_group_is_zero_settle">你在此群组的余额为零后才能退出。请先与所有人结清。</string>
     <string name="you_can_remind_n_again_in_about_n2_h">大约 %2$s 小时后可再次提醒%1$s。</string>
     <string name="you_cant_disconnect_your_only_way_to_sign_in">不能取消关联唯一的登录方式。</string>
+    <string name="you_cant_leave_this_group">你无法退出此群组。</string>
+    <string name="you_cant_leave_yet">暂时无法退出</string>
     <string name="you_cant_settle_more_than_whats_owed">结算金额不能超过欠款。</string>
     <string name="you_joined_this_group_tap_plus_next_to_someone_to_send_them">你已加入此群组。点击成员旁的 + 即可发送好友请求。</string>
     <string name="you_need_to_be_signed_in">你需要先登录。</string>
@@ -451,6 +459,7 @@
     <string name="you_owe_n">你欠%1$s</string>
     <string name="you_owe_n_2">你欠 %1$s</string>
     <string name="you_wont_be_able_to_sign_in_with_n_any_more">之后将无法再使用 %1$s 登录。</string>
+    <string name="youll_no_longer_see_this_groups_expenses_or_chat_your_past_e">你将无法再查看此群组的支出和聊天。你过去的支出会保留在群组中。</string>
     <string name="your_account_has_been_deleted_sorry_to_see_you_go">你的账号已删除。很遗憾看到你离开！</string>
     <string name="your_current_password_is_incorrect">当前密码错误。</string>
     <string name="your_email">你的邮箱</string>
@@ -461,6 +470,8 @@
     <string name="your_share_of_this_months_expenses_will_show_up_here">你本月分摊的支出会显示在这里。</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">共同支出会保留，只是你和%1$s不再是好友。</string>
     <string name="youre_offline_messages_will_send_when_youre_back_online">你已离线。恢复联网后将发送消息。</string>
+    <string name="youre_part_of_a_pending_expense_in_this_group_finalize_or_de">此群组中有一笔与你相关的待定支出。请先确定或删除它。</string>
     <string name="youre_sending_messages_too_fast_wait_a_moment_and_try_again">你发送消息太快了。请稍等片刻再试。</string>
     <string name="youre_signed_in">你已登录</string>
+    <string name="youre_the_last_member_delete_the_group_instead">你是最后一位成员。请改为删除群组。</string>
 </resources>

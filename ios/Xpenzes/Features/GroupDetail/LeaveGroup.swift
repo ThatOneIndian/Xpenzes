@@ -54,11 +54,11 @@ enum LeaveGroupLogic {
     /// From what group detail loaded.
     static func check(me: UUID, data: GroupDetailData) -> Check<UUID> {
         let pending = data.expenses.filter(\.isPending).map { e in
-            Pending(paidBy: e.paidBy, shares: Dictionary(
+            Pending<UUID>(paidBy: e.paidBy, shares: Dictionary(
                 data.shares.filter { $0.expenseID == e.id }.map { ($0.userID, $0.amount) }, uniquingKeysWith: +))
         }
         return check(me: me, owner: data.info.createdBy,
-                     members: data.members.map { Member(id: $0.userID, fullName: $0.fullName) },
+                     members: data.members.map { Member<UUID>(id: $0.userID, fullName: $0.fullName) },
                      debts: data.debts.map { (debtor: $0.debtorID, creditor: $0.creditorID) },
                      pending: pending)
     }

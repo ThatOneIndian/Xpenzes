@@ -181,6 +181,9 @@
     <string name="joining_group">Joining group…</string>
     <string name="just_now">just now</string>
     <string name="language">Language</string>
+    <string name="leave">Leave</string>
+    <string name="leave_group">Leave group</string>
+    <string name="leave_n">Leave %1$s?</string>
     <string name="link_expired">Link expired</string>
     <string name="loading_earlier_messages">Loading earlier messages…</string>
     <string name="members">Members</string>
@@ -200,6 +203,7 @@
     <string name="mute">Mute</string>
     <string name="n_added_n2_pending_your_share_will_be_about_n3">%1$s added \"%2$s\" (pending) — your share will be about %3$s</string>
     <string name="n_added_n2_your_share_is_n3">%1$s added \"%2$s\" — your share is %3$s</string>
+    <string name="n_becomes_the_owner">%1$s becomes the owner.</string>
     <string name="n_commented_on_n2_n3">%1$s commented on \"%2$s\": %3$s</string>
     <plurals name="n_comments">
         <item quantity="one">%1$s comment</item>
@@ -312,6 +316,7 @@
     <string name="remove_n_from_the_group">Remove %1$s from the group?</string>
     <string name="rent">Rent</string>
     <string name="repeating">Repeating</string>
+    <string name="repeating_expenses_youre_part_of_will_stop">Repeating expenses you\'re part of will stop.</string>
     <string name="requested">Requested</string>
     <string name="resend">Resend</string>
     <string name="resend_in_n_s">Resend in %1$ss</string>
@@ -445,8 +450,11 @@
     <string name="you_are_owed">You are owed</string>
     <string name="you_arent_in_any_groups_yet_create_one">You aren\'t in any groups yet. Create one!</string>
     <string name="you_can_also_tap_the_link_in_the_email_on_this_phone">You can also tap the link in the email on this phone.</string>
+    <string name="you_can_leave_once_your_balance_in_this_group_is_zero_settle">You can leave once your balance in this group is zero. Settle up with everyone first.</string>
     <string name="you_can_remind_n_again_in_about_n2_h">You can remind %1$s again in about %2$s h.</string>
     <string name="you_cant_disconnect_your_only_way_to_sign_in">You can\'t disconnect your only way to sign in.</string>
+    <string name="you_cant_leave_this_group">You can\'t leave this group.</string>
+    <string name="you_cant_leave_yet">You can\'t leave yet</string>
     <string name="you_cant_settle_more_than_whats_owed">You can\'t settle more than what\'s owed.</string>
     <string name="you_joined_this_group_tap_plus_next_to_someone_to_send_them">You joined this group. Tap + next to someone to send them a friend request.</string>
     <string name="you_need_to_be_signed_in">You need to be signed in.</string>
@@ -454,6 +462,7 @@
     <string name="you_owe_n">You owe %1$s</string>
     <string name="you_owe_n_2">you owe %1$s</string>
     <string name="you_wont_be_able_to_sign_in_with_n_any_more">You won\'t be able to sign in with %1$s any more.</string>
+    <string name="youll_no_longer_see_this_groups_expenses_or_chat_your_past_e">You\'ll no longer see this group\'s expenses or chat. Your past expenses stay in the group.</string>
     <string name="your_account_has_been_deleted_sorry_to_see_you_go">Your account has been deleted. Sorry to see you go!</string>
     <string name="your_current_password_is_incorrect">Your current password is incorrect.</string>
     <string name="your_email">your email</string>
@@ -464,6 +473,8 @@
     <string name="your_share_of_this_months_expenses_will_show_up_here">Your share of this month\'s expenses will show up here.</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">Your shared expenses stay; you just won\'t be friends with %1$s any more.</string>
     <string name="youre_offline_messages_will_send_when_youre_back_online">You\'re offline. Messages will send when you\'re back online.</string>
+    <string name="youre_part_of_a_pending_expense_in_this_group_finalize_or_de">You\'re part of a pending expense in this group. Finalize or delete it first.</string>
     <string name="youre_sending_messages_too_fast_wait_a_moment_and_try_again">You\'re sending messages too fast. Wait a moment and try again.</string>
     <string name="youre_signed_in">You\'re signed in</string>
+    <string name="youre_the_last_member_delete_the_group_instead">You\'re the last member. Delete the group instead.</string>
 </resources>

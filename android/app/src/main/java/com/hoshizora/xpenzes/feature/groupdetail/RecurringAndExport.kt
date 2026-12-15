@@ -105,19 +105,37 @@ object GroupCsv {
     }
 }
 
-data class RecurringExpense(val id: Long, val description: String, val amount: BigDecimal, val currency: Currency, val frequency: String, val nextRun: LocalDate) {
+data class RecurringExpense(
+    val id: Long, val description: String, val amount: BigDecimal, val currency: Currency, val frequency: String, val nextRun: LocalDate,
+    val paidBy: String? = null,
+    /** People with a share above 0. */
+    val sharers: Set<String> = emptySet(),
+) {
     val isWeekly get() = frequency == "weekly"
+
+    /** leave-group.md rule 3.3: leaving stops it. */
+    fun involves(user: String?): Boolean = user != null && (paidBy == user || user in sharers)
 }
 
 object RecurringApi {
+    @Serializable private data class SplitRow(@kotlinx.serialization.SerialName("user_id") val userId: String? = null,
+                                              @kotlinx.serialization.SerialName("amount_owed") val amountOwed: kotlinx.serialization.json.JsonElement? = null) {
+        /** Saved as text ("12.50"); a JSON number reads the same way. */
+        val amount: BigDecimal? get() = (amountOwed as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { Money.parse(it) }
+    }
     @Serializable private data class Row(val id: Long, val description: String, val amount: String, val currency: String, val frequency: String,
-                                         @kotlinx.serialization.SerialName("next_run") val nextRun: String)
+                                         @kotlinx.serialization.SerialName("next_run") val nextRun: String,
+                                         @kotlinx.serialization.SerialName("paid_by") val paidBy: String? = null,
+                                         val splits: List<SplitRow>? = null)
 
     suspend fun list(groupId: String): List<RecurringExpense> =
-        Backend.client.from("recurring_expenses").select(Columns.raw("id, description, amount::text, currency, frequency, next_run")) {
+        Backend.client.from("recurring_expenses").select(Columns.raw("id, description, amount::text, currency, frequency, next_run, paid_by, splits")) {
             filter { eq("group_id", groupId) }; order("next_run", Order.ASCENDING)
         }.decodeList<Row>().mapNotNull { r ->
-            Money.parse(r.amount)?.let { RecurringExpense(r.id, r.description, it, Currency.of(r.currency), r.frequency, LocalDate.parse(r.nextRun)) }
+            Money.parse(r.amount)?.let {
+                RecurringExpense(r.id, r.description, it, Currency.of(r.currency), r.frequency, LocalDate.parse(r.nextRun), r.paidBy,
+                    r.splits.orEmpty().filter { s -> (s.amount?.signum() ?: 0) > 0 }.mapNotNull { s -> s.userId }.toSet())
+            }
         }
 
     /** Rule 3: past expenses stay; only the schedule goes. */
@@ -125,8 +143,9 @@ object RecurringApi {
 }
 
 @Composable
-fun RecurringSection(groupId: String, refreshKey: Any?) {
+fun RecurringSection(groupId: String, refreshKey: Any?, onItems: (List<RecurringExpense>) -> Unit = {}) {
     var items by remember { mutableStateOf<List<RecurringExpense>>(emptyList()) }
+    LaunchedEffect(items) { onItems(items) }
     var toStop by remember { mutableStateOf<RecurringExpense?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
