@@ -1,0 +1,456 @@
+{
+  "function": "leaveCheck",
+  "description": "Whether I may leave a group (specs/leave-group.md rule 2, checked in order: balance_not_zero, pending_expense, last_member) and, when I'm the owner and may leave, who becomes the owner (rule 3.2 / 4). members are the accepted members in group_members row order (oldest first); a member named \"Deleted user\" is a deleted account. debts are the group's open pair debts (any currency). pendingExpenses are the group's pending expenses with each person's share in minor units. expected.newOwner is null unless result is ok and I'm the owner.",
+  "cases": [
+    {
+      "name": "square member",
+      "me": "b",
+      "owner": "a",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        },
+        {
+          "id": "b",
+          "name": "Member B"
+        },
+        {
+          "id": "c",
+          "name": "Member C"
+        }
+      ],
+      "debts": [],
+      "pendingExpenses": [],
+      "expected": {
+        "result": "ok",
+        "newOwner": null
+      }
+    },
+    {
+      "name": "I owe someone",
+      "me": "b",
+      "owner": "a",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        },
+        {
+          "id": "b",
+          "name": "Member B"
+        },
+        {
+          "id": "c",
+          "name": "Member C"
+        }
+      ],
+      "debts": [
+        {
+          "debtor": "b",
+          "creditor": "a"
+        }
+      ],
+      "pendingExpenses": [],
+      "expected": {
+        "result": "balance_not_zero",
+        "newOwner": null
+      }
+    },
+    {
+      "name": "someone owes me",
+      "me": "b",
+      "owner": "a",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        },
+        {
+          "id": "b",
+          "name": "Member B"
+        },
+        {
+          "id": "c",
+          "name": "Member C"
+        }
+      ],
+      "debts": [
+        {
+          "debtor": "c",
+          "creditor": "b"
+        }
+      ],
+      "pendingExpenses": [],
+      "expected": {
+        "result": "balance_not_zero",
+        "newOwner": null
+      }
+    },
+    {
+      "name": "only others owe each other",
+      "me": "b",
+      "owner": "a",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        },
+        {
+          "id": "b",
+          "name": "Member B"
+        },
+        {
+          "id": "c",
+          "name": "Member C"
+        }
+      ],
+      "debts": [
+        {
+          "debtor": "c",
+          "creditor": "a"
+        }
+      ],
+      "pendingExpenses": [],
+      "expected": {
+        "result": "ok",
+        "newOwner": null
+      }
+    },
+    {
+      "name": "I paid a pending expense",
+      "me": "b",
+      "owner": "a",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        },
+        {
+          "id": "b",
+          "name": "Member B"
+        },
+        {
+          "id": "c",
+          "name": "Member C"
+        }
+      ],
+      "debts": [],
+      "pendingExpenses": [
+        {
+          "paidBy": "b",
+          "shares": {
+            "a": 500,
+            "c": 500
+          }
+        }
+      ],
+      "expected": {
+        "result": "pending_expense",
+        "newOwner": null
+      }
+    },
+    {
+      "name": "I have a share in a pending expense",
+      "me": "b",
+      "owner": "a",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        },
+        {
+          "id": "b",
+          "name": "Member B"
+        },
+        {
+          "id": "c",
+          "name": "Member C"
+        }
+      ],
+      "debts": [],
+      "pendingExpenses": [
+        {
+          "paidBy": "a",
+          "shares": {
+            "a": 500,
+            "b": 500
+          }
+        }
+      ],
+      "expected": {
+        "result": "pending_expense",
+        "newOwner": null
+      }
+    },
+    {
+      "name": "my share in a pending expense is 0",
+      "me": "b",
+      "owner": "a",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        },
+        {
+          "id": "b",
+          "name": "Member B"
+        },
+        {
+          "id": "c",
+          "name": "Member C"
+        }
+      ],
+      "debts": [],
+      "pendingExpenses": [
+        {
+          "paidBy": "a",
+          "shares": {
+            "a": 1000,
+            "b": 0
+          }
+        }
+      ],
+      "expected": {
+        "result": "ok",
+        "newOwner": null
+      }
+    },
+    {
+      "name": "pending expense between others",
+      "me": "b",
+      "owner": "a",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        },
+        {
+          "id": "b",
+          "name": "Member B"
+        },
+        {
+          "id": "c",
+          "name": "Member C"
+        }
+      ],
+      "debts": [],
+      "pendingExpenses": [
+        {
+          "paidBy": "a",
+          "shares": {
+            "a": 500,
+            "c": 500
+          }
+        }
+      ],
+      "expected": {
+        "result": "ok",
+        "newOwner": null
+      }
+    },
+    {
+      "name": "balance is checked before pending",
+      "me": "b",
+      "owner": "a",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        },
+        {
+          "id": "b",
+          "name": "Member B"
+        },
+        {
+          "id": "c",
+          "name": "Member C"
+        }
+      ],
+      "debts": [
+        {
+          "debtor": "b",
+          "creditor": "a"
+        }
+      ],
+      "pendingExpenses": [
+        {
+          "paidBy": "b",
+          "shares": {
+            "b": 1
+          }
+        }
+      ],
+      "expected": {
+        "result": "balance_not_zero",
+        "newOwner": null
+      }
+    },
+    {
+      "name": "pending is checked before last member",
+      "me": "a",
+      "owner": "a",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        }
+      ],
+      "debts": [],
+      "pendingExpenses": [
+        {
+          "paidBy": "a",
+          "shares": {
+            "a": 100
+          }
+        }
+      ],
+      "expected": {
+        "result": "pending_expense",
+        "newOwner": null
+      }
+    },
+    {
+      "name": "alone in the group",
+      "me": "a",
+      "owner": "a",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        }
+      ],
+      "debts": [],
+      "pendingExpenses": [],
+      "expected": {
+        "result": "last_member",
+        "newOwner": null
+      }
+    },
+    {
+      "name": "only deleted accounts left",
+      "me": "a",
+      "owner": "a",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        },
+        {
+          "id": "d",
+          "name": "Deleted user"
+        }
+      ],
+      "debts": [],
+      "pendingExpenses": [],
+      "expected": {
+        "result": "last_member",
+        "newOwner": null
+      }
+    },
+    {
+      "name": "owner leaves: earliest other member owns it",
+      "me": "a",
+      "owner": "a",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        },
+        {
+          "id": "b",
+          "name": "Member B"
+        },
+        {
+          "id": "c",
+          "name": "Member C"
+        }
+      ],
+      "debts": [],
+      "pendingExpenses": [],
+      "expected": {
+        "result": "ok",
+        "newOwner": "b"
+      }
+    },
+    {
+      "name": "owner leaves: deleted accounts are skipped",
+      "me": "a",
+      "owner": "a",
+      "members": [
+        {
+          "id": "d",
+          "name": "Deleted user"
+        },
+        {
+          "id": "a",
+          "name": "Member A"
+        },
+        {
+          "id": "c",
+          "name": "Member C"
+        },
+        {
+          "id": "b",
+          "name": "Member B"
+        }
+      ],
+      "debts": [],
+      "pendingExpenses": [],
+      "expected": {
+        "result": "ok",
+        "newOwner": "c"
+      }
+    },
+    {
+      "name": "owner who joined after others",
+      "me": "c",
+      "owner": "c",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        },
+        {
+          "id": "b",
+          "name": "Member B"
+        },
+        {
+          "id": "c",
+          "name": "Member C"
+        }
+      ],
+      "debts": [],
+      "pendingExpenses": [],
+      "expected": {
+        "result": "ok",
+        "newOwner": "a"
+      }
+    },
+    {
+      "name": "not the owner: no new owner",
+      "me": "c",
+      "owner": "a",
+      "members": [
+        {
+          "id": "a",
+          "name": "Member A"
+        },
+        {
+          "id": "b",
+          "name": "Member B"
+        },
+        {
+          "id": "c",
+          "name": "Member C"
+        }
+      ],
+      "debts": [],
+      "pendingExpenses": [],
+      "expected": {
+        "result": "ok",
+        "newOwner": null
+      }
+    }
+  ]
+}

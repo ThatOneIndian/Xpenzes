@@ -22,6 +22,10 @@ struct GroupDetailView: View {
     @State private var notInvolved = false
     /// Rule 5: right after joining by invite, suggest adding the members as friends (once).
     @State private var showJoinHint = false
+    /// leave-group.md: the confirmation, with rule 4's owner line when I own the group.
+    @State private var confirmLeave = false
+    @State private var leaveNewOwnerName: String?
+    @State private var showSummary = false
 
     init(groupID: UUID, name: String?) {
         _model = State(initialValue: GroupDetailModel(groupID: groupID))
@@ -94,6 +98,7 @@ struct GroupDetailView: View {
             .alert("Permission Denied", isPresented: $notInvolved) { Button("OK") {} } message: {
                 Text("Only the two people in this debt can settle it.")
             }
+            .sheet(isPresented: $showSummary) { GroupSummarySheet(model: model, me: me) }
             .sheet(isPresented: $showInviteLink) { InviteLinkSheet(model: model, isOwner: isOwner) }
             .sheet(isPresented: $showEdit) { EditGroupSheet(model: model) { router.backToGroups() } }
             .confirmationDialog("Remove member", isPresented: .constant(memberToRemove != nil), presenting: memberToRemove) { member in
@@ -104,6 +109,19 @@ struct GroupDetailView: View {
             } message: { member in
                 Text("Remove \(member.fullName) from the group?")
             }
+            .alert("You can't leave yet", isPresented: .constant(model.leaveBlocker != nil)) {
+                Button("OK") { model.leaveBlocker = nil }
+            } message: { Text(model.leaveBlocker?.message ?? "") }
+            .confirmationDialog(String(localized: "Leave \(title)?", bundle: .ui), isPresented: $confirmLeave, titleVisibility: .visible) {
+                Button("Leave", role: .destructive) {
+                    Task { if await model.leave(userID: me) { router.backToGroups() } }
+                }
+                .accessibilityIdentifier("leave_group_confirm_button")
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(LeaveGroupLogic.confirmMessage(newOwnerName: leaveNewOwnerName,
+                                                    stopsRepeating: recurring.contains { $0.involves(me) }))
+            }
             .alert("Something went wrong", isPresented: .constant(model.actionError != nil)) {
                 Button("OK") { model.actionError = nil }
             } message: { Text(model.actionError ?? "") }
@@ -113,7 +131,7 @@ struct GroupDetailView: View {
     /// Rule 4: the group's expenses as CSV, then the share sheet.
     private func export(_ data: GroupDetailData) {
         guard !data.expenses.isEmpty else { nothingToExport = true; return }
-        let csv = GroupCSV.build(expenses: data.expenses, members: data.members, shares: data.shares)
+        let csv = GroupCSV.build(expenses: data.expenses, members: data.people, shares: data.shares)
         do { exportFile = ShareFile(url: try GroupCSV.write(csv, name: GroupCSV.fileName(group: title))) }
         catch { model.actionError = String(localized: "Could not create the CSV file.", bundle: .ui) }
     }
@@ -160,6 +178,12 @@ struct GroupDetailView: View {
                         Text(title).font(Theme.display(30, .semibold)).foregroundStyle(Theme.Colors.text)
                             .accessibilityIdentifier("group_title")
                         Spacer()
+                        // specs/group-summary.md
+                        Button { showSummary = true } label: {
+                            Label("Summary", systemImage: "chart.pie")
+                                .font(Theme.body(Theme.FontSize.small, .medium))
+                        }
+                        .accessibilityIdentifier("group_summary_button")
                         HStack(spacing: 6) {
                             NavigationLink(value: GroupsRoute.chat(groupID: model.groupID, title: title)) {
                                 Label("Chat", systemImage: "bubble.left.and.bubble.right")
@@ -176,6 +200,7 @@ struct GroupDetailView: View {
                     balancesSection(data)
                     RecurringSection(groupID: model.groupID, items: $recurring)
                     expensesSection(data)
+                    if !isDirect { leaveButton(data) }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 96)
@@ -191,6 +216,33 @@ struct GroupDetailView: View {
             .accessibilityIdentifier("add_expense_button")
             .padding(20)
         }
+    }
+
+    // MARK: Leave (specs/leave-group.md)
+
+    private func leaveButton(_ data: GroupDetailData) -> some View {
+        Button(role: .destructive) {
+            switch model.leaveCheck(me: me) {
+            case .blocked(let blocker):
+                model.leaveBlocker = blocker
+            case .allowed(let newOwner):
+                leaveNewOwnerName = newOwner.flatMap { id in data.members.first { $0.userID == id }?.fullName }
+                confirmLeave = true
+            case nil:
+                break
+            }
+        } label: {
+            HStack(spacing: 8) {
+                if model.leaving { ProgressView().tint(Theme.Colors.danger) }
+                Label("Leave group", systemImage: "rectangle.portrait.and.arrow.right")
+            }
+            .font(Theme.body(Theme.FontSize.body, .semibold))
+            .foregroundStyle(Theme.Colors.danger)
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .disabled(model.leaving)
+        .padding(.top, 12)
+        .accessibilityIdentifier("leave_group_button")
     }
 
     // MARK: Members (sub-slice 5)
@@ -409,7 +461,7 @@ struct GroupDetailView: View {
                     Text("No expenses match.").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
                 }
                 ForEach(model.visibleExpenses) { expense in
-                    Button { selectedExpense = expense } label: { ExpenseRow(expense: expense, members: data.members, me: me) }
+                    Button { selectedExpense = expense } label: { ExpenseRow(expense: expense, members: data.people, me: me) }
                         .accessibilityIdentifier("expense_row_\(expense.id)")
                 }
             }
@@ -497,7 +549,7 @@ private struct ExpenseDetailSheet: View {
     }
 
     var body: some View {
-        let members = model.data?.members ?? []
+        let members = model.data?.people ?? []
         let category = ExpenseCategory.of(expense.isSettlement ? "settlement" : expense.category)
         let shares = (model.data?.shares ?? []).filter { $0.expenseID == expense.id && $0.amount > 0 }
         let payer = members.first { $0.userID == expense.paidBy }?.fullName ?? String(localized: "Unknown member", bundle: .ui)

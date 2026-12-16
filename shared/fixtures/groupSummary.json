@@ -1,0 +1,72 @@
+{
+ "function": "SpendingSummary.compute",
+ "description": "specs/group-summary.md. Counted expenses: not settlements (category 'settlement' or description starting with 💸), not pending, createdAt >= since (since null = all time). Convert each amount with its expense's homeRate (home units per 1 unit of the expense currency). total, each person's paid and share, and each category are summed at full precision, then rounded half away from zero to homeDecimals; net = rounded paid - rounded share. People: every member (even at zero) plus anyone else whose rounded paid or share is non-zero (former: true). Order: biggest share first, ties in member order, former members after members on a tie, by id. Categories: missing category = general, rounded-zero rows hidden, biggest first, ties in the standard order (general, food, groceries, transport, travel, rent, utilities, entertainment, shopping). pendingCount = pending, non-settlement expenses in the period.",
+ "cases": [
+  { "name": "equal dinner and a two-person taxi", "homeDecimals": 2, "since": null, "members": ["a", "b", "c"],
+    "expenses": [
+      {"id": 1, "paidBy": "a", "amount": "90.00", "homeRate": "1", "category": "food", "description": "Dinner", "createdAt": "2026-12-02T10:00:00Z", "isPending": false},
+      {"id": 2, "paidBy": "b", "amount": "30.00", "homeRate": "1", "category": "transport", "description": "Taxi", "createdAt": "2026-12-03T10:00:00Z", "isPending": false}
+    ],
+    "shares": [{"expenseId": 1, "userId": "a", "amount": "30.00"}, {"expenseId": 1, "userId": "b", "amount": "30.00"}, {"expenseId": 1, "userId": "c", "amount": "30.00"}, {"expenseId": 2, "userId": "a", "amount": "15.00"}, {"expenseId": 2, "userId": "b", "amount": "15.00"}],
+    "expected": {"total": "120.00", "count": 2, "pendingCount": 0, "people": [{"id": "a", "paid": "90.00", "share": "45.00", "net": "45.00", "former": false}, {"id": "b", "paid": "30.00", "share": "45.00", "net": "-15.00", "former": false}, {"id": "c", "paid": "0.00", "share": "30.00", "net": "-30.00", "former": false}], "categories": [{"id": "food", "amount": "90.00"}, {"id": "transport", "amount": "30.00"}]}
+  },
+  { "name": "settlements (both markers) and pending expenses are not counted", "homeDecimals": 2, "since": null, "members": ["a", "b", "c"],
+    "expenses": [
+      {"id": 1, "paidBy": "a", "amount": "90.00", "homeRate": "1", "category": "food", "description": "Dinner", "createdAt": "2026-12-02T10:00:00Z", "isPending": false},
+      {"id": 2, "paidBy": "c", "amount": "30.00", "homeRate": "1", "category": "settlement", "description": "Settle up", "createdAt": "2026-12-04T10:00:00Z", "isPending": false},
+      {"id": 3, "paidBy": "b", "amount": "10.00", "homeRate": "1", "category": "general", "description": "💸 Paid back", "createdAt": "2026-12-04T11:00:00Z", "isPending": false},
+      {"id": 4, "paidBy": "b", "amount": "60.00", "homeRate": "1", "category": "transport", "description": "Car rental", "createdAt": "2026-12-05T10:00:00Z", "isPending": true}
+    ],
+    "shares": [{"expenseId": 1, "userId": "a", "amount": "30.00"}, {"expenseId": 1, "userId": "b", "amount": "30.00"}, {"expenseId": 1, "userId": "c", "amount": "30.00"}, {"expenseId": 2, "userId": "a", "amount": "30.00"}, {"expenseId": 3, "userId": "a", "amount": "10.00"}, {"expenseId": 4, "userId": "a", "amount": "20.00"}, {"expenseId": 4, "userId": "b", "amount": "20.00"}, {"expenseId": 4, "userId": "c", "amount": "20.00"}],
+    "expected": {"total": "90.00", "count": 1, "pendingCount": 1, "people": [{"id": "a", "paid": "90.00", "share": "30.00", "net": "60.00", "former": false}, {"id": "b", "paid": "0.00", "share": "30.00", "net": "-30.00", "former": false}, {"id": "c", "paid": "0.00", "share": "30.00", "net": "-30.00", "former": false}], "categories": [{"id": "food", "amount": "90.00"}]}
+  },
+  { "name": "mixed currencies convert at each expense's rate", "homeDecimals": 2, "since": null, "members": ["a", "b", "c"],
+    "expenses": [
+      {"id": 1, "paidBy": "a", "amount": "3000", "homeRate": "0.0065", "category": "travel", "description": "Shinkansen", "createdAt": "2026-12-02T10:00:00Z", "isPending": false},
+      {"id": 2, "paidBy": "b", "amount": "10.00", "homeRate": "1.08", "category": "food", "description": "Crepes", "createdAt": "2026-12-03T10:00:00Z", "isPending": false}
+    ],
+    "shares": [{"expenseId": 1, "userId": "a", "amount": "1000"}, {"expenseId": 1, "userId": "b", "amount": "1000"}, {"expenseId": 1, "userId": "c", "amount": "1000"}, {"expenseId": 2, "userId": "a", "amount": "5.00"}, {"expenseId": 2, "userId": "b", "amount": "5.00"}],
+    "expected": {"total": "30.30", "count": 2, "pendingCount": 0, "people": [{"id": "a", "paid": "19.50", "share": "11.90", "net": "7.60", "former": false}, {"id": "b", "paid": "10.80", "share": "11.90", "net": "-1.10", "former": false}, {"id": "c", "paid": "0.00", "share": "6.50", "net": "-6.50", "former": false}], "categories": [{"id": "travel", "amount": "19.50"}, {"id": "food", "amount": "10.80"}]}
+  },
+  { "name": "yen home currency rounds to whole yen; missing category is general", "homeDecimals": 0, "since": null, "members": ["a", "b", "c"],
+    "expenses": [
+      {"id": 1, "paidBy": "a", "amount": "10.00", "homeRate": "153.846153", "category": null, "description": "Snacks", "createdAt": "2026-12-02T10:00:00Z", "isPending": false}
+    ],
+    "shares": [{"expenseId": 1, "userId": "a", "amount": "3.34"}, {"expenseId": 1, "userId": "b", "amount": "3.33"}, {"expenseId": 1, "userId": "c", "amount": "3.33"}],
+    "expected": {"total": "1538", "count": 1, "pendingCount": 0, "people": [{"id": "a", "paid": "1538", "share": "514", "net": "1024", "former": false}, {"id": "b", "paid": "0", "share": "512", "net": "-512", "former": false}, {"id": "c", "paid": "0", "share": "512", "net": "-512", "former": false}], "categories": [{"id": "general", "amount": "1538"}]}
+  },
+  { "name": "this month only (since), pending counted in the period only", "homeDecimals": 2, "since": "2026-12-01T00:00:00Z", "members": ["a", "b"],
+    "expenses": [
+      {"id": 1, "paidBy": "a", "amount": "40.00", "homeRate": "1", "category": "rent", "description": "November rent", "createdAt": "2026-11-30T23:59:59Z", "isPending": false},
+      {"id": 2, "paidBy": "b", "amount": "25.00", "homeRate": "1", "category": "groceries", "description": "Groceries", "createdAt": "2026-12-01T00:00:00Z", "isPending": false},
+      {"id": 3, "paidBy": "a", "amount": "8.00", "homeRate": "1", "category": "food", "description": "Old quote", "createdAt": "2026-11-20T10:00:00Z", "isPending": true},
+      {"id": 4, "paidBy": "b", "amount": "12.00", "homeRate": "1", "category": "food", "description": "New quote", "createdAt": "2026-12-10T10:00:00Z", "isPending": true}
+    ],
+    "shares": [{"expenseId": 1, "userId": "a", "amount": "20.00"}, {"expenseId": 1, "userId": "b", "amount": "20.00"}, {"expenseId": 2, "userId": "a", "amount": "10.00"}, {"expenseId": 2, "userId": "b", "amount": "15.00"}, {"expenseId": 3, "userId": "a", "amount": "4.00"}, {"expenseId": 3, "userId": "b", "amount": "4.00"}, {"expenseId": 4, "userId": "a", "amount": "6.00"}, {"expenseId": 4, "userId": "b", "amount": "6.00"}],
+    "expected": {"total": "25.00", "count": 1, "pendingCount": 1, "people": [{"id": "b", "paid": "25.00", "share": "15.00", "net": "10.00", "former": false}, {"id": "a", "paid": "0.00", "share": "10.00", "net": "-10.00", "former": false}], "categories": [{"id": "groceries", "amount": "25.00"}]}
+  },
+  { "name": "former members are listed after members on a tie; idle members still show", "homeDecimals": 2, "since": null, "members": ["b", "a", "c", "d"],
+    "expenses": [
+      {"id": 1, "paidBy": "x", "amount": "60.00", "homeRate": "1", "category": "entertainment", "description": "Concert", "createdAt": "2026-12-02T10:00:00Z", "isPending": false},
+      {"id": 2, "paidBy": "a", "amount": "20.00", "homeRate": "1", "category": "food", "description": "Drinks", "createdAt": "2026-12-02T12:00:00Z", "isPending": false}
+    ],
+    "shares": [{"expenseId": 1, "userId": "x", "amount": "15.00"}, {"expenseId": 1, "userId": "a", "amount": "15.00"}, {"expenseId": 1, "userId": "b", "amount": "15.00"}, {"expenseId": 1, "userId": "c", "amount": "15.00"}, {"expenseId": 2, "userId": "a", "amount": "10.00"}, {"expenseId": 2, "userId": "b", "amount": "10.00"}],
+    "expected": {"total": "80.00", "count": 2, "pendingCount": 0, "people": [{"id": "b", "paid": "0.00", "share": "25.00", "net": "-25.00", "former": false}, {"id": "a", "paid": "20.00", "share": "25.00", "net": "-5.00", "former": false}, {"id": "c", "paid": "0.00", "share": "15.00", "net": "-15.00", "former": false}, {"id": "x", "paid": "60.00", "share": "15.00", "net": "45.00", "former": true}, {"id": "d", "paid": "0.00", "share": "0.00", "net": "0.00", "former": false}], "categories": [{"id": "entertainment", "amount": "60.00"}, {"id": "food", "amount": "20.00"}]}
+  },
+  { "name": "category ties keep the standard order", "homeDecimals": 2, "since": null, "members": ["a", "b"],
+    "expenses": [
+      {"id": 1, "paidBy": "a", "amount": "20.00", "homeRate": "1", "category": "transport", "description": "Bus pass", "createdAt": "2026-12-02T10:00:00Z", "isPending": false},
+      {"id": 2, "paidBy": "b", "amount": "20.00", "homeRate": "1", "category": "food", "description": "Lunch", "createdAt": "2026-12-03T10:00:00Z", "isPending": false}
+    ],
+    "shares": [{"expenseId": 1, "userId": "a", "amount": "10.00"}, {"expenseId": 1, "userId": "b", "amount": "10.00"}, {"expenseId": 2, "userId": "a", "amount": "10.00"}, {"expenseId": 2, "userId": "b", "amount": "10.00"}],
+    "expected": {"total": "40.00", "count": 2, "pendingCount": 0, "people": [{"id": "a", "paid": "20.00", "share": "20.00", "net": "0.00", "former": false}, {"id": "b", "paid": "20.00", "share": "20.00", "net": "0.00", "former": false}], "categories": [{"id": "food", "amount": "20.00"}, {"id": "transport", "amount": "20.00"}]}
+  },
+  { "name": "nothing counted: zeros for members, no categories", "homeDecimals": 2, "since": null, "members": ["a", "b"],
+    "expenses": [
+      {"id": 1, "paidBy": "b", "amount": "15.00", "homeRate": "1", "category": "settlement", "description": "Settle up", "createdAt": "2026-12-02T10:00:00Z", "isPending": false}
+    ],
+    "shares": [{"expenseId": 1, "userId": "a", "amount": "15.00"}],
+    "expected": {"total": "0.00", "count": 0, "pendingCount": 0, "people": [{"id": "a", "paid": "0.00", "share": "0.00", "net": "0.00", "former": false}, {"id": "b", "paid": "0.00", "share": "0.00", "net": "0.00", "former": false}], "categories": []}
+  }
+ ]
+}
