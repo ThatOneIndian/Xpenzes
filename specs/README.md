@@ -29,5 +29,6 @@ Build order (each is one vertical slice, iOS then Android):
 | 17 | [pay-links](pay-links.md) | none | ☐ | ☐ |
 | 18 | [pending-expenses](pending-expenses.md) | none | ☑ | ☑ |
 | 19 | [leave-group](leave-group.md) | none | ◐ built, not walked | ◐ built, not walked |
+| 20 | [group-summary](group-summary.md) | none | ☑ | ☑ |
 
 Legacy paths are relative to `legacy-expo/`.

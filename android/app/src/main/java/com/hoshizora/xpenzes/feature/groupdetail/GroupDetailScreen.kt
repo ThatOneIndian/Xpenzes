@@ -159,6 +159,7 @@ fun GroupDetailScreen(
     // leave-group.md: the confirmation (with rule 4's owner line) and the repeating expenses I'm in.
     var confirmLeave by remember { mutableStateOf<List<String>?>(null) }
     var recurring by remember { mutableStateOf<List<RecurringExpense>>(emptyList()) }
+    var showSummary by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().testTag("group_detail_screen")) {
         Column(Modifier.fillMaxSize()) {
@@ -202,6 +203,10 @@ fun GroupDetailScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(title, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, color = XpenzesColors.text,
                                 modifier = Modifier.weight(1f).testTag("group_title"))
+                            // specs/group-summary.md
+                            TextButton(onClick = { showSummary = true }, modifier = Modifier.testTag("group_summary_button")) {
+                                Text(str(R.string.summary), color = XpenzesColors.accent)
+                            }
                             OutlinedButton(onClick = { onOpenChat(title) }, modifier = Modifier.testTag("group_chat_button")) {
                                 Text(str(R.string.chat), color = XpenzesColors.accent)
                                 ChatUnreadBadge(unreadByGroup[groupId]?.unreadCount ?: 0, "group_chat_unread_badge", Modifier.padding(start = 8.dp))
@@ -275,6 +280,7 @@ fun GroupDetailScreen(
     }
     cardMember?.let { m -> MemberCardSheet(m.userId, m.fullName, m.firstName) { cardMember = null } }
     if (showInviteFriends && userId != null) InviteFriendsSheet(userId, groupId, vm) { showInviteFriends = false }
+    if (showSummary && data != null) GroupSummarySheet(data, me, prefs) { showSummary = false }
     if (showInviteLink && data != null) InviteLinkSheet(data, isOwner, vm) { showInviteLink = false }
     if (showEdit && data != null) EditGroupSheet(data, vm, userId, onDismiss = { showEdit = false }, onDeleted = { showEdit = false; onDeleted() })
     settling?.let { d ->

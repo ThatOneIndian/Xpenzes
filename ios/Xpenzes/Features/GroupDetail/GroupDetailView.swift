@@ -25,6 +25,7 @@ struct GroupDetailView: View {
     /// leave-group.md: the confirmation, with rule 4's owner line when I own the group.
     @State private var confirmLeave = false
     @State private var leaveNewOwnerName: String?
+    @State private var showSummary = false
 
     init(groupID: UUID, name: String?) {
         _model = State(initialValue: GroupDetailModel(groupID: groupID))
@@ -97,6 +98,7 @@ struct GroupDetailView: View {
             .alert("Permission Denied", isPresented: $notInvolved) { Button("OK") {} } message: {
                 Text("Only the two people in this debt can settle it.")
             }
+            .sheet(isPresented: $showSummary) { GroupSummarySheet(model: model, me: me) }
             .sheet(isPresented: $showInviteLink) { InviteLinkSheet(model: model, isOwner: isOwner) }
             .sheet(isPresented: $showEdit) { EditGroupSheet(model: model) { router.backToGroups() } }
             .confirmationDialog("Remove member", isPresented: .constant(memberToRemove != nil), presenting: memberToRemove) { member in
@@ -176,6 +178,12 @@ struct GroupDetailView: View {
                         Text(title).font(Theme.display(30, .semibold)).foregroundStyle(Theme.Colors.text)
                             .accessibilityIdentifier("group_title")
                         Spacer()
+                        // specs/group-summary.md
+                        Button { showSummary = true } label: {
+                            Label("Summary", systemImage: "chart.pie")
+                                .font(Theme.body(Theme.FontSize.small, .medium))
+                        }
+                        .accessibilityIdentifier("group_summary_button")
                         HStack(spacing: 6) {
                             NavigationLink(value: GroupsRoute.chat(groupID: model.groupID, title: title)) {
                                 Label("Chat", systemImage: "bubble.left.and.bubble.right")
