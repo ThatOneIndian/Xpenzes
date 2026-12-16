@@ -47,6 +47,29 @@
         }
       }
     },
+    "%@ becomes the owner.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@さんがオーナーになります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@将成为群主。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@將成為群主。"
+          }
+        }
+      }
+    },
     "%@ commented on \"%@\": %@": {
       "extractionState": "manual",
       "localizations": {
@@ -4936,6 +4959,75 @@
         }
       }
     },
+    "Leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出"
+          }
+        }
+      }
+    },
+    "Leave %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を退出しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出%@？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要退出%@嗎？"
+          }
+        }
+      }
+    },
+    "Leave group": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループを退出"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出群组"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出群組"
+          }
+        }
+      }
+    },
     "Link expired": {
       "extractionState": "manual",
       "localizations": {
@@ -7209,6 +7301,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "定期支出"
+          }
+        }
+      }
+    },
+    "Repeating expenses you're part of will stop.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたが関わる定期的な支出は停止されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与你相关的定期支出将停止。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "與你相關的定期支出將停止。"
           }
         }
       }
@@ -10341,6 +10456,29 @@
         }
       }
     },
+    "You can leave once your balance in this group is zero. Settle up with everyone first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このグループでの残高がゼロになると退出できます。先に全員と精算してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在此群组的余额为零后才能退出。请先与所有人结清。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在此群組的餘額為零後才能退出。請先與所有人結清。"
+          }
+        }
+      }
+    },
     "You can remind %@ again %@.": {
       "extractionState": "manual",
       "localizations": {
@@ -10383,6 +10521,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法取消連結唯一的登入方式。"
+          }
+        }
+      }
+    },
+    "You can't leave this group.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このグループは退出できません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你无法退出此群组。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你無法退出此群組。"
+          }
+        }
+      }
+    },
+    "You can't leave yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ退出できません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法退出"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫時無法退出"
           }
         }
       }
@@ -10525,6 +10709,29 @@
         }
       }
     },
+    "You'll no longer see this group's expenses or chat. Your past expenses stay in the group.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このグループの支出やチャットは表示されなくなります。過去の支出はグループに残ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你将无法再查看此群组的支出和聊天。你过去的支出会保留在群组中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你將無法再查看此群組的支出和聊天。你過去的支出會保留在群組中。"
+          }
+        }
+      }
+    },
     "You're offline. Messages will send when you're back online.": {
       "extractionState": "manual",
       "localizations": {
@@ -10544,6 +10751,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "你目前離線。恢復連線後就會傳送訊息。"
+          }
+        }
+      }
+    },
+    "You're part of a pending expense in this group. Finalize or delete it first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このグループに、あなたが関わる未確定の支出があります。先に確定するか削除してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此群组中有一笔与你相关的待定支出。请先确定或删除它。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此群組中有一筆與你相關的待定支出。請先確定或刪除它。"
           }
         }
       }
@@ -10590,6 +10820,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "你已登入"
+          }
+        }
+      }
+    },
+    "You're the last member. Delete the group instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたが最後のメンバーです。代わりにグループを削除してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你是最后一位成员。请改为删除群组。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你是最後一位成員。請改為刪除群組。"
           }
         }
       }
