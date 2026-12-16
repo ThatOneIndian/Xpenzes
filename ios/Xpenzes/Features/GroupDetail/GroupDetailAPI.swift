@@ -190,9 +190,11 @@ enum GroupDetailAPI {
         if !paths.isEmpty { _ = try? await Backend.client.storage.from("receipts").remove(paths: paths) }
     }
 
-    static func update(groupID: UUID, name: String, description: String?) async throws {
-        struct Update: Encodable { let name: String; let description: String? }
-        try await Backend.client.from("groups").update(Update(name: name, description: description))
+    /// `defaultCurrency` nil leaves it unchanged (specs/group-currency.md rule 7).
+    static func update(groupID: UUID, name: String, description: String?, defaultCurrency: Currency? = nil) async throws {
+        struct Update: Encodable { let name: String; let description: String?; let default_currency: String? }
+        try await Backend.client.from("groups")
+            .update(Update(name: name, description: description, default_currency: defaultCurrency?.code))
             .eq("id", value: groupID).execute()
     }
 

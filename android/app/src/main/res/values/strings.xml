@@ -96,6 +96,7 @@
     <string name="custom_amounts_cant_be_negative">Custom amounts can\'t be negative.</string>
     <string name="custom_amounts_must_be_valid_numbers">Custom amounts must be valid numbers.</string>
     <string name="decline">Decline</string>
+    <string name="default_currency">Default currency</string>
     <string name="delete">Delete</string>
     <string name="delete_account">Delete account</string>
     <string name="delete_group">Delete group</string>
@@ -242,6 +243,7 @@
     <string name="name_username_and_email_are_required">Name, username and email are required.</string>
     <string name="new_comment">New Comment</string>
     <string name="new_expense">New Expense</string>
+    <string name="new_expenses_in_this_group_start_in_this_currency">New expenses in this group start in this currency.</string>
     <string name="new_group">New Group</string>
     <string name="new_group_2">New group</string>
     <string name="new_mention">New Mention</string>
