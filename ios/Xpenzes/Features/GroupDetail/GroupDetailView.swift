@@ -791,6 +791,8 @@ private struct EditGroupSheet: View {
     @State private var description = ""
     @State private var saving = false
     @State private var confirmDelete = false
+    /// specs/group-currency.md rule 3; nil (row hidden) until loaded, or if it can't be (rule 7).
+    @State private var currency: Currency?
 
     var body: some View {
         NavigationStack {
@@ -799,10 +801,13 @@ private struct EditGroupSheet: View {
                     XTextField(placeholder: "Group name", text: $name, id: "group_name_field").textInputAutocapitalization(.words)
                     XTextField(placeholder: "Description", text: $description, id: "group_description_field")
                         .textInputAutocapitalization(.sentences)
+                    if let current = currency {
+                        GroupCurrencyPicker(currency: Binding(get: { current }, set: { currency = $0 }))
+                    }
                     PrimaryButton(title: "Save", id: "group_save_button", isLoading: saving) {
                         Task {
                             saving = true
-                            if await model.update(name: name, description: description) { dismiss() }
+                            if await model.update(name: name, description: description, defaultCurrency: currency) { dismiss() }
                             saving = false
                         }
                     }
@@ -820,6 +825,7 @@ private struct EditGroupSheet: View {
                 name = model.data?.info.name ?? ""
                 description = model.data?.info.description ?? ""
             }
+            .task { if currency == nil { currency = await GroupCurrency.load(groupID: model.groupID) } }
             .confirmationDialog("Delete this group?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete group", role: .destructive) {
                     Task {

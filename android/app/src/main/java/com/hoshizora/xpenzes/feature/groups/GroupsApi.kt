@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.groups
 
+import com.hoshizora.xpenzes.core.money.Currency
 import android.content.Context
 import androidx.core.content.edit
 import com.hoshizora.xpenzes.core.Backend
@@ -43,7 +44,10 @@ object GroupsApi {
     @Serializable private data class ProfileName(@SerialName("full_name") val fullName: String? = null)
     @Serializable private data class OtherRow(@SerialName("group_id") val groupId: String, val profiles: ProfileName? = null)
     @Serializable private data class FriendLink(@SerialName("friend_id") val friendId: String)
-    @Serializable private data class NewGroup(val name: String, val description: String?, @SerialName("created_by") val createdBy: String)
+    @Serializable private data class NewGroup(
+        val name: String, val description: String?, @SerialName("created_by") val createdBy: String,
+        @SerialName("default_currency") val defaultCurrency: String,
+    )
     @Serializable private data class Created(val id: String)
     @Serializable private data class NewMember(@SerialName("group_id") val groupId: String, @SerialName("user_id") val userId: String, val status: String)
 
@@ -81,8 +85,8 @@ object GroupsApi {
     }
 
     /** Rule 3: the group, then me as accepted and each chosen friend as pending. */
-    suspend fun createGroup(name: String, description: String?, creator: String, inviting: List<String>): String {
-        val group = Backend.client.from("groups").insert(NewGroup(name, description, creator)) {
+    suspend fun createGroup(name: String, description: String?, defaultCurrency: Currency, creator: String, inviting: List<String>): String {
+        val group = Backend.client.from("groups").insert(NewGroup(name, description, creator, defaultCurrency.code)) {
             select(Columns.list("id"))
         }.decodeSingle<Created>()
         val members = listOf(NewMember(group.id, creator, "accepted")) + inviting.map { NewMember(group.id, it, "pending") }

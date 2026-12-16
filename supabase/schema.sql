@@ -12,7 +12,8 @@
 -- migrations/20261210120000_payment_methods.sql (payment_methods, get_payment_methods,
 -- _payment_handle_ok; pay links, specs/pay-links.md) and
 -- migrations/20261210140000_native-push.sql (push_tokens.platform/apns_env, register/unregister_push_token,
--- send-push edge function sender, flush_group_chat_pushes + cron; specs/notifications.md P7-P12).
+-- send-push edge function sender, flush_group_chat_pushes + cron; specs/notifications.md P7-P12) and
+-- migrations/20261215140000_group_default_currency.sql (groups.default_currency; specs/group-currency.md).
 
 -- Extensions in use: pgcrypto, uuid-ossp, pg_net (extensions schema), pg_cron, supabase_vault.
 
@@ -55,7 +56,9 @@ create table public.groups (
   created_by uuid references public.profiles(id),
   is_direct boolean not null default false,          -- true = hidden 1:1 group for friend expenses
   invite_code text unique default substr(md5(gen_random_uuid()::text), 1, 10),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  default_currency text not null default 'USD'       -- new expenses start in it (20261215140000, specs/group-currency.md)
+    constraint groups_default_currency_valid check (default_currency in ('USD', 'JPY', 'EUR', 'GBP', 'TWD'))
 );
 
 create table public.group_members (
@@ -301,7 +304,7 @@ create policy "Owner updates group" on public.groups for update to authenticated
   using (created_by = (select auth.uid())) with check (created_by = (select auth.uid()));
 create policy "Owner deletes group" on public.groups for delete to authenticated
   using (created_by = (select auth.uid()));
--- column grant: authenticated may UPDATE only (name, description, invite_code)
+-- column grant: authenticated may UPDATE only (name, description, invite_code, default_currency)
 
 -- group_members
 create policy "Read own memberships and fellow members" on public.group_members for select to authenticated

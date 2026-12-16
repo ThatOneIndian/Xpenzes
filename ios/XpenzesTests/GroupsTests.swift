@@ -92,3 +92,36 @@ struct AppRouterTests {
         #expect(router.groupsPath == [.join(code: "later")])
     }
 }
+
+/// specs/group-currency.md
+@Suite("Group default currency")
+struct GroupCurrencyTests {
+    @Test func newExpenseStartsInTheGroupDefault() {
+        #expect(GroupCurrency.starting(draftCurrency: nil, groupDefault: .jpy) == .jpy)
+        #expect(GroupCurrency.starting(draftCurrency: nil, groupDefault: .twd) == .twd)
+    }
+
+    @Test func draftWins() {
+        #expect(GroupCurrency.starting(draftCurrency: "EUR", groupDefault: .gbp) == .eur)
+        // Drafts saved before this feature say USD; they still win.
+        #expect(GroupCurrency.starting(draftCurrency: "USD", groupDefault: .jpy) == .usd)
+    }
+
+    @Test func emptyDraftDoesNotHoldTheCurrency() {
+        #expect(GroupCurrency.draftCurrency(description: "", amount: " ", currency: "EUR") == nil)
+        #expect(GroupCurrency.draftCurrency(description: "Taxi", amount: "", currency: "EUR") == "EUR")
+        #expect(GroupCurrency.draftCurrency(description: "", amount: "12", currency: "EUR") == "EUR")
+    }
+
+    @Test func usdWhenNothingIsKnown() {
+        #expect(GroupCurrency.starting(draftCurrency: nil, groupDefault: nil) == .usd)
+    }
+
+    @Test func parse() {
+        #expect(GroupCurrency.parse("JPY") == .jpy)
+        #expect(GroupCurrency.parse("twd") == .twd)
+        #expect(GroupCurrency.parse("CAD") == nil)
+        #expect(GroupCurrency.parse(nil) == nil)
+        #expect(GroupCurrency.parse("") == nil)
+    }
+}

@@ -88,11 +88,12 @@ enum GroupsAPI {
     }
 
     /// Rule 3: the group, then me as accepted and each chosen friend as pending.
-    static func createGroup(name: String, description: String?, creator: UUID, inviting friendIDs: [UUID]) async throws -> UUID {
-        struct NewGroup: Encodable { let name: String; let description: String?; let created_by: UUID }
+    static func createGroup(name: String, description: String?, defaultCurrency: Currency, creator: UUID,
+                            inviting friendIDs: [UUID]) async throws -> UUID {
+        struct NewGroup: Encodable { let name: String; let description: String?; let created_by: UUID; let default_currency: String }
         struct Created: Decodable { let id: UUID }
         let group: Created = try await Backend.client.from("groups")
-            .insert(NewGroup(name: name, description: description, created_by: creator))
+            .insert(NewGroup(name: name, description: description, created_by: creator, default_currency: defaultCurrency.code))
             .select("id").single()
             .execute().value
 

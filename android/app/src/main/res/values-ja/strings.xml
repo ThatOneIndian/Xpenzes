@@ -94,6 +94,7 @@
     <string name="custom_amounts_cant_be_negative">カスタム金額にマイナスは使えません。</string>
     <string name="custom_amounts_must_be_valid_numbers">カスタム金額には有効な数値を入力してください。</string>
     <string name="decline">拒否</string>
+    <string name="default_currency">既定の通貨</string>
     <string name="delete">削除</string>
     <string name="delete_account">アカウントを削除</string>
     <string name="delete_group">グループを削除</string>
@@ -236,6 +237,7 @@
     <string name="name_username_and_email_are_required">氏名、ユーザー名、メールアドレスは必須です。</string>
     <string name="new_comment">新しいコメント</string>
     <string name="new_expense">新しい支出</string>
+    <string name="new_expenses_in_this_group_start_in_this_currency">このグループの新しい支出は、この通貨で始まります。</string>
     <string name="new_group">新しいグループ</string>
     <string name="new_group_2">新しいグループ</string>
     <string name="new_password">新しいパスワード</string>
