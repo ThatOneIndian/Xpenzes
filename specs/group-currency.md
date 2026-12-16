@@ -76,7 +76,7 @@ in `shared/i18n/strings.json`).
   and CI, not on a simulator or emulator. The acceptance flow is still to walk.
 
 ## Parity checklist
-- [x] Backend: migration + SQL tests pass locally (not applied to production yet)
+- [x] Backend: migration + SQL tests pass locally; applied to production 2026-12-16 (owner approved)
 - [x] iOS: unit tests (starting currency, group currency parsing) added; CI builds and runs them
 - [x] Android: unit tests added; CI builds, lints and runs them
 - [ ] Acceptance steps 1-6 on the simulator and emulator, with screenshots
