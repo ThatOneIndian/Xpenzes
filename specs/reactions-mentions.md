@@ -108,7 +108,7 @@ P5/P8 (push), `localization.md` rules 10-11 and 15 (kind + params, server-render
 
 ## Data
 Migration `supabase/migrations/20261215170000_reactions_mentions.sql`; test
-`supabase/tests/reactions_mentions_test.sql`.
+`supabase/tests/reactions_mentions_test.sql`. Applied to production 2026-12-16 (owner approved).
 
 **Columns**
 - `expense_comments.mentions uuid[] not null default '{}'`
