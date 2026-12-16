@@ -198,8 +198,8 @@ select rls_test.check((select count(*) from public.recurring_expenses where grou
 select rls_test.check(rls_test.n(format($q$update public.recurring_expenses set amount = 999 where group_id = %L$q$, rls_test.id('G1'))) = 0, 'B edits a recurring expense directly');
 select rls_test.check(public.get_or_create_direct_group(rls_test.id('A')) is not null, 'B opens a direct group with friend A');
 savepoint b_leaves;
-select rls_test.check(rls_test.n(format($q$delete from public.group_members where group_id = %L and user_id = %L$q$, rls_test.id('G1'), rls_test.id('B'))) = 1, 'B leaves G1');
-select rls_test.check(not exists (select 1 from public.expenses where group_id = rls_test.id('G1')), 'B (left) no longer reads G1 expenses');
+-- Accepted members leave through leave_group only (20261215120000, specs/leave-group.md rule 8).
+select rls_test.check(rls_test.n(format($q$delete from public.group_members where group_id = %L and user_id = %L$q$, rls_test.id('G1'), rls_test.id('B'))) = 0, 'B cannot delete their own accepted row');
 rollback to savepoint b_leaves;
 
 reset role;

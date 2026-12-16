@@ -180,6 +180,9 @@
     <string name="joining_group">グループに参加中…</string>
     <string name="just_now">たった今</string>
     <string name="language">言語</string>
+    <string name="leave">退出</string>
+    <string name="leave_group">グループを退出</string>
+    <string name="leave_n">%1$sを退出しますか？</string>
     <string name="link_expired">リンクの有効期限切れ</string>
     <string name="loading_earlier_messages">以前のメッセージを読み込み中…</string>
     <string name="members">メンバー</string>
@@ -199,6 +202,7 @@
     <string name="mute">ミュート</string>
     <string name="n_added_n2_pending_your_share_will_be_about_n3">%1$sさんが「%2$s」(未確定)を追加しました — あなたの負担額は約%3$sです</string>
     <string name="n_added_n2_your_share_is_n3">%1$sさんが「%2$s」を追加しました — あなたの負担額は%3$sです</string>
+    <string name="n_becomes_the_owner">%1$sさんがオーナーになります。</string>
     <string name="n_commented_on_n2_n3">%1$sさんが「%2$s」にコメントしました: %3$s</string>
     <plurals name="n_comments">
         <item quantity="other">コメント%1$s件</item>
@@ -309,6 +313,7 @@
     <string name="remove_n_from_the_group">%1$sさんをグループから削除しますか？</string>
     <string name="rent">家賃</string>
     <string name="repeating">定期支出</string>
+    <string name="repeating_expenses_youre_part_of_will_stop">あなたが関わる定期的な支出は停止されます。</string>
     <string name="requested">リクエスト済み</string>
     <string name="resend">再送信</string>
     <string name="resend_in_n_s">%1$s秒後に再送信</string>
@@ -442,8 +447,11 @@
     <string name="you_are_owed">受け取る金額</string>
     <string name="you_arent_in_any_groups_yet_create_one">まだグループに参加していません。作成しましょう！</string>
     <string name="you_can_also_tap_the_link_in_the_email_on_this_phone">この端末でメール内のリンクをタップすることもできます。</string>
+    <string name="you_can_leave_once_your_balance_in_this_group_is_zero_settle">このグループでの残高がゼロになると退出できます。先に全員と精算してください。</string>
     <string name="you_can_remind_n_again_in_about_n2_h">約%2$s時間後に%1$sさんへ再度リマインドできます。</string>
     <string name="you_cant_disconnect_your_only_way_to_sign_in">唯一のサインイン方法は連携を解除できません。</string>
+    <string name="you_cant_leave_this_group">このグループは退出できません。</string>
+    <string name="you_cant_leave_yet">まだ退出できません</string>
     <string name="you_cant_settle_more_than_whats_owed">未払い額を超えて精算することはできません。</string>
     <string name="you_joined_this_group_tap_plus_next_to_someone_to_send_them">グループに参加しました。メンバーの横の＋をタップすると友達リクエストを送れます。</string>
     <string name="you_need_to_be_signed_in">サインインが必要です。</string>
@@ -451,6 +459,7 @@
     <string name="you_owe_n">%1$sさんへの支払い</string>
     <string name="you_owe_n_2">支払い %1$s</string>
     <string name="you_wont_be_able_to_sign_in_with_n_any_more">今後%1$sでサインインできなくなります。</string>
+    <string name="youll_no_longer_see_this_groups_expenses_or_chat_your_past_e">このグループの支出やチャットは表示されなくなります。過去の支出はグループに残ります。</string>
     <string name="your_account_has_been_deleted_sorry_to_see_you_go">アカウントを削除しました。ご利用ありがとうございました。</string>
     <string name="your_current_password_is_incorrect">現在のパスワードが正しくありません。</string>
     <string name="your_email">あなたのメールアドレス</string>
@@ -461,6 +470,8 @@
     <string name="your_share_of_this_months_expenses_will_show_up_here">今月のあなたの負担額がここに表示されます。</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">共有した支出は残ります。%1$sさんと友達ではなくなるだけです。</string>
     <string name="youre_offline_messages_will_send_when_youre_back_online">オフラインです。オンラインに戻るとメッセージが送信されます。</string>
+    <string name="youre_part_of_a_pending_expense_in_this_group_finalize_or_de">このグループに、あなたが関わる未確定の支出があります。先に確定するか削除してください。</string>
     <string name="youre_sending_messages_too_fast_wait_a_moment_and_try_again">メッセージの送信が速すぎます。少し待ってからもう一度お試しください。</string>
     <string name="youre_signed_in">サインイン中です</string>
+    <string name="youre_the_last_member_delete_the_group_instead">あなたが最後のメンバーです。代わりにグループを削除してください。</string>
 </resources>
