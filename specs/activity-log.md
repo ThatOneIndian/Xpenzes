@@ -201,7 +201,7 @@ Non-blocking:
 - Realtime updates while the sheet is open.
 
 ## Parity checklist
-- [ ] Backend: migration + `schema.sql` + SQL test (local run passes 2026-12-15); applied to live
+- [x] Backend: migration + `schema.sql` + SQL test (local run passes 2026-12-15); applied to live 2026-12-16 (owner approved; backfill wrote 161 entries)
 - [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
 - [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
 - [ ] Screenshots of both attached to the PR
