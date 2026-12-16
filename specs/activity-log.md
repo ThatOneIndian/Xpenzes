@@ -176,7 +176,7 @@ Two accounts A and B in group G (A owner), USD unless noted.
 2. A adds "Dinner" $60, split equally → Activity's top row: "A added "Dinner" ($60.00)", "just now".
 3. A edits Dinner to $80 and renames it "Team dinner" → top row: "A edited "Team dinner"" with
    "Amount: $60.00 → $80.00", "Renamed from "Dinner"" and, with an equal split, "Split changed"
-   (each share went from $20 to $26.67). Saving again unchanged adds nothing.
+   (each share went from $30 to $40). Saving again unchanged adds nothing.
 4. B settles up with A for $40 → "B paid A $40.00" (banknote icon).
 5. A deletes "Team dinner" → "A deleted "Team dinner" ($80.00)".
 6. A adds a pending ¥12000 expense "Car rental", then finalizes it at ¥13201 →
