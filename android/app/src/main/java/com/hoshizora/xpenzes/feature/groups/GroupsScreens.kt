@@ -194,7 +194,7 @@ private fun GroupRow(group: GroupSummary, net: BigDecimal, currency: Currency, p
 // Create group
 
 @Composable
-fun CreateGroupScreen(userId: String?, onBack: () -> Unit, onCreated: (id: String, name: String) -> Unit) {
+fun CreateGroupScreen(userId: String?, homeCurrency: Currency, onBack: () -> Unit, onCreated: (id: String, name: String) -> Unit) {
     val vm: CreateGroupViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(userId) { userId?.let(vm::loadFriends) }
@@ -208,6 +208,7 @@ fun CreateGroupScreen(userId: String?, onBack: () -> Unit, onCreated: (id: Strin
         ) {
             XTextField(state.name, vm::onName, str(R.string.group_name), "group_name_field")
             XTextField(state.description, vm::onDescription, str(R.string.description_optional), "group_description_field")
+            GroupCurrencyPicker(state.currencyOrHome(homeCurrency), vm::onCurrency)
             Text(str(R.string.invite_friends), color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
             if (state.friends.isEmpty()) {
                 Text(str(R.string.add_friends_first_to_invite_them_or_share_the_groups_invite),
@@ -232,7 +233,7 @@ fun CreateGroupScreen(userId: String?, onBack: () -> Unit, onCreated: (id: Strin
                 }
             }
             state.error?.let { MessageText(it, isError = true) }
-            PrimaryButton(str(R.string.create_group), "create_group_submit", { vm.create(userId) }, isLoading = state.isSaving,
+            PrimaryButton(str(R.string.create_group), "create_group_submit", { vm.create(userId, homeCurrency) }, isLoading = state.isSaving,
                 modifier = Modifier.padding(top = 8.dp))
         }
     }

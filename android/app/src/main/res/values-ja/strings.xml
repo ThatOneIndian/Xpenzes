@@ -25,6 +25,7 @@
     <string name="added_by_you">あなたが追加</string>
     <string name="all_allocated">すべて割り当て済み ✓</string>
     <string name="all_of_its_expenses_and_receipt_photos_are_deleted_for_every">すべての支出とレシート写真が全員から削除されます。元に戻すことはできません。</string>
+    <string name="all_time">全期間</string>
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">友達全員がすでにこのグループにいるか、まだ友達がいません。</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">レシートを撮影するには、設定でカメラへのアクセスを許可してください。</string>
     <string name="already_have_an_account_sign_in">アカウントをお持ちの方はサインイン</string>
@@ -34,6 +35,7 @@
     <string name="back">戻る</string>
     <string name="balance_by_currency">通貨別の残高</string>
     <string name="balances">残高</string>
+    <string name="by_category">カテゴリ別</string>
     <string name="by_person">人別</string>
     <string name="camera_access_needed">カメラへのアクセスが必要です</string>
     <string name="can_be_at_most_n_characters">%1$s文字以内で入力してください。</string>
@@ -96,6 +98,7 @@
     <string name="custom_amounts_cant_be_negative">カスタム金額にマイナスは使えません。</string>
     <string name="custom_amounts_must_be_valid_numbers">カスタム金額には有効な数値を入力してください。</string>
     <string name="decline">拒否</string>
+    <string name="default_currency">既定の通貨</string>
     <string name="delete">削除</string>
     <string name="delete_account">アカウントを削除</string>
     <string name="delete_group">グループを削除</string>
@@ -147,6 +150,7 @@
     <string name="finalize_n">%1$sを確定</string>
     <string name="food_and_drink">飲食</string>
     <string name="forgot_password">パスワードをお忘れですか？</string>
+    <string name="former_member">元メンバー</string>
     <string name="friend">友達</string>
     <string name="friend_request_sent">友達リクエストを送信しました！</string>
     <string name="friend_requests">友達リクエスト</string>
@@ -168,6 +172,7 @@
     <string name="how_n_likes_to_be_paid">%1$sさんの希望する支払い方法</string>
     <string name="how_to_pay_me">支払い方法</string>
     <string name="if_an_account_exists_for_n_weve_sent_a_code">%1$s のアカウントが存在する場合、コードを送信しました。</string>
+    <string name="in_n_settle_ups_and_pending_expenses_arent_counted">%1$sで表示。精算と未確定の支出は含まれません。</string>
     <string name="included">含む</string>
     <string name="incorrect_password">パスワードが正しくありません</string>
     <string name="invalid_amount">無効な金額</string>
@@ -184,6 +189,9 @@
     <string name="joining_group">グループに参加中…</string>
     <string name="just_now">たった今</string>
     <string name="language">言語</string>
+    <string name="leave">退出</string>
+    <string name="leave_group">グループを退出</string>
+    <string name="leave_n">%1$sを退出しますか？</string>
     <string name="link_expired">リンクの有効期限切れ</string>
     <string name="load_more">さらに読み込む</string>
     <string name="loading_earlier_messages">以前のメッセージを読み込み中…</string>
@@ -206,6 +214,7 @@
     <string name="n_added_n2_pending_about_n3">%1$sさんが「%2$s」を追加しました（未確定、約%3$s）</string>
     <string name="n_added_n2_pending_your_share_will_be_about_n3">%1$sさんが「%2$s」(未確定)を追加しました — あなたの負担額は約%3$sです</string>
     <string name="n_added_n2_your_share_is_n3">%1$sさんが「%2$s」を追加しました — あなたの負担額は%3$sです</string>
+    <string name="n_becomes_the_owner">%1$sさんがオーナーになります。</string>
     <string name="n_commented_on_n2_n3">%1$sさんが「%2$s」にコメントしました: %3$s</string>
     <plurals name="n_comments">
         <item quantity="other">コメント%1$s件</item>
@@ -215,6 +224,7 @@
     <string name="n_deleted_n2_n3">%1$sさんが「%2$s」を削除しました（%3$s）</string>
     <string name="n_edited_a_payment_n2_paid_n3_4">%1$sさんが支払いを編集しました：%2$sさんが%3$sさんに%4$s</string>
     <string name="n_edited_n2">%1$sさんが「%2$s」を編集しました</string>
+    <string name="n_expenses">%1$s件の支出</string>
     <string name="n_finalized_n2_at_n3">%1$sさんが「%2$s」を%3$sで確定しました</string>
     <string name="n_finalized_n2_at_n3_quoted_4">%1$sさんが「%2$s」を%3$sで確定しました（見積もり%4$s）</string>
     <string name="n_finalized_n2_your_share_is_n3">%1$sさんが「%2$s」を確定しました — あなたの負担額は%3$sです</string>
@@ -229,6 +239,7 @@
     <string name="n_owes_you">%1$sさんからの受け取り</string>
     <string name="n_paid_n2">%1$sが支払い · %2$s</string>
     <string name="n_paid_n2_n3">%1$sさんが%2$sさんに%3$sを支払いました</string>
+    <string name="n_pending_expenses_arent_counted_yet">未確定の支出%1$s件はまだ含まれていません。</string>
     <string name="n_posted_a_settlement_payment_of_n2_with_you">%1$sさんがあなたとの%2$sの精算を記録しました。</string>
     <string name="n_posted_a_settlement_payment_of_n2_with_you_in_n3">%1$sさんが「%3$s」であなたとの%2$sの精算を記録しました。</string>
     <string name="n_recorded_that_n2_paid_n3_4">%1$sさんが記録：%2$sさんが%3$sさんに%4$sを支払いました</string>
@@ -241,6 +252,7 @@
     <string name="name_username_and_email_are_required">氏名、ユーザー名、メールアドレスは必須です。</string>
     <string name="new_comment">新しいコメント</string>
     <string name="new_expense">新しい支出</string>
+    <string name="new_expenses_in_this_group_start_in_this_currency">このグループの新しい支出は、この通貨で始まります。</string>
     <string name="new_group">新しいグループ</string>
     <string name="new_group_2">新しいグループ</string>
     <string name="new_password">新しいパスワード</string>
@@ -259,6 +271,7 @@
     <string name="no_pending_friend_requests">保留中の友達リクエストはありません。</string>
     <string name="no_pending_group_invites">保留中のグループ招待はありません。</string>
     <string name="no_recent_activity">最近のアクティビティはありません。</string>
+    <string name="no_spending_in_this_period">この期間の支出はありません。</string>
     <string name="nobody_assigned">誰も割り当てられていません</string>
     <string name="not_found">見つかりません</string>
     <string name="not_in_balances_yet">まだ残高に含まれていません</string>
@@ -282,6 +295,7 @@
     <string name="paid_by_card_enter_the_amount_on_your_statement">カードで支払いましたか？明細の金額を入力してください。</string>
     <string name="paid_by_n_n2">支払い：%1$s · %2$s</string>
     <string name="paid_n_record_it_below_so_your_balance_updates">%1$sさんに支払いましたか？残高に反映されるよう、下で記録してください。</string>
+    <string name="paid_n_share_n2">支払い %1$s · 負担 %2$s</string>
     <string name="password">パスワード</string>
     <string name="password_changed">パスワードを変更しました</string>
     <string name="passwords_dont_match">パスワードが一致しません</string>
@@ -329,6 +343,7 @@
     <string name="rent">家賃</string>
     <string name="repeating">定期支出</string>
     <string name="repeating_expense_n_was_added_n2">定期的な支出「%1$s」が追加されました（%2$s）</string>
+    <string name="repeating_expenses_youre_part_of_will_stop">あなたが関わる定期的な支出は停止されます。</string>
     <string name="requested">リクエスト済み</string>
     <string name="resend">再送信</string>
     <string name="resend_in_n_s">%1$s秒後に再送信</string>
@@ -337,6 +352,8 @@
     <string name="reset_link">リンクをリセット</string>
     <string name="reset_password">パスワードを再設定</string>
     <string name="s_100_percent_allocated">100%% 割り当て済み ✓</string>
+    <string name="s_1_expense">1件の支出</string>
+    <string name="s_1_pending_expense_isnt_counted_yet">未確定の支出1件はまだ含まれていません。</string>
     <string name="same_password">同じパスワードです</string>
     <string name="save">保存</string>
     <string name="save_changes">変更を保存</string>
@@ -358,6 +375,7 @@
     <string name="settlement">精算</string>
     <string name="settlement_failed">精算に失敗しました</string>
     <string name="share">共有</string>
+    <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">負担額は各自が負担する支出の分です。精算は含まれないため、借りている金額ではありません。</string>
     <string name="shares_scale_with_tax_so_they_add_up_to_the_total">各自の負担額は税に合わせて調整され、合計と一致します。</string>
     <string name="shopping">買い物</string>
     <string name="show_all">すべて表示</string>
@@ -370,6 +388,7 @@
     <string name="something_went_wrong">問題が発生しました</string>
     <string name="something_went_wrong_2">問題が発生しました。</string>
     <string name="something_went_wrong_please_try_again">問題が発生しました。もう一度お試しください。</string>
+    <string name="spending_summary">支出サマリー</string>
     <string name="split">割り勘</string>
     <string name="split_changed">割り勘を変更</string>
     <string name="split_expenses_not_friendships">割り勘しても、友情は割らない</string>
@@ -381,6 +400,7 @@
     <string name="stop_repeating">繰り返しを停止</string>
     <string name="submission_error">送信エラー</string>
     <string name="success">完了</string>
+    <string name="summary">サマリー</string>
     <string name="system_default">システム設定に従う</string>
     <string name="take_photo">写真を撮る</string>
     <string name="tax">税</string>
@@ -404,6 +424,7 @@
     <string name="this_group_has_no_expenses_yet">このグループにはまだ支出がありません。</string>
     <string name="this_group_has_no_invite_link">このグループには招待リンクがありません。</string>
     <string name="this_is_permanent">この操作は取り消せません。</string>
+    <string name="this_month">今月</string>
     <string name="this_months_spending">今月の支出</string>
     <string name="this_n_account_is_already_linked_to_another_xpenzes_account">この%1$sアカウントはすでに別のXpenzesアカウントに連携されています。</string>
     <string name="this_reset_link_is_no_longer_valid_request_a_new_one_on_this">この再設定リンクは無効になりました。この端末で新しいリンクをリクエストしてください。</string>
@@ -420,6 +441,7 @@
     <string name="too_short">短すぎます</string>
     <string name="total">合計</string>
     <string name="total_n">合計 %1$s</string>
+    <string name="total_spent">支出合計</string>
     <string name="total_with_tax_n">税込合計：%1$s</string>
     <string name="total_youve_paid">あなたの支払い合計</string>
     <string name="transport">交通</string>
@@ -454,6 +476,7 @@
     <string name="well_email_you_a_code_to_set_a_new_one">新しいパスワードを設定するためのコードをメールでお送りします。</string>
     <string name="what_was_it_for">何の支出ですか？</string>
     <string name="whats_this_for">何の支払いですか？</string>
+    <string name="who_paid_what">誰がいくら払ったか</string>
     <string name="xpenzes">Xpenzes</string>
     <string name="xpenzes_never_asks_for_bank_details_we_only_store_your_publi">Xpenzes は銀行情報を一切求めません。公開ユーザー名のみを保存し、アプリへのリンクを表示します。</string>
     <string name="yesterday">昨日</string>
@@ -463,8 +486,11 @@
     <string name="you_are_owed">受け取る金額</string>
     <string name="you_arent_in_any_groups_yet_create_one">まだグループに参加していません。作成しましょう！</string>
     <string name="you_can_also_tap_the_link_in_the_email_on_this_phone">この端末でメール内のリンクをタップすることもできます。</string>
+    <string name="you_can_leave_once_your_balance_in_this_group_is_zero_settle">このグループでの残高がゼロになると退出できます。先に全員と精算してください。</string>
     <string name="you_can_remind_n_again_in_about_n2_h">約%2$s時間後に%1$sさんへ再度リマインドできます。</string>
     <string name="you_cant_disconnect_your_only_way_to_sign_in">唯一のサインイン方法は連携を解除できません。</string>
+    <string name="you_cant_leave_this_group">このグループは退出できません。</string>
+    <string name="you_cant_leave_yet">まだ退出できません</string>
     <string name="you_cant_settle_more_than_whats_owed">未払い額を超えて精算することはできません。</string>
     <string name="you_joined_this_group_tap_plus_next_to_someone_to_send_them">グループに参加しました。メンバーの横の＋をタップすると友達リクエストを送れます。</string>
     <string name="you_need_to_be_signed_in">サインインが必要です。</string>
@@ -472,6 +498,7 @@
     <string name="you_owe_n">%1$sさんへの支払い</string>
     <string name="you_owe_n_2">支払い %1$s</string>
     <string name="you_wont_be_able_to_sign_in_with_n_any_more">今後%1$sでサインインできなくなります。</string>
+    <string name="youll_no_longer_see_this_groups_expenses_or_chat_your_past_e">このグループの支出やチャットは表示されなくなります。過去の支出はグループに残ります。</string>
     <string name="your_account_has_been_deleted_sorry_to_see_you_go">アカウントを削除しました。ご利用ありがとうございました。</string>
     <string name="your_current_password_is_incorrect">現在のパスワードが正しくありません。</string>
     <string name="your_email">あなたのメールアドレス</string>
@@ -482,6 +509,8 @@
     <string name="your_share_of_this_months_expenses_will_show_up_here">今月のあなたの負担額がここに表示されます。</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">共有した支出は残ります。%1$sさんと友達ではなくなるだけです。</string>
     <string name="youre_offline_messages_will_send_when_youre_back_online">オフラインです。オンラインに戻るとメッセージが送信されます。</string>
+    <string name="youre_part_of_a_pending_expense_in_this_group_finalize_or_de">このグループに、あなたが関わる未確定の支出があります。先に確定するか削除してください。</string>
     <string name="youre_sending_messages_too_fast_wait_a_moment_and_try_again">メッセージの送信が速すぎます。少し待ってからもう一度お試しください。</string>
     <string name="youre_signed_in">サインイン中です</string>
+    <string name="youre_the_last_member_delete_the_group_instead">あなたが最後のメンバーです。代わりにグループを削除してください。</string>
 </resources>

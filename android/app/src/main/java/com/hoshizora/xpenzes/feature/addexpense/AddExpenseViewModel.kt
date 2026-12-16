@@ -12,6 +12,7 @@ import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.core.money.RatesToUsd
 import com.hoshizora.xpenzes.feature.addexpense.ExpenseMath.SplitMode
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
+import com.hoshizora.xpenzes.feature.groups.GroupCurrency
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
@@ -216,14 +217,20 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     fun load(me: String?) {
         viewModelScope.launch {
             try {
+                // specs/group-currency.md rule 4: new expenses start in the group's default (best effort).
+                val groupDefault = if (expenseId == null) async { GroupCurrency.load(groupId) } else null
                 val members = Backend.client.from("group_members").select(Columns.raw("user_id, profiles(full_name)")) {
                     filter { eq("group_id", groupId); eq("status", "accepted") }
                 }.decodeList<MemberRow>().map { ExpenseMember(it.userId, it.profiles?.fullName?.trim()?.takeIf(String::isNotEmpty) ?: str(R.string.unknown_user)) }
                 _state.update { it.copy(members = members) }
                 if (expenseId != null) loadForEdit(expenseId, members)
                 else {
+                    val draft = ExpenseDraft.load(getApplication(), groupId)
                     _state.update { it.copy(paidBy = me ?: members.firstOrNull()?.id, involved = members.map { m -> m.id }.toSet()) }
-                    ExpenseDraft.load(getApplication(), groupId)?.let { restore(it, members) }
+                    draft?.let { restore(it, members) }
+                    val draftCurrency = draft?.let { GroupCurrency.draftCurrency(it.description, it.amount, it.currency) }
+                    val currency = GroupCurrency.starting(draftCurrency, groupDefault?.await())
+                    _state.update { it.copy(currency = currency) }
                     draftReady = true
                 }
                 _state.update { it.copy(loading = false) }

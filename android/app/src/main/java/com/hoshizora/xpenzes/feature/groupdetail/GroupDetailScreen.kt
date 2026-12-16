@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -69,9 +70,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hoshizora.xpenzes.core.money.ExpenseCategory
+import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.feature.balances.Prefs
 import com.hoshizora.xpenzes.feature.groups.FriendProfile
+import com.hoshizora.xpenzes.feature.groups.GroupCurrency
+import com.hoshizora.xpenzes.feature.groups.GroupCurrencyPicker
 import com.hoshizora.xpenzes.feature.groups.Invite
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.MessageText
@@ -156,6 +160,10 @@ fun GroupDetailScreen(
     var settling by remember { mutableStateOf<com.hoshizora.xpenzes.feature.balances.PairDebt?>(null) }
     var notInvolved by remember { mutableStateOf(false) }
     var nothingToExport by remember { mutableStateOf(false) }
+    // leave-group.md: the confirmation (with rule 4's owner line) and the repeating expenses I'm in.
+    var confirmLeave by remember { mutableStateOf<List<String>?>(null) }
+    var recurring by remember { mutableStateOf<List<RecurringExpense>>(emptyList()) }
+    var showSummary by rememberSaveable { mutableStateOf(false) }
     var showActivity by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().testTag("group_detail_screen")) {
@@ -174,7 +182,7 @@ fun GroupDetailScreen(
                     TextButton(onClick = {
                         // Rule 4: nothing to export, or the CSV in the share sheet.
                         if (data.expenses.isEmpty()) nothingToExport = true
-                        else runCatching { GroupCsv.share(ctx, GroupCsv.build(data.expenses, data.members, data.shares), GroupCsv.fileName(title)) }
+                        else runCatching { GroupCsv.share(ctx, GroupCsv.build(data.expenses, data.people, data.shares), GroupCsv.fileName(title)) }
                             .onFailure { vm.showError(str(R.string.could_not_create_the_csv_file)) }
                     }, modifier = Modifier.testTag("export_csv_button")) { Text(str(R.string.export), color = XpenzesColors.accent) }
                 }
@@ -204,6 +212,10 @@ fun GroupDetailScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(title, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, color = XpenzesColors.text,
                                 modifier = Modifier.weight(1f).testTag("group_title"))
+                            // specs/group-summary.md
+                            TextButton(onClick = { showSummary = true }, modifier = Modifier.testTag("group_summary_button")) {
+                                Text(str(R.string.summary), color = XpenzesColors.accent)
+                            }
                             OutlinedButton(onClick = { onOpenChat(title) }, modifier = Modifier.testTag("group_chat_button")) {
                                 Text(str(R.string.chat), color = XpenzesColors.accent)
                                 ChatUnreadBadge(unreadByGroup[groupId]?.unreadCount ?: 0, "group_chat_unread_badge", Modifier.padding(start = 8.dp))
@@ -230,11 +242,30 @@ fun GroupDetailScreen(
                             if (d.debtorId == me || d.creditorId == me) settling = d else notInvolved = true
                         }
                     }
-                    item { RecurringSection(groupId, data.expenses.size) }
+                    item { RecurringSection(groupId, data.expenses.size) { recurring = it } }
                     item { ExpenseFilters(state, vm) }
                     if (data.expenses.isEmpty()) item { Text(str(R.string.no_expenses_yet_add_the_first_one), color = XpenzesColors.textMuted) }
                     else if (state.visibleExpenses.isEmpty()) item { Text(str(R.string.no_expenses_match), color = XpenzesColors.textMuted) }
-                    items(state.visibleExpenses, key = { it.id }) { e -> ExpenseRow(e, data.members, me) { selected = e } }
+                    items(state.visibleExpenses, key = { it.id }) { e -> ExpenseRow(e, data.people, me) { selected = e } }
+                    if (!isDirect) item {
+                        TextButton(
+                            onClick = {
+                                when (val check = vm.leaveCheck(me)) {
+                                    is LeaveGroupLogic.Check.Blocked -> vm.showLeaveBlocker(check.blocker)
+                                    is LeaveGroupLogic.Check.Allowed -> confirmLeave = LeaveGroupLogic.confirmLines(
+                                        check.newOwner?.let { id -> data.members.firstOrNull { it.userId == id }?.fullName },
+                                        recurring.any { it.involves(me) })
+                                    null -> {}
+                                }
+                            },
+                            enabled = !state.leaving,
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp).testTag("leave_group_button"),
+                        ) {
+                            if (state.leaving) CircularProgressIndicator(color = XpenzesColors.danger, strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp).padding(end = 4.dp))
+                            Text(str(R.string.leave_group), color = XpenzesColors.danger, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }
@@ -258,6 +289,7 @@ fun GroupDetailScreen(
     }
     cardMember?.let { m -> MemberCardSheet(m.userId, m.fullName, m.firstName) { cardMember = null } }
     if (showInviteFriends && userId != null) InviteFriendsSheet(userId, groupId, vm) { showInviteFriends = false }
+    if (showSummary && data != null) GroupSummarySheet(data, me, prefs) { showSummary = false }
     if (showInviteLink && data != null) InviteLinkSheet(data, isOwner, vm) { showInviteLink = false }
     if (showActivity && data != null) com.hoshizora.xpenzes.feature.activity.ActivitySheet(data.info.id) { showActivity = false }
     if (showEdit && data != null) EditGroupSheet(data, vm, userId, onDismiss = { showEdit = false }, onDeleted = { showEdit = false; onDeleted() })
@@ -280,6 +312,19 @@ fun GroupDetailScreen(
     if (nothingToExport) AlertDialog(onDismissRequest = { nothingToExport = false },
         title = { Text(str(R.string.nothing_to_export)) }, text = { Text(str(R.string.this_group_has_no_expenses_yet)) },
         confirmButton = { TextButton(onClick = { nothingToExport = false }) { Text(str(R.string.ok)) } })
+    state.leaveBlocker?.let { blocker ->
+        AlertDialog(modifier = Modifier.exposeTestTags().testTag("leave_group_blocked_alert"), onDismissRequest = { vm.showLeaveBlocker(null) },
+            title = { Text(str(R.string.you_cant_leave_yet)) }, text = { Text(blocker.message) },
+            confirmButton = { TextButton(onClick = { vm.showLeaveBlocker(null) }) { Text(str(R.string.ok)) } })
+    }
+    confirmLeave?.let { lines ->
+        AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { confirmLeave = null },
+            title = { Text(str(R.string.leave_n, title)) },
+            text = { Text(lines.joinToString("\n\n")) },
+            confirmButton = { TextButton(onClick = { confirmLeave = null; vm.leave(userId, onDeleted) },
+                modifier = Modifier.testTag("leave_group_confirm_button")) { Text(str(R.string.leave), color = XpenzesColors.danger) } },
+            dismissButton = { TextButton(onClick = { confirmLeave = null }) { Text(str(R.string.cancel)) } })
+    }
     state.actionError?.let { msg ->
         AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = vm::clearError, title = { Text(str(R.string.something_went_wrong)) }, text = { Text(msg) },
             confirmButton = { TextButton(onClick = vm::clearError) { Text(str(R.string.ok)) } })
@@ -468,7 +513,7 @@ private fun ExpenseRow(e: GroupExpense, members: List<GroupMember>, me: String?,
 @Composable
 private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
                          onFinalize: () -> Unit) {
-    val members = data?.members.orEmpty()
+    val members = data?.people.orEmpty()
     val category = ExpenseCategory.of(if (e.isSettlement) "settlement" else e.category)
     val shares = data?.shares.orEmpty().filter { it.expenseId == e.id && it.amount.signum() > 0 }
     val canManage = GroupDetailLogic.canManage(e, me, data?.info?.createdBy)
@@ -611,12 +656,16 @@ private fun EditGroupSheet(data: GroupDetailData, vm: GroupDetailViewModel, user
     var name by rememberSaveable { mutableStateOf(data.info.name) }
     var description by rememberSaveable { mutableStateOf(data.info.description.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // specs/group-currency.md rule 3; null (row hidden) until loaded, or if it can't be (rule 7).
+    var currency by remember { mutableStateOf<Currency?>(null) }
+    LaunchedEffect(data.info.id) { if (currency == null) currency = GroupCurrency.load(data.info.id) }
     ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
             Text(str(R.string.edit_group), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
             XTextField(name, { name = it }, str(R.string.group_name), "group_name_field")
             XTextField(description, { description = it }, str(R.string.description), "group_description_field")
-            PrimaryButton(str(R.string.save), "group_save_button", { vm.update(name, description, onDismiss) })
+            currency?.let { current -> GroupCurrencyPicker(current) { currency = it } }
+            PrimaryButton(str(R.string.save), "group_save_button", { vm.update(name, description, currency, onDismiss) })
             TextButton(onClick = { confirmDelete = true }, modifier = Modifier.padding(top = 16.dp).testTag("group_delete_button")) {
                 Text(str(R.string.delete_group), color = XpenzesColors.danger)
             }

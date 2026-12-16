@@ -183,7 +183,7 @@ final class CreateGroupModel {
     }
 
     /// Returns the new group's id on success.
-    func create(creator: UUID?) async -> UUID? {
+    func create(creator: UUID?, defaultCurrency: Currency) async -> UUID? {
         guard let name = name.nilIfBlank else {
             errorMessage = String(localized: "Group name is required.", bundle: .ui)
             return nil
@@ -197,7 +197,8 @@ final class CreateGroupModel {
         do {
             errorMessage = nil
             return try await GroupsAPI.createGroup(name: name, description: description.nilIfBlank,
-                                                   creator: creator, inviting: Array(selected))
+                                                   defaultCurrency: defaultCurrency, creator: creator,
+                                                   inviting: Array(selected))
         } catch {
             errorMessage = AuthAPIError.from(error).userMessage
             return nil
@@ -208,7 +209,10 @@ final class CreateGroupModel {
 struct CreateGroupView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
+    @Environment(PrefsStore.self) private var prefs
     @State private var model = CreateGroupModel()
+    /// specs/group-currency.md rule 2: the home currency until the user picks one.
+    @State private var pickedCurrency: Currency?
 
     var body: some View {
         ScrollView {
@@ -217,6 +221,8 @@ struct CreateGroupView: View {
                     .textInputAutocapitalization(.words)
                 XTextField(placeholder: "Description (optional)", text: $model.description, id: "group_description_field")
                     .textInputAutocapitalization(.sentences)
+                GroupCurrencyPicker(currency: Binding(get: { pickedCurrency ?? prefs.homeCurrency },
+                                                      set: { pickedCurrency = $0 }))
 
                 Text("Invite friends").font(Theme.body(Theme.FontSize.title, .medium)).foregroundStyle(Theme.Colors.text)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 12)
@@ -247,7 +253,8 @@ struct CreateGroupView: View {
                 if let error = model.errorMessage { MessageText(text: error, kind: .error) }
                 PrimaryButton(title: "Create group", id: "create_group_submit", isLoading: model.isSaving) {
                     Task {
-                        guard let id = await model.create(creator: session.userID) else { return }
+                        guard let id = await model.create(creator: session.userID,
+                                                       defaultCurrency: pickedCurrency ?? prefs.homeCurrency) else { return }
                         router.groupsPath = [.group(id: id, name: model.name)]
                     }
                 }
