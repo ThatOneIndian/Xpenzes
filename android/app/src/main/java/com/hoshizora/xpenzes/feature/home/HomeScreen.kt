@@ -1,5 +1,8 @@
 package com.hoshizora.xpenzes.feature.home
 
+import com.hoshizora.xpenzes.feature.groupdetail.PendingLogic
+import androidx.compose.foundation.clickable
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -65,7 +68,8 @@ import com.hoshizora.xpenzes.core.l10n.strPlural
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onFriends: () -> Unit) {
+fun HomeScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onFriends: () -> Unit,
+               onOpenGroup: (String, String?) -> Unit = { _, _ -> }) {
     val vm: HomeViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val userId by session.userId.collectAsStateWithLifecycle()
@@ -106,7 +110,7 @@ fun HomeScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onFriends: ()
                         MessageText(phase.message, isError = true)
                         PrimaryButton(str(R.string.try_again), "retry_button", { userId?.let { vm.load(it) } })
                     }
-                    HomeUiState.Phase.Loaded -> HomeContent(state, userId, prefs.homeCurrency, prefs.converter)
+                    HomeUiState.Phase.Loaded -> HomeContent(state, userId, prefs.homeCurrency, prefs.converter, onOpenGroup)
                 }
             }
         }
@@ -119,6 +123,7 @@ private fun HomeContent(
     userId: String?,
     home: Currency,
     converter: HomeConverter,
+    onOpenGroup: (String, String?) -> Unit,
 ) {
     val summary = userId?.let { BalanceSummary.summarize(state.debts, it, converter::value) } ?: BalanceSummary()
     val stats = HomeStats.compute(state.activity, HomeStats.startOfMonth()) { a, c, r -> converter.value(a, c, r) }
@@ -137,6 +142,22 @@ private fun HomeContent(
             Metric(str(R.string.you_owe), Money.format(summary.owe, home), XpenzesColors.danger, str(R.string.shown_in_n, home.code), "home_owe_total", Modifier.weight(1f))
         }
         RatioBar(summary.owed, summary.owe)
+    }
+
+    // pending-expenses.md rule 8: pending expenses I paid or added; tap opens the group.
+    if (state.toFinalize.isNotEmpty()) Card(Modifier.testTag("home_to_finalize_row")) {
+        Text("⏳ " + str(R.string.to_finalize_n, state.toFinalize.size.toString()), color = XpenzesColors.text,
+            fontSize = FontSizes.title, fontWeight = FontWeight.Medium, modifier = Modifier.fillMaxWidth())
+        state.toFinalize.forEach { item ->
+            Row(verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clickable { onOpenGroup(item.groupId, item.groupName) }.testTag("home_to_finalize_item_${item.id}")) {
+                Column(Modifier.weight(1f)) {
+                    Text(item.description, color = XpenzesColors.text, fontWeight = FontWeight.Medium, maxLines = 1)
+                    item.groupName?.let { Text(it, color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall) }
+                }
+                Text(PendingLogic.amountText(item.amount, item.currency, true), color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
 
     Card {
@@ -206,10 +227,10 @@ private fun PersonNetRow(name: String, person: PersonNet, currency: Currency) {
 }
 
 @Composable
-fun Card(content: @Composable ColumnScope.() -> Unit) {
+fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(XpenzesColors.surface, RoundedCornerShape(Radii.xl))
             .border(1.dp, XpenzesColors.border, RoundedCornerShape(Radii.xl))

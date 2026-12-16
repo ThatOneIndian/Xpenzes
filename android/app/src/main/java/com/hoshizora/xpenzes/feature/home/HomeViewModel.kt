@@ -61,6 +61,23 @@ object HomeApi {
         }.toMap()
     }
 
+    @Serializable private data class PendingGroup(val name: String? = null, @SerialName("is_direct") val isDirect: Boolean? = null)
+    @Serializable private data class PendingRow(
+        val id: Long, @SerialName("group_id") val groupId: String, val description: String? = null,
+        val amount: String? = null, val currency: String? = null, val groups: PendingGroup? = null,
+    )
+
+    /** pending-expenses.md rule 8: pending expenses the user paid or added, newest first. */
+    suspend fun toFinalize(userId: String): List<PendingItem> =
+        Backend.client.from("expenses").select(Columns.raw("id, group_id, description, amount::text, currency, groups(name, is_direct)")) {
+            filter { eq("is_pending", true); or { eq("paid_by", userId); eq("created_by", userId) } }
+            order("created_at", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+        }.decodeList<PendingRow>().mapNotNull { r ->
+            Money.parse(r.amount)?.let {
+                PendingItem(r.id, r.groupId, if (r.groups?.isDirect == true) null else r.groups?.name, r.description ?: "", it, Currency.of(r.currency))
+            }
+        }
+
     suspend fun hasAcceptedGroups(userId: String): Boolean =
         Backend.client.from("group_members").select(Columns.list("group_id")) {
             filter { eq("user_id", userId); eq("status", "accepted") }
@@ -70,14 +87,15 @@ object HomeApi {
     /** RLS limits both queries to accepted groups. Money is selected as text (::text). */
     suspend fun activity(userId: String): MyExpenseActivity = coroutineScope {
         val paid = async {
+            // pending-expenses.md rule 2: pending expenses aren't counted until finalized.
             Backend.client.from("expenses").select(Columns.raw("amount::text, currency, exchange_rate_to_usd::text")) {
-                filter { eq("paid_by", userId) }
+                filter { eq("paid_by", userId); eq("is_pending", false) }
             }.decodeList<PaidRow>()
         }
         val shares = async {
             Backend.client.from("expense_splits")
                 .select(Columns.raw("amount_owed::text, expenses!inner(currency, exchange_rate_to_usd::text, category, description, created_at)")) {
-                    filter { eq("user_id", userId) }
+                    filter { eq("user_id", userId); eq("expenses.is_pending", false) }
                 }.decodeList<ShareRow>()
         }
         MyExpenseActivity(
@@ -98,6 +116,17 @@ object HomeApi {
     }
 }
 
+/** One row of Home's "To finalize" card (pending-expenses.md rule 8). */
+data class PendingItem(
+    val id: Long,
+    val groupId: String,
+    /** null for a direct (1:1) group. */
+    val groupName: String?,
+    val description: String,
+    val amount: java.math.BigDecimal,
+    val currency: Currency,
+)
+
 data class HomeUiState(
     val phase: Phase = Phase.Loading,
     val firstName: String = "",
@@ -107,6 +136,8 @@ data class HomeUiState(
     val refreshing: Boolean = false,
     /** Names for everyone the user has an open debt with (rule 5). */
     val names: Map<String, String> = emptyMap(),
+    /** pending-expenses.md rule 8. */
+    val toFinalize: List<PendingItem> = emptyList(),
 ) {
     sealed interface Phase {
         data object Loading : Phase
@@ -143,8 +174,11 @@ class HomeViewModel : ViewModel() {
                     val others = loadedDebts.flatMap { listOf(it.debtorId, it.creditorId) }.toSet() - userId
                     // Best effort: a missing name shows "Someone" rather than failing Home.
                     val names = runCatching { HomeApi.names(others) }.getOrDefault(emptyMap())
+                    // Best effort too: Home still loads if this fails.
+                    val pending = runCatching { HomeApi.toFinalize(userId) }.getOrDefault(emptyList())
                     _state.value = HomeUiState(
                         HomeUiState.Phase.Loaded, name.await(), groups.await(), loadedDebts, activity.await(), names = names,
+                        toFinalize = pending,
                     )
                 }
             } catch (e: Throwable) {

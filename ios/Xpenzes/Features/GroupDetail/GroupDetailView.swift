@@ -306,7 +306,7 @@ struct GroupDetailView: View {
     private func balancesSection(_ data: GroupDetailData) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionTitle("Balances")
-            if data.debts.isEmpty {
+            if data.debts.isEmpty && !data.expenses.contains(where: \.isPending) {
                 Text("Everyone is square! No open debts. ✓")
                     .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
             }
@@ -342,8 +342,36 @@ struct GroupDetailView: View {
                     .stroke(involved ? Theme.Colors.accent.opacity(0.4) : Theme.Colors.border, lineWidth: 1))
                 }
                 .accessibilityIdentifier("debt_row_\(debt.debtorID.uuidString.lowercased())_\(debt.creditorID.uuidString.lowercased())")
+                if let note = PendingLogic.pairNote(debt.debtorID, debt.creditorID, expenses: data.expenses, shares: data.shares) {
+                    pendingNote(note)
+                }
+            }
+            // pending-expenses.md rule 7: a pair with only pending expenses between them (no Settle Up).
+            ForEach(PendingLogic.pendingOnlyPairs(expenses: data.expenses, shares: data.shares, debts: data.debts,
+                                                  members: Set(data.members.map(\.userID)))) { pair in
+                let name: (UUID) -> String = { id in
+                    id == me ? String(localized: "You", bundle: .ui) : data.members.first { $0.userID == id }?.firstName ?? String(localized: "Someone", bundle: .ui)
+                }
+                if let note = PendingLogic.pairNote(pair.a, pair.b, expenses: data.expenses, shares: data.shares) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: "\(name(pair.a)) & \(name(pair.b))")
+                            .font(Theme.body(Theme.FontSize.body, .medium)).foregroundStyle(Theme.Colors.text)
+                        pendingNote(note)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("pending_pair_\(pair.a.uuidString.lowercased())_\(pair.b.uuidString.lowercased())")
+                }
             }
         }
+    }
+
+    private func pendingNote(_ note: PendingLogic.PairNote) -> some View {
+        Label(PendingLogic.noteText(note), systemImage: "hourglass")
+            .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.warning)
+            .padding(.horizontal, 4)
     }
 
     // MARK: Expenses (sub-slices 1, 3, 4)
@@ -418,6 +446,9 @@ private struct ExpenseRow: View {
                 Text(expense.description).font(Theme.body(Theme.FontSize.body, .medium)).foregroundStyle(Theme.Colors.text).lineLimit(1)
                 Text("\(payer) paid · \(expense.createdAt.formatted(.dateTime.day().month().year().locale(L10n.locale)))")
                     .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+                if expense.isPending {
+                    Text("Not in balances yet").font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.warning)
+                }
             }
             Spacer()
             if expense.receiptPath != nil { Image(systemName: "paperclip").font(.caption).foregroundStyle(Theme.Colors.textMuted) }
@@ -431,8 +462,11 @@ private struct ExpenseRow: View {
                 .accessibilityLabel(L10n.comments(expense.commentCount))
                 .accessibilityIdentifier("expense_comment_count_\(expense.id)")
             }
-            Text(Money.format(expense.amount, expense.currency))
-                .font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(Theme.Colors.text)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(PendingLogic.amountText(expense.amount, expense.currency, pending: expense.isPending))
+                    .font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(Theme.Colors.text)
+                if expense.isPending { PendingChip(id: "pending_chip_\(expense.id)") }
+            }
         }
         .padding(12)
         .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
@@ -451,6 +485,7 @@ private struct ExpenseDetailSheet: View {
     @State private var receiptURL: URL?
     @State private var receiptError: String?
     @State private var comments: CommentsModel
+    @State private var showFinalize = false
 
     init(expense: GroupExpense, model: GroupDetailModel, me: UUID?, owner: UUID?, onEdit: @escaping () -> Void) {
         self.expense = expense
@@ -481,8 +516,23 @@ private struct ExpenseDetailSheet: View {
                             .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
                             .accessibilityIdentifier("expense_added_by_text")
                     }
-                    Text(Money.format(expense.amount, expense.currency))
-                        .font(Theme.body(Theme.FontSize.heading, .semibold)).foregroundStyle(Theme.Colors.text)
+                    HStack(spacing: 8) {
+                        Text(PendingLogic.amountText(expense.amount, expense.currency, pending: expense.isPending))
+                            .font(Theme.body(Theme.FontSize.heading, .semibold)).foregroundStyle(Theme.Colors.text)
+                        if expense.isPending { PendingChip(id: "expense_detail_pending_chip") }
+                    }
+                    // pending-expenses.md: what the quote was, and that it isn't counted yet.
+                    if expense.isPending {
+                        Text("Not in balances yet. It's added once it's finalized.")
+                            .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.warning)
+                    } else if let quoted = expense.quotedAmount {
+                        Text("Quoted \(Money.format(quoted, expense.currency))")
+                            .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                            .accessibilityIdentifier("expense_quoted_text")
+                    }
+                    if expense.isPending && canManage {
+                        PrimaryButton(title: "Finalize", id: "finalize_button_\(expense.id)") { showFinalize = true }
+                    }
 
                     if !shares.isEmpty {
                         VStack(spacing: 8) {
@@ -491,7 +541,8 @@ private struct ExpenseDetailSheet: View {
                                     Text(share.userID == me ? String(localized: "You", bundle: .ui) : members.first { $0.userID == share.userID }?.fullName ?? String(localized: "Someone", bundle: .ui))
                                         .foregroundStyle(Theme.Colors.text)
                                     Spacer()
-                                    Text(Money.format(share.amount, expense.currency)).foregroundStyle(Theme.Colors.textMuted)
+                                    Text(PendingLogic.amountText(share.amount, expense.currency, pending: expense.isPending))
+                                        .foregroundStyle(Theme.Colors.textMuted)
                                 }
                                 .font(Theme.body())
                             }
@@ -549,6 +600,17 @@ private struct ExpenseDetailSheet: View {
             }
             .onDisappear { Task { await comments.stopLive() } }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+            .sheet(isPresented: $showFinalize) {
+                FinalizeExpenseSheet(expense: expense, shares: model.data?.shares ?? [], members: members, me: me,
+                                     onEditSplit: {
+                                         dismiss()
+                                         onEdit()
+                                     },
+                                     onFinalized: {
+                                         dismiss()
+                                         Task { await model.load() }
+                                     })
+            }
             .confirmationDialog("Delete this expense?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
                     Task { await model.deleteExpense(expense); dismiss() }

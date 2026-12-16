@@ -70,7 +70,7 @@ object Csv {
 /** specs/recurring-and-export.md rule 5: columns and order from the legacy export. */
 object GroupCsv {
     fun build(expenses: List<GroupExpense>, members: List<GroupMember>, shares: List<ExpenseShare>): String {
-        val header = listOf("Date", "Description", "Category", "Paid by", "Amount", "Currency", "Rate to USD", "Amount (USD)") +
+        val header = listOf("Date", "Description", "Category", "Paid by", "Amount", "Currency", "Rate to USD", "Amount (USD)", "Status") +
             members.map { "${it.fullName} owes" }
         val rows = expenses.map { e ->
             val rate = Money.expenseRate(e.rateToUsd, e.currency.code)
@@ -83,6 +83,7 @@ object GroupCsv {
                 e.currency.code,
                 rate.stripTrailingZeros().toPlainString(),
                 (e.amount * rate).setScale(2, RoundingMode.HALF_UP).toPlainString(),
+                if (e.isPending) "Pending" else "", // pending-expenses.md rule 9
             ) + members.map { m -> shares.firstOrNull { it.expenseId == e.id && it.userId == m.userId }?.let { ExpenseMath.text(it.amount, e.currency) } ?: "" }
         }
         return Csv.make(listOf(header) + rows)

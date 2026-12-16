@@ -27,6 +27,7 @@ Build order (each is one vertical slice, iOS then Android):
 | 15 | [expense-comments](expense-comments.md) | none | ☐ | ☐ |
 | 16 | [group-chat](group-chat.md) | none | ☐ | ☐ |
 | 17 | [pay-links](pay-links.md) | none | ☐ | ☐ |
+| 18 | [pending-expenses](pending-expenses.md) | none | ☑ | ☑ |
 | 19 | [group-currency](group-currency.md) (default currency per group) | none | ☑ CI only | ☑ CI only |
 
 Legacy paths are relative to `legacy-expo/`.

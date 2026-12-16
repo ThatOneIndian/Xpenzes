@@ -149,6 +149,7 @@ fun GroupDetailScreen(
     }
 
     var selected by remember { mutableStateOf<GroupExpense?>(null) }
+    var finalizing by remember { mutableStateOf<GroupExpense?>(null) }
     var showInviteFriends by rememberSaveable { mutableStateOf(false) }
     var showInviteLink by rememberSaveable { mutableStateOf(false) }
     var showEdit by rememberSaveable { mutableStateOf(false) }
@@ -245,7 +246,12 @@ fun GroupDetailScreen(
 
     selected?.let { e ->
         ExpenseSheet(e, data, me, onDismiss = { selected = null }, onEdit = { selected = null; onAddExpense(groupId, e.id) },
-            onDelete = { vm.deleteExpense(e); selected = null })
+            onDelete = { vm.deleteExpense(e); selected = null }, onFinalize = { selected = null; finalizing = e })
+    }
+    finalizing?.let { e ->
+        if (data != null) FinalizeSheet(e, data, me, prefs, onDismiss = { finalizing = null },
+            onEditSplit = { finalizing = null; onAddExpense(groupId, e.id) },
+            onFinalized = { finalizing = null; vm.load() })
     }
     cardMember?.let { m -> MemberCardSheet(m.userId, m.fullName, m.firstName) { cardMember = null } }
     if (showInviteFriends && userId != null) InviteFriendsSheet(userId, groupId, vm) { showInviteFriends = false }
@@ -361,7 +367,7 @@ private fun MemberFriendControl(
 private fun Balances(data: GroupDetailData, me: String?, prefs: Prefs, onTap: (com.hoshizora.xpenzes.feature.balances.PairDebt) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(str(R.string.balances))
-        if (data.debts.isEmpty()) Text(str(R.string.everyone_is_square_no_open_debts), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+        if (data.debts.isEmpty() && data.expenses.none { it.isPending }) Text(str(R.string.everyone_is_square_no_open_debts), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
         data.debts.forEach { d ->
             fun name(id: String) = if (id == me) str(R.string.you) else data.members.firstOrNull { it.userId == id }?.firstName ?: str(R.string.someone)
             val involved = d.debtorId == me || d.creditorId == me
@@ -385,6 +391,18 @@ private fun Balances(data: GroupDetailData, me: String?, prefs: Prefs, onTap: (c
                     detail?.let { Text(it, color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall) }
                 }
                 Text(Money.format(d.amount, d.amountCurrency), color = color, fontWeight = FontWeight.SemiBold)
+            }
+            PendingLogic.pairNote(d.debtorId, d.creditorId, data.expenses, data.shares)?.let { PendingNote(it, Modifier.padding(horizontal = 4.dp)) }
+        }
+        // pending-expenses.md rule 7: a pair with only pending expenses between them (no Settle Up).
+        PendingLogic.pendingOnlyPairs(data.expenses, data.shares, data.debts, data.members.map { it.userId }.toSet()).forEach { p ->
+            fun name(id: String) = if (id == me) str(R.string.you) else data.members.firstOrNull { it.userId == id }?.firstName ?: str(R.string.someone)
+            PendingLogic.pairNote(p.a, p.b, data.expenses, data.shares)?.let { note ->
+                Column(Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).padding(14.dp)
+                    .testTag("pending_pair_${p.a}_${p.b}")) {
+                    Text("${name(p.a)} & ${name(p.b)}", color = XpenzesColors.text, fontWeight = FontWeight.Medium)
+                    PendingNote(note)
+                }
             }
         }
     }
@@ -424,6 +442,7 @@ private fun ExpenseRow(e: GroupExpense, members: List<GroupMember>, me: String?,
         Column(Modifier.weight(1f)) {
             Text(e.description, color = XpenzesColors.text, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(str(R.string.n_paid_n2, payer, dateFormat.format(e.createdAt)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+            if (e.isPending) Text(str(R.string.not_in_balances_yet), color = XpenzesColors.warning, style = MaterialTheme.typography.labelSmall)
         }
         if (e.receiptPath != null) Text("📎", fontSize = 12.sp)
         if (e.commentCount > 0) {
@@ -434,13 +453,17 @@ private fun ExpenseRow(e: GroupExpense, members: List<GroupMember>, me: String?,
                 Text("${e.commentCount}", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
             }
         }
-        Text(Money.format(e.amount, e.currency), color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(PendingLogic.amountText(e.amount, e.currency, e.isPending), color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
+            if (e.isPending) PendingChip("pending_chip_${e.id}")
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+                         onFinalize: () -> Unit) {
     val members = data?.members.orEmpty()
     val category = ExpenseCategory.of(if (e.isSettlement) "settlement" else e.category)
     val shares = data?.shares.orEmpty().filter { it.expenseId == e.id && it.amount.signum() > 0 }
@@ -466,11 +489,21 @@ private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, o
                 Text(it, color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("expense_added_by_text"))
             }
-            Text(Money.format(e.amount, e.currency), color = XpenzesColors.text, fontSize = FontSizes.heading, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(PendingLogic.amountText(e.amount, e.currency, e.isPending), color = XpenzesColors.text, fontSize = FontSizes.heading, fontWeight = FontWeight.SemiBold)
+                if (e.isPending) PendingChip("expense_detail_pending_chip")
+            }
+            // pending-expenses.md: not counted yet / what the quote was.
+            if (e.isPending) Text(str(R.string.not_in_balances_yet_its_added_once_its_finalized), color = XpenzesColors.warning, style = MaterialTheme.typography.bodySmall)
+            else e.quotedAmount?.let {
+                Text(str(R.string.quoted_n, Money.format(it, e.currency)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("expense_quoted_text"))
+            }
+            if (e.isPending && canManage) PrimaryButton(str(R.string.finalize), "finalize_button_${e.id}", onFinalize)
             shares.forEach { s ->
                 Row {
                     Text(if (s.userId == me) str(R.string.you) else members.firstOrNull { it.userId == s.userId }?.fullName ?: str(R.string.someone), color = XpenzesColors.text, modifier = Modifier.weight(1f))
-                    Text(Money.format(s.amount, e.currency), color = XpenzesColors.textMuted)
+                    Text(PendingLogic.amountText(s.amount, e.currency, e.isPending), color = XpenzesColors.textMuted)
                 }
             }
             CommentsSection(e.id, me)

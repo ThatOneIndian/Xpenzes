@@ -257,6 +257,21 @@ enum ExpenseMath {
         return hi - lo <= 1
     }
 
+    /// specs/pending-expenses.md rule 5.3 (shared/fixtures/pendingExpense.json): the shares when a
+    /// pending expense is finalized at `finalTotalUnits`. Shares above 0 that are within one unit of
+    /// each other were an equal split, so it is split equally again (leftover units to the earlier
+    /// members); otherwise the old shares are the weights. Members at 0 stay at 0.
+    static func finalizeShares(_ oldShares: [(id: String, units: Int)], finalTotalUnits: Int) -> [String: Int] {
+        let involved = oldShares.filter { $0.units > 0 }
+        var result = Dictionary(oldShares.map { ($0.id, 0) }, uniquingKeysWith: { a, _ in a })
+        if looksEqual(involved.map(\.units)) {
+            result.merge(equalShares(totalUnits: finalTotalUnits, involved: involved.map(\.id))) { _, new in new }
+        } else {
+            result.merge(splitUnitsByWeight(finalTotalUnits, involved.map { ($0.id, Decimal($0.units)) })) { _, new in new }
+        }
+        return result
+    }
+
     /// Fixed-decimal text for a field ("10.00", "1000").
     static func text(_ value: Decimal, _ currency: Currency) -> String {
         Money.format(value, currency).replacingOccurrences(of: currency.symbol, with: "")

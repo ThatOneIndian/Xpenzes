@@ -40,7 +40,10 @@ object ChargedAmount {
     }
 
     /** Not for the home currency, and never for USD: a USD expense's rate is always 1. */
-    fun shows(state: AddExpenseUiState, home: Currency) = state.currency != home && state.currency != Currency.USD
+    fun shows(state: AddExpenseUiState, home: Currency) = shows(state.currency, home) && !state.pending
+
+    /** Same rule for any expense currency (the finalize sheet, pending-expenses.md rule 5.2). */
+    fun shows(currency: Currency, home: Currency) = currency != home && currency != Currency.USD
 
     /** What the field shows: the typed value, or the pre-fill that follows amount and currency. */
     fun display(state: AddExpenseUiState, autoRate: BigDecimal, home: Currency, today: RatesToUsd): String = when {

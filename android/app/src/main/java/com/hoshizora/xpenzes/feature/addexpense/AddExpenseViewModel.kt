@@ -55,6 +55,8 @@ data class ExpenseDraft(
     val frequency: ExpenseFrequency = ExpenseFrequency.NONE,
     /** Rule 15. */
     val percentSplits: Map<String, String> = emptyMap(),
+    /** pending-expenses.md rule 1.6. */
+    val isPending: Boolean = false,
 ) {
     companion object {
         fun key(groupId: String) = "@expense_draft_$groupId"
@@ -96,6 +98,8 @@ data class AddExpenseUiState(
     /** "Charged to card" as typed (rule 6). Only used once [chargedEdited]. */
     val charged: String = "",
     val chargedEdited: Boolean = false,
+    /** pending-expenses.md rule 1: "Final amount not known yet". */
+    val pending: Boolean = false,
 ) {
     val memberIds get() = members.map { it.id }
     val involvedInOrder get() = memberIds.filter { it in involved }
@@ -150,6 +154,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         @SerialName("exchange_rate_to_usd") val rate: String? = null, @SerialName("paid_by") val paidBy: String? = null,
         val category: String? = null,
         @SerialName("receipt_path") val receiptPath: String? = null,
+        @SerialName("is_pending") val isPending: Boolean? = null,
     )
     @Serializable private data class ShareRow(@SerialName("user_id") val userId: String, @SerialName("amount_owed") val amount: String? = null)
     /** Money as text; Postgres parses it into numeric exactly. */
@@ -157,6 +162,8 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         @SerialName("group_id") val groupId: String, @SerialName("paid_by") val paidBy: String, val description: String,
         val amount: String, val currency: String, @SerialName("exchange_rate_to_usd") val rate: String, val category: String,
         @SerialName("receipt_path") val receiptPath: String? = null,
+        /** pending-expenses.md rule 1: set on create only; the server ignores it on update. */
+        @SerialName("is_pending") val isPending: Boolean? = null,
     )
     @Serializable private data class SplitPayload(@SerialName("user_id") val userId: String, @SerialName("amount_owed") val amount: String)
 
@@ -201,6 +208,10 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         if (ExpenseMath.isUnsignedNumberInput(v)) _state.update { it.copy(tax = v) }
     }
     fun onFrequency(f: ExpenseFrequency) = update { it.copy(frequency = f) }
+    /** A pending expense can't repeat; the switch can't change while editing (pending rule 1, 4). */
+    fun onPending(on: Boolean) {
+        if (!isEditing) update { it.copy(pending = on, frequency = if (on) ExpenseFrequency.NONE else it.frequency) }
+    }
     fun dismissAlert() = _state.update { it.copy(alert = null, saved = it.savedWithNotice) }
 
     fun load(me: String?) {
@@ -233,7 +244,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     /** Rule 11: "Not Found" if the expense can't be loaded. */
     private suspend fun loadForEdit(id: Long, members: List<ExpenseMember>) = coroutineScope {
         val expense = async {
-            Backend.client.from("expenses").select(Columns.raw("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path")) {
+            Backend.client.from("expenses").select(Columns.raw("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path, is_pending")) {
                 filter { eq("id", id) }; limit(1)
             }.decodeList<ExpenseRow>().firstOrNull()
         }
@@ -257,6 +268,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
                 involved = if (owed.isEmpty()) ids else owed.map { o -> o.first }.toSet(),
                 mode = if (equal) SplitMode.EQUAL else SplitMode.CUSTOM,
                 custom = if (equal) emptyMap() else owed.associate { (u, a) -> u to ExpenseMath.text(a, currency) },
+                pending = e.isPending == true,
             )
         }
     }
@@ -270,6 +282,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
                 percents = d.percentSplits,
                 involved = d.involvedMembers.filter { it in ids }.toSet().ifEmpty { s.involved },
                 category = d.category, categoryPicked = d.isCategoryPicked, frequency = d.frequency,
+                pending = d.isPending,
             )
         }
     }
@@ -279,7 +292,8 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         if (!draftReady || isEditing) return
         val s = _state.value
         ExpenseDraft.save(getApplication(), groupId, ExpenseDraft(s.description, s.amount, s.currency.code, s.paidBy, s.mode,
-            s.custom, s.involvedInOrder, s.category, s.categoryPicked, s.frequency, percentSplits = s.percents))
+            s.custom, s.involvedInOrder, s.category, s.categoryPicked, s.frequency, percentSplits = s.percents,
+            isPending = s.pending))
     }
 
     /** Rule 6: today's rate (edit keeps the saved rate if the currency is unchanged). */
@@ -310,7 +324,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
             }
             // A null receipt_path keeps an edited expense's existing photo (the server coalesces).
             val payload = ExpensePayload(groupId, payer, s.description.trim(), ExpenseMath.text(s.total, s.currency), s.currency.code,
-                rate.toPlainString(), s.category, newPath)
+                rate.toPlainString(), s.category, newPath, isPending = if (!isEditing && s.pending) true else null)
             try {
                 val json = Json { encodeDefaults = true }
                 if (expenseId != null) {
@@ -323,7 +337,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
                     Backend.client.postgrest.rpc("create_expense_with_splits", buildJsonObject {
                         put("p_expense", json.encodeToJsonElement(payload))
                         put("p_splits", json.encodeToJsonElement(splits))
-                        put("p_frequency", if (s.frequency == ExpenseFrequency.NONE) null else s.frequency.name.lowercase())
+                        put("p_frequency", if (s.pending || s.frequency == ExpenseFrequency.NONE) null else s.frequency.name.lowercase())
                     })
                     ExpenseDraft.clear(getApplication(), groupId)
                 }

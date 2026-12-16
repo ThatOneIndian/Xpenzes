@@ -32,8 +32,8 @@ class CsvTest {
         val e = GroupExpense(7, "alex", "=SUM(A1)", BigDecimal(1000), Currency.JPY, "food", null,
             Instant.parse("2026-11-17T23:30:00Z"), BigDecimal("0.0066"))
         val lines = GroupCsv.build(listOf(e), listOf(alex, sam), listOf(ExpenseShare(7, "sam", BigDecimal(500)))).split("\r\n")
-        assertEquals("Date,Description,Category,Paid by,Amount,Currency,Rate to USD,Amount (USD),Alex Kim owes,\"Sam, Lee owes\"", lines[0])
-        assertEquals("2026-11-17,'=SUM(A1),Food & Drink,Alex Kim,1000,JPY,0.0066,6.60,,500", lines[1])
+        assertEquals("Date,Description,Category,Paid by,Amount,Currency,Rate to USD,Amount (USD),Status,Alex Kim owes,\"Sam, Lee owes\"", lines[0])
+        assertEquals("2026-11-17,'=SUM(A1),Food & Drink,Alex Kim,1000,JPY,0.0066,6.60,,,500", lines[1])
         assertTrue(GroupCsv.fileName("Tokyo Trip!", LocalDate.of(2026, 11, 17)) == "xpenzes-tokyo-trip--2026-11-17.csv")
     }
 }
