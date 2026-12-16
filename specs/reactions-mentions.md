@@ -155,8 +155,8 @@ primary key, which here is the whole reaction (item id, user, emoji).
 **Notifications**
 - `notify_expense_comment()` (comment notification, insert) skips users in `new.mentions`.
 - New AFTER INSERT OR UPDATE OF mentions trigger `expense_comments_notify_mentions` and AFTER
-  INSERT OR UPDATE trigger `group_messages_notify_mentions` write the M6 / M7 rows and delete
-  removed ones (M9).
+  INSERT OR UPDATE trigger `group_messages_after_write` (which also clears reactions and
+  mention rows on a soft delete, R6 / M10) write the M6 / M7 rows and delete removed ones (M9).
 - `comment_mention` params: `{"sender", "sender_id", "expense_id", "comment_id", "description",
   "group_id", "group_name", "preview"}` (same as 'comment'). English `message`
   `<sender or Someone> mentioned you on "<description>": <preview>`.
