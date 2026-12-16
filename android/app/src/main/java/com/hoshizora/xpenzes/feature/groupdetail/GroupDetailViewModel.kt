@@ -40,6 +40,9 @@ data class GroupDetailUiState(
     val friendLinks: List<FriendLink> = emptyList(),
     /** False until friendships first load, so the controls stay hidden. */
     val friendLinksLoaded: Boolean = false,
+    /** leave-group.md: set when leaving isn't allowed (the "You can't leave yet" dialog). */
+    val leaveBlocker: LeaveGroupLogic.Blocker? = null,
+    val leaving: Boolean = false,
 ) {
     sealed interface Phase {
         data object Loading : Phase
@@ -48,7 +51,7 @@ data class GroupDetailUiState(
     }
 
     val visibleExpenses: List<GroupExpense>
-        get() = GroupDetailLogic.filter(data?.expenses.orEmpty(), data?.members.orEmpty(), query, categoryFilter)
+        get() = GroupDetailLogic.filter(data?.expenses.orEmpty(), data?.people.orEmpty(), query, categoryFilter)
 }
 
 class GroupDetailViewModel(app: Application, private val groupId: String) : AndroidViewModel(app) {
@@ -184,8 +187,43 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
     /** Rule 3: also clears this group's pin and local expense draft. */
     fun deleteGroup(userId: String?, onDeleted: () -> Unit) = perform(after = onDeleted) {
         GroupDetailApi.deleteGroup(groupId)
+        forgetGroupLocally(userId)
+    }
+
+    private fun forgetGroupLocally(userId: String?) {
         userId?.let { val pins = GroupPins(getApplication(), it); if (groupId in pins.ids) pins.toggle(groupId) }
         getApplication<Application>().getSharedPreferences("xpenzes_drafts", 0).edit { remove("@expense_draft_$groupId") }
+    }
+
+    // Leave (specs/leave-group.md)
+
+    /** Rule 2 on what's loaded; the server checks again. */
+    fun leaveCheck(me: String?): LeaveGroupLogic.Check? {
+        val data = _state.value.data ?: return null
+        return LeaveGroupLogic.check(me ?: return null, data)
+    }
+
+    fun showLeaveBlocker(blocker: LeaveGroupLogic.Blocker?) = _state.update { it.copy(leaveBlocker = blocker) }
+
+    /** Rule 5: calls onLeft after leaving (the screen goes back to Groups). */
+    fun leave(userId: String?, onLeft: () -> Unit) {
+        if (_state.value.leaving) return
+        _state.update { it.copy(leaving = true) }
+        viewModelScope.launch {
+            try {
+                when (val outcome = GroupDetailApi.leave(groupId)) {
+                    LeaveGroupLogic.Outcome.Left -> { forgetGroupLocally(userId); onLeft(); return@launch }
+                    is LeaveGroupLogic.Outcome.Blocked -> _state.update { it.copy(leaveBlocker = outcome.blocker) }
+                    LeaveGroupLogic.Outcome.NotAllowed -> showError(str(R.string.you_cant_leave_this_group))
+                }
+                load()
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update { it.copy(actionError = AuthApiError.from(e).userMessage) }
+            } finally {
+                _state.update { it.copy(leaving = false) }
+            }
+        }
     }
 }
 

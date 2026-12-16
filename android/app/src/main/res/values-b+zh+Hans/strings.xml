@@ -24,6 +24,7 @@
     <string name="added_by_you">由你添加</string>
     <string name="all_allocated">已全部分配 ✓</string>
     <string name="all_of_its_expenses_and_receipt_photos_are_deleted_for_every">所有支出和收据照片将对所有人删除。此操作无法撤销。</string>
+    <string name="all_time">全部时间</string>
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">你的好友都已在此群组中，或你还没有添加好友。</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">请在设置中允许访问相机以拍摄收据。</string>
     <string name="already_have_an_account_sign_in">已有账号？登录</string>
@@ -32,6 +33,7 @@
     <string name="back">返回</string>
     <string name="balance_by_currency">按货币显示余额</string>
     <string name="balances">余额</string>
+    <string name="by_category">按类别</string>
     <string name="by_person">按人</string>
     <string name="camera_access_needed">需要相机权限</string>
     <string name="can_be_at_most_n_characters">最多 %1$s 个字符。</string>
@@ -144,6 +146,7 @@
     <string name="finalize_n">确定%1$s</string>
     <string name="food_and_drink">餐饮</string>
     <string name="forgot_password">忘记密码？</string>
+    <string name="former_member">前成员</string>
     <string name="friend">好友</string>
     <string name="friend_request_sent">好友请求已发送！</string>
     <string name="friend_requests">好友请求</string>
@@ -165,6 +168,7 @@
     <string name="how_n_likes_to_be_paid">%1$s希望的收款方式</string>
     <string name="how_to_pay_me">如何向我付款</string>
     <string name="if_an_account_exists_for_n_weve_sent_a_code">如果 %1$s 有对应账号，我们已发送验证码。</string>
+    <string name="in_n_settle_ups_and_pending_expenses_arent_counted">以 %1$s 显示。不含结清和待定支出。</string>
     <string name="included">已包含</string>
     <string name="incorrect_password">密码错误</string>
     <string name="invalid_amount">金额无效</string>
@@ -181,6 +185,9 @@
     <string name="joining_group">正在加入群组…</string>
     <string name="just_now">刚刚</string>
     <string name="language">语言</string>
+    <string name="leave">退出</string>
+    <string name="leave_group">退出群组</string>
+    <string name="leave_n">退出%1$s？</string>
     <string name="link_expired">链接已过期</string>
     <string name="loading_earlier_messages">正在加载更早的消息…</string>
     <string name="members">成员</string>
@@ -200,11 +207,13 @@
     <string name="mute">静音</string>
     <string name="n_added_n2_pending_your_share_will_be_about_n3">%1$s 添加了“%2$s”（待定）— 你的分摊金额约为 %3$s</string>
     <string name="n_added_n2_your_share_is_n3">%1$s 添加了“%2$s”— 你的分摊金额为 %3$s</string>
+    <string name="n_becomes_the_owner">%1$s将成为群主。</string>
     <string name="n_commented_on_n2_n3">%1$s 评论了“%2$s”：%3$s</string>
     <plurals name="n_comments">
         <item quantity="other">%1$s 条评论</item>
     </plurals>
     <string name="n_d_ago">%1$s 天前</string>
+    <string name="n_expenses">%1$s 笔支出</string>
     <string name="n_finalized_n2_your_share_is_n3">%1$s 确定了“%2$s”— 你的分摊金额为 %3$s</string>
     <string name="n_finalized_n2_your_share_is_n3_quoted_4">%1$s 确定了“%2$s”— 你的分摊金额为 %3$s（报价 %4$s）</string>
     <string name="n_h_ago">%1$s 小时前</string>
@@ -216,6 +225,7 @@
     <string name="n_owes_n2">%1$s欠%2$s</string>
     <string name="n_owes_you">%1$s欠你</string>
     <string name="n_paid_n2">%1$s付款 · %2$s</string>
+    <string name="n_pending_expenses_arent_counted_yet">%1$s 笔待定支出尚未计入。</string>
     <string name="n_posted_a_settlement_payment_of_n2_with_you">%1$s 记录了与你之间 %2$s 的结算付款。</string>
     <string name="n_posted_a_settlement_payment_of_n2_with_you_in_n3">%1$s 在“%3$s”中记录了与你之间 %2$s 的结算付款。</string>
     <string name="n_sent_a_friendly_reminder_you_owe_n2">%1$s 提醒你：你欠 %2$s。</string>
@@ -245,6 +255,7 @@
     <string name="no_pending_friend_requests">没有待处理的好友请求。</string>
     <string name="no_pending_group_invites">没有待处理的群组邀请。</string>
     <string name="no_recent_activity">暂无最近动态。</string>
+    <string name="no_spending_in_this_period">此期间没有支出。</string>
     <string name="nobody_assigned">未分配给任何人</string>
     <string name="not_found">未找到</string>
     <string name="not_in_balances_yet">尚未计入余额</string>
@@ -268,6 +279,7 @@
     <string name="paid_by_card_enter_the_amount_on_your_statement">用卡支付？请输入账单上的金额。</string>
     <string name="paid_by_n_n2">付款人：%1$s · %2$s</string>
     <string name="paid_n_record_it_below_so_your_balance_updates">已向%1$s付款？请在下方记录，这样你的余额才会更新。</string>
+    <string name="paid_n_share_n2">已付 %1$s · 分摊 %2$s</string>
     <string name="password">密码</string>
     <string name="password_changed">密码已修改</string>
     <string name="passwords_dont_match">密码不一致</string>
@@ -311,6 +323,7 @@
     <string name="remove_n_from_the_group">将%1$s移出群组？</string>
     <string name="rent">房租</string>
     <string name="repeating">定期支出</string>
+    <string name="repeating_expenses_youre_part_of_will_stop">与你相关的定期支出将停止。</string>
     <string name="requested">已请求</string>
     <string name="resend">重新发送</string>
     <string name="resend_in_n_s">%1$s 秒后重新发送</string>
@@ -319,6 +332,8 @@
     <string name="reset_link">重置链接</string>
     <string name="reset_password">重置密码</string>
     <string name="s_100_percent_allocated">已分配 100%% ✓</string>
+    <string name="s_1_expense">1 笔支出</string>
+    <string name="s_1_pending_expense_isnt_counted_yet">1 笔待定支出尚未计入。</string>
     <string name="same_password">密码相同</string>
     <string name="save">保存</string>
     <string name="save_changes">保存更改</string>
@@ -340,6 +355,7 @@
     <string name="settlement">结算</string>
     <string name="settlement_failed">结算失败</string>
     <string name="share">分享</string>
+    <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">分摊额是每个人应承担的支出部分。不含结清，因此这不是任何人的欠款。</string>
     <string name="shares_scale_with_tax_so_they_add_up_to_the_total">各人份额会随税费按比例调整，使总和等于总额。</string>
     <string name="shopping">购物</string>
     <string name="show_all">显示全部</string>
@@ -352,6 +368,7 @@
     <string name="something_went_wrong">出错了</string>
     <string name="something_went_wrong_2">出错了。</string>
     <string name="something_went_wrong_please_try_again">出错了，请重试。</string>
+    <string name="spending_summary">支出汇总</string>
     <string name="split">分摊</string>
     <string name="split_expenses_not_friendships">分摊账单，不分友情</string>
     <string name="split_remaining">分摊剩余金额</string>
@@ -362,6 +379,7 @@
     <string name="stop_repeating">停止重复</string>
     <string name="submission_error">提交失败</string>
     <string name="success">成功</string>
+    <string name="summary">汇总</string>
     <string name="system_default">跟随系统</string>
     <string name="take_photo">拍照</string>
     <string name="tax">税费</string>
@@ -385,6 +403,7 @@
     <string name="this_group_has_no_expenses_yet">此群组还没有支出。</string>
     <string name="this_group_has_no_invite_link">此群组没有邀请链接。</string>
     <string name="this_is_permanent">此操作是永久性的。</string>
+    <string name="this_month">本月</string>
     <string name="this_months_spending">本月支出</string>
     <string name="this_n_account_is_already_linked_to_another_xpenzes_account">此 %1$s 账号已关联到另一个 Xpenzes 账号。</string>
     <string name="this_reset_link_is_no_longer_valid_request_a_new_one_on_this">此重置链接已失效。请在本设备上重新申请。</string>
@@ -401,6 +420,7 @@
     <string name="too_short">太短</string>
     <string name="total">总计</string>
     <string name="total_n">总计 %1$s</string>
+    <string name="total_spent">总支出</string>
     <string name="total_with_tax_n">含税总计：%1$s</string>
     <string name="total_youve_paid">你已支付的总额</string>
     <string name="transport">交通</string>
@@ -435,6 +455,7 @@
     <string name="well_email_you_a_code_to_set_a_new_one">我们会通过邮件发送验证码，用于设置新密码。</string>
     <string name="what_was_it_for">这笔支出是什么？</string>
     <string name="whats_this_for">这笔付款是什么？</string>
+    <string name="who_paid_what">谁付了多少</string>
     <string name="xpenzes">Xpenzes</string>
     <string name="xpenzes_never_asks_for_bank_details_we_only_store_your_publi">Xpenzes 绝不会索取银行信息。我们只保存你的公开用户名，并链接到对应的应用。</string>
     <string name="yesterday">昨天</string>
@@ -444,8 +465,11 @@
     <string name="you_are_owed">应收</string>
     <string name="you_arent_in_any_groups_yet_create_one">你还没有加入任何群组。创建一个吧！</string>
     <string name="you_can_also_tap_the_link_in_the_email_on_this_phone">你也可以在本手机上点击邮件中的链接。</string>
+    <string name="you_can_leave_once_your_balance_in_this_group_is_zero_settle">你在此群组的余额为零后才能退出。请先与所有人结清。</string>
     <string name="you_can_remind_n_again_in_about_n2_h">大约 %2$s 小时后可再次提醒%1$s。</string>
     <string name="you_cant_disconnect_your_only_way_to_sign_in">不能取消关联唯一的登录方式。</string>
+    <string name="you_cant_leave_this_group">你无法退出此群组。</string>
+    <string name="you_cant_leave_yet">暂时无法退出</string>
     <string name="you_cant_settle_more_than_whats_owed">结算金额不能超过欠款。</string>
     <string name="you_joined_this_group_tap_plus_next_to_someone_to_send_them">你已加入此群组。点击成员旁的 + 即可发送好友请求。</string>
     <string name="you_need_to_be_signed_in">你需要先登录。</string>
@@ -453,6 +477,7 @@
     <string name="you_owe_n">你欠%1$s</string>
     <string name="you_owe_n_2">你欠 %1$s</string>
     <string name="you_wont_be_able_to_sign_in_with_n_any_more">之后将无法再使用 %1$s 登录。</string>
+    <string name="youll_no_longer_see_this_groups_expenses_or_chat_your_past_e">你将无法再查看此群组的支出和聊天。你过去的支出会保留在群组中。</string>
     <string name="your_account_has_been_deleted_sorry_to_see_you_go">你的账号已删除。很遗憾看到你离开！</string>
     <string name="your_current_password_is_incorrect">当前密码错误。</string>
     <string name="your_email">你的邮箱</string>
@@ -463,6 +488,8 @@
     <string name="your_share_of_this_months_expenses_will_show_up_here">你本月分摊的支出会显示在这里。</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">共同支出会保留，只是你和%1$s不再是好友。</string>
     <string name="youre_offline_messages_will_send_when_youre_back_online">你已离线。恢复联网后将发送消息。</string>
+    <string name="youre_part_of_a_pending_expense_in_this_group_finalize_or_de">此群组中有一笔与你相关的待定支出。请先确定或删除它。</string>
     <string name="youre_sending_messages_too_fast_wait_a_moment_and_try_again">你发送消息太快了。请稍等片刻再试。</string>
     <string name="youre_signed_in">你已登录</string>
+    <string name="youre_the_last_member_delete_the_group_instead">你是最后一位成员。请改为删除群组。</string>
 </resources>

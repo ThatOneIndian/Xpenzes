@@ -27,7 +27,7 @@ final class GroupDetailModel {
     }
 
     var visibleExpenses: [GroupExpense] {
-        GroupDetailLogic.filter(data?.expenses ?? [], members: data?.members ?? [], query: query, category: categoryFilter)
+        GroupDetailLogic.filter(data?.expenses ?? [], members: data?.people ?? [], query: query, category: categoryFilter)
     }
 
     func load() async {
@@ -168,13 +168,48 @@ final class GroupDetailModel {
     /// Rule 3: also clears this group's pin and local expense draft.
     func deleteGroup(userID: UUID?) async -> Bool {
         let ok = await perform { try await GroupDetailAPI.deleteGroup(id: groupID) }
-        if ok {
-            if let userID {
-                let pins = GroupPins(userID: userID)
-                if pins.ids.contains(groupID) { pins.toggle(groupID) }
-            }
-            UserDefaults.standard.removeObject(forKey: "@expense_draft_\(groupID.uuidString.lowercased())")
-        }
+        if ok { forgetGroupLocally(userID: userID) }
         return ok
+    }
+
+    private func forgetGroupLocally(userID: UUID?) {
+        if let userID {
+            let pins = GroupPins(userID: userID)
+            if pins.ids.contains(groupID) { pins.toggle(groupID) }
+        }
+        UserDefaults.standard.removeObject(forKey: "@expense_draft_\(groupID.uuidString.lowercased())")
+    }
+
+    // MARK: Leave (specs/leave-group.md)
+
+    /// Rule 2 on what's loaded; the server checks again.
+    func leaveCheck(me: UUID?) -> LeaveGroupLogic.Check<UUID>? {
+        guard let me, let data else { return nil }
+        return LeaveGroupLogic.check(me: me, data: data)
+    }
+
+    /// Set when the server refuses with a rule 2 reason (shown in the "You can't leave yet" alert).
+    var leaveBlocker: LeaveGroupLogic.Blocker?
+    private(set) var leaving = false
+
+    /// Rule 5: true when I left (the screen then goes back to Groups).
+    func leave(userID: UUID?) async -> Bool {
+        leaving = true
+        defer { leaving = false }
+        do {
+            switch try await LeaveGroupAPI.leave(groupID: groupID) {
+            case .left:
+                forgetGroupLocally(userID: userID)
+                return true
+            case .blocked(let blocker):
+                leaveBlocker = blocker
+            case .notAllowed:
+                actionError = String(localized: "You can't leave this group.", bundle: .ui)
+            }
+        } catch {
+            actionError = AuthAPIError.from(error).userMessage
+        }
+        await load()
+        return false
     }
 }

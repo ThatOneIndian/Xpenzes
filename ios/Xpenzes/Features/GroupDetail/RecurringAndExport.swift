@@ -76,15 +76,42 @@ struct RecurringExpense: Identifiable, Equatable, Sendable {
     let currency: Currency
     let frequency: String
     let nextRun: Date
+    var paidBy: UUID? = nil
+    /// People with a share above 0.
+    var sharers: Set<UUID> = []
 
     var isWeekly: Bool { frequency == "weekly" }
+
+    /// leave-group.md rule 3.3: leaving stops it.
+    func involves(_ user: UUID?) -> Bool {
+        guard let user else { return false }
+        return paidBy == user || sharers.contains(user)
+    }
 }
 
 enum RecurringAPI {
     static func list(groupID: UUID) async throws -> [RecurringExpense] {
-        struct Row: Decodable { let id: Int; let description: String; let amount: String; let currency: String; let frequency: String; let next_run: String }
+        struct Split: Decodable {
+            let user_id: UUID?
+            let amount_owed: Decimal?
+            enum CodingKeys: String, CodingKey { case user_id, amount_owed }
+            init(from decoder: Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                user_id = try? c.decodeIfPresent(UUID.self, forKey: .user_id)
+                // Saved as text ("12.50") by create_expense_with_splits; tolerate a JSON number.
+                if let text = try? c.decodeIfPresent(String.self, forKey: .amount_owed) {
+                    amount_owed = Money.parse(text)
+                } else {
+                    amount_owed = try? c.decodeIfPresent(Decimal.self, forKey: .amount_owed)
+                }
+            }
+        }
+        struct Row: Decodable {
+            let id: Int; let description: String; let amount: String; let currency: String; let frequency: String; let next_run: String
+            let paid_by: UUID?; let splits: [Split]?
+        }
         let rows: [Row] = try await Backend.client.from("recurring_expenses")
-            .select("id, description, amount::text, currency, frequency, next_run")
+            .select("id, description, amount::text, currency, frequency, next_run, paid_by, splits")
             .eq("group_id", value: groupID).order("next_run", ascending: true)
             .execute().value
         let day = DateFormatter()
@@ -93,7 +120,8 @@ enum RecurringAPI {
         return rows.compactMap { r in
             guard let amount = Money.parse(r.amount), let next = day.date(from: r.next_run) else { return nil }
             return RecurringExpense(id: r.id, description: r.description, amount: amount, currency: Currency(code: r.currency),
-                                    frequency: r.frequency, nextRun: next)
+                                    frequency: r.frequency, nextRun: next, paidBy: r.paid_by,
+                                    sharers: Set((r.splits ?? []).compactMap { ($0.amount_owed ?? 0) > 0 ? $0.user_id : nil }))
         }
     }
 
