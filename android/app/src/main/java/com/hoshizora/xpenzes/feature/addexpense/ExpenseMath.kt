@@ -240,6 +240,19 @@ object ExpenseMath {
     fun looksEqual(shareUnits: List<Long>): Boolean =
         shareUnits.isNotEmpty() && shareUnits.max() - shareUnits.min() <= 1
 
+    /**
+     * specs/pending-expenses.md rule 5.3 (shared/fixtures/pendingExpense.json): shares when a pending
+     * expense is finalized at [finalTotalUnits]. Non-zero shares within one unit of each other were an
+     * equal split, so split equally again (leftover units to the earlier members); otherwise the old
+     * shares are the weights. Members at 0 stay at 0.
+     */
+    fun finalizeShares(oldShares: List<Pair<String, Long>>, finalTotalUnits: Long): Map<String, Long> {
+        val involved = oldShares.filter { it.second > 0 }
+        val shares = if (looksEqual(involved.map { it.second })) equalShares(finalTotalUnits, involved.map { it.first })
+            else splitUnitsByWeight(finalTotalUnits, involved.map { it.first to BigDecimal(it.second) })
+        return oldShares.associate { (id, _) -> id to (shares[id] ?: 0L) }
+    }
+
     /** Fixed-decimal text for a field ("10.00", "1000"). */
     fun text(value: BigDecimal, currency: Currency): String = Money.round(value, currency).toPlainString()
 }

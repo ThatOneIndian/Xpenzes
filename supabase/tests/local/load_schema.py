@@ -38,8 +38,9 @@ def split(sql):
 
 src = open(sys.argv[1], encoding='utf-8').read()
 stmts = split(src)
-stmts += [a + ' ' + b for a, b in re.findall(
-    r'^-- (create trigger [^\n]*)\n--\s+(for each row [^;]*);', src, re.M)]
+# A trigger comment may continue over several "--" lines (e.g. a long WHEN clause).
+stmts += [a + ' ' + re.sub(r'\n--\s+', ' ', b) for a, b in re.findall(
+    r'^-- (create trigger [^\n]*)\n--\s+(for each row (?:[^;\n]|\n--)*);', src, re.M)]
 m = re.search(r'^-- Publication supabase_realtime: (.*)$', src, re.M)
 if m:
     stmts += ['alter publication supabase_realtime add table ' + ', '.join('public.' + t.strip() for t in m.group(1).split(','))]

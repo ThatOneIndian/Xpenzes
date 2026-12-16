@@ -49,12 +49,15 @@ enum HomeAPI {
             let amount_owed: String?
             let expenses: Expense
         }
+        // pending-expenses.md rule 2: pending expenses aren't counted until finalized.
         async let paidRows: [PaidRow] = Backend.client.from("expenses")
             .select("amount::text, currency, exchange_rate_to_usd::text").eq("paid_by", value: userID)
+            .eq("is_pending", value: false)
             .execute().value
         async let shareRows: [ShareRow] = Backend.client.from("expense_splits")
             .select("amount_owed::text, expenses!inner(currency, exchange_rate_to_usd::text, category, description, created_at)")
             .eq("user_id", value: userID)
+            .eq("expenses.is_pending", value: false)
             .execute().value
 
         var activity = MyExpenseActivity()
@@ -72,6 +75,42 @@ enum HomeAPI {
         }
         return activity
     }
+
+    /// pending-expenses.md rule 8: pending expenses the user paid or added, newest first.
+    static func toFinalize(userID: UUID) async throws -> [PendingItem] {
+        struct Row: Decodable {
+            struct Group: Decodable { let name: String?; let is_direct: Bool? }
+            let id: Int
+            let group_id: UUID
+            let description: String?
+            let amount: String?
+            let currency: String?
+            let groups: Group?
+        }
+        let rows: [Row] = try await Backend.client.from("expenses")
+            .select("id, group_id, description, amount::text, currency, groups(name, is_direct)")
+            .eq("is_pending", value: true)
+            .or("paid_by.eq.\(userID),created_by.eq.\(userID)")
+            .order("created_at", ascending: false)
+            .execute().value
+        return rows.compactMap { row in
+            Money.parse(row.amount).map {
+                PendingItem(id: row.id, groupID: row.group_id, groupName: row.groups?.is_direct == true ? nil : row.groups?.name,
+                            description: row.description ?? "", amount: $0, currency: Currency(code: row.currency))
+            }
+        }
+    }
+}
+
+/// One row of Home's "To finalize" card.
+struct PendingItem: Identifiable, Equatable, Sendable {
+    let id: Int
+    let groupID: UUID
+    /// nil for a direct (1:1) group.
+    let groupName: String?
+    let description: String
+    let amount: Decimal
+    let currency: Currency
 }
 
 @Observable @MainActor
@@ -83,6 +122,8 @@ final class HomeModel {
     private(set) var hasGroups = false
     private(set) var debts: [PairDebt] = []
     private(set) var activity = MyExpenseActivity()
+    /// pending-expenses.md rule 8.
+    private(set) var toFinalize: [PendingItem] = []
     /// Names for everyone the user has an open debt with (rule 5).
     private(set) var names: [UUID: String] = [:]
     /// The account the data above belongs to.
@@ -95,6 +136,7 @@ final class HomeModel {
             // Another account: never show the previous one's data, not even while loading.
             self.userID = userID
             (phase, firstName, hasGroups, debts, activity, names) = (.loading, "", false, [], MyExpenseActivity(), [:])
+            toFinalize = []
         } else if case .failed = phase {
             phase = .loading
         }
@@ -109,7 +151,10 @@ final class HomeModel {
             let others = Set(loaded.2.flatMap { [$0.debtorID, $0.creditorID] }).subtracting([userID])
             // Best effort: a missing name shows "Someone" rather than failing Home.
             let found = try? await HomeAPI.names(Array(others))
+            // Best effort too: Home still loads if this fails.
+            let pending = try? await HomeAPI.toFinalize(userID: userID)
             guard current == generation, self.userID == userID else { return }
+            toFinalize = pending ?? []
             (firstName, hasGroups, self.debts, self.activity) = loaded
             names = found ?? [:]
             phase = .loaded

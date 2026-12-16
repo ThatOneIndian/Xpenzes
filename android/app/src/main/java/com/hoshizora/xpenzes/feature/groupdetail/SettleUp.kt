@@ -275,6 +275,10 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
             Text(Money.format(debt.amount, currency), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 36.sp, color = XpenzesColors.text)
             if (debt.currency == null) Text(str(R.string.mixed_currencies_settled_in_usd_n, GroupDetailLogic.formula(debt.breakdown)),
                 color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+            // pending-expenses.md rule 7: pending expenses aren't in this amount.
+            PendingLogic.pairNote(debt.debtorId, debt.creditorId, data.expenses, data.shares)?.let {
+                PendingNote(it, Modifier.testTag("pending_settle_note"))
+            }
             // Rule 8: what's this for?
             TextButton(onClick = {
                 showBreakdown = !showBreakdown

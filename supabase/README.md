@@ -33,6 +33,7 @@ supabase db pull          # writes a baseline migration from the live schema
 | `register_push_token(p_token)` | Save device push token |
 | `set_my_locale(p_locale)` | Save the effective app language (`en` / `ja` / `zh-Hans` / `zh-Hant`) so notifications and push read in it; other values raise 'Unsupported language' (22023) |
 | `get_pair_debts(p_group_ids)` → debts (text money) | Balances: who owes whom, per group and pair |
+| `finalize_expense(p_expense_id, p_expense, p_splits)` → expense | Finalize a pending expense (final amount, rate, rescaled shares; one-way) |
 | `reminder_available_at(p_group_id, p_debtor)` → timestamptz or null | When the next reminder is allowed |
 | `get_group_messages(p_group_id, p_before_id, p_limit)` | Chat page, newest first (keyset on created_at, id; limit 1-100) |
 | `delete_group_message(p_message_id)` | Soft-delete own chat message (idempotent) |

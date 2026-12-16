@@ -1,5 +1,7 @@
 package com.hoshizora.xpenzes.feature.addexpense
 
+import com.hoshizora.xpenzes.feature.groupdetail.PendingLogic
+
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import android.app.Application
 import androidx.compose.foundation.background
@@ -124,6 +126,17 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
                 }
             }
 
+            // pending-expenses.md rule 1: the amount is a quote; finalize it after paying.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(str(R.string.final_amount_not_known_yet), color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                Switch(s.pending, vm::onPending, enabled = !vm.isEditing, modifier = Modifier.testTag("pending_switch"),
+                    colors = SwitchDefaults.colors(checkedTrackColor = XpenzesColors.accent))
+            }
+            if (s.pending) {
+                Text(if (vm.isEditing) str(R.string.pending_use_finalize_once_its_paid) else str(R.string.enter_the_quote_youll_finalize_it_after_you_pay),
+                    color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+            }
+
             // Rule 2: the entered amount is the subtotal before tax.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(str(R.string.add_tax), color = XpenzesColors.text, modifier = Modifier.weight(1f))
@@ -166,7 +179,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
 
             SplitSection(s, userId, vm)
 
-            if (!vm.isEditing) {
+            if (!vm.isEditing && !s.pending) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("repeat_picker")) {
                     ExpenseFrequency.entries.forEach { f ->
                         val on = s.frequency == f
@@ -259,7 +272,7 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
                     )
                 } else if (s.mode == SplitMode.PERCENT && on) {
                     // Rule 15: the percentage, with the share it makes (tax included) beside it.
-                    Text(Money.format(preview[m.id] ?: BigDecimal.ZERO, s.currency), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    Text(PendingLogic.amountText(preview[m.id] ?: BigDecimal.ZERO, s.currency, s.pending), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
                     BasicTextField(
                         value = s.percents[m.id] ?: "", onValueChange = { vm.onPercent(m.id, it) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -274,7 +287,7 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
                         modifier = Modifier.width(80.dp).background(XpenzesColors.fill, RoundedCornerShape(Radii.sm)).padding(8.dp).testTag("percent_field_${m.id}"),
                     )
                 } else {
-                    Text(Money.format(preview[m.id] ?: BigDecimal.ZERO, s.currency), color = if (on) XpenzesColors.text else XpenzesColors.textMuted)
+                    Text(PendingLogic.amountText(preview[m.id] ?: BigDecimal.ZERO, s.currency, s.pending), color = if (on) XpenzesColors.text else XpenzesColors.textMuted)
                 }
             }
         }

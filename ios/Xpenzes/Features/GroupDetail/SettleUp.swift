@@ -297,6 +297,13 @@ struct SettleUpSheet: View {
                     Text("Mixed currencies, settled in USD: \(GroupDetailLogic.formula(debt.breakdown))")
                         .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
                 }
+                // pending-expenses.md rule 7: pending expenses aren't in this amount.
+                if let data = model.data,
+                   let note = PendingLogic.pairNote(debt.debtorID, debt.creditorID, expenses: data.expenses, shares: data.shares) {
+                    Label(PendingLogic.noteText(note), systemImage: "hourglass")
+                        .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.warning)
+                        .accessibilityIdentifier("pending_settle_note")
+                }
                 breakdownSection
 
                 Text("Amount paid").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)

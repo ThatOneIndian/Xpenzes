@@ -27,6 +27,8 @@ struct ExpenseDraft: Codable, Equatable {
     var category = "general"
     var isCategoryPicked = false
     var frequency: ExpenseFrequency = .none
+    /// pending-expenses.md rule 1.6. Optional so older drafts still decode.
+    var isPending: Bool?
 
     static func key(_ groupID: UUID) -> String { "@expense_draft_\(groupID.uuidString.lowercased())" }
 
@@ -58,6 +60,7 @@ enum AddExpenseAPI {
         let category: String?
         let receiptPath: String?
         let shares: [(userID: UUID, amount: Decimal)]
+        var isPending = false
     }
 
     static func members(groupID: UUID) async throws -> [Member] {
@@ -82,10 +85,11 @@ enum AddExpenseAPI {
             let paid_by: UUID?
             let category: String?
             let receipt_path: String?
+            let is_pending: Bool?
         }
         struct Share: Decodable { let user_id: UUID; let amount_owed: String? }
         async let rows: [Row] = Backend.client.from("expenses")
-            .select("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path")
+            .select("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path, is_pending")
             .eq("id", value: id).limit(1).execute().value
         async let shares: [Share] = Backend.client.from("expense_splits")
             .select("user_id, amount_owed::text").eq("expenses_id", value: id).execute().value
@@ -94,7 +98,8 @@ enum AddExpenseAPI {
             description: row.description ?? "", amount: amount, currency: Currency(code: row.currency),
             rate: Money.parse(row.exchange_rate_to_usd), paidBy: row.paid_by, category: row.category,
             receiptPath: row.receipt_path,
-            shares: try await shares.compactMap { s in Money.parse(s.amount_owed).map { (s.user_id, $0) } })
+            shares: try await shares.compactMap { s in Money.parse(s.amount_owed).map { (s.user_id, $0) } },
+            isPending: row.is_pending ?? false)
     }
 
     /// Money goes over the wire as text; Postgres parses it into numeric exactly.
@@ -107,6 +112,9 @@ enum AddExpenseAPI {
         let exchange_rate_to_usd: String
         let category: String
         let receipt_path: String?
+        /// pending-expenses.md rule 1: sent on create only (nil is left out of the JSON); the
+        /// server ignores it on update.
+        var is_pending: Bool? = nil
     }
 
     struct SplitPayload: Encodable {
@@ -176,6 +184,14 @@ final class AddExpenseModel {
     var taxEnabled = false
     var taxText = ""
     var frequency: ExpenseFrequency = .none { didSet { saveDraft() } }
+    /// pending-expenses.md rule 1: "Final amount not known yet". Can't repeat; can't be turned off
+    /// while editing (finalizing is its own step).
+    var isPending = false {
+        didSet {
+            if isPending { frequency = .none }
+            saveDraft()
+        }
+    }
 
     /// A scanned receipt photo to upload with the expense (rule 9).
     var receiptJPEG: Data?
@@ -310,6 +326,7 @@ final class AddExpenseModel {
         isCategoryPicked = true
         existingReceiptPath = e.receiptPath
         involved = shares.isEmpty ? memberIDs : Set(shares.map(\.userID))
+        isPending = e.isPending
         let factor = ExpenseMath.unitFactor(e.currency)
         let units = shares.map { NSDecimalNumber(decimal: $0.amount * factor).intValue }
         if ExpenseMath.looksEqual(units) {
@@ -335,6 +352,7 @@ final class AddExpenseModel {
         category = d.category
         isCategoryPicked = d.isCategoryPicked
         frequency = d.frequency
+        isPending = d.isPending ?? false
     }
 
     /// Rule 10: new expenses only.
@@ -344,7 +362,8 @@ final class AddExpenseModel {
                      paidBy: paidBy?.uuidString, splitMode: mode,
                      customSplits: customByString, percentSplits: percentByString.isEmpty ? nil : percentByString,
                      involvedMembers: involvedInOrder,
-                     category: category, isCategoryPicked: isCategoryPicked, frequency: frequency)
+                     category: category, isCategoryPicked: isCategoryPicked, frequency: frequency,
+                     isPending: isPending ? true : nil)
             .save(groupID)
     }
 
@@ -360,7 +379,8 @@ final class AddExpenseModel {
 
     /// Shown only for a currency other than the home currency, and never for USD: a USD expense's
     /// rate is always 1, so a charged amount could only fail the plausibility check.
-    func showsCharged(home: Currency) -> Bool { currency != home && currency != .usd }
+    /// Hidden for a pending expense: what the card charges isn't known yet (pending rule 1.2).
+    func showsCharged(home: Currency) -> Bool { !isPending && currency != home && currency != .usd }
 
     /// What the field shows: the typed value, or the pre-fill that follows amount and currency.
     func chargedDisplay(home: Currency, today: RatesToUSD) -> String {
@@ -422,7 +442,8 @@ final class AddExpenseModel {
             group_id: groupID, paid_by: paidBy, description: description.trimmingCharacters(in: .whitespacesAndNewlines),
             amount: ExpenseMath.text(total, currency), currency: currency.code,
             exchange_rate_to_usd: "\(rate)", category: category,
-            receipt_path: newReceiptPath) // nil keeps an edited expense's existing photo (server coalesces)
+            receipt_path: newReceiptPath, // nil keeps an edited expense's existing photo (server coalesces)
+            is_pending: !isEditing && isPending ? true : nil)
         let splitPayload = splits.compactMap { row in
             UUID(uuidString: row.id).map { AddExpenseAPI.SplitPayload(user_id: $0, amount_owed: ExpenseMath.text(row.amount, currency)) }
         }
@@ -430,7 +451,7 @@ final class AddExpenseModel {
             if let expenseID {
                 try await AddExpenseAPI.update(id: expenseID, payload, splits: splitPayload)
             } else {
-                try await AddExpenseAPI.create(payload, splits: splitPayload, frequency: frequency)
+                try await AddExpenseAPI.create(payload, splits: splitPayload, frequency: isPending ? .none : frequency)
                 // Stop saving first: a field committing as the screen closes (e.g. the focused
                 // amount) would otherwise write the draft straight back after it's cleared.
                 draftReady = false

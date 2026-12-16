@@ -1,6 +1,29 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ added \"%@\" (pending) — your share will be about %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@さんが「%2$@」(未確定)を追加しました — あなたの負担額は約%3$@です"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 添加了“%2$@”（待定）— 你的分摊金额约为 %3$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 新增了「%2$@」（待定）— 你的分攤金額約為 %3$@"
+          }
+        }
+      }
+    },
     "%@ added \"%@\" — your share is %@": {
       "extractionState": "manual",
       "localizations": {
@@ -43,6 +66,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ 在「%2$@」留言：%3$@"
+          }
+        }
+      }
+    },
+    "%@ finalized \"%@\" — your share is %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@さんが「%2$@」を確定しました — あなたの負担額は%3$@です"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 确定了“%2$@”— 你的分摊金额为 %3$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 確定了「%2$@」— 你的分攤金額為 %3$@"
+          }
+        }
+      }
+    },
+    "%@ finalized \"%@\" — your share is %@ (quoted %@)": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@さんが「%2$@」を確定しました — あなたの負担額は%3$@です(見積もり%4$@)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 确定了“%2$@”— 你的分摊金额为 %3$@（报价 %4$@）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 確定了「%2$@」— 你的分攤金額為 %3$@（報價 %4$@）"
           }
         }
       }
@@ -3119,6 +3188,52 @@
         }
       }
     },
+    "Doesn't include %lld pending expenses. They're added once they're finalized.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未確定の支出%lld件は含まれていません。確定すると追加されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不包括 %lld 笔待定支出。确定后才会计入。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不包括 %lld 筆待定支出。確定後才會計入。"
+          }
+        }
+      }
+    },
+    "Doesn't include 1 pending expense (%@). It's added once it's finalized.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未確定の支出1件(%@)は含まれていません。確定すると追加されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不包括 1 笔待定支出（%@）。确定后才会计入。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不包括 1 筆待定支出（%@）。確定後才會計入。"
+          }
+        }
+      }
+    },
     "Doesn't repeat": {
       "extractionState": "manual",
       "localizations": {
@@ -3276,6 +3391,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "編輯個人資料"
+          }
+        }
+      }
+    },
+    "Edit split": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "割り勘を編集"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑分摊"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編輯分攤"
           }
         }
       }
@@ -3441,6 +3579,29 @@
         }
       }
     },
+    "Enter the quote. You'll finalize it after you pay.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "見積もり額を入力してください。支払い後に確定します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入报价金额。付款后再确定。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請輸入報價金額。付款後再確定。"
+          }
+        }
+      }
+    },
     "Enter your current password.": {
       "extractionState": "manual",
       "localizations": {
@@ -3579,6 +3740,29 @@
         }
       }
     },
+    "Expense Finalized": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支出が確定しました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支出已确定"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支出已確定"
+          }
+        }
+      }
+    },
     "Expenses": {
       "extractionState": "manual",
       "localizations": {
@@ -3621,6 +3805,98 @@
           "stringUnit": {
             "state": "translated",
             "value": "匯出 CSV"
+          }
+        }
+      }
+    },
+    "Final amount": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最終金額"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最终金额"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最終金額"
+          }
+        }
+      }
+    },
+    "Final amount not known yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最終金額はまだ未定"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最终金额尚未确定"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最終金額尚未確定"
+          }
+        }
+      }
+    },
+    "Finalize": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確定"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确定"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確定"
+          }
+        }
+      }
+    },
+    "Finalize %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を確定"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确定%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確定%@"
           }
         }
       }
@@ -5051,6 +5327,29 @@
         }
       }
     },
+    "New shares": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい負担額"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新的分摊金额"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新的分攤金額"
+          }
+        }
+      }
+    },
     "No Items": {
       "extractionState": "manual",
       "localizations": {
@@ -5346,6 +5645,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "找不到"
+          }
+        }
+      }
+    },
+    "Not in balances yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ残高に含まれていません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未计入余额"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未計入餘額"
+          }
+        }
+      }
+    },
+    "Not in balances yet. It's added once it's finalized.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ残高に含まれていません。確定すると追加されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未计入余额。确定后才会计入。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未計入餘額。確定後才會計入。"
           }
         }
       }
@@ -5856,6 +6201,52 @@
         }
       }
     },
+    "Pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未確定"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待定"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待定"
+          }
+        }
+      }
+    },
+    "Pending. Use Finalize once it's paid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未確定です。支払い後に「確定」してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待定。付款后请点击“确定”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待定。付款後請點選「確定」。"
+          }
+        }
+      }
+    },
     "People in your groups won't see it in Settle Up any more.": {
       "extractionState": "manual",
       "localizations": {
@@ -6151,6 +6542,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "個人資料"
+          }
+        }
+      }
+    },
+    "Quoted %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "見積もり %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报价 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "報價 %@"
           }
         }
       }
@@ -8041,6 +8455,29 @@
         }
       }
     },
+    "The total you actually paid, tax included.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実際に支払った合計額(税込み)。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你实际支付的总额（含税）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你實際支付的總額（含稅）。"
+          }
+        }
+      }
+    },
     "This %@ account is already linked to another Xpenzes account.": {
       "extractionState": "manual",
       "localizations": {
@@ -8382,6 +8819,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "如需變更密碼，請前往「設定 → 變更密碼」。如需重設，請先登出。"
+          }
+        }
+      }
+    },
+    "To finalize: %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確定待ち: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待确定：%lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待確定：%lld"
           }
         }
       }
