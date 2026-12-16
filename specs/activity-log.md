@@ -175,7 +175,8 @@ Two accounts A and B in group G (A owner), USD unless noted.
    existing expense), newest first.
 2. A adds "Dinner" $60, split equally → Activity's top row: "A added "Dinner" ($60.00)", "just now".
 3. A edits Dinner to $80 and renames it "Team dinner" → top row: "A edited "Team dinner"" with
-   "Amount: $60.00 → $80.00" and "Renamed from "Dinner"". Saving again unchanged adds nothing.
+   "Amount: $60.00 → $80.00", "Renamed from "Dinner"" and, with an equal split, "Split changed"
+   (each share went from $20 to $26.67). Saving again unchanged adds nothing.
 4. B settles up with A for $40 → "B paid A $40.00" (banknote icon).
 5. A deletes "Team dinner" → "A deleted "Team dinner" ($80.00)".
 6. A adds a pending ¥12000 expense "Car rental", then finalizes it at ¥13201 →
@@ -202,8 +203,8 @@ Non-blocking:
 
 ## Parity checklist
 - [x] Backend: migration + `schema.sql` + SQL test (local run passes 2026-12-15); applied to live 2026-12-16 (owner approved; backfill wrote 161 entries)
-- [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
-- [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
-- [ ] Screenshots of both attached to the PR
+- [x] iOS implemented, unit tests pass, acceptance flow passes on simulator (2026-12-16; step 8 Load more and step 10 offline not run)
+- [x] Android implemented, unit tests pass, acceptance flow passes on emulator (2026-12-16; step 8 Load more not run)
+- [ ] Screenshots of both attached to the PR (saved on the owner's Mac: Xpenzes-activity-log/test-reports/2026-12-16-0047/)
 - [x] Strings added to `shared/i18n/strings.json` (iOS catalog + Android strings.xml regenerated)
-- [ ] Spec updated with anything learned
+- [x] Spec updated with anything learned (edit example also shows "Split changed")
