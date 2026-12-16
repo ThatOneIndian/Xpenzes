@@ -76,7 +76,7 @@ is only allowed once that member owes nobody in the group and nobody owes them.
 `group_members`, `groups.created_by`, `expenses` (+ `is_pending`), `expense_splits`,
 `recurring_expenses`, `group_chat_reads`, `group_chat_push_queue`, `notifications`, `profiles`.
 New RPC `leave_group(p_group_id uuid) returns text` (security definer, authenticated only).
-Migration `20261215120000_leave_group.sql` (needs `20261214120000_pending_expenses.sql`).
+Migration `20261215120000_leave_group.sql` (needs `20261214120000_pending_expenses.sql`), applied to production 2026-12-16.
 
 ## Logic (shared fixture)
 `shared/fixtures/leaveGroup.json` → `leaveCheck(me, members, debts, pendingExpenses)`: rule 2 in
@@ -109,7 +109,7 @@ Group "Tokyo trip": owner A, members B and C (in that order). A paid ¥3000 dinn
    gap. Not fixed here.
 
 ## Parity checklist
-- [x] Migration + schema.sql + SQL test (`supabase/tests/leave_group_test.sql`, passes on the local runner); not applied to production
+- [x] Migration + schema.sql + SQL test (`supabase/tests/leave_group_test.sql`, passes on the local runner); applied to production 2026-12-16 (owner approved)
 - [x] iOS implemented, leaveGroup.json test written (CI runs it)
 - [ ] iOS acceptance flow on simulator
 - [x] Android implemented, leaveGroup.json test written (CI runs it)
