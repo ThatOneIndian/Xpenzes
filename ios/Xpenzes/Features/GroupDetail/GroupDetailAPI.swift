@@ -32,6 +32,10 @@ struct GroupExpense: Identifiable, Equatable, Sendable {
     var createdBy: UUID? = nil
     /// Comments on it (`expense_comments(count)`); the row's bubble shows when above 0.
     var commentCount: Int = 0
+    /// specs/pending-expenses.md: the amount is a quote, left out of balances until finalized.
+    var isPending = false
+    /// The quote, kept after finalizing ("Quoted ¥12000"); nil for ordinary expenses.
+    var quotedAmount: Decimal? = nil
 
     var isSettlement: Bool { HomeStats.isSettlement(category: category, description: description) }
 }
@@ -48,6 +52,11 @@ struct GroupDetailData: Equatable, Sendable {
     var expenses: [GroupExpense] = []
     var shares: [ExpenseShare] = []
     var debts: [PairDebt] = []
+    /// People on this group's expenses who aren't members any more (leave-group.md rule 6).
+    var formerMembers: [GroupMember] = []
+
+    /// Members, then former members: for names on expenses, shares and CSV.
+    var people: [GroupMember] { members + formerMembers }
 }
 
 /// A `friends` row involving me (either direction).
@@ -80,6 +89,8 @@ enum GroupDetailAPI {
         let receipt_path: String?
         let created_at: Date
         let exchange_rate_to_usd: String?
+        let is_pending: Bool?
+        let quoted_amount: String?
         /// `[{"count": 2}]`; empty or absent means none.
         let expense_comments: [CommentCount]?
 
@@ -114,9 +125,10 @@ enum GroupDetailAPI {
             .execute().value
         async let members: [MemberRow] = client.from("group_members")
             .select("id, user_id, profiles(full_name)").eq("group_id", value: groupID).eq("status", value: "accepted")
+            .order("id", ascending: true) // oldest first (leave-group.md rule 3.2)
             .execute().value
         async let expenses: [ExpenseRow] = client.from("expenses")
-            .select("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, expense_comments(count)")
+            .select("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, expense_comments(count)")
             .eq("group_id", value: groupID).order("created_at", ascending: false)
             .execute().value
         async let debts = BalancesAPI.pairDebts(groupIDs: [groupID])
@@ -134,7 +146,8 @@ enum GroupDetailAPI {
                                 currency: Currency(code: row.currency), category: row.category,
                                 receiptPath: row.receipt_path, createdAt: row.created_at,
                                 rateToUSD: Money.parse(row.exchange_rate_to_usd), createdBy: row.created_by,
-                                commentCount: row.commentCount)
+                                commentCount: row.commentCount, isPending: row.is_pending ?? false,
+                                quotedAmount: Money.parse(row.quoted_amount))
         }
         // Only debts between current members (legacy behavior).
         let memberIDs = Set(data.members.map(\.userID))
@@ -147,6 +160,17 @@ enum GroupDetailAPI {
                 .execute().value
             data.shares = rows.compactMap { row in
                 Money.parse(row.amount_owed).map { ExpenseShare(expenseID: row.expenses_id, userID: row.user_id, amount: $0) }
+            }
+        }
+
+        // leave-group.md rule 6: names of people who left (or were removed).
+        let former = GroupDetailLogic.formerMemberIDs(data)
+        if !former.isEmpty {
+            struct ProfileRow: Decodable { let id: UUID; let full_name: String? }
+            let rows: [ProfileRow] = try await client.from("profiles").select("id, full_name")
+                .in("id", values: former.map { $0.uuidString.lowercased() }).execute().value
+            data.formerMembers = rows.map {
+                GroupMember(id: 0, userID: $0.id, fullName: $0.full_name?.nilIfBlank ?? String(localized: "Unknown User", bundle: .ui))
             }
         }
         return data
@@ -166,9 +190,11 @@ enum GroupDetailAPI {
         if !paths.isEmpty { _ = try? await Backend.client.storage.from("receipts").remove(paths: paths) }
     }
 
-    static func update(groupID: UUID, name: String, description: String?) async throws {
-        struct Update: Encodable { let name: String; let description: String? }
-        try await Backend.client.from("groups").update(Update(name: name, description: description))
+    /// `defaultCurrency` nil leaves it unchanged (specs/group-currency.md rule 7).
+    static func update(groupID: UUID, name: String, description: String?, defaultCurrency: Currency? = nil) async throws {
+        struct Update: Encodable { let name: String; let description: String?; let default_currency: String? }
+        try await Backend.client.from("groups")
+            .update(Update(name: name, description: description, default_currency: defaultCurrency?.code))
             .eq("id", value: groupID).execute()
     }
 
@@ -204,6 +230,14 @@ enum GroupDetailAPI {
 
 /// Pure helpers for the group screen.
 enum GroupDetailLogic {
+    /// leave-group.md rule 6: payers, creators and people with shares who aren't members now.
+    static func formerMemberIDs(_ data: GroupDetailData) -> [UUID] {
+        let members = Set(data.members.map(\.userID))
+        var seen = Set<UUID>()
+        let ids = data.expenses.flatMap { [$0.paidBy, $0.createdBy].compactMap { $0 } } + data.shares.map(\.userID)
+        return ids.filter { !members.contains($0) && seen.insert($0).inserted }
+    }
+
     /// Rule 5: friends win; then a request they sent me (acceptable here); then one I sent.
     /// nil for me (or when signed out).
     static func friendState(me: UUID?, other: UUID, links: [FriendLink]) -> MemberFriendState? {

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -68,9 +70,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hoshizora.xpenzes.core.money.ExpenseCategory
+import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.feature.balances.Prefs
 import com.hoshizora.xpenzes.feature.groups.FriendProfile
+import com.hoshizora.xpenzes.feature.groups.GroupCurrency
+import com.hoshizora.xpenzes.feature.groups.GroupCurrencyPicker
 import com.hoshizora.xpenzes.feature.groups.Invite
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.MessageText
@@ -148,6 +153,7 @@ fun GroupDetailScreen(
     }
 
     var selected by remember { mutableStateOf<GroupExpense?>(null) }
+    var finalizing by remember { mutableStateOf<GroupExpense?>(null) }
     // P13: open the expense once the list is loaded. Not in the list (deleted since): stay on the group.
     var expenseOpened by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(openExpense, data != null) {
@@ -164,6 +170,11 @@ fun GroupDetailScreen(
     var settling by remember { mutableStateOf<com.hoshizora.xpenzes.feature.balances.PairDebt?>(null) }
     var notInvolved by remember { mutableStateOf(false) }
     var nothingToExport by remember { mutableStateOf(false) }
+    // leave-group.md: the confirmation (with rule 4's owner line) and the repeating expenses I'm in.
+    var confirmLeave by remember { mutableStateOf<List<String>?>(null) }
+    var recurring by remember { mutableStateOf<List<RecurringExpense>>(emptyList()) }
+    var showSummary by rememberSaveable { mutableStateOf(false) }
+    var showActivity by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().testTag("group_detail_screen")) {
         Column(Modifier.fillMaxSize()) {
@@ -172,12 +183,16 @@ fun GroupDetailScreen(
                     Icon(Icons.Filled.ArrowBack, contentDescription = str(R.string.back), tint = XpenzesColors.text)
                 }
                 Spacer(Modifier.weight(1f))
+                // specs/activity-log.md
+                if (data != null) IconButton(onClick = { showActivity = true }, modifier = Modifier.testTag("group_activity_button")) {
+                    Icon(Icons.Filled.List, contentDescription = str(R.string.activity), tint = XpenzesColors.accent)
+                }
                 if (data != null) {
                     val ctx = LocalContext.current
                     TextButton(onClick = {
                         // Rule 4: nothing to export, or the CSV in the share sheet.
                         if (data.expenses.isEmpty()) nothingToExport = true
-                        else runCatching { GroupCsv.share(ctx, GroupCsv.build(data.expenses, data.members, data.shares), GroupCsv.fileName(title)) }
+                        else runCatching { GroupCsv.share(ctx, GroupCsv.build(data.expenses, data.people, data.shares), GroupCsv.fileName(title)) }
                             .onFailure { vm.showError(str(R.string.could_not_create_the_csv_file)) }
                     }, modifier = Modifier.testTag("export_csv_button")) { Text(str(R.string.export), color = XpenzesColors.accent) }
                 }
@@ -207,6 +222,10 @@ fun GroupDetailScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(title, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, color = XpenzesColors.text,
                                 modifier = Modifier.weight(1f).testTag("group_title"))
+                            // specs/group-summary.md
+                            TextButton(onClick = { showSummary = true }, modifier = Modifier.testTag("group_summary_button")) {
+                                Text(str(R.string.summary), color = XpenzesColors.accent)
+                            }
                             OutlinedButton(onClick = { onOpenChat(title) }, modifier = Modifier.testTag("group_chat_button")) {
                                 Text(str(R.string.chat), color = XpenzesColors.accent)
                                 ChatUnreadBadge(unreadByGroup[groupId]?.unreadCount ?: 0, "group_chat_unread_badge", Modifier.padding(start = 8.dp))
@@ -233,11 +252,30 @@ fun GroupDetailScreen(
                             if (d.debtorId == me || d.creditorId == me) settling = d else notInvolved = true
                         }
                     }
-                    item { RecurringSection(groupId, data.expenses.size) }
+                    item { RecurringSection(groupId, data.expenses.size) { recurring = it } }
                     item { ExpenseFilters(state, vm) }
                     if (data.expenses.isEmpty()) item { Text(str(R.string.no_expenses_yet_add_the_first_one), color = XpenzesColors.textMuted) }
                     else if (state.visibleExpenses.isEmpty()) item { Text(str(R.string.no_expenses_match), color = XpenzesColors.textMuted) }
-                    items(state.visibleExpenses, key = { it.id }) { e -> ExpenseRow(e, data.members, me) { selected = e } }
+                    items(state.visibleExpenses, key = { it.id }) { e -> ExpenseRow(e, data.people, me) { selected = e } }
+                    if (!isDirect) item {
+                        TextButton(
+                            onClick = {
+                                when (val check = vm.leaveCheck(me)) {
+                                    is LeaveGroupLogic.Check.Blocked -> vm.showLeaveBlocker(check.blocker)
+                                    is LeaveGroupLogic.Check.Allowed -> confirmLeave = LeaveGroupLogic.confirmLines(
+                                        check.newOwner?.let { id -> data.members.firstOrNull { it.userId == id }?.fullName },
+                                        recurring.any { it.involves(me) })
+                                    null -> {}
+                                }
+                            },
+                            enabled = !state.leaving,
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp).testTag("leave_group_button"),
+                        ) {
+                            if (state.leaving) CircularProgressIndicator(color = XpenzesColors.danger, strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp).padding(end = 4.dp))
+                            Text(str(R.string.leave_group), color = XpenzesColors.danger, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }
@@ -252,11 +290,18 @@ fun GroupDetailScreen(
 
     selected?.let { e ->
         ExpenseSheet(e, data, me, onDismiss = { selected = null }, onEdit = { selected = null; onAddExpense(groupId, e.id) },
-            onDelete = { vm.deleteExpense(e); selected = null })
+            onDelete = { vm.deleteExpense(e); selected = null }, onFinalize = { selected = null; finalizing = e })
+    }
+    finalizing?.let { e ->
+        if (data != null) FinalizeSheet(e, data, me, prefs, onDismiss = { finalizing = null },
+            onEditSplit = { finalizing = null; onAddExpense(groupId, e.id) },
+            onFinalized = { finalizing = null; vm.load() })
     }
     cardMember?.let { m -> MemberCardSheet(m.userId, m.fullName, m.firstName) { cardMember = null } }
     if (showInviteFriends && userId != null) InviteFriendsSheet(userId, groupId, vm) { showInviteFriends = false }
+    if (showSummary && data != null) GroupSummarySheet(data, me, prefs) { showSummary = false }
     if (showInviteLink && data != null) InviteLinkSheet(data, isOwner, vm) { showInviteLink = false }
+    if (showActivity && data != null) com.hoshizora.xpenzes.feature.activity.ActivitySheet(data.info.id) { showActivity = false }
     if (showEdit && data != null) EditGroupSheet(data, vm, userId, onDismiss = { showEdit = false }, onDeleted = { showEdit = false; onDeleted() })
     settling?.let { d ->
         if (data != null) SettleUpSheet(d, groupId, title, data, me, prefs.rates,
@@ -277,6 +322,19 @@ fun GroupDetailScreen(
     if (nothingToExport) AlertDialog(onDismissRequest = { nothingToExport = false },
         title = { Text(str(R.string.nothing_to_export)) }, text = { Text(str(R.string.this_group_has_no_expenses_yet)) },
         confirmButton = { TextButton(onClick = { nothingToExport = false }) { Text(str(R.string.ok)) } })
+    state.leaveBlocker?.let { blocker ->
+        AlertDialog(modifier = Modifier.exposeTestTags().testTag("leave_group_blocked_alert"), onDismissRequest = { vm.showLeaveBlocker(null) },
+            title = { Text(str(R.string.you_cant_leave_yet)) }, text = { Text(blocker.message) },
+            confirmButton = { TextButton(onClick = { vm.showLeaveBlocker(null) }) { Text(str(R.string.ok)) } })
+    }
+    confirmLeave?.let { lines ->
+        AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { confirmLeave = null },
+            title = { Text(str(R.string.leave_n, title)) },
+            text = { Text(lines.joinToString("\n\n")) },
+            confirmButton = { TextButton(onClick = { confirmLeave = null; vm.leave(userId, onDeleted) },
+                modifier = Modifier.testTag("leave_group_confirm_button")) { Text(str(R.string.leave), color = XpenzesColors.danger) } },
+            dismissButton = { TextButton(onClick = { confirmLeave = null }) { Text(str(R.string.cancel)) } })
+    }
     state.actionError?.let { msg ->
         AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = vm::clearError, title = { Text(str(R.string.something_went_wrong)) }, text = { Text(msg) },
             confirmButton = { TextButton(onClick = vm::clearError) { Text(str(R.string.ok)) } })
@@ -368,7 +426,7 @@ private fun MemberFriendControl(
 private fun Balances(data: GroupDetailData, me: String?, prefs: Prefs, onTap: (com.hoshizora.xpenzes.feature.balances.PairDebt) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(str(R.string.balances))
-        if (data.debts.isEmpty()) Text(str(R.string.everyone_is_square_no_open_debts), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+        if (data.debts.isEmpty() && data.expenses.none { it.isPending }) Text(str(R.string.everyone_is_square_no_open_debts), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
         data.debts.forEach { d ->
             fun name(id: String) = if (id == me) str(R.string.you) else data.members.firstOrNull { it.userId == id }?.firstName ?: str(R.string.someone)
             val involved = d.debtorId == me || d.creditorId == me
@@ -392,6 +450,18 @@ private fun Balances(data: GroupDetailData, me: String?, prefs: Prefs, onTap: (c
                     detail?.let { Text(it, color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall) }
                 }
                 Text(Money.format(d.amount, d.amountCurrency), color = color, fontWeight = FontWeight.SemiBold)
+            }
+            PendingLogic.pairNote(d.debtorId, d.creditorId, data.expenses, data.shares)?.let { PendingNote(it, Modifier.padding(horizontal = 4.dp)) }
+        }
+        // pending-expenses.md rule 7: a pair with only pending expenses between them (no Settle Up).
+        PendingLogic.pendingOnlyPairs(data.expenses, data.shares, data.debts, data.members.map { it.userId }.toSet()).forEach { p ->
+            fun name(id: String) = if (id == me) str(R.string.you) else data.members.firstOrNull { it.userId == id }?.firstName ?: str(R.string.someone)
+            PendingLogic.pairNote(p.a, p.b, data.expenses, data.shares)?.let { note ->
+                Column(Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).padding(14.dp)
+                    .testTag("pending_pair_${p.a}_${p.b}")) {
+                    Text("${name(p.a)} & ${name(p.b)}", color = XpenzesColors.text, fontWeight = FontWeight.Medium)
+                    PendingNote(note)
+                }
             }
         }
     }
@@ -431,6 +501,7 @@ private fun ExpenseRow(e: GroupExpense, members: List<GroupMember>, me: String?,
         Column(Modifier.weight(1f)) {
             Text(e.description, color = XpenzesColors.text, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(str(R.string.n_paid_n2, payer, dateFormat.format(e.createdAt)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+            if (e.isPending) Text(str(R.string.not_in_balances_yet), color = XpenzesColors.warning, style = MaterialTheme.typography.labelSmall)
         }
         if (e.receiptPath != null) Text("📎", fontSize = 12.sp)
         if (e.commentCount > 0) {
@@ -441,14 +512,18 @@ private fun ExpenseRow(e: GroupExpense, members: List<GroupMember>, me: String?,
                 Text("${e.commentCount}", color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
             }
         }
-        Text(Money.format(e.amount, e.currency), color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(PendingLogic.amountText(e.amount, e.currency, e.isPending), color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
+            if (e.isPending) PendingChip("pending_chip_${e.id}")
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val members = data?.members.orEmpty()
+private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+                         onFinalize: () -> Unit) {
+    val members = data?.people.orEmpty()
     val category = ExpenseCategory.of(if (e.isSettlement) "settlement" else e.category)
     val shares = data?.shares.orEmpty().filter { it.expenseId == e.id && it.amount.signum() > 0 }
     val canManage = GroupDetailLogic.canManage(e, me, data?.info?.createdBy)
@@ -473,11 +548,21 @@ private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, o
                 Text(it, color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("expense_added_by_text"))
             }
-            Text(Money.format(e.amount, e.currency), color = XpenzesColors.text, fontSize = FontSizes.heading, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(PendingLogic.amountText(e.amount, e.currency, e.isPending), color = XpenzesColors.text, fontSize = FontSizes.heading, fontWeight = FontWeight.SemiBold)
+                if (e.isPending) PendingChip("expense_detail_pending_chip")
+            }
+            // pending-expenses.md: not counted yet / what the quote was.
+            if (e.isPending) Text(str(R.string.not_in_balances_yet_its_added_once_its_finalized), color = XpenzesColors.warning, style = MaterialTheme.typography.bodySmall)
+            else e.quotedAmount?.let {
+                Text(str(R.string.quoted_n, Money.format(it, e.currency)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("expense_quoted_text"))
+            }
+            if (e.isPending && canManage) PrimaryButton(str(R.string.finalize), "finalize_button_${e.id}", onFinalize)
             shares.forEach { s ->
                 Row {
                     Text(if (s.userId == me) str(R.string.you) else members.firstOrNull { it.userId == s.userId }?.fullName ?: str(R.string.someone), color = XpenzesColors.text, modifier = Modifier.weight(1f))
-                    Text(Money.format(s.amount, e.currency), color = XpenzesColors.textMuted)
+                    Text(PendingLogic.amountText(s.amount, e.currency, e.isPending), color = XpenzesColors.textMuted)
                 }
             }
             CommentsSection(e.id, me)
@@ -581,12 +666,16 @@ private fun EditGroupSheet(data: GroupDetailData, vm: GroupDetailViewModel, user
     var name by rememberSaveable { mutableStateOf(data.info.name) }
     var description by rememberSaveable { mutableStateOf(data.info.description.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // specs/group-currency.md rule 3; null (row hidden) until loaded, or if it can't be (rule 7).
+    var currency by remember { mutableStateOf<Currency?>(null) }
+    LaunchedEffect(data.info.id) { if (currency == null) currency = GroupCurrency.load(data.info.id) }
     ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
             Text(str(R.string.edit_group), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
             XTextField(name, { name = it }, str(R.string.group_name), "group_name_field")
             XTextField(description, { description = it }, str(R.string.description), "group_description_field")
-            PrimaryButton(str(R.string.save), "group_save_button", { vm.update(name, description, onDismiss) })
+            currency?.let { current -> GroupCurrencyPicker(current) { currency = it } }
+            PrimaryButton(str(R.string.save), "group_save_button", { vm.update(name, description, currency, onDismiss) })
             TextButton(onClick = { confirmDelete = true }, modifier = Modifier.padding(top = 16.dp).testTag("group_delete_button")) {
                 Text(str(R.string.delete_group), color = XpenzesColors.danger)
             }

@@ -1,0 +1,16 @@
+{
+  "function": "finalizeShares",
+  "description": "New shares when a pending expense is finalized (specs/pending-expenses.md rule 5.3). oldShares are the current shares in integer minor units, in member order; finalTotalUnits is the final amount in minor units. If every share above 0 is within one unit of the others, it was an equal split: split finalTotalUnits equally among those members again (leftover units to the earlier members). Otherwise splitUnitsByWeight(finalTotalUnits, oldShares as weights). Members at 0 stay at 0. The result always sums to finalTotalUnits.",
+  "cases": [
+    { "name": "equal stays equal, extra yen to the first member", "oldShares": [{ "id": "a", "units": 4000 }, { "id": "b", "units": 4000 }, { "id": "c", "units": 4000 }], "finalTotalUnits": 13201, "expected": { "a": 4401, "b": 4400, "c": 4400 } },
+    { "name": "equal with a leftover unit already given", "oldShares": [{ "id": "a", "units": 4001 }, { "id": "b", "units": 4000 }, { "id": "c", "units": 4000 }], "finalTotalUnits": 13201, "expected": { "a": 4401, "b": 4400, "c": 4400 } },
+    { "name": "custom keeps its proportions", "oldShares": [{ "id": "a", "units": 6000 }, { "id": "b", "units": 3000 }, { "id": "c", "units": 3000 }], "finalTotalUnits": 13201, "expected": { "a": 6601, "b": 3300, "c": 3300 } },
+    { "name": "lower final amount", "oldShares": [{ "id": "a", "units": 4000 }, { "id": "b", "units": 4000 }, { "id": "c", "units": 4000 }], "finalTotalUnits": 11000, "expected": { "a": 3667, "b": 3667, "c": 3666 } },
+    { "name": "uninvolved member stays at zero", "oldShares": [{ "id": "a", "units": 5000 }, { "id": "b", "units": 5000 }, { "id": "c", "units": 0 }], "finalTotalUnits": 11001, "expected": { "a": 5501, "b": 5500, "c": 0 } },
+    { "name": "equal USD cents stay equal (plain weighting would give 3501 / 3500 / 3499)", "oldShares": [{ "id": "a", "units": 3334 }, { "id": "b", "units": 3333 }, { "id": "c", "units": 3333 }], "finalTotalUnits": 10500, "expected": { "a": 3500, "b": 3500, "c": 3500 } },
+    { "name": "custom close to equal is weighted, not equal", "oldShares": [{ "id": "a", "units": 3400 }, { "id": "b", "units": 3300 }, { "id": "c", "units": 3300 }], "finalTotalUnits": 10500, "expected": { "a": 3570, "b": 3465, "c": 3465 } },
+    { "name": "unchanged amount, unchanged shares", "oldShares": [{ "id": "a", "units": 4000 }, { "id": "b", "units": 4000 }, { "id": "c", "units": 4000 }], "finalTotalUnits": 12000, "expected": { "a": 4000, "b": 4000, "c": 4000 } },
+    { "name": "equal split with a zero member in the middle", "oldShares": [{ "id": "a", "units": 334 }, { "id": "b", "units": 0 }, { "id": "c", "units": 333 }, { "id": "d", "units": 333 }], "finalTotalUnits": 1001, "expected": { "a": 334, "b": 0, "c": 334, "d": 333 } },
+    { "name": "single member takes everything", "oldShares": [{ "id": "a", "units": 0 }, { "id": "b", "units": 12000 }], "finalTotalUnits": 13201, "expected": { "a": 0, "b": 13201 } }
+  ]
+}

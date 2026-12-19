@@ -20,8 +20,14 @@ struct GroupDetailView: View {
     @State private var exportFile: ShareFile?
     @State private var nothingToExport = false
     @State private var notInvolved = false
+    /// specs/activity-log.md
+    @State private var showActivity = false
     /// Rule 5: right after joining by invite, suggest adding the members as friends (once).
     @State private var showJoinHint = false
+    /// leave-group.md: the confirmation, with rule 4's owner line when I own the group.
+    @State private var confirmLeave = false
+    @State private var leaveNewOwnerName: String?
+    @State private var showSummary = false
 
     init(groupID: UUID, name: String?) {
         _model = State(initialValue: GroupDetailModel(groupID: groupID))
@@ -101,7 +107,9 @@ struct GroupDetailView: View {
             .alert("Permission Denied", isPresented: $notInvolved) { Button("OK") {} } message: {
                 Text("Only the two people in this debt can settle it.")
             }
+            .sheet(isPresented: $showSummary) { GroupSummarySheet(model: model, me: me) }
             .sheet(isPresented: $showInviteLink) { InviteLinkSheet(model: model, isOwner: isOwner) }
+            .sheet(isPresented: $showActivity) { ActivitySheet(groupID: model.groupID) }
             .sheet(isPresented: $showEdit) { EditGroupSheet(model: model) { router.backToGroups() } }
             .confirmationDialog("Remove member", isPresented: .constant(memberToRemove != nil), presenting: memberToRemove) { member in
                 Button("Remove \(member.firstName)", role: .destructive) {
@@ -110,6 +118,19 @@ struct GroupDetailView: View {
                 Button("Cancel", role: .cancel) { memberToRemove = nil }
             } message: { member in
                 Text("Remove \(member.fullName) from the group?")
+            }
+            .alert("You can't leave yet", isPresented: .constant(model.leaveBlocker != nil)) {
+                Button("OK") { model.leaveBlocker = nil }
+            } message: { Text(model.leaveBlocker?.message ?? "") }
+            .confirmationDialog(String(localized: "Leave \(title)?", bundle: .ui), isPresented: $confirmLeave, titleVisibility: .visible) {
+                Button("Leave", role: .destructive) {
+                    Task { if await model.leave(userID: me) { router.backToGroups() } }
+                }
+                .accessibilityIdentifier("leave_group_confirm_button")
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(LeaveGroupLogic.confirmMessage(newOwnerName: leaveNewOwnerName,
+                                                    stopsRepeating: recurring.contains { $0.involves(me) }))
             }
             .alert("Something went wrong", isPresented: .constant(model.actionError != nil)) {
                 Button("OK") { model.actionError = nil }
@@ -127,7 +148,7 @@ struct GroupDetailView: View {
     /// Rule 4: the group's expenses as CSV, then the share sheet.
     private func export(_ data: GroupDetailData) {
         guard !data.expenses.isEmpty else { nothingToExport = true; return }
-        let csv = GroupCSV.build(expenses: data.expenses, members: data.members, shares: data.shares)
+        let csv = GroupCSV.build(expenses: data.expenses, members: data.people, shares: data.shares)
         do { exportFile = ShareFile(url: try GroupCSV.write(csv, name: GroupCSV.fileName(group: title))) }
         catch { model.actionError = String(localized: "Could not create the CSV file.", bundle: .ui) }
     }
@@ -138,6 +159,11 @@ struct GroupDetailView: View {
                 Button { export(data) } label: { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel("Export CSV")
                     .accessibilityIdentifier("export_csv_button")
+            }
+            if model.data != nil {
+                Button { showActivity = true } label: { Image(systemName: "clock.arrow.circlepath") }
+                    .accessibilityLabel("Activity")
+                    .accessibilityIdentifier("group_activity_button")
             }
             if model.data != nil, !isDirect {
                 Button { showInviteLink = true } label: { Image(systemName: "qrcode") }
@@ -174,6 +200,12 @@ struct GroupDetailView: View {
                         Text(title).font(Theme.display(30, .semibold)).foregroundStyle(Theme.Colors.text)
                             .accessibilityIdentifier("group_title")
                         Spacer()
+                        // specs/group-summary.md
+                        Button { showSummary = true } label: {
+                            Label("Summary", systemImage: "chart.pie")
+                                .font(Theme.body(Theme.FontSize.small, .medium))
+                        }
+                        .accessibilityIdentifier("group_summary_button")
                         HStack(spacing: 6) {
                             NavigationLink(value: GroupsRoute.chat(groupID: model.groupID, title: title)) {
                                 Label("Chat", systemImage: "bubble.left.and.bubble.right")
@@ -190,6 +222,7 @@ struct GroupDetailView: View {
                     balancesSection(data)
                     RecurringSection(groupID: model.groupID, items: $recurring)
                     expensesSection(data)
+                    if !isDirect { leaveButton(data) }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 96)
@@ -205,6 +238,33 @@ struct GroupDetailView: View {
             .accessibilityIdentifier("add_expense_button")
             .padding(20)
         }
+    }
+
+    // MARK: Leave (specs/leave-group.md)
+
+    private func leaveButton(_ data: GroupDetailData) -> some View {
+        Button(role: .destructive) {
+            switch model.leaveCheck(me: me) {
+            case .blocked(let blocker):
+                model.leaveBlocker = blocker
+            case .allowed(let newOwner):
+                leaveNewOwnerName = newOwner.flatMap { id in data.members.first { $0.userID == id }?.fullName }
+                confirmLeave = true
+            case nil:
+                break
+            }
+        } label: {
+            HStack(spacing: 8) {
+                if model.leaving { ProgressView().tint(Theme.Colors.danger) }
+                Label("Leave group", systemImage: "rectangle.portrait.and.arrow.right")
+            }
+            .font(Theme.body(Theme.FontSize.body, .semibold))
+            .foregroundStyle(Theme.Colors.danger)
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .disabled(model.leaving)
+        .padding(.top, 12)
+        .accessibilityIdentifier("leave_group_button")
     }
 
     // MARK: Members (sub-slice 5)
@@ -320,7 +380,7 @@ struct GroupDetailView: View {
     private func balancesSection(_ data: GroupDetailData) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionTitle("Balances")
-            if data.debts.isEmpty {
+            if data.debts.isEmpty && !data.expenses.contains(where: \.isPending) {
                 Text("Everyone is square! No open debts. ✓")
                     .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
             }
@@ -356,8 +416,36 @@ struct GroupDetailView: View {
                     .stroke(involved ? Theme.Colors.accent.opacity(0.4) : Theme.Colors.border, lineWidth: 1))
                 }
                 .accessibilityIdentifier("debt_row_\(debt.debtorID.uuidString.lowercased())_\(debt.creditorID.uuidString.lowercased())")
+                if let note = PendingLogic.pairNote(debt.debtorID, debt.creditorID, expenses: data.expenses, shares: data.shares) {
+                    pendingNote(note)
+                }
+            }
+            // pending-expenses.md rule 7: a pair with only pending expenses between them (no Settle Up).
+            ForEach(PendingLogic.pendingOnlyPairs(expenses: data.expenses, shares: data.shares, debts: data.debts,
+                                                  members: Set(data.members.map(\.userID)))) { pair in
+                let name: (UUID) -> String = { id in
+                    id == me ? String(localized: "You", bundle: .ui) : data.members.first { $0.userID == id }?.firstName ?? String(localized: "Someone", bundle: .ui)
+                }
+                if let note = PendingLogic.pairNote(pair.a, pair.b, expenses: data.expenses, shares: data.shares) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: "\(name(pair.a)) & \(name(pair.b))")
+                            .font(Theme.body(Theme.FontSize.body, .medium)).foregroundStyle(Theme.Colors.text)
+                        pendingNote(note)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("pending_pair_\(pair.a.uuidString.lowercased())_\(pair.b.uuidString.lowercased())")
+                }
             }
         }
+    }
+
+    private func pendingNote(_ note: PendingLogic.PairNote) -> some View {
+        Label(PendingLogic.noteText(note), systemImage: "hourglass")
+            .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.warning)
+            .padding(.horizontal, 4)
     }
 
     // MARK: Expenses (sub-slices 1, 3, 4)
@@ -395,7 +483,7 @@ struct GroupDetailView: View {
                     Text("No expenses match.").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
                 }
                 ForEach(model.visibleExpenses) { expense in
-                    Button { selectedExpense = expense } label: { ExpenseRow(expense: expense, members: data.members, me: me) }
+                    Button { selectedExpense = expense } label: { ExpenseRow(expense: expense, members: data.people, me: me) }
                         .accessibilityIdentifier("expense_row_\(expense.id)")
                 }
             }
@@ -432,6 +520,9 @@ private struct ExpenseRow: View {
                 Text(expense.description).font(Theme.body(Theme.FontSize.body, .medium)).foregroundStyle(Theme.Colors.text).lineLimit(1)
                 Text("\(payer) paid · \(expense.createdAt.formatted(.dateTime.day().month().year().locale(L10n.locale)))")
                     .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+                if expense.isPending {
+                    Text("Not in balances yet").font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.warning)
+                }
             }
             Spacer()
             if expense.receiptPath != nil { Image(systemName: "paperclip").font(.caption).foregroundStyle(Theme.Colors.textMuted) }
@@ -445,8 +536,11 @@ private struct ExpenseRow: View {
                 .accessibilityLabel(L10n.comments(expense.commentCount))
                 .accessibilityIdentifier("expense_comment_count_\(expense.id)")
             }
-            Text(Money.format(expense.amount, expense.currency))
-                .font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(Theme.Colors.text)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(PendingLogic.amountText(expense.amount, expense.currency, pending: expense.isPending))
+                    .font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(Theme.Colors.text)
+                if expense.isPending { PendingChip(id: "pending_chip_\(expense.id)") }
+            }
         }
         .padding(12)
         .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
@@ -465,6 +559,7 @@ private struct ExpenseDetailSheet: View {
     @State private var receiptURL: URL?
     @State private var receiptError: String?
     @State private var comments: CommentsModel
+    @State private var showFinalize = false
 
     init(expense: GroupExpense, model: GroupDetailModel, me: UUID?, owner: UUID?, onEdit: @escaping () -> Void) {
         self.expense = expense
@@ -476,7 +571,7 @@ private struct ExpenseDetailSheet: View {
     }
 
     var body: some View {
-        let members = model.data?.members ?? []
+        let members = model.data?.people ?? []
         let category = ExpenseCategory.of(expense.isSettlement ? "settlement" : expense.category)
         let shares = (model.data?.shares ?? []).filter { $0.expenseID == expense.id && $0.amount > 0 }
         let payer = members.first { $0.userID == expense.paidBy }?.fullName ?? String(localized: "Unknown member", bundle: .ui)
@@ -495,8 +590,23 @@ private struct ExpenseDetailSheet: View {
                             .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
                             .accessibilityIdentifier("expense_added_by_text")
                     }
-                    Text(Money.format(expense.amount, expense.currency))
-                        .font(Theme.body(Theme.FontSize.heading, .semibold)).foregroundStyle(Theme.Colors.text)
+                    HStack(spacing: 8) {
+                        Text(PendingLogic.amountText(expense.amount, expense.currency, pending: expense.isPending))
+                            .font(Theme.body(Theme.FontSize.heading, .semibold)).foregroundStyle(Theme.Colors.text)
+                        if expense.isPending { PendingChip(id: "expense_detail_pending_chip") }
+                    }
+                    // pending-expenses.md: what the quote was, and that it isn't counted yet.
+                    if expense.isPending {
+                        Text("Not in balances yet. It's added once it's finalized.")
+                            .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.warning)
+                    } else if let quoted = expense.quotedAmount {
+                        Text("Quoted \(Money.format(quoted, expense.currency))")
+                            .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                            .accessibilityIdentifier("expense_quoted_text")
+                    }
+                    if expense.isPending && canManage {
+                        PrimaryButton(title: "Finalize", id: "finalize_button_\(expense.id)") { showFinalize = true }
+                    }
 
                     if !shares.isEmpty {
                         VStack(spacing: 8) {
@@ -505,7 +615,8 @@ private struct ExpenseDetailSheet: View {
                                     Text(share.userID == me ? String(localized: "You", bundle: .ui) : members.first { $0.userID == share.userID }?.fullName ?? String(localized: "Someone", bundle: .ui))
                                         .foregroundStyle(Theme.Colors.text)
                                     Spacer()
-                                    Text(Money.format(share.amount, expense.currency)).foregroundStyle(Theme.Colors.textMuted)
+                                    Text(PendingLogic.amountText(share.amount, expense.currency, pending: expense.isPending))
+                                        .foregroundStyle(Theme.Colors.textMuted)
                                 }
                                 .font(Theme.body())
                             }
@@ -563,6 +674,17 @@ private struct ExpenseDetailSheet: View {
             }
             .onDisappear { Task { await comments.stopLive() } }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+            .sheet(isPresented: $showFinalize) {
+                FinalizeExpenseSheet(expense: expense, shares: model.data?.shares ?? [], members: members, me: me,
+                                     onEditSplit: {
+                                         dismiss()
+                                         onEdit()
+                                     },
+                                     onFinalized: {
+                                         dismiss()
+                                         Task { await model.load() }
+                                     })
+            }
             .confirmationDialog("Delete this expense?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
                     Task { await model.deleteExpense(expense); dismiss() }
@@ -691,6 +813,8 @@ private struct EditGroupSheet: View {
     @State private var description = ""
     @State private var saving = false
     @State private var confirmDelete = false
+    /// specs/group-currency.md rule 3; nil (row hidden) until loaded, or if it can't be (rule 7).
+    @State private var currency: Currency?
 
     var body: some View {
         NavigationStack {
@@ -699,10 +823,13 @@ private struct EditGroupSheet: View {
                     XTextField(placeholder: "Group name", text: $name, id: "group_name_field").textInputAutocapitalization(.words)
                     XTextField(placeholder: "Description", text: $description, id: "group_description_field")
                         .textInputAutocapitalization(.sentences)
+                    if let current = currency {
+                        GroupCurrencyPicker(currency: Binding(get: { current }, set: { currency = $0 }))
+                    }
                     PrimaryButton(title: "Save", id: "group_save_button", isLoading: saving) {
                         Task {
                             saving = true
-                            if await model.update(name: name, description: description) { dismiss() }
+                            if await model.update(name: name, description: description, defaultCurrency: currency) { dismiss() }
                             saving = false
                         }
                     }
@@ -720,6 +847,7 @@ private struct EditGroupSheet: View {
                 name = model.data?.info.name ?? ""
                 description = model.data?.info.description ?? ""
             }
+            .task { if currency == nil { currency = await GroupCurrency.load(groupID: model.groupID) } }
             .confirmationDialog("Delete this group?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete group", role: .destructive) {
                     Task {

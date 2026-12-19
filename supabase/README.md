@@ -33,6 +33,7 @@ supabase db pull          # writes a baseline migration from the live schema
 | `register_push_token(p_token)` | Save device push token |
 | `set_my_locale(p_locale)` | Save the effective app language (`en` / `ja` / `zh-Hans` / `zh-Hant`) so notifications and push read in it; other values raise 'Unsupported language' (22023) |
 | `get_pair_debts(p_group_ids)` → debts (text money) | Balances: who owes whom, per group and pair |
+| `finalize_expense(p_expense_id, p_expense, p_splits)` → expense | Finalize a pending expense (final amount, rate, rescaled shares; one-way) |
 | `reminder_available_at(p_group_id, p_debtor)` → timestamptz or null | When the next reminder is allowed |
 | `get_group_messages(p_group_id, p_before_id, p_limit)` | Chat page, newest first (keyset on created_at, id; limit 1-100) |
 | `delete_group_message(p_message_id)` | Soft-delete own chat message (idempotent) |
@@ -41,6 +42,10 @@ supabase db pull          # writes a baseline migration from the live schema
 | `set_group_chat_muted(p_group_id, p_muted)` | Mute / unmute pushes of one chat |
 | `set_group_chat_open(p_group_id, p_open)` | Chat open for 60 s (suppresses pushes) / closed |
 | `delete_my_account(p_confirmation)` → `deleted` / `wrong_confirmation` / `too_many_attempts` | Account deletion |
+
+The create / update / finalize / delete RPCs and `process_recurring_expenses` also write one row each
+to `group_activity` (the group's activity log, specs/activity-log.md); clients only read it (select, RLS:
+members).
 
 ## Running the SQL tests locally (no Docker)
 

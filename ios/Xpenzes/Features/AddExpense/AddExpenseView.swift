@@ -78,6 +78,7 @@ struct AddExpenseView: View {
                         .accessibilityIdentifier("expense_amount_preview")
                 }
 
+                pendingSection
                 taxSection
                 if model.showsCharged(home: prefs.homeCurrency) {
                     chargedSection
@@ -85,7 +86,7 @@ struct AddExpenseView: View {
                 payerAndCategory
                 splitSection
 
-                if !model.isEditing {
+                if !model.isEditing && !model.isPending {
                     Picker("Repeat", selection: $model.frequency) {
                         ForEach(ExpenseFrequency.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
@@ -138,6 +139,21 @@ struct AddExpenseView: View {
             // Rule 13: leaving the field replaces a valid expression with its result.
             if !focused, let result = ExpenseMath.evaluatedText(model.amountText, currency: model.currency) {
                 model.amountText = result
+            }
+        }
+    }
+
+    /// pending-expenses.md rule 1: the amount is a quote; finalize it after paying.
+    private var pendingSection: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 4) {
+            Toggle("Final amount not known yet", isOn: $model.isPending)
+                .tint(Theme.Colors.accent).foregroundStyle(Theme.Colors.text)
+                .disabled(model.isEditing)
+                .accessibilityIdentifier("pending_switch")
+            if model.isPending {
+                Text(model.isEditing ? "Pending. Use Finalize once it's paid." : "Enter the quote. You'll finalize it after you pay.")
+                    .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
             }
         }
     }
@@ -276,7 +292,7 @@ struct AddExpenseView: View {
                             .accessibilityIdentifier("custom_amount_field_\(m.id.uuidString.lowercased())")
                     } else if model.mode == .percent && on {
                         // Rule 15: the percentage, with the share it makes (tax included) beside it.
-                        Text(Money.format(preview[m.id] ?? 0, model.currency))
+                        Text(PendingLogic.amountText(preview[m.id] ?? 0, model.currency, pending: model.isPending))
                             .font(Theme.body(Theme.FontSize.small))
                             .foregroundStyle(Theme.Colors.textMuted)
                         HStack(spacing: 2) {
@@ -292,7 +308,7 @@ struct AddExpenseView: View {
                         .padding(8).background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
                         .foregroundStyle(Theme.Colors.text)
                     } else {
-                        Text(Money.format(preview[m.id] ?? 0, model.currency))
+                        Text(PendingLogic.amountText(preview[m.id] ?? 0, model.currency, pending: model.isPending))
                             .foregroundStyle(on ? Theme.Colors.text : Theme.Colors.textMuted)
                     }
                 }

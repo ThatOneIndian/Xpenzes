@@ -32,8 +32,8 @@ struct CSVFixtureTests {
         let csv = GroupCSV.build(expenses: [e], members: [alex, sam],
                                  shares: [ExpenseShare(expenseID: 7, userID: sam.userID, amount: 500)])
         let lines = csv.components(separatedBy: "\r\n")
-        #expect(lines[0] == "Date,Description,Category,Paid by,Amount,Currency,Rate to USD,Amount (USD),Alex Kim owes,\"Sam, Lee owes\"")
-        #expect(lines[1] == "2026-11-17,'=SUM(A1),Food & Drink,Alex Kim,1000,JPY,0.0066,6.60,,500")
+        #expect(lines[0] == "Date,Description,Category,Paid by,Amount,Currency,Rate to USD,Amount (USD),Status,Alex Kim owes,\"Sam, Lee owes\"")
+        #expect(lines[1] == "2026-11-17,'=SUM(A1),Food & Drink,Alex Kim,1000,JPY,0.0066,6.60,,,500")
         #expect(GroupCSV.fileName(group: "Tokyo Trip!", date: date).hasPrefix("xpenzes-tokyo-trip--"))
     }
 }

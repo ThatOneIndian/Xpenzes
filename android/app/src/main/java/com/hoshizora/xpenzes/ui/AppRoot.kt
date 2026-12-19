@@ -267,7 +267,8 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
             modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
             composable(AppTab.Home.route) {
-                HomeScreen(session, prefsVm, onFriends = { navController.navigate(FRIENDS_ROUTE) })
+                HomeScreen(session, prefsVm, onFriends = { navController.navigate(FRIENDS_ROUTE) },
+                    onOpenGroup = { id, name -> openGroup(id, name) })
             }
             // Groups tab: nested graph so pushed screens keep the tab selected.
             navigation(startDestination = "groups/list", route = AppTab.Groups.route) {
@@ -281,7 +282,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                     )
                 }
                 composable("groups/create") {
-                    CreateGroupScreen(userId, onBack = { navController.popBackStack() },
+                    CreateGroupScreen(userId, prefs.homeCurrency, onBack = { navController.popBackStack() },
                         onCreated = { id, name -> openGroup(id, name, replacing = "groups/create") })
                 }
                 composable("groups/join/{code}") { entry ->

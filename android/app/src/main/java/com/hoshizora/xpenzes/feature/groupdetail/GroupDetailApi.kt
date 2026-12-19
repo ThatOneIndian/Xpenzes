@@ -64,6 +64,10 @@ data class GroupExpense(
     val createdBy: String? = null,
     /** `expense_comments(count)`; 0 hides the badge. */
     val commentCount: Int = 0,
+    /** specs/pending-expenses.md: the amount is a quote, left out of balances until finalized. */
+    val isPending: Boolean = false,
+    /** The quote, kept after finalizing ("Quoted ¥12000"); null for ordinary expenses. */
+    val quotedAmount: BigDecimal? = null,
 ) {
     val isSettlement: Boolean get() = HomeStats.isSettlement(category, description)
 }
@@ -76,7 +80,12 @@ data class GroupDetailData(
     val expenses: List<GroupExpense> = emptyList(),
     val shares: List<ExpenseShare> = emptyList(),
     val debts: List<PairDebt> = emptyList(),
-)
+    /** People on this group's expenses who aren't members any more (leave-group.md rule 6). */
+    val formerMembers: List<GroupMember> = emptyList(),
+) {
+    /** Members, then former members: for names on expenses, shares and CSV. */
+    val people: List<GroupMember> get() = members + formerMembers
+}
 
 /** A `friends` row involving me (either direction). */
 data class FriendLink(val id: Long, val userId: String, val friendId: String, val status: String)
@@ -108,6 +117,7 @@ object GroupDetailApi {
         @SerialName("invite_code") val inviteCode: String? = null,
     )
     @Serializable private data class ProfileName(@SerialName("full_name") val fullName: String? = null)
+    @Serializable private data class ProfileRow(val id: String, @SerialName("full_name") val fullName: String? = null)
     @Serializable private data class MemberRow(val id: Long, @SerialName("user_id") val userId: String, val profiles: ProfileName? = null)
     @Serializable internal data class CommentCount(val count: Long = 0)
     @Serializable private data class ExpenseRow(
@@ -117,12 +127,17 @@ object GroupDetailApi {
         @SerialName("exchange_rate_to_usd") val rate: String? = null,
         @SerialName("created_by") val createdBy: String? = null,
         @SerialName("expense_comments") val comments: List<CommentCount>? = null,
+        @SerialName("is_pending") val isPending: Boolean? = null,
+        @SerialName("quoted_amount") val quotedAmount: String? = null,
     )
     @Serializable private data class ShareRow(@SerialName("expenses_id") val expenseId: Long, @SerialName("user_id") val userId: String,
                                               @SerialName("amount_owed") val amountOwed: String? = null)
     @Serializable private data class UserRow(@SerialName("user_id") val userId: String)
     @Serializable private data class NewMember(@SerialName("group_id") val groupId: String, @SerialName("user_id") val userId: String, val status: String)
     @Serializable private data class GroupUpdate(val name: String, val description: String?)
+    @Serializable private data class GroupUpdateWithCurrency(
+        val name: String, val description: String?, @SerialName("default_currency") val defaultCurrency: String,
+    )
 
     private fun String?.nonBlank() = this?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -136,11 +151,12 @@ object GroupDetailApi {
         val members = async {
             client.from("group_members").select(Columns.raw("id, user_id, profiles(full_name)")) {
                 filter { eq("group_id", groupId); eq("status", "accepted") }
+                order("id", Order.ASCENDING) // oldest first (leave-group.md rule 3.2)
             }.decodeList<MemberRow>()
         }
         val expenses = async {
             client.from("expenses")
-                .select(Columns.raw("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, expense_comments(count)")) {
+                .select(Columns.raw("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, expense_comments(count)")) {
                     filter { eq("group_id", groupId) }
                     order("created_at", Order.DESCENDING)
                 }.decodeList<ExpenseRow>()
@@ -152,7 +168,8 @@ object GroupDetailApi {
         val expenseList = expenses.await().mapNotNull { r ->
             Money.parse(r.amount)?.let {
                 GroupExpense(r.id, r.paidBy, r.description ?: "", it, Currency.of(r.currency), r.category, r.receiptPath,
-                    OffsetDateTime.parse(r.createdAt).toInstant(), Money.parse(r.rate), r.createdBy, r.comments?.firstOrNull()?.count?.toInt() ?: 0)
+                    OffsetDateTime.parse(r.createdAt).toInstant(), Money.parse(r.rate), r.createdBy, r.comments?.firstOrNull()?.count?.toInt() ?: 0,
+                    isPending = r.isPending == true, quotedAmount = Money.parse(r.quotedAmount))
             }
         }
         val memberIds = memberList.map { it.userId }.toSet()
@@ -161,7 +178,7 @@ object GroupDetailApi {
                 filter { isIn("expenses_id", expenseList.map { it.id }) }
             }.decodeList<ShareRow>().mapNotNull { r -> Money.parse(r.amountOwed)?.let { ExpenseShare(r.expenseId, r.userId, it) } }
 
-        GroupDetailData(
+        val data = GroupDetailData(
             info = GroupInfo(groupId, i.name.nonBlank() ?: str(R.string.unnamed_group), i.description.nonBlank(), i.createdBy, i.isDirect, i.inviteCode),
             members = memberList,
             expenses = expenseList,
@@ -169,6 +186,11 @@ object GroupDetailApi {
             // Only debts between current members (legacy behavior).
             debts = debts.await().filter { it.debtorId in memberIds && it.creditorId in memberIds },
         )
+        // leave-group.md rule 6: names of people who left (or were removed).
+        val former = GroupDetailLogic.formerMemberIds(data)
+        if (former.isEmpty()) data else data.copy(formerMembers =
+            client.from("profiles").select(Columns.list("id", "full_name")) { filter { isIn("id", former) } }
+                .decodeList<ProfileRow>().map { GroupMember(0, it.id, it.fullName.nonBlank() ?: str(R.string.unknown_user)) })
     }
 
     /** Rule 2: delete_expense returns the receipt path; removing the photo is best effort. */
@@ -178,14 +200,21 @@ object GroupDetailApi {
         if (!path.isNullOrEmpty()) runCatching { Backend.client.storage.from("receipts").delete(path) }
     }
 
+    /** leave-group.md rule 5: what `leave_group` said. */
+    suspend fun leave(groupId: String): LeaveGroupLogic.Outcome =
+        LeaveGroupLogic.Outcome.of(Backend.client.postgrest.rpc("leave_group", buildJsonObject { put("p_group_id", groupId) }).decodeAs<String>())
+
     /** Rule 3: owner only; removes the returned receipt photos (best effort). */
     suspend fun deleteGroup(id: String) {
         val paths = Backend.client.postgrest.rpc("delete_group", buildJsonObject { put("p_group_id", id) }).decodeAs<List<String>>()
         if (paths.isNotEmpty()) runCatching { Backend.client.storage.from("receipts").delete(paths) }
     }
 
-    suspend fun update(groupId: String, name: String, description: String?) {
-        Backend.client.from("groups").update(GroupUpdate(name, description)) { filter { eq("id", groupId) } }
+    /** [defaultCurrency] null leaves it unchanged (specs/group-currency.md rule 7). */
+    suspend fun update(groupId: String, name: String, description: String?, defaultCurrency: Currency? = null) {
+        val groups = Backend.client.from("groups")
+        if (defaultCurrency == null) groups.update(GroupUpdate(name, description)) { filter { eq("id", groupId) } }
+        else groups.update(GroupUpdateWithCurrency(name, description, defaultCurrency.code)) { filter { eq("id", groupId) } }
     }
 
     suspend fun resetInvite(groupId: String): String =
@@ -219,6 +248,13 @@ object GroupDetailApi {
 
 /** Pure helpers for the group screen. */
 object GroupDetailLogic {
+    /** leave-group.md rule 6: payers, creators and people with shares who aren't members now. */
+    fun formerMemberIds(data: GroupDetailData): List<String> {
+        val members = data.members.map { it.userId }.toSet()
+        return (data.expenses.flatMap { listOfNotNull(it.paidBy, it.createdBy) } + data.shares.map { it.userId })
+            .filter { it !in members }.distinct()
+    }
+
     /** Rule 5: friends win; then a request they sent me (acceptable here); then one I sent. Null for me. */
     fun friendState(me: String?, other: String, links: List<FriendLink>): MemberFriendState? {
         if (me == null || other == me) return null
