@@ -96,8 +96,8 @@ P5/P8 (push), `localization.md` rules 10-11 and 15 (kind + params, server-render
   (chat messages create no notification rows).
 - M8. **Push:** both rows push through the normal notification push (`notifications.md` P8),
   rendered in the recipient's language. Tapping a `chat_mention` push opens that group's chat,
-  like `chat_message` (P5 updated); a `comment_mention` push opens the Notifications tab, like a
-  comment.
+  like `chat_message` (P5 updated); a `comment_mention` push (and its row) opens that expense,
+  like a comment (`notifications.md` P13).
 - M9. **Edits:** a mention added by an edit notifies (M6 / M7) the newly added users only; a
   mention removed by an edit deletes that user's mention notification for the item. An edit
   never re-notifies someone already mentioned.

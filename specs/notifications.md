@@ -22,7 +22,7 @@ Legacy reference: `app/(app)/(tabs)/notifications.tsx`, `app/(app)/(tabs)/_layou
    row reloads the list instead (so it appears, and rule 4 marks it read). iOS: the `.badge` goes on
    the `Tab`, not its content, or it is silently ignored (fixed 2026-11-28).
 6. **Push**: see "Native push" below. Tapping a push opens the Notifications tab (or the chat
-   for a chat push). Push text is localized in the recipient's saved language
+   for a chat push, or the expense for a comment push, P13). Push text is localized in the recipient's saved language
    (`localization.md` rule 15). The iOS Simulator on an Apple-silicon Mac gets real APNs sandbox
    pushes (verified 2026-12-10); the Android emulator needs a Google Play system image for FCM
    (verified 2026-12-10 on Pixel_6a, API 36). A force-stopped Android app gets no FCM messages until
@@ -50,10 +50,29 @@ uses FCM HTTP v1.
   user (the row moves to them).
 - P4. Foreground: show the banner (iOS `willPresent` returns banner + sound + list; Android shows
   the notification while the app is open). The in-app list still updates through realtime.
-- P5. Tap: the payload's `data.type` decides where the app goes. `chat_message` and `chat_mention`
-  open that group's chat (`data.group_id`; `chat_mention` added by
-  [reactions-mentions](reactions-mentions.md) M8); anything else opens the Notifications tab. A cold start from a
-  tap goes to the same place after sign-in restores.
+- P5. Tap: the payload's `data.type` decides where the app goes. `chat_message` opens that
+  group's chat (`data.group_id`), and so does `chat_mention` ([reactions-mentions](reactions-mentions.md)
+  M8); `comment` opens the commented expense (P13); anything else opens
+  the Notifications tab. A cold start from a tap goes to the same place after sign-in restores.
+- P13. **Comment tap -> expense** (Beta 6). A comment push (`data.type = 'comment'`) with a
+  numeric `notification_id` and a valid `group_id` opens that expense: Groups tab, the group's
+  detail screen, then the expense sheet (where its comments are). The push carries no expense id,
+  so the app reads its own notification row first (RLS: own rows only, no backend change):
+  `from("notifications").select("kind, params").eq("id", <notification_id>)`. The target is
+  `params.group_id` (uuid) + `params.expense_id` (number), only when `kind` is `comment` or
+  `comment_mention` (a mention in a comment, reactions-mentions M6, also `type 'comment'`) and both
+  are valid. Fallbacks:
+  - The row is gone (comment or expense deleted, which cascades to the row; or dismissed), it has
+    no usable target, or the read fails (offline) -> Notifications tab, as before.
+  - The group opens but the expense isn't in its list (deleted in the meantime), or the group
+    can't be loaded -> stay on the group screen (its normal error state), no sheet.
+  - The group or that expense sheet is already showing -> no duplicate screens: the group screen
+    stays and the sheet opens (or stays) on that expense.
+  - A malformed comment push (bad `notification_id` or `group_id`) -> Notifications.
+  The same applies in the app: tapping a comment or comment-mention row in the Notifications list
+  (one whose `kind` is `comment` or `comment_mention` and whose params have a valid `group_id` + `expense_id`) opens that expense
+  the same way, using the row's own params (no extra read). Other rows still do nothing on tap.
+  Tapping does not dismiss the row.
 - P6. Android posts into the channel `default` ("Notifications"); Xpenzes creates it on start.
 
 **Server**
@@ -110,6 +129,10 @@ uses FCM HTTP v1.
      share is <amount>` in A's app language, app closed or in the background. Tap -> Notifications.
    - Same with the app open: the banner shows and the list updates.
    - B settles up / reminds / comments -> A gets each push, localized.
+   - B comments on an expense -> A taps the push (app closed, in the background, and open on
+     another tab) -> A lands on that group with the expense sheet open and B's comment in it.
+     B deletes the comment before A taps -> A lands on Notifications.
+   - In the app, A taps the "New Comment" row -> same expense sheet.
    - B sends 3 chat messages within 10 s in a normal group -> about a minute later A gets one push,
      title `<group> (3)`, body `<B>: <last message>`; tap -> that chat. A has the chat open -> no push.
      A muted the chat -> no push.
@@ -127,4 +150,7 @@ uses FCM HTTP v1.
   (`android/screenshots/push-*.png`, 2026-12-10)
 - [ ] Acceptance flow 3 on real devices
 - [ ] Acceptance flow 1-2 with two real accounts
+- [x] iOS: comment push / comment row opens the expense (P13), unit tests
+- [x] Android: the same (P13), unit tests
+- [ ] P13 on real devices (acceptance flow 3, comment steps)
 - [x] Spec updated

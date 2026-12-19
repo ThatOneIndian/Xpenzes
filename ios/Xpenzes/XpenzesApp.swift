@@ -75,7 +75,7 @@ struct AppRootView: View {
         .onChange(of: push.pendingRoute) { _, route in
             guard route != nil, session.route == .main, session.userID != nil,
                   let route = push.takePendingRoute() else { return }
-            router.open(route)
+            open(route)
         }
         .alert(session.notice?.title ?? "", isPresented: .constant(session.notice != nil)) {
             Button("OK") { session.notice = nil }
@@ -97,11 +97,23 @@ struct AppRootView: View {
                 return
             }
             router.openPendingInviteIfAny()
-            if let route = push.takePendingRoute() { router.open(route) }
+            if let route = push.takePendingRoute() { open(route) }
             Task { await push.signedIn(userID: id) }
             await badge.start(userID: id)
             await chatUnread.start(userID: id)
             if prefs.loadedFor != id { await prefs.load(userID: id) }
+        }
+    }
+
+    /// notifications.md P13: a comment push reads its notification row before navigating. The
+    /// user may sign out or switch accounts while that read is in flight: then it's dropped.
+    private func open(_ route: PushRoute) {
+        guard case .comment = route else { router.open(route); return }
+        let user = session.userID
+        Task {
+            let resolved = await route.resolved { try await NotificationsAPI.commentTarget(notificationID: $0) }
+            guard session.route == .main, session.userID == user else { return }
+            router.open(resolved)
         }
     }
 }

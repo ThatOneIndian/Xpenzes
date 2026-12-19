@@ -1,6 +1,8 @@
 package com.hoshizora.xpenzes.feature.notifications
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -97,5 +99,49 @@ class PushTest {
         PushRouter.received(PushRoute.Notifications)
         assertEquals(PushRoute.Notifications, PushRouter.take())
         assertNull(PushRouter.take())
+    }
+
+    // Comment push -> expense (notifications.md P13)
+
+    @Test fun commentPushNeedsANotificationIdAndGroup() {
+        val id = "0f22a31e-2bee-459c-abc2-f62645ead1e4"
+        assertEquals(PushRoute.Comment(42, id), PushRoute.from(mapOf("type" to "comment", "notification_id" to "42", "group_id" to id)))
+        assertEquals(PushRoute.Comment(42, id), PushRoute.from(mapOf("type" to "comment", "notification_id" to "42", "group_id" to id.uppercase())))
+        for (bad in listOf(null, "", "4x", "-1", "1.5", "9".repeat(19))) {
+            assertEquals(PushRoute.Notifications, PushRoute.from(mapOf("type" to "comment", "notification_id" to bad, "group_id" to id)))
+        }
+        assertEquals(PushRoute.Notifications, PushRoute.from(mapOf("type" to "comment", "notification_id" to "42", "group_id" to "nope")))
+        assertEquals(PushRoute.Notifications, PushRoute.from(mapOf("type" to "comment", "notification_id" to "42")))
+    }
+
+    @Test fun commentPushResolvesToTheExpenseOrNotifications() = runTest {
+        val gid = "0f22a31e-2bee-459c-abc2-f62645ead1e4"
+        val push = PushRoute.Comment(42, gid)
+        val asked = mutableListOf<Long>()
+        assertEquals(PushRoute.Expense(gid, 7), PushRoute.resolve(push) { asked += it; CommentTarget(gid, 7) })
+        assertEquals(listOf(42L), asked)
+        assertEquals(PushRoute.Notifications, PushRoute.resolve(push) { null }) // row gone
+        assertEquals(PushRoute.Notifications, PushRoute.resolve(push) { error("offline") })
+        assertEquals(PushRoute.Chat(gid), PushRoute.resolve(PushRoute.Chat(gid)) { error("no lookup") })
+    }
+
+    @Test fun commentTargetComesFromCommentRowsOnly() {
+        val gid = "0f22a31e-2bee-459c-abc2-f62645ead1e4"
+        fun params(json: String) = Json.parseToJsonElement(json).jsonObject
+        val good = params("""{"sender":"Ana","expense_id":7,"comment_id":3,"group_id":"$gid","description":"Dinner","preview":"hi"}""")
+        assertEquals(CommentTarget(gid, 7), CommentTarget.from("comment", good))
+        assertEquals(CommentTarget(gid, 7), CommentTarget.from("comment", params("""{"expense_id":7,"group_id":"${gid.uppercase()}"}""")))
+        // A mention in a comment (reactions-mentions M6/M8) opens the expense too.
+        assertEquals(CommentTarget(gid, 7), CommentTarget.from("comment_mention", good))
+        assertNull(CommentTarget.from("chat_mention", good))
+        assertNull(CommentTarget.from("expense_added", good))
+        assertNull(CommentTarget.from(null, good))
+        assertNull(CommentTarget.from("comment", null))
+        assertNull(CommentTarget.from("comment", params("""{"expense_id":7}""")))
+        assertNull(CommentTarget.from("comment", params("""{"expense_id":7,"group_id":"nope"}""")))
+        assertNull(CommentTarget.from("comment", params("""{"expense_id":"7","group_id":"$gid"}""")))
+        assertNull(CommentTarget.from("comment", params("""{"expense_id":7.5,"group_id":"$gid"}""")))
+        assertNull(CommentTarget.from("comment", params("""{"expense_id":null,"group_id":"$gid"}""")))
+        assertNull(CommentTarget.from("comment", params("""{"group_id":"$gid"}""")))
     }
 }

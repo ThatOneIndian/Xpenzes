@@ -35,6 +35,8 @@ enum NotificationsAPI {
         /// By known kind, else legacy NOTIF_STYLES by type.
         var title: String { rendered.title }
         var systemImage: String { rendered.systemImage }
+        /// notifications.md P13: a comment row opens its expense when tapped.
+        var commentTarget: CommentTarget? { CommentTarget.from(kind: kind, params: params) }
     }
 
     struct Inbox: Equatable, Sendable {
@@ -76,6 +78,15 @@ enum NotificationsAPI {
             groupInvites: try await invites.map { GroupInvite(id: $0.id, groupName: $0.groups?.name?.nilIfBlank ?? String(localized: "Unknown Group", bundle: .ui)) },
             items: try await items.map { Item(id: $0.id, type: $0.type, message: $0.message, createdAt: $0.created_at, isRead: $0.is_read ?? false,
                                  kind: $0.kind, params: $0.params) })
+    }
+
+    /// P13: the expense a tapped comment push points at, read from my own notification row.
+    /// Nil when the row is gone (comment or expense deleted, row dismissed) or has no usable target.
+    static func commentTarget(notificationID: Int) async throws -> CommentTarget? {
+        struct Row: Decodable { let kind: String?; let params: NotificationParams? }
+        let rows: [Row] = try await Backend.client.from("notifications").select("kind, params")
+            .eq("id", value: notificationID).limit(1).execute().value
+        return rows.first.flatMap { CommentTarget.from(kind: $0.kind, params: $0.params) }
     }
 
     /// Rule 4: opening the tab marks everything read.
@@ -205,6 +216,10 @@ struct NotificationsView: View {
                                 .accessibilityLabel("Dismiss")
                                 .accessibilityIdentifier("notification_dismiss_\(item.id)")
                         }
+                        // P13: a comment row opens its expense. The dismiss button keeps its own tap.
+                        .contentShape(Rectangle())
+                        .onTapGesture { if let target = item.commentTarget { router.open(.expense(groupID: target.groupID, expenseID: target.expenseID)) } }
+                        .accessibilityAddTraits(item.commentTarget != nil ? .isButton : [])
                         // .contain keeps the Dismiss button's own ID (notification_dismiss_<id>) reachable.
                         .screenIdentifier("notification_row_\(item.id)")
                     }

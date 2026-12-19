@@ -66,16 +66,36 @@ final class AppRouter {
         groupsPath = []
         justJoinedGroupID = nil
         pendingChatGroupID = nil
+        pendingExpense = nil
     }
 
     /// Set by a tapped chat push: GroupDetailView opens its chat once it knows the title.
     var pendingChatGroupID: UUID?
 
-    /// A tapped push (specs/notifications.md P5).
+    /// Set by a tapped comment push or row (notifications.md P13): GroupDetailView opens that
+    /// expense's sheet once its list is loaded.
+    var pendingExpense: PendingExpense?
+
+    struct PendingExpense: Equatable {
+        let groupID: UUID
+        let expenseID: Int
+    }
+
+    /// A tapped push (specs/notifications.md P5, P13). A `.comment` route must be resolved first
+    /// (`PushRoute.resolved`); one that wasn't opens the Notifications tab.
     func open(_ route: PushRoute) {
         switch route {
-        case .notifications:
+        case .notifications, .comment:
             selectedTab = .notifications
+        case .expense(let groupID, let expenseID):
+            selectedTab = .groups
+            pendingChatGroupID = nil
+            pendingExpense = PendingExpense(groupID: groupID, expenseID: expenseID)
+            if case .group(let id, _) = groupsPath.last, id == groupID {
+                // GroupDetailView is showing: it reacts to the change.
+            } else {
+                groupsPath = [.group(id: groupID, name: nil)]
+            }
         case .chat(let groupID):
             selectedTab = .groups
             switch groupsPath.last {
@@ -95,6 +115,13 @@ final class AppRouter {
         guard pendingChatGroupID == groupID else { return false }
         pendingChatGroupID = nil
         return true
+    }
+
+    /// GroupDetailView asks once its data is loaded; the expense id to show, once.
+    func takePendingExpense(for groupID: UUID) -> Int? {
+        guard let pending = pendingExpense, pending.groupID == groupID else { return nil }
+        pendingExpense = nil
+        return pending.expenseID
     }
 
     func backToGroups() {

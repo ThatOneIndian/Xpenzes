@@ -67,8 +67,8 @@ Comments section in the expense sheet (`expense_comments_section`), under the sp
     key is present but null or blank; the localized "Deleted user" when it is exactly
     "Deleted user"), {2} = `params.description`, {3} = `params.preview`. Unknown kind, the
     `sender` key absent, or description/preview missing -> show `message` (the English sentence
-    the server also writes); a comment notification keeps the "New Comment" title either way. Tapping a comment notification: no navigation in this slice (same as other
-    notification rows).
+    the server also writes); a comment notification keeps the "New Comment" title either way. Tapping a comment notification (the row or its push) opens the expense sheet:
+    `notifications.md` P13.
 12. **User text is data:** the server never interpolates it into SQL or format strings; params
     carry raw values; clients put it into format arguments, never into a format string.
 13. **Offline / network error:** load shows the error state; send, edit and delete show the
@@ -227,7 +227,6 @@ None. Validation is tiny; each platform unit-tests trim + code-point length for 
 Non-blocking:
 - Rate limiting comments.
 - Mentions and reactions: specced in [reactions-mentions](reactions-mentions.md).
-- Tapping a comment notification to open the expense.
 - Push text localization (localization slice 2).
 
 ## Parity checklist

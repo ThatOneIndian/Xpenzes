@@ -67,6 +67,8 @@ struct GroupDetailView: View {
                 } else if model.data == nil, router.pendingChatGroupID == model.groupID {
                     router.pendingChatGroupID = nil // couldn't load: don't jump into the chat later
                 }
+                // A tapped comment push or row (notifications.md P13): open that expense's sheet.
+                openPendingExpense()
                 await model.loadFriendLinks(me: me)
                 await model.startLive()
             }
@@ -74,6 +76,11 @@ struct GroupDetailView: View {
             .onChange(of: router.pendingChatGroupID) { _, id in
                 guard id == model.groupID, model.data != nil, router.takePendingChat(for: model.groupID) else { return }
                 router.groupsPath.append(.chat(groupID: model.groupID, title: title))
+            }
+            // A comment push or row tapped while this group is already showing.
+            .onChange(of: router.pendingExpense) { _, pending in
+                guard pending?.groupID == model.groupID, model.data != nil else { return }
+                openPendingExpense()
             }
             // Coming back from add/edit: show the change right away (realtime also catches it).
             .onAppear {
@@ -129,6 +136,13 @@ struct GroupDetailView: View {
                 Button("OK") { model.actionError = nil }
             } message: { Text(model.actionError ?? "") }
             .screenIdentifier("group_detail_screen")
+    }
+
+    /// P13: shows the waiting expense once the list is loaded. Not in the list (deleted since) or
+    /// the group couldn't load: stay on the group, no sheet.
+    private func openPendingExpense() {
+        guard let id = router.takePendingExpense(for: model.groupID) else { return }
+        if let expense = model.data?.expenses.first(where: { $0.id == id }) { selectedExpense = expense }
     }
 
     /// Rule 4: the group's expenses as CSV, then the share sheet.

@@ -34,6 +34,8 @@ struct NotificationParams: Equatable, Sendable, Decodable {
     /// The key is there but not a bool (including null): the row can't be rendered.
     var isDirectInvalid: Bool
     var expenseID: Int?
+    /// The expense's group (comment rows; notifications.md P13).
+    var groupID: String?
 
     enum CodingKeys: String, CodingKey {
         case sender, description, preview, amount, currency
@@ -41,11 +43,13 @@ struct NotificationParams: Equatable, Sendable, Decodable {
         case groupName = "group_name"
         case isDirect = "is_direct"
         case expenseID = "expense_id"
+        case groupID = "group_id"
     }
 
     init(senderPresent: Bool = true, sender: String? = nil, description: String? = nil, preview: String? = nil,
          amount: String? = nil, currency: String? = nil, groupName: String? = nil,
-         isDirect: Bool? = nil, isDirectInvalid: Bool = false, expenseID: Int? = nil, oldAmount: String? = nil) {
+         isDirect: Bool? = nil, isDirectInvalid: Bool = false, expenseID: Int? = nil, oldAmount: String? = nil,
+         groupID: String? = nil) {
         self.senderPresent = senderPresent
         self.sender = sender
         self.description = description
@@ -57,6 +61,7 @@ struct NotificationParams: Equatable, Sendable, Decodable {
         self.isDirectInvalid = isDirectInvalid
         self.expenseID = expenseID
         self.oldAmount = oldAmount
+        self.groupID = groupID
     }
 
     init(from decoder: Decoder) throws {
@@ -71,6 +76,7 @@ struct NotificationParams: Equatable, Sendable, Decodable {
         currency = string(.currency)
         groupName = string(.groupName)
         expenseID = (try? c?.decodeIfPresent(Int.self, forKey: .expenseID)) ?? nil
+        groupID = string(.groupID)
         if c?.contains(.isDirect) == true {
             let value = try? c?.decode(Bool.self, forKey: .isDirect)
             isDirect = value

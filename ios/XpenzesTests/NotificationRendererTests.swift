@@ -248,7 +248,7 @@ struct NotificationRendererTests {
              "amount": "12.50", "currency": "USD", "extra": {"a": 1}}
             """)
         #expect(p == .init(senderPresent: true, sender: "Ana Lopez", description: "Ramen", amount: "12.50", currency: "USD",
-                           groupName: "Trip", isDirect: true, isDirectInvalid: false, expenseID: 345))
+                           groupName: "Trip", isDirect: true, isDirectInvalid: false, expenseID: 345, groupID: "g"))
         let weird = try decode(#"{"sender": 1, "amount": 12.5, "is_direct": "yes", "expense_id": "x", "group_name": false}"#)
         #expect(weird.senderPresent && weird.sender == nil && weird.amount == nil)
         #expect(weird.isDirect == nil && weird.isDirectInvalid && weird.expenseID == nil && weird.groupName == nil)

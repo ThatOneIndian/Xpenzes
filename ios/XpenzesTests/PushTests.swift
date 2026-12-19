@@ -136,4 +136,86 @@ struct PushTests {
         #expect(r.groupsPath == [.group(id: b, name: nil)])
         #expect(r.pendingChatGroupID == b)
     }
+
+    // MARK: Comment push -> expense (notifications.md P13)
+
+    @Test func commentPushNeedsANotificationIDAndGroup() {
+        let id = UUID()
+        #expect(PushRoute.from(userInfo: ["type": "comment", "notification_id": "42", "group_id": id.uuidString, "aps": [:]])
+                == .comment(notificationID: 42, groupID: id))
+        #expect(PushRoute.from(userInfo: ["type": "comment", "notification_id": "", "group_id": id.uuidString]) == .notifications)
+        #expect(PushRoute.from(userInfo: ["type": "comment", "notification_id": "4x", "group_id": id.uuidString]) == .notifications)
+        #expect(PushRoute.from(userInfo: ["type": "comment", "notification_id": "-1", "group_id": id.uuidString]) == .notifications)
+        #expect(PushRoute.from(userInfo: ["type": "comment", "notification_id": 42, "group_id": id.uuidString]) == .notifications)
+        #expect(PushRoute.from(userInfo: ["type": "comment", "notification_id": "42", "group_id": ""]) == .notifications)
+        #expect(PushRoute.from(userInfo: ["type": "comment", "notification_id": "42"]) == .notifications)
+    }
+
+    @Test func commentPushResolvesToTheExpenseOrNotifications() async {
+        let group = UUID()
+        let push = PushRoute.comment(notificationID: 42, groupID: group)
+        var asked: [Int] = []
+        let found = await push.resolved { id in asked.append(id); return CommentTarget(groupID: group, expenseID: 7) }
+        #expect(found == .expense(groupID: group, expenseID: 7))
+        #expect(asked == [42])
+        #expect(await push.resolved { _ in nil } == .notifications) // row gone
+        struct Offline: Error {}
+        #expect(await push.resolved { _ in throw Offline() } == .notifications)
+        // Other routes need no lookup.
+        #expect(await PushRoute.chat(groupID: group).resolved { _ in Issue.record("no lookup"); return nil } == .chat(groupID: group))
+    }
+
+    @Test func commentTargetComesFromCommentRowsOnly() {
+        let group = UUID()
+        let params = NotificationParams(expenseID: 7, groupID: group.uuidString)
+        #expect(CommentTarget.from(kind: "comment", params: params) == CommentTarget(groupID: group, expenseID: 7))
+        // A mention in a comment (reactions-mentions M6/M8) opens the expense too.
+        #expect(CommentTarget.from(kind: "comment_mention", params: params) == CommentTarget(groupID: group, expenseID: 7))
+        #expect(CommentTarget.from(kind: "chat_mention", params: params) == nil)
+        #expect(CommentTarget.from(kind: "expense_added", params: params) == nil)
+        #expect(CommentTarget.from(kind: nil, params: params) == nil)
+        #expect(CommentTarget.from(kind: "comment", params: nil) == nil)
+        #expect(CommentTarget.from(kind: "comment", params: NotificationParams(expenseID: 7)) == nil)
+        #expect(CommentTarget.from(kind: "comment", params: NotificationParams(expenseID: 7, groupID: "nope")) == nil)
+        #expect(CommentTarget.from(kind: "comment", params: NotificationParams(groupID: group.uuidString)) == nil)
+    }
+
+    @Test func commentParamsDecodeGroupAndExpense() throws {
+        let group = UUID()
+        let json = #"{"sender":"Ana","expense_id":7,"comment_id":3,"group_id":"\#(group.uuidString.lowercased())","description":"Dinner","preview":"hi"}"#
+        let params = try JSONDecoder().decode(NotificationParams.self, from: Data(json.utf8))
+        #expect(CommentTarget.from(kind: "comment", params: params) == CommentTarget(groupID: group, expenseID: 7))
+        let bad = try JSONDecoder().decode(NotificationParams.self, from: Data(#"{"expense_id":"7","group_id":5}"#.utf8))
+        #expect(CommentTarget.from(kind: "comment", params: bad) == nil)
+    }
+
+    @Test func routerOpensTheExpenseOnce() {
+        let r = AppRouter(defaults: UserDefaults(suiteName: "push-router-\(UUID())")!)
+        let a = UUID(), b = UUID()
+        r.selectedTab = .notifications
+        r.groupsPath = [.group(id: a, name: nil), .chat(groupID: a, title: "A")]
+        r.open(.expense(groupID: b, expenseID: 7))
+        #expect(r.selectedTab == .groups && r.groupsPath == [.group(id: b, name: nil)])
+        #expect(r.takePendingExpense(for: a) == nil)
+        #expect(r.takePendingExpense(for: b) == 7)
+        #expect(r.takePendingExpense(for: b) == nil)
+        r.open(.expense(groupID: b, expenseID: 8))
+        r.resetForSignedOut()
+        #expect(r.takePendingExpense(for: b) == nil)
+    }
+
+    @Test func expenseRouteWhileThatGroupIsOpenKeepsTheStack() {
+        let r = AppRouter(defaults: UserDefaults(suiteName: "push-router-\(UUID())")!)
+        let id = UUID()
+        r.groupsPath = [.group(id: id, name: "Trip")]
+        r.open(.expense(groupID: id, expenseID: 7))
+        #expect(r.groupsPath == [.group(id: id, name: "Trip")])
+        #expect(r.pendingExpense == .init(groupID: id, expenseID: 7))
+    }
+
+    @Test func unresolvedCommentRouteOpensNotifications() {
+        let r = AppRouter(defaults: UserDefaults(suiteName: "push-router-\(UUID())")!)
+        r.open(.comment(notificationID: 1, groupID: UUID()))
+        #expect(r.selectedTab == .notifications && r.pendingExpense == nil)
+    }
 }
