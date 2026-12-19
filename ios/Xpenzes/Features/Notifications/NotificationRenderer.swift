@@ -10,6 +10,9 @@ enum NotificationKind: String, CaseIterable, Sendable {
     case settlement
     case reminder
     case comment
+    /// specs/reactions-mentions.md M6-M7.
+    case commentMention = "comment_mention"
+    case chatMention = "chat_mention"
 }
 
 /// The `params` fields notification sentences need; anything else in the JSON is ignored.
@@ -111,6 +114,7 @@ enum NotificationRenderer {
             case .settlement: String(localized: "Payment Received", bundle: bundle)
             case .reminder: String(localized: "Payment Reminder", bundle: bundle)
             case .comment: String(localized: "New Comment", bundle: bundle)
+            case .commentMention, .chatMention: String(localized: "New Mention", bundle: bundle)
             }
         }
         return switch type {
@@ -128,6 +132,7 @@ enum NotificationRenderer {
         case "settlement": "banknote"
         case "reminder": "bell"
         case "comment": "bubble.left"
+        case "comment_mention", "chat_mention": "at"
         default: "info.circle"
         }
     }
@@ -142,6 +147,12 @@ enum NotificationRenderer {
         case .comment:
             guard let description = params.description, let preview = params.preview else { return nil }
             return String(localized: "\(name) commented on \"\(description)\": \(preview)", bundle: bundle)
+        case .commentMention:
+            guard let description = params.description, let preview = params.preview else { return nil }
+            return String(localized: "\(name) mentioned you on \"\(description)\": \(preview)", bundle: bundle)
+        case .chatMention:
+            guard let group = params.groupName, let preview = params.preview else { return nil }
+            return String(localized: "\(name) mentioned you in \(group): \(preview)", bundle: bundle)
         case .expenseAdded:
             guard let description = params.description, let money = money(params) else { return nil }
             return String(localized: "\(name) added \"\(description)\" — your share is \(money)", bundle: bundle)

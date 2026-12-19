@@ -48,7 +48,8 @@ struct ChatView: View {
     let title: String
 
     init(groupID: UUID, title: String, me: UUID) {
-        _model = State(initialValue: ChatModel(groupID: groupID, me: me))
+        _model = State(initialValue: ChatModel(groupID: groupID, me: me,
+                                               loadDirectory: { try await MentionsAPI.directory(groupID: $0, me: $1) }))
         self.title = title
     }
 
@@ -245,7 +246,7 @@ struct ChatView: View {
                 .frame(maxWidth: .infinity).padding(.vertical, 6)
                 .accessibilityIdentifier(row.id)
         case .message(let message, let own, let showName):
-            messageRow(message, own: own, showName: showName).accessibilityIdentifier(row.id)
+            messageRowWithReactions(message, own: own, showName: showName, id: row.id)
         case .pending(let item):
             pendingRow(item).accessibilityIdentifier(row.id)
         }
@@ -261,7 +262,8 @@ struct ChatView: View {
                 if message.isDeleted {
                     Text("Message deleted").italic().foregroundStyle(Theme.Colors.textMuted)
                 } else {
-                    Text(verbatim: message.body).foregroundStyle(own ? Theme.Colors.background : Theme.Colors.text)
+                    Text(MentionStyle.attributed(message.body, names: model.mentionNames(message), onAccent: own))
+                        .foregroundStyle(own ? Theme.Colors.background : Theme.Colors.text)
                 }
             }
             .font(Theme.body())
@@ -269,6 +271,10 @@ struct ChatView: View {
             .background(own && !message.isDeleted ? Theme.Colors.accent : Theme.Colors.surface,
                         in: RoundedRectangle(cornerRadius: Theme.Radius.md))
             .contextMenu {
+                // Reactions on any live message (specs/reactions-mentions.md); Edit / Delete on my own.
+                if !message.isDeleted {
+                    ReactionPickerMenuSection { emoji in Task { await model.toggleReaction(emoji, on: message) } }
+                }
                 if own && !message.isDeleted {
                     Button { model.beginEdit(message); composerFocused = true } label: { Label("Edit", systemImage: "pencil") }
                         .accessibilityIdentifier("chat_message_edit")
@@ -284,6 +290,17 @@ struct ChatView: View {
         }
         .frame(maxWidth: .infinity, alignment: own ? .trailing : .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    /// The bubble row, then its reaction chips (separate elements, so each chip stays a button).
+    private func messageRowWithReactions(_ message: ChatMessage, own: Bool, showName: Bool, id: String) -> some View {
+        VStack(alignment: own ? .trailing : .leading, spacing: 4) {
+            messageRow(message, own: own, showName: showName).accessibilityIdentifier(id)
+            ReactionChipsView(chips: model.chips(message), idPrefix: "chat_reaction_\(message.id)") { emoji in
+                Task { await model.toggleReaction(emoji, on: message) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: own ? .trailing : .leading)
     }
 
     private func pendingRow(_ item: PendingMessage) -> some View {
@@ -310,6 +327,7 @@ struct ChatView: View {
     private var composer: some View {
         @Bindable var model = model
         return VStack(alignment: .leading, spacing: 6) {
+            MentionSuggestionsView(suggestions: model.suggestions) { model.pickMention($0) }
             HStack(alignment: .bottom, spacing: 10) {
                 TextField("", text: $model.draft, prompt: Text("Message").foregroundColor(Theme.Colors.textMuted), axis: .vertical)
                     .lineLimit(1...5)

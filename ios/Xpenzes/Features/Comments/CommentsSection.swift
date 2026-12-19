@@ -42,7 +42,7 @@ struct CommentsSection: View {
                     .accessibilityIdentifier("expense_comments_empty")
             } else {
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(model.comments) { comment in row(comment) }
+                    ForEach(model.comments) { comment in rowWithReactions(comment) }
                 }
                 .screenIdentifier("expense_comments_list")
             }
@@ -61,14 +61,16 @@ struct CommentsSection: View {
                     Text("(edited)").font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
                 }
             }
-            Text(verbatim: comment.body).font(Theme.body()).foregroundStyle(Theme.Colors.text)
+            Text(MentionStyle.attributed(comment.body, names: model.mentionNames(comment)))
+                .font(Theme.body()).foregroundStyle(Theme.Colors.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
-        // Rule 4: only my own comments get the menu; for others the menu has no items, so none shows.
+        // Reactions for every comment (specs/reactions-mentions.md); Edit / Delete only for my own (rule 4).
         .contextMenu {
+            ReactionPickerMenuSection { emoji in Task { await model.toggleReaction(emoji, on: comment) } }
             if own {
                 Button { model.beginEdit(comment); composerFocused = true } label: { Label("Edit", systemImage: "pencil") }
                     .accessibilityIdentifier("expense_comment_edit")
@@ -81,9 +83,20 @@ struct CommentsSection: View {
         .accessibilityIdentifier("expense_comment_row_\(comment.id)")
     }
 
+    /// The comment card, then its reaction chips (outside the combined element, so each chip stays a button).
+    private func rowWithReactions(_ comment: ExpenseComment) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            row(comment)
+            ReactionChipsView(chips: model.chips(comment), idPrefix: "expense_comment_reaction_\(comment.id)") { emoji in
+                Task { await model.toggleReaction(emoji, on: comment) }
+            }
+        }
+    }
+
     private var composer: some View {
         @Bindable var model = model
         return VStack(alignment: .leading, spacing: 6) {
+            MentionSuggestionsView(suggestions: model.suggestions) { model.pickMention($0) }
             HStack(alignment: .bottom, spacing: 10) {
                 TextField("", text: $model.draft, prompt: Text("Add a comment").foregroundColor(Theme.Colors.textMuted), axis: .vertical)
                     .lineLimit(1...5)

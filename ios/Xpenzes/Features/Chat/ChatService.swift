@@ -5,8 +5,8 @@ import Supabase
 struct ChatService: Sendable {
     /// Newest first. `beforeID` nil = the newest page.
     var page: @Sendable (_ groupID: UUID, _ beforeID: Int?, _ limit: Int) async throws -> [ChatMessage]
-    var send: @Sendable (_ groupID: UUID, _ body: String) async throws -> ChatMessage
-    var edit: @Sendable (_ id: Int, _ body: String) async throws -> ChatMessage
+    var send: @Sendable (_ groupID: UUID, _ body: String, _ mentions: [UUID]) async throws -> ChatMessage
+    var edit: @Sendable (_ id: Int, _ body: String, _ mentions: [UUID]) async throws -> ChatMessage
     var delete: @Sendable (_ id: Int) async throws -> ChatMessage
     var unread: @Sendable () async throws -> [ChatUnreadRow]
     var markRead: @Sendable (_ groupID: UUID) async throws -> Void
@@ -16,8 +16,8 @@ struct ChatService: Sendable {
 
     static let live = ChatService(
         page: { try await ChatAPI.page(groupID: $0, beforeID: $1, limit: $2) },
-        send: { try await ChatAPI.send(groupID: $0, body: $1) },
-        edit: { try await ChatAPI.edit(id: $0, body: $1) },
+        send: { try await ChatAPI.send(groupID: $0, body: $1, mentions: $2) },
+        edit: { try await ChatAPI.edit(id: $0, body: $1, mentions: $2) },
         delete: { try await ChatAPI.delete(id: $0) },
         unread: { try await ChatAPI.unread() },
         markRead: { try await ChatAPI.markRead(groupID: $0) },
@@ -27,7 +27,7 @@ struct ChatService: Sendable {
 }
 
 enum ChatAPI {
-    static let select = "id, group_id, author_id, body, created_at, edited_at, deleted_at"
+    static let select = "id, group_id, author_id, body, mentions, created_at, edited_at, deleted_at"
 
     static func page(groupID: UUID, beforeID: Int?, limit: Int) async throws -> [ChatMessage] {
         struct Params: Encodable, Sendable { let p_group_id: UUID; let p_before_id: Int?; let p_limit: Int }
@@ -35,15 +35,16 @@ enum ChatAPI {
             params: Params(p_group_id: groupID, p_before_id: beforeID, p_limit: limit)).execute().value
     }
 
-    static func send(groupID: UUID, body: String) async throws -> ChatMessage {
-        struct New: Encodable { let group_id: UUID; let body: String }
+    static func send(groupID: UUID, body: String, mentions: [UUID]) async throws -> ChatMessage {
+        struct New: Encodable { let group_id: UUID; let body: String; let mentions: [UUID] }
         return try await Backend.client.from("group_messages")
-            .insert(New(group_id: groupID, body: body)).select(select).single().execute().value
+            .insert(New(group_id: groupID, body: body, mentions: mentions)).select(select).single().execute().value
     }
 
-    static func edit(id: Int, body: String) async throws -> ChatMessage {
-        try await Backend.client.from("group_messages")
-            .update(["body": body]).eq("id", value: id).select(select).single().execute().value
+    static func edit(id: Int, body: String, mentions: [UUID]) async throws -> ChatMessage {
+        struct Change: Encodable { let body: String; let mentions: [UUID] }
+        return try await Backend.client.from("group_messages")
+            .update(Change(body: body, mentions: mentions)).eq("id", value: id).select(select).single().execute().value
     }
 
     static func delete(id: Int) async throws -> ChatMessage {

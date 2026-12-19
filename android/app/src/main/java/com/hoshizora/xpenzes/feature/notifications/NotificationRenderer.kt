@@ -26,7 +26,11 @@ object NotificationRenderer {
     /** specs/pending-expenses.md rule 6. */
     private const val EXPENSE_PENDING_ADDED = "expense_pending_added"
     private const val EXPENSE_FINALIZED = "expense_finalized"
-    private val KNOWN_KINDS = setOf(EXPENSE_ADDED, EXPENSE_PENDING_ADDED, EXPENSE_FINALIZED, SETTLEMENT, REMINDER, COMMENT)
+    /** specs/reactions-mentions.md M6-M7. */
+    private const val COMMENT_MENTION = "comment_mention"
+    private const val CHAT_MENTION = "chat_mention"
+    private val KNOWN_KINDS = setOf(EXPENSE_ADDED, EXPENSE_PENDING_ADDED, EXPENSE_FINALIZED, SETTLEMENT, REMINDER, COMMENT,
+        COMMENT_MENTION, CHAT_MENTION)
 
     /** Same code points as the server's `v_ws` list (Unicode White_Space). */
     private val WHITESPACE: Set<Int> = (listOf(9, 10, 11, 12, 13, 32, 133, 160, 5760, 8232, 8233, 8239, 8287, 12288) + (8192..8202)).toSet()
@@ -73,6 +77,16 @@ object NotificationRenderer {
                 }
                 strings(id, if (direct) arrayOf(who, money) else arrayOf(who, money, group))
             }
+            COMMENT_MENTION -> {
+                val preview = params.string("preview")
+                if (description == null || preview == null) return null
+                strings(R.string.n_mentioned_you_on_n2_n3, arrayOf(who, description, preview))
+            }
+            CHAT_MENTION -> {
+                val preview = params.string("preview")
+                if (group == null || preview == null) return null
+                strings(R.string.n_mentioned_you_in_n2_n3, arrayOf(who, group, preview))
+            }
             else -> { // comment
                 val preview = params.string("preview")
                 if (description == null || preview == null) return null
@@ -88,6 +102,7 @@ object NotificationRenderer {
         SETTLEMENT -> strings(R.string.payment_received, emptyArray())
         REMINDER -> strings(R.string.payment_reminder, emptyArray())
         COMMENT -> strings(R.string.new_comment, emptyArray())
+        COMMENT_MENTION, CHAT_MENTION -> strings(R.string.new_mention, emptyArray())
         else -> strings(R.string.update, emptyArray())
     }
 
@@ -97,6 +112,7 @@ object NotificationRenderer {
         SETTLEMENT -> "💸"
         REMINDER -> "🔔"
         COMMENT -> "💬"
+        COMMENT_MENTION, CHAT_MENTION -> "@"
         else -> "ℹ️"
     }
 

@@ -46,6 +46,13 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.RelativeTime
 import com.hoshizora.xpenzes.core.l10n.str
+import com.hoshizora.xpenzes.feature.mentions.MentionCandidate
+import com.hoshizora.xpenzes.feature.mentions.MentionStyle
+import com.hoshizora.xpenzes.feature.mentions.MentionSuggestions
+import com.hoshizora.xpenzes.feature.mentions.ReactionChips
+import com.hoshizora.xpenzes.feature.mentions.ReactionEmoji
+import com.hoshizora.xpenzes.feature.mentions.ReactionLogic
+import com.hoshizora.xpenzes.feature.mentions.ReactionPickerRow
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import com.hoshizora.xpenzes.ui.theme.Radii
@@ -57,14 +64,17 @@ import kotlinx.coroutines.launch
  * realtime channel is left when the sheet closes (a sheet is not a navigation destination).
  */
 @Composable
-fun CommentsSection(expenseId: Long, me: String?, modifier: Modifier = Modifier) {
+fun CommentsSection(expenseId: Long, me: String?, groupId: String? = null, modifier: Modifier = Modifier) {
     val store = remember(expenseId) { ViewModelStore() }
     DisposableEffect(store) { onDispose { store.clear() } }
     val vm = remember(store) {
-        ViewModelProvider.create(store, viewModelFactory { initializer { CommentsViewModel(expenseId) } })[CommentsViewModel::class.java]
+        ViewModelProvider.create(store, viewModelFactory {
+            initializer { CommentsViewModel(expenseId, groupId = groupId, me = me) }
+        })[CommentsViewModel::class.java]
     }
     val state by vm.state.collectAsStateWithLifecycle()
-    CommentsContent(state, me, vm::load, vm::onText, vm::submit, vm::startEdit, vm::cancelEdit, vm::delete, modifier)
+    CommentsContent(state, me, vm::load, vm::onText, vm::submit, vm::startEdit, vm::cancelEdit, vm::delete, modifier,
+        onReact = vm::toggleReaction, onPickMention = vm::pickMention)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -74,6 +84,8 @@ internal fun CommentsContent(
     onRetry: () -> Unit, onText: (String) -> Unit, onSubmit: () -> Unit,
     onEdit: (ExpenseComment) -> Unit, onCancelEdit: () -> Unit, onDelete: (ExpenseComment) -> Unit,
     modifier: Modifier = Modifier,
+    onReact: (ExpenseComment, ReactionEmoji) -> Unit = { _, _ -> },
+    onPickMention: (MentionCandidate) -> Unit = {},
 ) {
     var pendingDelete by remember { mutableStateOf<ExpenseComment?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier.fillMaxWidth().testTag("expense_comments_section")) {
@@ -94,11 +106,13 @@ internal fun CommentsContent(
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("expense_comments_list")) {
                         state.comments.forEach { c ->
-                            CommentRowView(c, mine = me != null && c.authorId == me, onEdit = { onEdit(c) }, onDelete = { pendingDelete = c })
+                            CommentRowView(c, mine = me != null && c.authorId == me, me = me, names = state.directory.names(c.mentions),
+                                onEdit = { onEdit(c) }, onDelete = { pendingDelete = c }, onReact = { e -> onReact(c, e) })
                         }
                     }
                 }
         }
+        MentionSuggestions(state.suggestions, onPickMention)
         Composer(state, onText, onSubmit, onCancelEdit)
     }
     pendingDelete?.let { c ->
@@ -119,13 +133,18 @@ internal fun CommentsContent(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CommentRowView(c: ExpenseComment, mine: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun CommentRowView(
+    c: ExpenseComment, mine: Boolean, me: String?, names: List<String>,
+    onEdit: () -> Unit, onDelete: () -> Unit, onReact: (ReactionEmoji) -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
+    // Everyone can react (specs/reactions-mentions.md); Edit / Delete stay for my own comments.
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
     Box(Modifier.fillMaxWidth()) {
         Column(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier.fillMaxWidth().background(XpenzesColors.fill, RoundedCornerShape(Radii.md))
-                .then(if (mine) Modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }) else Modifier)
+                .combinedClickable(onClick = {}, onLongClick = { menu = true })
                 .padding(10.dp).testTag("expense_comment_row_${c.id}"),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -133,13 +152,18 @@ private fun CommentRowView(c: ExpenseComment, mine: Boolean, onEdit: () -> Unit,
                 val time = RelativeTime.format(c.createdAt)
                 Text(if (c.editedAt != null) "$time ${str(R.string.edited)}" else time, color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
             }
-            Text(c.body, color = XpenzesColors.text, style = MaterialTheme.typography.bodyMedium)
+            Text(MentionStyle.annotated(c.body, names), color = XpenzesColors.text, style = MaterialTheme.typography.bodyMedium)
         }
-        if (mine) DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.exposeTestTags()) {
-            DropdownMenuItem(text = { Text(str(R.string.edit)) }, onClick = { menu = false; onEdit() }, modifier = Modifier.testTag("expense_comment_edit"))
-            DropdownMenuItem(text = { Text(str(R.string.delete), color = XpenzesColors.danger) }, onClick = { menu = false; onDelete() },
-                modifier = Modifier.testTag("expense_comment_delete"))
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.exposeTestTags()) {
+            ReactionPickerRow { e -> menu = false; onReact(e) }
+            if (mine) {
+                DropdownMenuItem(text = { Text(str(R.string.edit)) }, onClick = { menu = false; onEdit() }, modifier = Modifier.testTag("expense_comment_edit"))
+                DropdownMenuItem(text = { Text(str(R.string.delete), color = XpenzesColors.danger) }, onClick = { menu = false; onDelete() },
+                    modifier = Modifier.testTag("expense_comment_delete"))
+            }
         }
+    }
+    ReactionChips(ReactionLogic.chips(c.reactions, me), "expense_comment_reaction_${c.id}", onReact)
     }
 }
 

@@ -10,7 +10,8 @@ enum PushRoute: Equatable, Sendable {
     /// The group's detail screen with this expense's sheet open (P13).
     case expense(groupID: UUID, expenseID: Int)
 
-    /// `data.type == "chat_message"` with a valid `group_id` opens that chat; `comment` with a
+    /// `data.type == "chat_message"` (or `"chat_mention"`, specs/reactions-mentions.md M8) with a
+    /// valid `group_id` opens that chat; `comment` with a
     /// numeric `notification_id` and a valid `group_id` opens the expense (after a lookup);
     /// anything else (including a malformed chat or comment push) opens the Notifications tab.
     /// APNs puts the custom keys at the top level of userInfo, next to `aps`.
@@ -20,7 +21,7 @@ enum PushRoute: Equatable, Sendable {
             return .notifications
         }
         switch type {
-        case "chat_message":
+        case "chat_message", "chat_mention":
             return .chat(groupID: groupID)
         case "comment":
             guard let text = userInfo["notification_id"] as? String,
@@ -45,9 +46,9 @@ struct CommentTarget: Equatable, Sendable {
     let groupID: UUID
     let expenseID: Int
 
-    /// Only `kind == "comment"` rows whose params carry a valid `group_id` and `expense_id`.
+    /// Only `comment` / `comment_mention` rows whose params carry a valid `group_id` and `expense_id`.
     static func from(kind: String?, params: NotificationParams?) -> CommentTarget? {
-        guard kind == NotificationKind.comment.rawValue,
+        guard kind == NotificationKind.comment.rawValue || kind == NotificationKind.commentMention.rawValue,
               let raw = params?.groupID, let groupID = UUID(uuidString: raw),
               let expenseID = params?.expenseID else { return nil }
         return CommentTarget(groupID: groupID, expenseID: expenseID)

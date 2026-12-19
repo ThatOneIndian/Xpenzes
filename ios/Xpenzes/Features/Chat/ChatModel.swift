@@ -42,6 +42,15 @@ final class ChatModel {
     var onMarkedRead: (@MainActor () -> Void)?
 
     private let service: ChatService
+    private let reactionService: ReactionService
+    private let loadDirectory: @Sendable (UUID, UUID?) async throws -> MentionDirectory
+    private var directoryLoaded = false
+    /// Who can be mentioned (specs/reactions-mentions.md M2); empty until loaded and in direct chats.
+    private(set) var directory: MentionDirectory = .empty
+    /// Users picked from the suggestions for the current draft (M3).
+    private(set) var picks: [MentionPick] = []
+    /// Reactions by message id (R1-R2); kept apart from the rows so edits and merges can't drop them.
+    private(set) var reactions: [Int: [Reaction]] = [:]
     private let presenceInterval: Duration
     private let clock: ChatClock
     /// Authors whose name lookup is running (one lookup per author, however many rows arrive).
@@ -52,12 +61,65 @@ final class ChatModel {
     private var listeners: [Task<Void, Never>] = []
 
     init(groupID: UUID, me: UUID, service: ChatService = .live, presenceInterval: Duration = .seconds(30),
-         clock: ChatClock = .live) {
+         clock: ChatClock = .live, reactionService: ReactionService = .messages,
+         loadDirectory: (@Sendable (UUID, UUID?) async throws -> MentionDirectory)? = nil) {
         self.clock = clock
         self.groupID = groupID
         self.me = me
         self.service = service
         self.presenceInterval = presenceInterval
+        self.reactionService = reactionService
+        // Without a loader (tests) nobody can be mentioned; ChatView passes the live one.
+        self.loadDirectory = loadDirectory ?? { _, _ in .empty }
+    }
+
+    // MARK: Mentions
+
+    var suggestions: [MentionCandidate] {
+        directory.isDirect ? [] : MentionText.suggestions(for: draft, candidates: directory.candidates)
+    }
+
+    func pickMention(_ candidate: MentionCandidate) {
+        draft = MentionText.insert(draft, name: candidate.firstName)
+        if picks.count < MentionText.maxMentions { picks.append(MentionPick(userID: candidate.userID, name: candidate.firstName)) }
+    }
+
+    func mentionNames(_ message: ChatMessage) -> [String] { directory.names(for: message.mentions) }
+
+    func loadMentionDirectory() async {
+        if let loaded = try? await loadDirectory(groupID, me) { directory = loaded } else { directoryLoaded = false }
+    }
+
+    // MARK: Reactions (R2, R4, R5)
+
+    func chips(_ message: ChatMessage) -> [ReactionChip] {
+        message.isDeleted ? [] : ReactionLogic.chips(reactions[message.id] ?? [], me: me)
+    }
+
+    func toggleReaction(_ emoji: ReactionEmoji, on message: ChatMessage) async {
+        guard !message.isDeleted else { return }
+        let (after, added) = ReactionLogic.toggled(reactions[message.id] ?? [], emoji: emoji, me: me)
+        reactions[message.id] = after
+        do {
+            if added { try await reactionService.add(message.id, emoji.rawValue) }
+            else { try await reactionService.remove(message.id, me, emoji.rawValue) }
+            if actionError == ReactionLogic.failureMessage() { actionError = nil }
+        } catch {
+            if added && ReactionLogic.isAlreadyDone(error) { return }
+            applyReaction(Reaction(userID: me, emoji: emoji.rawValue), to: message.id, added: !added)
+            actionError = ReactionLogic.failureMessage()
+        }
+    }
+
+    /// A reaction added or removed (realtime, or a revert); only for loaded, live messages.
+    func applyReaction(_ reaction: Reaction, to messageID: Int, added: Bool) {
+        guard let message = messages.first(where: { $0.id == messageID }), !message.isDeleted else { return }
+        let current = reactions[messageID] ?? []
+        reactions[messageID] = added ? ReactionLogic.adding(reaction, to: current) : current.filter { $0 != reaction }
+    }
+
+    private func learnReactions(from page: [ChatMessage]) {
+        for message in page { if let list = message.reactions { reactions[message.id] = list } }
     }
 
     // MARK: Derived
@@ -87,10 +149,15 @@ final class ChatModel {
 
     func load() async {
         if phase != .loaded { phase = .loading }
+        if !directoryLoaded {
+            directoryLoaded = true
+            Task { await loadMentionDirectory() }
+        }
         let unread = Task { [service] in try? await service.unread() }
         do {
             let page = try await service.page(groupID, nil, ChatLogic.pageSize)
             learnNames(from: page)
+            learnReactions(from: page)
             messages = ChatLogic.merge(messages, page)
             hasMore = ChatLogic.hasMore(afterPageOf: page.count)
             phase = .loaded
@@ -112,6 +179,7 @@ final class ChatModel {
         do {
             let page = try await service.page(groupID, first.id, ChatLogic.pageSize)
             learnNames(from: page)
+            learnReactions(from: page)
             messages = ChatLogic.merge(messages, page)
             hasMore = ChatLogic.hasMore(afterPageOf: page.count)
             olderState = .idle
@@ -132,13 +200,15 @@ final class ChatModel {
     func send() async {
         guard canSend else { return }
         let body = ChatLogic.trimmed(draft)
+        let mentions = directory.isDirect ? [] : MentionText.resolve(body, picked: picks)
         if let editing {
-            await save(editing, body: body)
+            await save(editing, body: body, mentions: mentions)
             return
         }
         draft = ""
+        picks = []
         actionError = nil
-        let item = PendingMessage(localID: UUID(), body: body)
+        let item = PendingMessage(localID: UUID(), body: body, mentions: mentions)
         pending.append(item)
         bottomToken += 1
         await enqueue(item.localID)
@@ -167,8 +237,9 @@ final class ChatModel {
         guard let index = pending.firstIndex(where: { $0.localID == localID }) else { return }
         pending[index].status = .sending
         let body = pending[index].body
+        let mentions = pending[index].mentions
         do {
-            let sent = try await service.send(groupID, body)
+            let sent = try await service.send(groupID, body, mentions)
             pending.removeAll { $0.localID == localID }
             messages = ChatLogic.merge(messages, [sent])
             if actionError == ChatLogic.rateLimitMessage() { actionError = nil }
@@ -203,27 +274,30 @@ final class ChatModel {
         guard message.authorID == me, !message.isDeleted else { return }
         editing = message
         draft = message.body
+        picks = directory.picks(for: message.mentions)
         actionError = nil
     }
 
     func cancelEdit() {
         editing = nil
         draft = ""
+        picks = []
         actionError = nil
     }
 
-    private func save(_ target: ChatMessage, body: String) async {
+    private func save(_ target: ChatMessage, body: String, mentions: [UUID]) async {
         // Saving unchanged text does nothing. Compare scalars: String == treats canonically
         // equivalent text as equal, but the server doesn't.
-        if body.unicodeScalars.elementsEqual(target.body.unicodeScalars) { return }
+        if body.unicodeScalars.elementsEqual(target.body.unicodeScalars) && mentions == target.mentions { return }
         isSaving = true
         defer { isSaving = false }
         do {
-            let updated = try await service.edit(target.id, body)
+            let updated = try await service.edit(target.id, body, mentions)
             messages = ChatLogic.merge(messages, [updated])
             if editing?.id == target.id {
                 editing = nil
                 draft = ""
+                picks = []
             }
             actionError = nil
         } catch {
@@ -235,6 +309,7 @@ final class ChatModel {
         do {
             let deleted = try await service.delete(message.id)
             messages = ChatLogic.merge(messages, [deleted])
+            reactions[message.id] = nil
             if editing?.id == message.id { cancelEdit() }
             actionError = nil
         } catch {
@@ -277,6 +352,7 @@ final class ChatModel {
             pending.remove(at: echo)
         }
         messages = ChatLogic.merge(messages, [message])
+        if message.isDeleted { reactions[message.id] = nil }
         if message.isDeleted, editing?.id == message.id { cancelEdit() }
         // Any new row follows the bottom while the user is there, my own included (sent from
         // another device): only the markRead is limited to other people's messages.
@@ -304,6 +380,9 @@ final class ChatModel {
         let filter = RealtimePostgresFilter.eq("group_id", value: groupID.uuidString.lowercased())
         let inserts = channel.postgresChange(InsertAction.self, table: "group_messages", filter: filter)
         let updates = channel.postgresChange(UpdateAction.self, table: "group_messages", filter: filter)
+        // Reactions (R5): this group's inserts; deletes can't be filtered (the old record is the primary key).
+        let reactionInserts = channel.postgresChange(InsertAction.self, table: "group_message_reactions", filter: filter)
+        let reactionDeletes = channel.postgresChange(DeleteAction.self, table: "group_message_reactions")
         self.channel = channel
         listeners = [
             Task { [weak self] in
@@ -311,6 +390,18 @@ final class ChatModel {
             },
             Task { [weak self] in
                 for await action in updates { if let m = ChatModel.decode(action.record) { await self?.receive(m) } }
+            },
+            Task { [weak self] in
+                for await action in reactionInserts {
+                    guard let decoded = ReactionLogic.decode(action.record, itemKey: "message_id") else { continue }
+                    self?.applyReaction(decoded.reaction, to: decoded.itemID, added: true)
+                }
+            },
+            Task { [weak self] in
+                for await action in reactionDeletes {
+                    guard let decoded = ReactionLogic.decode(action.oldRecord, itemKey: "message_id") else { continue }
+                    self?.applyReaction(decoded.reaction, to: decoded.itemID, added: false)
+                }
             },
         ]
         try? await channel.subscribeWithError()

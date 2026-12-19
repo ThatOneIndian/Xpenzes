@@ -226,7 +226,7 @@ None. Validation is tiny; each platform unit-tests trim + code-point length for 
 ## Open questions
 Non-blocking:
 - Rate limiting comments.
-- Mentions and reactions.
+- Mentions and reactions: specced in [reactions-mentions](reactions-mentions.md).
 - Push text localization (localization slice 2).
 
 ## Parity checklist

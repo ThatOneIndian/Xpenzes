@@ -103,7 +103,8 @@ direct groups, same as group detail).
     seconds; `set_group_chat_open(group_id, false)` on disappear and when going to the
     background (best effort, errors ignored). The server treats the chat as open for 60 seconds
     after the last `true`.
-14. **No notification rows:** chat messages never create rows in `notifications`. The badges
+14. **No notification rows:** chat messages never create rows in `notifications` (exception: a
+    `chat_mention` row for each mentioned member, see [reactions-mentions](reactions-mentions.md) M7). The badges
     are the in-app signal.
 15. **Push:** sent by `flush_group_chat_pushes()` every minute (`notifications.md` P9). On each new message the server queues one pending push per
     (recipient, group) in `group_chat_push_queue`; the flush sends and deletes those rows. Recipients: accepted members except the author, members who muted the
@@ -339,7 +340,7 @@ page merge (reverse, prepend older, dedupe by id, pending replaced by the server
 ## Open questions
 Non-blocking:
 - Sending pushes (needs APNs/FCM credentials; the queue is ready).
-- Mentions, reactions, attachments, typing indicators, read receipts.
+- Attachments, typing indicators, read receipts. (Mentions and reactions: [reactions-mentions](reactions-mentions.md).)
 - Tapping a push to open the chat.
 
 ## Parity checklist

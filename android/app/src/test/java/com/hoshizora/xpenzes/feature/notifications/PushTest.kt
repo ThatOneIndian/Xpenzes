@@ -131,6 +131,9 @@ class PushTest {
         val good = params("""{"sender":"Ana","expense_id":7,"comment_id":3,"group_id":"$gid","description":"Dinner","preview":"hi"}""")
         assertEquals(CommentTarget(gid, 7), CommentTarget.from("comment", good))
         assertEquals(CommentTarget(gid, 7), CommentTarget.from("comment", params("""{"expense_id":7,"group_id":"${gid.uppercase()}"}""")))
+        // A mention in a comment (reactions-mentions M6/M8) opens the expense too.
+        assertEquals(CommentTarget(gid, 7), CommentTarget.from("comment_mention", good))
+        assertNull(CommentTarget.from("chat_mention", good))
         assertNull(CommentTarget.from("expense_added", good))
         assertNull(CommentTarget.from(null, good))
         assertNull(CommentTarget.from("comment", null))

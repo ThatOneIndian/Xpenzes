@@ -169,6 +169,9 @@ struct PushTests {
         let group = UUID()
         let params = NotificationParams(expenseID: 7, groupID: group.uuidString)
         #expect(CommentTarget.from(kind: "comment", params: params) == CommentTarget(groupID: group, expenseID: 7))
+        // A mention in a comment (reactions-mentions M6/M8) opens the expense too.
+        #expect(CommentTarget.from(kind: "comment_mention", params: params) == CommentTarget(groupID: group, expenseID: 7))
+        #expect(CommentTarget.from(kind: "chat_mention", params: params) == nil)
         #expect(CommentTarget.from(kind: "expense_added", params: params) == nil)
         #expect(CommentTarget.from(kind: nil, params: params) == nil)
         #expect(CommentTarget.from(kind: "comment", params: nil) == nil)

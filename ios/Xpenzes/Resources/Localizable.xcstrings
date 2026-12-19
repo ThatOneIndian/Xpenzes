@@ -369,6 +369,52 @@
         }
       }
     },
+    "%@ mentioned you in %@: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@さんが%2$@であなたをメンションしました: %3$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 在 %2$@ 中提到了你：%3$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 在 %2$@ 中提到了你：%3$@"
+          }
+        }
+      }
+    },
+    "%@ mentioned you on \"%@\": %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@さんが「%2$@」であなたをメンションしました: %3$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 在“%2$@”中提到了你：%3$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 在「%2$@」中提到了你：%3$@"
+          }
+        }
+      }
+    },
     "%@ monthly • next %@": {
       "extractionState": "manual",
       "localizations": {
@@ -3069,6 +3115,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法更新你的訊息。"
+          }
+        }
+      }
+    },
+    "Couldn't update your reaction.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リアクションを更新できませんでした。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法更新你的回应。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法更新你的回應。"
           }
         }
       }
@@ -5898,6 +5967,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "新群組"
+          }
+        }
+      }
+    },
+    "New Mention": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいメンション"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新提及"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新提及"
           }
         }
       }

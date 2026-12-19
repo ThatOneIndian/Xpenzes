@@ -567,7 +567,7 @@ private struct ExpenseDetailSheet: View {
         self.me = me
         self.owner = owner
         self.onEdit = onEdit
-        _comments = State(initialValue: CommentsModel(expenseID: expense.id))
+        _comments = State(initialValue: CommentsModel(expenseID: expense.id, groupID: model.groupID, me: me))
     }
 
     var body: some View {

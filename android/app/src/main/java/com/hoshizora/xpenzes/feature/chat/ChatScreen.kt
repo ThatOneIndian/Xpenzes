@@ -69,6 +69,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.str
+import com.hoshizora.xpenzes.feature.mentions.MentionStyle
+import com.hoshizora.xpenzes.feature.mentions.MentionSuggestions
+import com.hoshizora.xpenzes.feature.mentions.ReactionChips
+import com.hoshizora.xpenzes.feature.mentions.ReactionPickerRow
+import com.hoshizora.xpenzes.feature.mentions.SupabaseMentionDirectoryApi
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import com.hoshizora.xpenzes.ui.theme.DisplayFont
@@ -82,7 +87,7 @@ import java.time.LocalDate
 fun ChatScreen(groupId: String, title: String, userId: String?, onBack: () -> Unit) {
     val context: Context = LocalContext.current.applicationContext
     val vm: ChatViewModel = viewModel(key = "chat-$groupId") {
-        ChatViewModel(groupId, userId, online = ChatConnectivity.online(context))
+        ChatViewModel(groupId, userId, online = ChatConnectivity.online(context), directoryApi = SupabaseMentionDirectoryApi)
     }
     val state by vm.state.collectAsStateWithLifecycle()
     // Foreground + on screen: presence heartbeat and mark-read (rules 10, 13).
@@ -259,7 +264,8 @@ private fun MessageList(
                     ChatDisplay.dayLabel(item.date, today), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelMedium,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag(item.testTag),
                 )
-                is ChatItem.Message -> MessageRow(item, state.names[item.message.authorId], onEdit = vm::startEdit, onDelete = onDelete)
+                is ChatItem.Message -> MessageRow(item, state.names[item.message.authorId], onEdit = vm::startEdit, onDelete = onDelete,
+                    state = state, me = me, vm = vm)
                 is ChatItem.Local -> LocalRow(item, onRetry = { vm.retry(item.pending.localId) })
             }
         }
@@ -283,10 +289,14 @@ private fun LoadOlderRow(failed: Boolean, onRetry: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MessageRow(item: ChatItem.Message, author: AuthorName?, onEdit: (ChatMessage) -> Unit, onDelete: (ChatMessage) -> Unit) {
+private fun MessageRow(
+    item: ChatItem.Message, author: AuthorName?, onEdit: (ChatMessage) -> Unit, onDelete: (ChatMessage) -> Unit,
+    state: ChatUiState, me: String?, vm: ChatViewModel,
+) {
     val m = item.message
     var menu by remember { mutableStateOf(false) }
-    val canMenu = item.mine && !m.isDeleted
+    // Reactions on any live message (specs/reactions-mentions.md); Edit / Delete only on my own.
+    val canMenu = !m.isDeleted
     val name = if (item.mine) null else author?.firstName()
     Row(
         horizontalArrangement = if (item.mine) Arrangement.End else Arrangement.Start,
@@ -309,16 +319,21 @@ private fun MessageRow(item: ChatItem.Message, author: AuthorName?, onEdit: (Cha
                 }
                 Bubble(item.mine) {
                     if (m.isDeleted) Text(str(R.string.message_deleted), color = XpenzesColors.textMuted, fontStyle = FontStyle.Italic)
-                    else Text(m.body, color = XpenzesColors.text)
+                    else Text(MentionStyle.annotated(m.body, state.directory.names(m.mentions), onAccent = item.mine), color = XpenzesColors.text)
                 }
+                ReactionChips(state.chips(m, me), "chat_reaction_${m.id}", { e -> vm.toggleReaction(m, e) },
+                    Modifier.padding(top = 4.dp))
                 val time = ChatDisplay.time(m.createdAt)
                 Text(if (m.editedAt != null && !m.isDeleted) "$time ${str(R.string.edited)}" else time,
                     color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
             }
             if (canMenu) DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.exposeTestTags()) {
-                DropdownMenuItem(text = { Text(str(R.string.edit)) }, onClick = { menu = false; onEdit(m) }, modifier = Modifier.testTag("chat_message_edit"))
-                DropdownMenuItem(text = { Text(str(R.string.delete), color = XpenzesColors.danger) }, onClick = { menu = false; onDelete(m) },
-                    modifier = Modifier.testTag("chat_message_delete"))
+                ReactionPickerRow { e -> menu = false; vm.toggleReaction(m, e) }
+                if (item.mine) {
+                    DropdownMenuItem(text = { Text(str(R.string.edit)) }, onClick = { menu = false; onEdit(m) }, modifier = Modifier.testTag("chat_message_edit"))
+                    DropdownMenuItem(text = { Text(str(R.string.delete), color = XpenzesColors.danger) }, onClick = { menu = false; onDelete(m) },
+                        modifier = Modifier.testTag("chat_message_delete"))
+                }
             }
         }
     }
@@ -365,8 +380,10 @@ private fun Composer(state: ChatUiState, vm: ChatViewModel, onSent: () -> Unit) 
             state.composerError == ComposerError.RateLimit -> str(R.string.youre_sending_messages_too_fast_wait_a_moment_and_try_again)
             state.composerError == ComposerError.CouldntUpdate -> str(R.string.couldnt_update_your_message)
             state.composerError == ComposerError.CouldntDelete -> str(R.string.couldnt_delete_your_message)
+            state.composerError == ComposerError.CouldntReact -> str(R.string.couldnt_update_your_reaction)
             else -> null
         }
+        MentionSuggestions(state.suggestions, vm::pickMention)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
                 value = state.text,

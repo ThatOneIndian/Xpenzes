@@ -90,6 +90,7 @@
     <string name="couldnt_send">发送失败</string>
     <string name="couldnt_update_your_comment">无法更新你的评论。</string>
     <string name="couldnt_update_your_message">无法更新你的消息。</string>
+    <string name="couldnt_update_your_reaction">无法更新你的回应。</string>
     <string name="create_account">创建账号</string>
     <string name="create_group">创建群组</string>
     <string name="create_or_join_a_group_to_start_splitting_expenses">创建或加入群组，开始分摊支出。</string>
@@ -232,6 +233,8 @@
     <string name="n_h_ago">%1$s 小时前</string>
     <string name="n_has_been_reminded">已提醒%1$s</string>
     <string name="n_hasnt_added_payment_methods_yet">%1$s还没有添加收款方式</string>
+    <string name="n_mentioned_you_in_n2_n3">%1$s 在 %2$s 中提到了你：%3$s</string>
+    <string name="n_mentioned_you_on_n2_n3">%1$s 在“%2$s”中提到了你：%3$s</string>
     <string name="n_min_ago">%1$s 分钟前</string>
     <string name="n_monthly_next_n2">%1$s 每月 • 下次 %2$s</string>
     <string name="n_n2_paid">%1$s · %2$s付款</string>
@@ -255,6 +258,7 @@
     <string name="new_expenses_in_this_group_start_in_this_currency">此群组的新支出默认使用此货币。</string>
     <string name="new_group">新群组</string>
     <string name="new_group_2">新建群组</string>
+    <string name="new_mention">新提及</string>
     <string name="new_password">新密码</string>
     <string name="new_password_at_least_n_characters">新密码（至少 %1$s 个字符）</string>
     <string name="new_shares">新的分摊金额</string>

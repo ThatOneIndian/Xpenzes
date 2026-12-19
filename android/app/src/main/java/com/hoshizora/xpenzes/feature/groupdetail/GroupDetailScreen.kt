@@ -289,7 +289,7 @@ fun GroupDetailScreen(
     }
 
     selected?.let { e ->
-        ExpenseSheet(e, data, me, onDismiss = { selected = null }, onEdit = { selected = null; onAddExpense(groupId, e.id) },
+        ExpenseSheet(e, groupId, data, me, onDismiss = { selected = null }, onEdit = { selected = null; onAddExpense(groupId, e.id) },
             onDelete = { vm.deleteExpense(e); selected = null }, onFinalize = { selected = null; finalizing = e })
     }
     finalizing?.let { e ->
@@ -521,7 +521,7 @@ private fun ExpenseRow(e: GroupExpense, members: List<GroupMember>, me: String?,
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+private fun ExpenseSheet(e: GroupExpense, groupId: String, data: GroupDetailData?, me: String?, onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
                          onFinalize: () -> Unit) {
     val members = data?.people.orEmpty()
     val category = ExpenseCategory.of(if (e.isSettlement) "settlement" else e.category)
@@ -565,7 +565,7 @@ private fun ExpenseSheet(e: GroupExpense, data: GroupDetailData?, me: String?, o
                     Text(PendingLogic.amountText(s.amount, e.currency, e.isPending), color = XpenzesColors.textMuted)
                 }
             }
-            CommentsSection(e.id, me)
+            CommentsSection(e.id, me, groupId)
             if (e.receiptPath != null) {
                 receipt?.let { Image(it.asImageBitmap(), contentDescription = str(R.string.receipt), modifier = Modifier.fillMaxWidth().testTag("receipt_image")) }
                     ?: LinkButton(str(R.string.view_receipt), "view_receipt_button", { loadReceipt = true })

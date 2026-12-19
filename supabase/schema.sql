@@ -14,6 +14,8 @@
 -- migrations/20261210140000_native-push.sql (push_tokens.platform/apns_env, register/unregister_push_token,
 -- send-push edge function sender, flush_group_chat_pushes + cron; specs/notifications.md P7-P12) and
 -- migrations/20261215140000_group_default_currency.sql (groups.default_currency; specs/group-currency.md).
+-- migrations/20261215170000_reactions_mentions.sql (mentions columns, comment/message reactions,
+-- comment_mention/chat_mention notifications; specs/reactions-mentions.md).
 
 -- Extensions in use: pgcrypto, uuid-ossp, pg_net (extensions schema), pg_cron, supabase_vault.
 
@@ -153,7 +155,8 @@ create table public.expense_comments (
   body text not null
     constraint expense_comments_body_length check (char_length(body) between 1 and 1000),
   created_at timestamptz not null default now(),
-  edited_at timestamptz
+  edited_at timestamptz,
+  mentions uuid[] not null default '{}'               -- normalized by expense_comments_mentions (20261215170000)
 );
 create index idx_expense_comments_expense on public.expense_comments (expense_id, created_at);
 create index idx_expense_comments_group on public.expense_comments (group_id);
@@ -198,6 +201,7 @@ create table public.group_messages (
   created_at timestamptz not null default now(),
   edited_at timestamptz,
   deleted_at timestamptz,
+  mentions uuid[] not null default '{}',              -- normalized by group_messages_mentions; {} once deleted (20261215170000)
   constraint group_messages_body_valid check (
     (deleted_at is null and char_length(body) between 1 and 2000)
     or (deleted_at is not null and body = '')
@@ -218,6 +222,37 @@ create table public.group_chat_reads (
 );
 
 create index idx_group_chat_reads_user on public.group_chat_reads (user_id);
+
+-- Reactions (migration 20261215170000, specs/reactions-mentions.md). Written directly via PostgREST:
+-- RLS + *_reactions_before_insert (caller, group_id, created_at, membership; no reactions on deleted messages).
+-- Palette (spec R1): thumbs up, red heart (with VS16), tears of joy, open mouth, crying, party popper.
+create table public.expense_comment_reactions (
+  comment_id bigint not null references public.expense_comments(id) on delete cascade,
+  user_id uuid not null default auth.uid()
+    constraint expense_comment_reactions_user_id_fkey references public.profiles(id),
+  emoji text not null
+    constraint expense_comment_reactions_emoji_valid
+    check (emoji in (U&'\+01F44D', U&'\2764\FE0F', U&'\+01F602', U&'\+01F62E', U&'\+01F622', U&'\+01F389')),
+  group_id uuid not null references public.groups(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (comment_id, user_id, emoji)
+);
+create index idx_expense_comment_reactions_group on public.expense_comment_reactions (group_id);
+create index idx_expense_comment_reactions_user on public.expense_comment_reactions (user_id);
+
+create table public.group_message_reactions (
+  message_id bigint not null references public.group_messages(id) on delete cascade,
+  user_id uuid not null default auth.uid()
+    constraint group_message_reactions_user_id_fkey references public.profiles(id),
+  emoji text not null
+    constraint group_message_reactions_emoji_valid
+    check (emoji in (U&'\+01F44D', U&'\2764\FE0F', U&'\+01F602', U&'\+01F62E', U&'\+01F622', U&'\+01F389')),
+  group_id uuid not null references public.groups(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id, emoji)
+);
+create index idx_group_message_reactions_group on public.group_message_reactions (group_id);
+create index idx_group_message_reactions_user on public.group_message_reactions (user_id);
 
 create table public.group_chat_push_queue (
   recipient_id uuid not null references public.profiles(id) on delete cascade,
@@ -313,6 +348,8 @@ alter table public.group_activity enable row level security;
 alter table public.group_messages enable row level security;
 alter table public.group_chat_reads enable row level security;
 alter table public.group_chat_push_queue enable row level security;
+alter table public.expense_comment_reactions enable row level security;
+alter table public.group_message_reactions enable row level security;
 alter table public.push_tokens enable row level security;
 alter table public.fx_rates enable row level security;
 alter table public.fx_rate_requests enable row level security;
@@ -397,7 +434,7 @@ create policy "Authors delete own comments" on public.expense_comments for delet
 
 -- grants: anon none
 grant select, insert, delete on public.expense_comments to authenticated;
-grant update (body) on public.expense_comments to authenticated;
+grant update (body, mentions) on public.expense_comments to authenticated;
 
 -- group_activity: members read; no client writes (20261215180000)
 create policy "Members read group activity" on public.group_activity for select to authenticated
@@ -419,8 +456,29 @@ create policy "Users read own chat state" on public.group_chat_reads for select 
 
 -- grants: anon none; queue none
 grant select, insert on public.group_messages to authenticated;
-grant update (body) on public.group_messages to authenticated;
+grant update (body, mentions) on public.group_messages to authenticated;
 grant select on public.group_chat_reads to authenticated;
+
+-- expense_comment_reactions / group_message_reactions: members read; add and remove their own; no update
+create policy "Members read comment reactions" on public.expense_comment_reactions for select to authenticated
+  using (public._is_group_member(group_id, (select auth.uid())));
+
+create policy "Members add own comment reactions" on public.expense_comment_reactions for insert to authenticated
+  with check (user_id = (select auth.uid()) and public._is_group_member(group_id, (select auth.uid())));
+
+create policy "Members remove own comment reactions" on public.expense_comment_reactions for delete to authenticated
+  using (user_id = (select auth.uid()) and public._is_group_member(group_id, (select auth.uid())));
+
+create policy "Members read message reactions" on public.group_message_reactions for select to authenticated
+  using (public._is_group_member(group_id, (select auth.uid())));
+
+create policy "Members add own message reactions" on public.group_message_reactions for insert to authenticated
+  with check (user_id = (select auth.uid()) and public._is_group_member(group_id, (select auth.uid())));
+
+create policy "Members remove own message reactions" on public.group_message_reactions for delete to authenticated
+  using (user_id = (select auth.uid()) and public._is_group_member(group_id, (select auth.uid())));
+grant select, insert, delete on public.expense_comment_reactions to authenticated;
+grant select, insert, delete on public.group_message_reactions to authenticated;
 
 -- payment_methods: own rows only; others read through get_payment_methods()
 create policy "Users read own payment methods" on public.payment_methods for select to authenticated
@@ -481,7 +539,7 @@ create policy "Group members delete receipts" on storage.objects for delete to a
 
 
 -- ───────────────────────────── Realtime ─────────────────────────────
--- Publication supabase_realtime: groups, group_members, expenses, expense_splits, notifications, expense_comments, group_messages
+-- Publication supabase_realtime: groups, group_members, expenses, expense_splits, notifications, expense_comments, group_messages, expense_comment_reactions, group_message_reactions
 
 -- ───────────────────────────── Cron (pg_cron) ─────────────────────────────
 -- request-fx-rates            45 5 * * *   select public.request_fx_rates()
@@ -506,7 +564,19 @@ create policy "Group members delete receipts" on storage.objects for delete to a
 -- create trigger group_messages_before_write before insert or update on public.group_messages
 --   for each row execute function group_messages_before_write();    -- membership, trim/validate, rate limit (GC429), soft delete
 -- create trigger group_messages_queue_push after insert on public.group_messages
---   for each row execute function group_messages_queue_push();      -- one pending push per recipient and group, never blocks
+--   for each row execute function group_messages_queue_push();      -- one pending push per recipient and group (not mentioned users), never blocks
+-- create trigger group_messages_mentions before insert or update on public.group_messages
+--   for each row execute function group_messages_mentions();        -- normalize mentions (after before_write by name)
+-- create trigger group_messages_after_write after insert or update on public.group_messages
+--   for each row execute function group_messages_after_write();     -- chat_mention rows; soft delete drops reactions + mention rows
+-- create trigger expense_comments_mentions before insert or update on public.expense_comments
+--   for each row execute function expense_comments_mentions();      -- normalize mentions
+-- create trigger expense_comments_notify_mentions after insert or update of mentions on public.expense_comments
+--   for each row execute function notify_expense_comment_mentions(); -- comment_mention rows (added), delete removed
+-- create trigger expense_comment_reactions_before_insert before insert on public.expense_comment_reactions
+--   for each row execute function expense_comment_reactions_before_insert();
+-- create trigger group_message_reactions_before_insert before insert on public.group_message_reactions
+--   for each row execute function group_message_reactions_before_insert();
 -- create trigger group_members_rotate_invite after delete on public.group_members
 --   for each row execute function rotate_invite_on_member_removal();  -- removed by someone else -> new invite code
 -- create trigger payment_methods_before_update before update on public.payment_methods
@@ -2166,6 +2236,7 @@ begin
       ) r
       where r.uid is not null
         and r.uid <> new.author_id
+        and not (r.uid = any(coalesce(new.mentions, '{}')))
         and exists (select 1 from public.group_members m
                     where m.group_id = new.group_id and m.user_id = r.uid and m.status = 'accepted')
         and exists (select 1 from auth.users u where u.id = r.uid and u.deleted_at is null)
@@ -2203,7 +2274,8 @@ as $function$
 begin
   begin
     delete from public.notifications
-    where kind = 'comment' and group_id = old.group_id and params->>'comment_id' = old.id::text;
+    where kind in ('comment', 'comment_mention') and group_id = old.group_id
+      and params->>'comment_id' = old.id::text;
   exception when others then
     null;
   end;
@@ -2339,6 +2411,7 @@ begin
     where m.group_id = new.group_id
       and m.status = 'accepted'
       and m.user_id <> new.author_id
+      and not (m.user_id = any(coalesce(new.mentions, '{}')))
       and not exists (select 1 from public.group_chat_reads r
                       where r.group_id = m.group_id and r.user_id = m.user_id
                         and (r.muted or r.chat_open_until > now()))
@@ -2360,7 +2433,8 @@ $function$;
 create or replace function public.get_group_messages(
   p_group_id uuid, p_before_id bigint default null, p_limit int default 50)
 returns table (id bigint, group_id uuid, author_id uuid, author_name text, body text,
-               created_at timestamptz, edited_at timestamptz, deleted_at timestamptz)
+               created_at timestamptz, edited_at timestamptz, deleted_at timestamptz,
+               mentions uuid[], reactions jsonb)
 language plpgsql
 stable
 security definer
@@ -2386,7 +2460,11 @@ begin
     end if;
   end if;
   return query
-    select m.id, m.group_id, m.author_id, p.full_name, m.body, m.created_at, m.edited_at, m.deleted_at
+    select m.id, m.group_id, m.author_id, p.full_name, m.body, m.created_at, m.edited_at, m.deleted_at,
+           m.mentions,
+           coalesce((select jsonb_agg(jsonb_build_object('user_id', r.user_id, 'emoji', r.emoji)
+                                      order by r.created_at, r.user_id, r.emoji)
+                     from public.group_message_reactions r where r.message_id = m.id), '[]'::jsonb)
     from public.group_messages m
     left join public.profiles p on p.id = m.author_id
     where m.group_id = p_group_id
@@ -2723,7 +2801,8 @@ begin
   title := null;
   body := null;
   if p_kind is null or p_params is null or jsonb_typeof(p_params) is distinct from 'object'
-     or p_kind not in ('expense_added', 'expense_pending_added', 'expense_finalized', 'settlement', 'reminder', 'comment')
+     or p_kind not in ('expense_added', 'expense_pending_added', 'expense_finalized', 'settlement', 'reminder', 'comment',
+                    'comment_mention', 'chat_mention')
      or not (p_params ? 'sender') then
     return;
   end if;
@@ -2797,6 +2876,20 @@ begin
                     else '{1} sent a friendly reminder: you owe {2} in {3}.' end;
     end if;
     v_args := array[v_who, public._money_text(v_amount, v_currency), coalesce(v_group, '')];
+  elsif p_kind = 'comment_mention' then
+    if v_desc is null or v_preview is null then
+      return;
+    end if;
+    title := public._l10n('New Mention', v_loc);
+    v_key := '{1} mentioned you on "{2}": {3}';
+    v_args := array[v_who, v_desc, v_preview];
+  elsif p_kind = 'chat_mention' then
+    if v_group is null or v_preview is null then
+      return;
+    end if;
+    title := public._l10n('New Mention', v_loc);
+    v_key := '{1} mentioned you in {2}: {3}';
+    v_args := array[v_who, v_group, v_preview];
   else -- comment
     if v_desc is null or v_preview is null then
       return;
@@ -3001,3 +3094,253 @@ $function$;
 
 revoke all on function public.get_payment_methods(uuid) from public, anon;
 grant execute on function public.get_payment_methods(uuid) to authenticated;
+
+-- ───── reactions and mentions (20261215170000) ─────
+
+create or replace function public._normalize_mentions(p_ids uuid[], p_group uuid, p_author uuid)
+returns uuid[]
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_out uuid[];
+begin
+  if p_ids is null or cardinality(p_ids) = 0 then
+    return '{}';
+  end if;
+  if cardinality(p_ids) > 20 then
+    raise exception 'You can mention at most 20 people' using errcode = '23514';
+  end if;
+  if exists (select 1 from public.groups g where g.id = p_group and coalesce(g.is_direct, false)) then
+    return '{}';
+  end if;
+  select coalesce(array_agg(x.id order by x.ord), '{}') into v_out
+  from (
+    select distinct on (u.id) u.id, u.ord
+    from unnest(p_ids) with ordinality as u(id, ord)
+    where u.id is not null
+      and u.id is distinct from p_author
+      and exists (select 1 from public.group_members m
+                  where m.group_id = p_group and m.user_id = u.id and m.status = 'accepted')
+      and exists (select 1 from auth.users au where au.id = u.id and au.deleted_at is null)
+    order by u.id, u.ord
+  ) x;
+  return v_out;
+end;
+$function$;
+
+create or replace function public.expense_comments_mentions()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  new.mentions := public._normalize_mentions(new.mentions, new.group_id, new.author_id);
+  return new;
+end;
+$function$;
+
+create or replace function public.group_messages_mentions()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  if new.deleted_at is not null then
+    new.mentions := '{}';
+  else
+    new.mentions := public._normalize_mentions(new.mentions, new.group_id, new.author_id);
+  end if;
+  return new;
+end;
+$function$;
+
+create or replace function public.notify_expense_comment_mentions()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_added uuid[];
+  v_removed uuid[] := '{}';
+  v_exp public.expenses;
+  v_name text;
+  v_group_name text;
+  v_preview text;
+begin
+  begin
+    if tg_op = 'INSERT' then
+      v_added := coalesce(new.mentions, '{}');
+    else
+      v_added := array(select unnest(new.mentions) except select unnest(old.mentions));
+      v_removed := array(select unnest(old.mentions) except select unnest(new.mentions));
+    end if;
+    if cardinality(v_removed) > 0 then
+      delete from public.notifications n
+      where n.kind = 'comment_mention' and n.group_id = new.group_id
+        and n.params ->> 'comment_id' = new.id::text and n.user_id = any(v_removed);
+    end if;
+    if cardinality(v_added) = 0 then
+      return null;
+    end if;
+
+    select * into v_exp from public.expenses where id = new.expense_id;
+    if not found then
+      return null;
+    end if;
+    select full_name into v_name from public.profiles where id = new.author_id;
+    select name into v_group_name from public.groups where id = new.group_id;
+    v_preview := public._group_chat_preview(new.body);
+
+    insert into public.notifications (user_id, sender_id, type, kind, message, group_id, params)
+    select u.id, new.author_id, 'comment', 'comment_mention',
+           format('%s mentioned you on "%s": %s', coalesce(v_name, 'Someone'), coalesce(v_exp.description, ''), v_preview),
+           new.group_id,
+           jsonb_build_object(
+             'sender', v_name,
+             'sender_id', new.author_id,
+             'expense_id', new.expense_id,
+             'comment_id', new.id,
+             'description', v_exp.description,
+             'group_id', new.group_id,
+             'group_name', v_group_name,
+             'preview', v_preview)
+    from unnest(v_added) as u(id)
+    where u.id is distinct from new.author_id;
+  exception when others then
+    null;
+  end;
+  return null;
+end;
+$function$;
+
+create or replace function public.group_messages_after_write()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_added uuid[];
+  v_removed uuid[] := '{}';
+  v_name text;
+  v_group_name text;
+  v_preview text;
+begin
+  if tg_op = 'UPDATE' and new.deleted_at is not null then
+    if old.deleted_at is null then
+      delete from public.group_message_reactions r where r.message_id = new.id;
+      begin
+        delete from public.notifications n
+        where n.kind = 'chat_mention' and n.group_id = new.group_id
+          and n.params ->> 'message_id' = new.id::text;
+      exception when others then
+        null;
+      end;
+    end if;
+    return null;
+  end if;
+
+  begin
+    if tg_op = 'INSERT' then
+      v_added := coalesce(new.mentions, '{}');
+    else
+      v_added := array(select unnest(new.mentions) except select unnest(old.mentions));
+      v_removed := array(select unnest(old.mentions) except select unnest(new.mentions));
+    end if;
+    if cardinality(v_removed) > 0 then
+      delete from public.notifications n
+      where n.kind = 'chat_mention' and n.group_id = new.group_id
+        and n.params ->> 'message_id' = new.id::text and n.user_id = any(v_removed);
+    end if;
+    if cardinality(v_added) = 0 then
+      return null;
+    end if;
+
+    select full_name into v_name from public.profiles where id = new.author_id;
+    select name into v_group_name from public.groups where id = new.group_id;
+    v_preview := public._group_chat_preview(new.body);
+
+    insert into public.notifications (user_id, sender_id, type, kind, message, group_id, params)
+    select u.id, new.author_id, 'chat_mention', 'chat_mention',
+           format('%s mentioned you in %s: %s', coalesce(v_name, 'Someone'), coalesce(v_group_name, ''), v_preview),
+           new.group_id,
+           jsonb_build_object(
+             'sender', v_name,
+             'sender_id', new.author_id,
+             'group_id', new.group_id,
+             'group_name', v_group_name,
+             'message_id', new.id,
+             'preview', v_preview)
+    from unnest(v_added) as u(id)
+    where u.id is distinct from new.author_id
+      and not exists (select 1 from public.group_chat_reads r
+                      where r.group_id = new.group_id and r.user_id = u.id and r.chat_open_until > now());
+  exception when others then
+    null;
+  end;
+  return null;
+end;
+$function$;
+
+create or replace function public.expense_comment_reactions_before_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_group uuid;
+begin
+  select c.group_id into v_group from public.expense_comments c where c.id = new.comment_id;
+  if auth.uid() is null or v_group is null or not exists (
+    select 1 from public.group_members m
+    where m.group_id = v_group and m.user_id = auth.uid() and m.status = 'accepted'
+  ) then
+    raise exception 'You can only react in your groups' using errcode = '42501';
+  end if;
+  new.user_id := auth.uid();
+  new.group_id := v_group;
+  new.created_at := now();
+  return new;
+end;
+$function$;
+
+create or replace function public.group_message_reactions_before_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_msg public.group_messages;
+begin
+  select * into v_msg from public.group_messages g where g.id = new.message_id;
+  if auth.uid() is null or v_msg.id is null or not exists (
+    select 1 from public.group_members m
+    where m.group_id = v_msg.group_id and m.user_id = auth.uid() and m.status = 'accepted'
+  ) then
+    raise exception 'You can only react in your groups' using errcode = '42501';
+  end if;
+  if v_msg.deleted_at is not null then
+    raise exception 'You can''t react to a deleted message' using errcode = '23514';
+  end if;
+  new.user_id := auth.uid();
+  new.group_id := v_msg.group_id;
+  new.created_at := now();
+  return new;
+end;
+$function$;
+
+revoke execute on function public._normalize_mentions(uuid[], uuid, uuid) from public, anon, authenticated;
+revoke execute on function public.expense_comments_mentions() from public, anon, authenticated;
+revoke execute on function public.group_messages_mentions() from public, anon, authenticated;
+revoke execute on function public.notify_expense_comment_mentions() from public, anon, authenticated;
+revoke execute on function public.group_messages_after_write() from public, anon, authenticated;
+revoke execute on function public.expense_comment_reactions_before_insert() from public, anon, authenticated;
+revoke execute on function public.group_message_reactions_before_insert() from public, anon, authenticated;
