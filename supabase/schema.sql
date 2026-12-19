@@ -159,6 +159,34 @@ create index idx_expense_comments_expense on public.expense_comments (expense_id
 create index idx_expense_comments_group on public.expense_comments (group_id);
 create index idx_expense_comments_author on public.expense_comments (author_id);
 
+-- Group activity log (migration 20261215180000, specs/activity-log.md). Written only by
+-- _log_expense_activity (called by the expense RPCs and process_recurring_expenses); members read.
+create table public.group_activity (
+  id bigint generated always as identity primary key,
+  group_id uuid not null references public.groups(id) on delete cascade,
+  expense_id bigint,                                   -- no FK: the expense may be gone
+  actor_id uuid constraint group_activity_actor_id_fkey references public.profiles(id),
+  action text not null constraint group_activity_action_check
+    check (action in ('added', 'edited', 'deleted', 'finalized')),
+  is_settlement boolean not null default false,
+  is_pending boolean not null default false,
+  is_recurring boolean not null default false,
+  description text,
+  amount numeric not null,
+  currency text not null,
+  old_amount numeric,
+  old_currency text,
+  old_description text,
+  payer_id uuid constraint group_activity_payer_id_fkey references public.profiles(id),
+  recipient_id uuid constraint group_activity_recipient_id_fkey references public.profiles(id),
+  changes text[] not null default '{}',
+  created_at timestamptz not null default now()
+);
+create index idx_group_activity_group_id on public.group_activity (group_id, id desc);
+create index idx_group_activity_actor on public.group_activity (actor_id);
+create index idx_group_activity_payer on public.group_activity (payer_id);
+create index idx_group_activity_recipient on public.group_activity (recipient_id);
+
 -- Group chat (migration 20261208130000, specs/group-chat.md). group_messages is written directly via
 -- PostgREST (RLS + group_messages_before_write); reads/queue are written only by the RPCs / trigger.
 create table public.group_messages (
@@ -281,6 +309,7 @@ alter table public.recurring_expenses enable row level security;
 alter table public.friends enable row level security;
 alter table public.notifications enable row level security;
 alter table public.expense_comments enable row level security;
+alter table public.group_activity enable row level security;
 alter table public.group_messages enable row level security;
 alter table public.group_chat_reads enable row level security;
 alter table public.group_chat_push_queue enable row level security;
@@ -369,6 +398,11 @@ create policy "Authors delete own comments" on public.expense_comments for delet
 -- grants: anon none
 grant select, insert, delete on public.expense_comments to authenticated;
 grant update (body) on public.expense_comments to authenticated;
+
+-- group_activity: members read; no client writes (20261215180000)
+create policy "Members read group activity" on public.group_activity for select to authenticated
+  using (public._is_group_member(group_id, (select auth.uid())));
+grant select on public.group_activity to authenticated;
 
 -- group_messages: members read; authors post and edit (body only); no client delete (soft delete via RPC)
 -- group_chat_reads: own rows readable; group_chat_push_queue: no policies, no grants
@@ -621,6 +655,105 @@ $$;
 
 revoke execute on function public._check_expense_input(numeric, jsonb) from public, anon, authenticated;
 
+-- Activity log writer (20261215180000, specs/activity-log.md).
+-- Settlement: category 'settlement', or a legacy description starting with the money-wings emoji.
+create or replace function public._is_settlement_expense(p_category text, p_description text)
+returns boolean
+language sql
+immutable
+set search_path to 'public'
+as $function$
+  select coalesce(p_category, '') = 'settlement' or coalesce(p_description, '') like chr(128184) || '%';
+$function$;
+
+-- One entry for p_expense (the row after the action; for 'deleted', the row being deleted).
+-- p_old / p_old_splits: the row and its splits ({user_id: amount_owed}) before an edit.
+-- The recipient of a settlement is the person with the largest share, read from p_splits
+-- (the splits after the action) or, when null, from expense_splits.
+-- Never raises: the expense change must not fail because of the log.
+create or replace function public._log_expense_activity(
+  p_action text,
+  p_expense public.expenses,
+  p_actor uuid,
+  p_old public.expenses default null,
+  p_old_splits jsonb default null,
+  p_splits jsonb default null,
+  p_recurring boolean default false)
+returns void
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_settlement boolean;
+  v_shares jsonb;
+  v_recipient uuid;
+  v_changes text[] := '{}';
+begin
+  begin
+    v_settlement := public._is_settlement_expense(p_expense.category, p_expense.description);
+    if p_splits is not null then
+      select coalesce(jsonb_object_agg(s.user_id::text, s.amount_owed), '{}'::jsonb) into v_shares
+      from jsonb_populate_recordset(null::public.expense_splits, p_splits) s;
+    else
+      select coalesce(jsonb_object_agg(sp.user_id::text, sp.amount_owed), '{}'::jsonb) into v_shares
+      from public.expense_splits sp where sp.expenses_id = p_expense.id;
+    end if;
+    if v_settlement then
+      select (e.key)::uuid into v_recipient from jsonb_each_text(v_shares) e
+      order by (e.value)::numeric desc, e.key limit 1;
+    end if;
+
+    if p_action = 'edited' then
+      if p_old.amount is distinct from p_expense.amount or p_old.currency is distinct from p_expense.currency then
+        v_changes := v_changes || 'amount'::text;
+      end if;
+      if p_old.description is distinct from p_expense.description then
+        v_changes := v_changes || 'description'::text;
+      end if;
+      if p_old.paid_by is distinct from p_expense.paid_by then
+        v_changes := v_changes || 'payer'::text;
+      end if;
+      if (select coalesce(jsonb_object_agg(e.key, (e.value)::numeric), '{}'::jsonb)
+          from jsonb_each_text(coalesce(p_old_splits, '{}'::jsonb)) e)
+         is distinct from
+         (select coalesce(jsonb_object_agg(e.key, (e.value)::numeric), '{}'::jsonb)
+          from jsonb_each_text(v_shares) e) then
+        v_changes := v_changes || 'split'::text;
+      end if;
+      if p_old.category is distinct from p_expense.category then
+        v_changes := v_changes || 'category'::text;
+      end if;
+      if p_old.receipt_path is distinct from p_expense.receipt_path then
+        v_changes := v_changes || 'receipt'::text;
+      end if;
+      if cardinality(v_changes) = 0 then
+        return;  -- saved unchanged: nothing to log
+      end if;
+    end if;
+
+    insert into public.group_activity (group_id, expense_id, actor_id, action, is_settlement, is_pending,
+                                       is_recurring, description, amount, currency, old_amount, old_currency,
+                                       old_description, payer_id, recipient_id, changes)
+    values (p_expense.group_id, p_expense.id, p_actor, p_action, v_settlement,
+            p_action = 'added' and coalesce(p_expense.is_pending, false),
+            p_recurring, p_expense.description, p_expense.amount, upper(coalesce(p_expense.currency, 'USD')),
+            case when p_action = 'finalized' then p_old.amount
+                 when 'amount' = any(v_changes) then p_old.amount end,
+            case when p_action = 'finalized' or 'amount' = any(v_changes)
+                 then upper(coalesce(p_old.currency, 'USD')) end,
+            case when 'description' = any(v_changes) then p_old.description end,
+            p_expense.paid_by, v_recipient, v_changes);
+  exception when others then
+    null;
+  end;
+end;
+$function$;
+
+revoke execute on function public._is_settlement_expense(text, text) from public, anon, authenticated;
+revoke execute on function public._log_expense_activity(text, public.expenses, uuid, public.expenses, jsonb, jsonb, boolean)
+  from public, anon, authenticated;
+
 -- SECURITY DEFINER; checks caller, payer and split members are accepted group members.
 -- Expense notifications carry kind 'expense_added' + params (20261209120000).
 create or replace function public.create_expense_with_splits(p_expense jsonb, p_splits jsonb, p_frequency text default null::text)
@@ -736,6 +869,8 @@ begin
     end;
   end if;
 
+  perform public._log_expense_activity('added', v_expense, auth.uid(), p_splits => p_splits);  -- specs/activity-log.md
+
   return to_jsonb(v_expense);
 end;
 $function$;
@@ -751,6 +886,8 @@ declare
   v_expense public.expenses;
   v_group uuid;
   v_split_total numeric;
+  v_old public.expenses;
+  v_old_splits jsonb;
 begin
   if auth.uid() is null or not public._can_manage_expense(p_expense_id) then
     raise exception 'Only the person who added it, the person who paid, or the group owner can edit this expense';
@@ -760,6 +897,10 @@ begin
   end if;
 
   select group_id into v_group from public.expenses where id = p_expense_id;
+  -- specs/activity-log.md: the row and shares before the edit, to log what changed.
+  select * into v_old from public.expenses where id = p_expense_id;
+  select coalesce(jsonb_object_agg(sp.user_id::text, sp.amount_owed), '{}'::jsonb) into v_old_splits
+  from public.expense_splits sp where sp.expenses_id = p_expense_id;
   select * into v_new from jsonb_populate_record(null::public.expenses, p_expense);
   perform public._check_expense_input(v_new.amount, p_splits);
 
@@ -802,6 +943,9 @@ begin
   if abs(v_split_total - v_expense.amount) > 0.005 then
     raise exception 'Splits (%) do not add up to the expense amount (%)', v_split_total, v_expense.amount;
   end if;
+
+  perform public._log_expense_activity('edited', v_expense, auth.uid(), p_old => v_old,
+                                       p_old_splits => v_old_splits, p_splits => p_splits);  -- specs/activity-log.md
 
   return to_jsonb(v_expense);
 end;
@@ -921,6 +1065,8 @@ begin
     null;
   end;
 
+  perform public._log_expense_activity('finalized', v_expense, auth.uid(), p_old => v_old, p_splits => p_splits);  -- specs/activity-log.md
+
   return to_jsonb(v_expense);
 end;
 $function$;
@@ -1031,11 +1177,16 @@ security definer
 set search_path to 'public'
 as $function$
 declare
+  v_row public.expenses;
   v_receipt text;
 begin
   if auth.uid() is null or not public._can_manage_expense(p_expense_id) then
     raise exception 'Only the person who added it, the person who paid, or the group owner can delete this expense';
   end if;
+
+  -- specs/activity-log.md: log before the rows go (the recipient is read from the splits).
+  select * into v_row from public.expenses where id = p_expense_id;
+  perform public._log_expense_activity('deleted', v_row, auth.uid());
 
   delete from public.expense_splits where expenses_id = p_expense_id;
   delete from public.expenses where id = p_expense_id returning receipt_path into v_receipt;
@@ -1742,6 +1893,7 @@ security definer
 set search_path to 'public'
 as $function$
 declare
+  v_row public.expenses;
   r public.recurring_expenses;
   v_expense_id bigint;
   v_next date;
@@ -1766,6 +1918,8 @@ begin
       select v_expense_id, (s->>'user_id')::uuid, (s->>'amount_owed')::numeric
       from jsonb_array_elements(r.splits) s;
 
+      select * into v_row from public.expenses where id = v_expense_id;
+      perform public._log_expense_activity('added', v_row, null, p_recurring => true);  -- specs/activity-log.md
       v_created := v_created + 1;
       v_next := case r.frequency when 'weekly' then v_next + 7 else (v_next + interval '1 month')::date end;
     end loop;

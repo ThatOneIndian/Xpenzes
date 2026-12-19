@@ -9,6 +9,7 @@
         <item quantity="one">across %1$s group</item>
         <item quantity="other">across %1$s groups</item>
     </plurals>
+    <string name="activity">Activity</string>
     <string name="add">Add</string>
     <string name="add_a_comment">Add a comment</string>
     <string name="add_at_least_one_item">Add at least one item.</string>
@@ -29,6 +30,7 @@
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">All your friends are already in this group, or you haven\'t added any yet.</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">Allow camera access in Settings to photograph receipts.</string>
     <string name="already_have_an_account_sign_in">Already have an account? Sign In</string>
+    <string name="amount_n_n2">Amount: %1$s → %2$s</string>
     <string name="assign_at_least_one_item_to_someone">Assign at least one item to someone.</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">At least one group member must be included to split the bill.</string>
     <string name="back">Back</string>
@@ -41,6 +43,7 @@
     <string name="cancel">Cancel</string>
     <string name="cash_app_cant_take_an_amount_from_a_link_enter_n_yourself">Cash App can\'t take an amount from a link: enter %1$s yourself</string>
     <string name="cash_app_cashtag">Cash App $cashtag</string>
+    <string name="category_changed">Category changed</string>
     <string name="change_password">Change password</string>
     <string name="charged_to_card">Charged to card</string>
     <string name="chat">Chat</string>
@@ -77,6 +80,7 @@
     <string name="couldnt_delete_your_comment">Couldn\'t delete your comment.</string>
     <string name="couldnt_delete_your_message">Couldn\'t delete your message.</string>
     <string name="couldnt_join">Couldn\'t join</string>
+    <string name="couldnt_load_activity">Couldn\'t load activity.</string>
     <string name="couldnt_load_comments">Couldn\'t load comments.</string>
     <string name="couldnt_load_messages">Couldn\'t load messages.</string>
     <string name="couldnt_load_payment_options">Couldn\'t load payment options.</string>
@@ -190,6 +194,7 @@
     <string name="leave_group">Leave group</string>
     <string name="leave_n">Leave %1$s?</string>
     <string name="link_expired">Link expired</string>
+    <string name="load_more">Load more</string>
     <string name="loading_earlier_messages">Loading earlier messages…</string>
     <string name="members">Members</string>
     <string name="merchant">Merchant</string>
@@ -206,6 +211,8 @@
     <string name="must_be_at_least_n_characters">Must be at least %1$s characters.</string>
     <string name="must_include_at_least_one_letter">Must include at least one letter.</string>
     <string name="mute">Mute</string>
+    <string name="n_added_n2_n3">%1$s added \"%2$s\" (%3$s)</string>
+    <string name="n_added_n2_pending_about_n3">%1$s added \"%2$s\" (pending, about %3$s)</string>
     <string name="n_added_n2_pending_your_share_will_be_about_n3">%1$s added \"%2$s\" (pending) — your share will be about %3$s</string>
     <string name="n_added_n2_your_share_is_n3">%1$s added \"%2$s\" — your share is %3$s</string>
     <string name="n_becomes_the_owner">%1$s becomes the owner.</string>
@@ -215,7 +222,13 @@
         <item quantity="other">%1$s comments</item>
     </plurals>
     <string name="n_d_ago">%1$s d ago</string>
+    <string name="n_deleted_a_payment_n2_paid_n3_4">%1$s deleted a payment: %2$s paid %3$s %4$s</string>
+    <string name="n_deleted_n2_n3">%1$s deleted \"%2$s\" (%3$s)</string>
+    <string name="n_edited_a_payment_n2_paid_n3_4">%1$s edited a payment: %2$s paid %3$s %4$s</string>
+    <string name="n_edited_n2">%1$s edited \"%2$s\"</string>
     <string name="n_expenses">%1$s expenses</string>
+    <string name="n_finalized_n2_at_n3">%1$s finalized \"%2$s\" at %3$s</string>
+    <string name="n_finalized_n2_at_n3_quoted_4">%1$s finalized \"%2$s\" at %3$s (quoted %4$s)</string>
     <string name="n_finalized_n2_your_share_is_n3">%1$s finalized \"%2$s\" — your share is %3$s</string>
     <string name="n_finalized_n2_your_share_is_n3_quoted_4">%1$s finalized \"%2$s\" — your share is %3$s (quoted %4$s)</string>
     <string name="n_h_ago">%1$s h ago</string>
@@ -227,9 +240,11 @@
     <string name="n_owes_n2">%1$s owes %2$s</string>
     <string name="n_owes_you">%1$s owes you</string>
     <string name="n_paid_n2">%1$s paid · %2$s</string>
+    <string name="n_paid_n2_n3">%1$s paid %2$s %3$s</string>
     <string name="n_pending_expenses_arent_counted_yet">%1$s pending expenses aren\'t counted yet.</string>
     <string name="n_posted_a_settlement_payment_of_n2_with_you">%1$s posted a settlement payment of %2$s with you.</string>
     <string name="n_posted_a_settlement_payment_of_n2_with_you_in_n3">%1$s posted a settlement payment of %2$s with you in %3$s.</string>
+    <string name="n_recorded_that_n2_paid_n3_4">%1$s recorded that %2$s paid %3$s %4$s</string>
     <string name="n_sent_a_friendly_reminder_you_owe_n2">%1$s sent a friendly reminder: you owe %2$s.</string>
     <string name="n_sent_a_friendly_reminder_you_owe_n2_in_n3">%1$s sent a friendly reminder: you owe %2$s in %3$s.</string>
     <plurals name="n_unread_messages">
@@ -246,6 +261,7 @@
     <string name="new_password">New password</string>
     <string name="new_password_at_least_n_characters">New password (at least %1$s characters)</string>
     <string name="new_shares">New shares</string>
+    <string name="no_activity_yet">No activity yet</string>
     <string name="no_comments_yet">No comments yet</string>
     <string name="no_expenses_match">No expenses match.</string>
     <string name="no_expenses_yet_add_the_first_one">No expenses yet. Add the first one!</string>
@@ -287,6 +303,7 @@
     <string name="password_changed">Password Changed</string>
     <string name="passwords_dont_match">Passwords Don\'t Match</string>
     <string name="pay_n_with">Pay %1$s with</string>
+    <string name="payer_changed">Payer changed</string>
     <string name="payment_received">Payment Received</string>
     <string name="payment_reminder">Payment Reminder</string>
     <string name="paypal_me_link_name">PayPal.me link name</string>
@@ -312,6 +329,7 @@
     <string name="reading_the_receipt">Reading the receipt…</string>
     <string name="receipt">Receipt</string>
     <string name="receipt_attached">Receipt attached ✓</string>
+    <string name="receipt_changed">Receipt changed</string>
     <string name="recent_activity">Recent activity</string>
     <string name="record_payment">Record payment</string>
     <string name="remaining_n">Remaining: %1$s</string>
@@ -324,8 +342,10 @@
     <string name="remove_n">Remove %1$s</string>
     <string name="remove_n_2">Remove %1$s?</string>
     <string name="remove_n_from_the_group">Remove %1$s from the group?</string>
+    <string name="renamed_from_n">Renamed from \"%1$s\"</string>
     <string name="rent">Rent</string>
     <string name="repeating">Repeating</string>
+    <string name="repeating_expense_n_was_added_n2">Repeating expense \"%1$s\" was added (%2$s)</string>
     <string name="repeating_expenses_youre_part_of_will_stop">Repeating expenses you\'re part of will stop.</string>
     <string name="requested">Requested</string>
     <string name="resend">Resend</string>
@@ -373,6 +393,7 @@
     <string name="something_went_wrong_please_try_again">Something went wrong. Please try again.</string>
     <string name="spending_summary">Spending summary</string>
     <string name="split">Split</string>
+    <string name="split_changed">Split changed</string>
     <string name="split_expenses_not_friendships">split expenses, not friendships</string>
     <string name="split_remaining">Split remaining</string>
     <string name="split_tax_and_tip_equally">Split tax and tip equally</string>

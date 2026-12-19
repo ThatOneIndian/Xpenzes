@@ -8,6 +8,7 @@
     <plurals name="across_n_groups">
         <item quantity="other">%1$sグループ合計</item>
     </plurals>
+    <string name="activity">アクティビティ</string>
     <string name="add">追加</string>
     <string name="add_a_comment">コメントを追加</string>
     <string name="add_at_least_one_item">品目を1つ以上追加してください。</string>
@@ -28,6 +29,7 @@
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">友達全員がすでにこのグループにいるか、まだ友達がいません。</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">レシートを撮影するには、設定でカメラへのアクセスを許可してください。</string>
     <string name="already_have_an_account_sign_in">アカウントをお持ちの方はサインイン</string>
+    <string name="amount_n_n2">金額：%1$s → %2$s</string>
     <string name="assign_at_least_one_item_to_someone">品目を1つ以上、誰かに割り当ててください。</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">割り勘するには、グループメンバーを1人以上含めてください。</string>
     <string name="back">戻る</string>
@@ -40,6 +42,7 @@
     <string name="cancel">キャンセル</string>
     <string name="cash_app_cant_take_an_amount_from_a_link_enter_n_yourself">Cash App はリンクから金額を入力できません。%1$sを自分で入力してください</string>
     <string name="cash_app_cashtag">Cash App の $cashtag</string>
+    <string name="category_changed">カテゴリーを変更</string>
     <string name="change_password">パスワードを変更</string>
     <string name="charged_to_card">カードの請求額</string>
     <string name="chat">チャット</string>
@@ -76,6 +79,7 @@
     <string name="couldnt_delete_your_comment">コメントを削除できませんでした。</string>
     <string name="couldnt_delete_your_message">メッセージを削除できませんでした。</string>
     <string name="couldnt_join">参加できませんでした</string>
+    <string name="couldnt_load_activity">アクティビティを読み込めませんでした。</string>
     <string name="couldnt_load_comments">コメントを読み込めませんでした。</string>
     <string name="couldnt_load_messages">メッセージを読み込めませんでした。</string>
     <string name="couldnt_load_payment_options">支払いオプションを読み込めませんでした。</string>
@@ -189,6 +193,7 @@
     <string name="leave_group">グループを退出</string>
     <string name="leave_n">%1$sを退出しますか？</string>
     <string name="link_expired">リンクの有効期限切れ</string>
+    <string name="load_more">さらに読み込む</string>
     <string name="loading_earlier_messages">以前のメッセージを読み込み中…</string>
     <string name="members">メンバー</string>
     <string name="merchant">店名</string>
@@ -205,6 +210,8 @@
     <string name="must_be_at_least_n_characters">%1$s文字以上で入力してください。</string>
     <string name="must_include_at_least_one_letter">英字を1文字以上含めてください。</string>
     <string name="mute">ミュート</string>
+    <string name="n_added_n2_n3">%1$sさんが「%2$s」を追加しました（%3$s）</string>
+    <string name="n_added_n2_pending_about_n3">%1$sさんが「%2$s」を追加しました（未確定、約%3$s）</string>
     <string name="n_added_n2_pending_your_share_will_be_about_n3">%1$sさんが「%2$s」(未確定)を追加しました — あなたの負担額は約%3$sです</string>
     <string name="n_added_n2_your_share_is_n3">%1$sさんが「%2$s」を追加しました — あなたの負担額は%3$sです</string>
     <string name="n_becomes_the_owner">%1$sさんがオーナーになります。</string>
@@ -213,7 +220,13 @@
         <item quantity="other">コメント%1$s件</item>
     </plurals>
     <string name="n_d_ago">%1$s日前</string>
+    <string name="n_deleted_a_payment_n2_paid_n3_4">%1$sさんが支払いを削除しました：%2$sさんが%3$sさんに%4$s</string>
+    <string name="n_deleted_n2_n3">%1$sさんが「%2$s」を削除しました（%3$s）</string>
+    <string name="n_edited_a_payment_n2_paid_n3_4">%1$sさんが支払いを編集しました：%2$sさんが%3$sさんに%4$s</string>
+    <string name="n_edited_n2">%1$sさんが「%2$s」を編集しました</string>
     <string name="n_expenses">%1$s件の支出</string>
+    <string name="n_finalized_n2_at_n3">%1$sさんが「%2$s」を%3$sで確定しました</string>
+    <string name="n_finalized_n2_at_n3_quoted_4">%1$sさんが「%2$s」を%3$sで確定しました（見積もり%4$s）</string>
     <string name="n_finalized_n2_your_share_is_n3">%1$sさんが「%2$s」を確定しました — あなたの負担額は%3$sです</string>
     <string name="n_finalized_n2_your_share_is_n3_quoted_4">%1$sさんが「%2$s」を確定しました — あなたの負担額は%3$sです(見積もり%4$s)</string>
     <string name="n_h_ago">%1$s時間前</string>
@@ -225,9 +238,11 @@
     <string name="n_owes_n2">%1$sさんが%2$sさんに支払い</string>
     <string name="n_owes_you">%1$sさんからの受け取り</string>
     <string name="n_paid_n2">%1$sが支払い · %2$s</string>
+    <string name="n_paid_n2_n3">%1$sさんが%2$sさんに%3$sを支払いました</string>
     <string name="n_pending_expenses_arent_counted_yet">未確定の支出%1$s件はまだ含まれていません。</string>
     <string name="n_posted_a_settlement_payment_of_n2_with_you">%1$sさんがあなたとの%2$sの精算を記録しました。</string>
     <string name="n_posted_a_settlement_payment_of_n2_with_you_in_n3">%1$sさんが「%3$s」であなたとの%2$sの精算を記録しました。</string>
+    <string name="n_recorded_that_n2_paid_n3_4">%1$sさんが記録：%2$sさんが%3$sさんに%4$sを支払いました</string>
     <string name="n_sent_a_friendly_reminder_you_owe_n2">%1$sさんからのリマインド：%2$sの支払いが残っています。</string>
     <string name="n_sent_a_friendly_reminder_you_owe_n2_in_n3">%1$sさんからのリマインド：「%3$s」で%2$sの支払いが残っています。</string>
     <plurals name="n_unread_messages">
@@ -243,6 +258,7 @@
     <string name="new_password">新しいパスワード</string>
     <string name="new_password_at_least_n_characters">新しいパスワード（%1$s文字以上）</string>
     <string name="new_shares">新しい負担額</string>
+    <string name="no_activity_yet">まだアクティビティはありません</string>
     <string name="no_comments_yet">まだコメントはありません</string>
     <string name="no_expenses_match">一致する支出はありません。</string>
     <string name="no_expenses_yet_add_the_first_one">まだ支出はありません。最初の支出を追加しましょう！</string>
@@ -284,6 +300,7 @@
     <string name="password_changed">パスワードを変更しました</string>
     <string name="passwords_dont_match">パスワードが一致しません</string>
     <string name="pay_n_with">%1$sさんへの支払い方法</string>
+    <string name="payer_changed">支払った人を変更</string>
     <string name="payment_received">支払いを受け取りました</string>
     <string name="payment_reminder">支払いのリマインド</string>
     <string name="paypal_me_link_name">PayPal.me のリンク名</string>
@@ -309,6 +326,7 @@
     <string name="reading_the_receipt">レシートを読み取り中…</string>
     <string name="receipt">レシート</string>
     <string name="receipt_attached">レシート添付済み ✓</string>
+    <string name="receipt_changed">レシートを変更</string>
     <string name="recent_activity">最近のアクティビティ</string>
     <string name="record_payment">支払いを記録</string>
     <string name="remaining_n">残り：%1$s</string>
@@ -321,8 +339,10 @@
     <string name="remove_n">%1$sさんを削除</string>
     <string name="remove_n_2">%1$sを削除しますか？</string>
     <string name="remove_n_from_the_group">%1$sさんをグループから削除しますか？</string>
+    <string name="renamed_from_n">「%1$s」から名前を変更</string>
     <string name="rent">家賃</string>
     <string name="repeating">定期支出</string>
+    <string name="repeating_expense_n_was_added_n2">定期的な支出「%1$s」が追加されました（%2$s）</string>
     <string name="repeating_expenses_youre_part_of_will_stop">あなたが関わる定期的な支出は停止されます。</string>
     <string name="requested">リクエスト済み</string>
     <string name="resend">再送信</string>
@@ -370,6 +390,7 @@
     <string name="something_went_wrong_please_try_again">問題が発生しました。もう一度お試しください。</string>
     <string name="spending_summary">支出サマリー</string>
     <string name="split">割り勘</string>
+    <string name="split_changed">割り勘を変更</string>
     <string name="split_expenses_not_friendships">割り勘しても、友情は割らない</string>
     <string name="split_remaining">残りを割り勘</string>
     <string name="split_tax_and_tip_equally">税とチップを均等に分ける</string>

@@ -8,6 +8,7 @@
     <plurals name="across_n_groups">
         <item quantity="other">共 %1$s 个群组</item>
     </plurals>
+    <string name="activity">动态</string>
     <string name="add">添加</string>
     <string name="add_a_comment">添加评论</string>
     <string name="add_at_least_one_item">请至少添加一个项目。</string>
@@ -28,6 +29,7 @@
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">你的好友都已在此群组中，或你还没有添加好友。</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">请在设置中允许访问相机以拍摄收据。</string>
     <string name="already_have_an_account_sign_in">已有账号？登录</string>
+    <string name="amount_n_n2">金额：%1$s → %2$s</string>
     <string name="assign_at_least_one_item_to_someone">请至少将一个项目分配给某人。</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">分摊账单至少需要包含一位群组成员。</string>
     <string name="back">返回</string>
@@ -40,6 +42,7 @@
     <string name="cancel">取消</string>
     <string name="cash_app_cant_take_an_amount_from_a_link_enter_n_yourself">Cash App 无法通过链接带入金额：请自行输入 %1$s</string>
     <string name="cash_app_cashtag">Cash App 的 $cashtag</string>
+    <string name="category_changed">类别已更改</string>
     <string name="change_password">修改密码</string>
     <string name="charged_to_card">卡片扣款金额</string>
     <string name="chat">聊天</string>
@@ -76,6 +79,7 @@
     <string name="couldnt_delete_your_comment">无法删除你的评论。</string>
     <string name="couldnt_delete_your_message">无法删除你的消息。</string>
     <string name="couldnt_join">无法加入</string>
+    <string name="couldnt_load_activity">无法加载动态。</string>
     <string name="couldnt_load_comments">无法加载评论。</string>
     <string name="couldnt_load_messages">无法加载消息。</string>
     <string name="couldnt_load_payment_options">无法加载付款选项。</string>
@@ -189,6 +193,7 @@
     <string name="leave_group">退出群组</string>
     <string name="leave_n">退出%1$s？</string>
     <string name="link_expired">链接已过期</string>
+    <string name="load_more">加载更多</string>
     <string name="loading_earlier_messages">正在加载更早的消息…</string>
     <string name="members">成员</string>
     <string name="merchant">商家</string>
@@ -205,6 +210,8 @@
     <string name="must_be_at_least_n_characters">至少需要 %1$s 个字符。</string>
     <string name="must_include_at_least_one_letter">至少包含一个字母。</string>
     <string name="mute">静音</string>
+    <string name="n_added_n2_n3">%1$s 添加了“%2$s”（%3$s）</string>
+    <string name="n_added_n2_pending_about_n3">%1$s 添加了“%2$s”（待定，约 %3$s）</string>
     <string name="n_added_n2_pending_your_share_will_be_about_n3">%1$s 添加了“%2$s”（待定）— 你的分摊金额约为 %3$s</string>
     <string name="n_added_n2_your_share_is_n3">%1$s 添加了“%2$s”— 你的分摊金额为 %3$s</string>
     <string name="n_becomes_the_owner">%1$s将成为群主。</string>
@@ -213,7 +220,13 @@
         <item quantity="other">%1$s 条评论</item>
     </plurals>
     <string name="n_d_ago">%1$s 天前</string>
+    <string name="n_deleted_a_payment_n2_paid_n3_4">%1$s 删除了一笔付款：%2$s 向 %3$s 支付了 %4$s</string>
+    <string name="n_deleted_n2_n3">%1$s 删除了“%2$s”（%3$s）</string>
+    <string name="n_edited_a_payment_n2_paid_n3_4">%1$s 编辑了一笔付款：%2$s 向 %3$s 支付了 %4$s</string>
+    <string name="n_edited_n2">%1$s 编辑了“%2$s”</string>
     <string name="n_expenses">%1$s 笔支出</string>
+    <string name="n_finalized_n2_at_n3">%1$s 将“%2$s”确定为 %3$s</string>
+    <string name="n_finalized_n2_at_n3_quoted_4">%1$s 将“%2$s”确定为 %3$s（报价 %4$s）</string>
     <string name="n_finalized_n2_your_share_is_n3">%1$s 确定了“%2$s”— 你的分摊金额为 %3$s</string>
     <string name="n_finalized_n2_your_share_is_n3_quoted_4">%1$s 确定了“%2$s”— 你的分摊金额为 %3$s（报价 %4$s）</string>
     <string name="n_h_ago">%1$s 小时前</string>
@@ -225,9 +238,11 @@
     <string name="n_owes_n2">%1$s欠%2$s</string>
     <string name="n_owes_you">%1$s欠你</string>
     <string name="n_paid_n2">%1$s付款 · %2$s</string>
+    <string name="n_paid_n2_n3">%1$s 向 %2$s 支付了 %3$s</string>
     <string name="n_pending_expenses_arent_counted_yet">%1$s 笔待定支出尚未计入。</string>
     <string name="n_posted_a_settlement_payment_of_n2_with_you">%1$s 记录了与你之间 %2$s 的结算付款。</string>
     <string name="n_posted_a_settlement_payment_of_n2_with_you_in_n3">%1$s 在“%3$s”中记录了与你之间 %2$s 的结算付款。</string>
+    <string name="n_recorded_that_n2_paid_n3_4">%1$s 记录了：%2$s 向 %3$s 支付了 %4$s</string>
     <string name="n_sent_a_friendly_reminder_you_owe_n2">%1$s 提醒你：你欠 %2$s。</string>
     <string name="n_sent_a_friendly_reminder_you_owe_n2_in_n3">%1$s 提醒你：你在“%3$s”中欠 %2$s。</string>
     <plurals name="n_unread_messages">
@@ -243,6 +258,7 @@
     <string name="new_password">新密码</string>
     <string name="new_password_at_least_n_characters">新密码（至少 %1$s 个字符）</string>
     <string name="new_shares">新的分摊金额</string>
+    <string name="no_activity_yet">还没有动态</string>
     <string name="no_comments_yet">还没有评论</string>
     <string name="no_expenses_match">没有符合条件的支出。</string>
     <string name="no_expenses_yet_add_the_first_one">还没有支出，添加第一笔吧！</string>
@@ -284,6 +300,7 @@
     <string name="password_changed">密码已修改</string>
     <string name="passwords_dont_match">密码不一致</string>
     <string name="pay_n_with">用以下方式向%1$s付款</string>
+    <string name="payer_changed">付款人已更改</string>
     <string name="payment_received">已收到付款</string>
     <string name="payment_reminder">付款提醒</string>
     <string name="paypal_me_link_name">PayPal.me 链接名称</string>
@@ -309,6 +326,7 @@
     <string name="reading_the_receipt">正在识别收据…</string>
     <string name="receipt">收据</string>
     <string name="receipt_attached">已附收据 ✓</string>
+    <string name="receipt_changed">收据已更改</string>
     <string name="recent_activity">最近动态</string>
     <string name="record_payment">记录付款</string>
     <string name="remaining_n">剩余：%1$s</string>
@@ -321,8 +339,10 @@
     <string name="remove_n">移除%1$s</string>
     <string name="remove_n_2">要移除 %1$s 吗？</string>
     <string name="remove_n_from_the_group">将%1$s移出群组？</string>
+    <string name="renamed_from_n">原名称“%1$s”</string>
     <string name="rent">房租</string>
     <string name="repeating">定期支出</string>
+    <string name="repeating_expense_n_was_added_n2">已添加定期支出“%1$s”（%2$s）</string>
     <string name="repeating_expenses_youre_part_of_will_stop">与你相关的定期支出将停止。</string>
     <string name="requested">已请求</string>
     <string name="resend">重新发送</string>
@@ -370,6 +390,7 @@
     <string name="something_went_wrong_please_try_again">出错了，请重试。</string>
     <string name="spending_summary">支出汇总</string>
     <string name="split">分摊</string>
+    <string name="split_changed">分摊已更改</string>
     <string name="split_expenses_not_friendships">分摊账单，不分友情</string>
     <string name="split_remaining">分摊剩余金额</string>
     <string name="split_tax_and_tip_equally">均分税费和小费</string>
