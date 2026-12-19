@@ -43,6 +43,10 @@ supabase db pull          # writes a baseline migration from the live schema
 | `set_group_chat_open(p_group_id, p_open)` | Chat open for 60 s (suppresses pushes) / closed |
 | `delete_my_account(p_confirmation)` → `deleted` / `wrong_confirmation` / `too_many_attempts` | Account deletion |
 
+The create / update / finalize / delete RPCs and `process_recurring_expenses` also write one row each
+to `group_activity` (the group's activity log, specs/activity-log.md); clients only read it (select, RLS:
+members).
+
 ## Running the SQL tests locally (no Docker)
 
 `tests/local/run.sh` starts a throwaway Postgres 17 cluster (unix socket only, temp dir, stopped and

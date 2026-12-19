@@ -30,6 +30,7 @@ Build order (each is one vertical slice, iOS then Android):
 | 18 | [pending-expenses](pending-expenses.md) | none | ☑ | ☑ |
 | 19 | [leave-group](leave-group.md) | none | ◐ built, not walked | ◐ built, not walked |
 | 20 | [group-summary](group-summary.md) | none | ☑ | ☑ |
-| 21 | [reactions-mentions](reactions-mentions.md) | none | ◐ CI green, device test running | ◐ CI green, device test running |
+| 21 | [activity-log](activity-log.md) | none | ☑ | ☑ |
+| 22 | [reactions-mentions](reactions-mentions.md) | none | ◐ feature-tested, two-account walk not done | ◐ feature-tested, two-account walk not done |
 
 Legacy paths are relative to `legacy-expo/`.
