@@ -4,6 +4,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hoshizora.xpenzes.core.AppScope
 import com.hoshizora.xpenzes.core.text.UserText
+import com.hoshizora.xpenzes.feature.mentions.MentionCandidate
+import com.hoshizora.xpenzes.feature.mentions.MentionDirectory
+import com.hoshizora.xpenzes.feature.mentions.MentionDirectoryApi
+import com.hoshizora.xpenzes.feature.mentions.MentionPick
+import com.hoshizora.xpenzes.feature.mentions.MentionText
+import com.hoshizora.xpenzes.feature.mentions.Reaction
+import com.hoshizora.xpenzes.feature.mentions.ReactionApi
+import com.hoshizora.xpenzes.feature.mentions.ReactionChip
+import com.hoshizora.xpenzes.feature.mentions.ReactionEmoji
+import com.hoshizora.xpenzes.feature.mentions.ReactionLogic
+import com.hoshizora.xpenzes.feature.mentions.SupabaseReactionApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -21,7 +32,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
-enum class ComposerError { RateLimit, CouldntUpdate, CouldntDelete }
+enum class ComposerError { RateLimit, CouldntUpdate, CouldntDelete, CouldntReact }
 
 data class ChatUiState(
     val phase: Phase = Phase.Loading,
@@ -41,8 +52,19 @@ data class ChatUiState(
     val composerError: ComposerError? = null,
     val muted: Boolean = false,
     val offline: Boolean = false,
+    /** Reactions by message id (specs/reactions-mentions.md R1-R2), apart from the rows so merges can't drop them. */
+    val reactions: Map<Long, List<Reaction>> = emptyMap(),
+    /** Who can be mentioned (M2); empty until loaded and in direct chats. */
+    val directory: MentionDirectory = MentionDirectory.EMPTY,
+    /** Users picked from the suggestions for the current text (M3). */
+    val picks: List<MentionPick> = emptyList(),
 ) {
     enum class Phase { Loading, Loaded, Error }
+
+    val suggestions: List<MentionCandidate> get() = directory.suggestions(text)
+
+    fun chips(m: ChatMessage, me: String?): List<ReactionChip> =
+        if (m.isDeleted) emptyList() else ReactionLogic.chips(reactions[m.id].orEmpty(), me)
 
     val validation: UserText.Result get() = ChatValidation.validate(text)
     val tooLong: Boolean get() = validation is UserText.Result.TooLong
@@ -60,11 +82,15 @@ class ChatViewModel(
     private val bestEffort: CoroutineScope = AppScope,
     private val heartbeatMs: Long = 30_000,
     private val newLocalId: () -> String = { UUID.randomUUID().toString() },
+    private val reactionApi: ReactionApi = SupabaseReactionApi.messages,
+    /** Null (tests): nobody can be mentioned. ChatScreen passes the live one. */
+    private val directoryApi: MentionDirectoryApi? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ChatUiState())
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
 
     private val stopLive: () -> Unit
+    private val stopReactions: () -> Unit
     private var visible = false
     private var firstPageLoaded = false
     private var heartbeat: Job? = null
@@ -79,10 +105,61 @@ class ChatViewModel(
 
     init {
         stopLive = live.messages(viewModelScope, groupId, ::onLive)
+        stopReactions = live.reactions(viewModelScope, groupId) { id, r, added -> applyReaction(id, r, added) }
         online.distinctUntilChanged().onEach(::onOnline).launchIn(viewModelScope)
         load()
         loadMuted()
+        loadDirectory()
     }
+
+    private fun loadDirectory() {
+        val api = directoryApi ?: return
+        viewModelScope.launch {
+            try {
+                val dir = api.load(groupId, me)
+                _state.update { it.copy(directory = dir) }
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+            }
+        }
+    }
+
+    // Mentions (M2-M4)
+
+    fun pickMention(c: MentionCandidate) = _state.update { s ->
+        s.copy(text = MentionText.insert(s.text, c.firstName),
+            picks = if (s.picks.size < MentionText.MAX_MENTIONS) s.picks + MentionPick(c.userId, c.firstName) else s.picks)
+    }
+
+    // Reactions (R2, R4, R5)
+
+    /** A reaction added or removed (realtime, or a revert); only for loaded messages that aren't deleted. */
+    fun applyReaction(messageId: Long, r: Reaction, added: Boolean) = _state.update { s ->
+        val m = s.messages.firstOrNull { it.id == messageId }
+        if (m == null || m.isDeleted) s
+        else s.copy(reactions = s.reactions + (messageId to ReactionLogic.applied(s.reactions[messageId].orEmpty(), r, added)))
+    }
+
+    fun toggleReaction(message: ChatMessage, emoji: ReactionEmoji) {
+        val me = me ?: return
+        if (message.isDeleted) return
+        val (_, added) = ReactionLogic.toggled(_state.value.reactions[message.id].orEmpty(), emoji, me)
+        val mine = Reaction(me, emoji.emoji)
+        applyReaction(message.id, mine, added)
+        viewModelScope.launch {
+            try {
+                if (added) reactionApi.add(message.id, emoji.emoji) else reactionApi.remove(message.id, me, emoji.emoji)
+                _state.update { if (it.composerError == ComposerError.CouldntReact) it.copy(composerError = null) else it }
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                if (added && ReactionLogic.isAlreadyDone(e)) return@launch
+                applyReaction(message.id, mine, !added)
+                _state.update { it.copy(composerError = ComposerError.CouldntReact) }
+            }
+        }
+    }
+
+    private fun List<ChatRow>.reactionMap(): Map<Long, List<Reaction>> = associate { it.message.id to it.reactions }
 
     // Loading
 
@@ -99,6 +176,7 @@ class ChatViewModel(
                         messages = ChatMerge.mergePage(s.messages, page.map { it.message }),
                         names = s.names + page.authors(),
                         hasMore = page.size >= ChatMerge.PAGE_SIZE,
+                        reactions = s.reactions + page.reactionMap(),
                     )
                 }
                 firstPageLoaded = true
@@ -136,6 +214,7 @@ class ChatViewModel(
                         names = s.names + page.authors(),
                         hasMore = page.size >= ChatMerge.PAGE_SIZE,
                         loadingOlder = false,
+                        reactions = s.reactions + page.reactionMap(),
                     )
                 }
             } catch (e: Throwable) {
@@ -154,7 +233,7 @@ class ChatViewModel(
         var isNew = false
         _state.update { s ->
             isNew = s.messages.none { it.id == m.id }
-            s.copy(messages = ChatMerge.upsert(s.messages, m)).withValidEdit()
+            s.copy(messages = ChatMerge.upsert(s.messages, m), reactions = if (m.isDeleted) s.reactions - m.id else s.reactions).withValidEdit()
         }
         if (m.authorId !in _state.value.names) fetchName(m.authorId)
         if (isNew && m.authorId != me && !m.isDeleted && visible && firstPageLoaded) markRead()
@@ -178,7 +257,7 @@ class ChatViewModel(
     private fun ChatUiState.withValidEdit(): ChatUiState {
         val e = editing ?: return this
         val cur = messages.firstOrNull { it.id == e.id }
-        return if (cur == null || cur.isDeleted) copy(editing = null, text = "") else this
+        return if (cur == null || cur.isDeleted) copy(editing = null, text = "", picks = emptyList()) else this
     }
 
     // Composer
@@ -187,19 +266,20 @@ class ChatViewModel(
 
     fun startEdit(message: ChatMessage) {
         if (message.authorId != me || message.isDeleted) return
-        _state.update { it.copy(editing = message, text = message.body, composerError = null) }
+        _state.update { it.copy(editing = message, text = message.body, composerError = null, picks = it.directory.picks(message.mentions)) }
     }
 
-    fun cancelEdit() = _state.update { it.copy(editing = null, text = "", composerError = null) }
+    fun cancelEdit() = _state.update { it.copy(editing = null, text = "", composerError = null, picks = emptyList()) }
 
     /** Send, or Save while editing. */
     fun submit() {
         val s = _state.value
         val body = (s.validation as? UserText.Result.Valid)?.body ?: return
         val editing = s.editing
-        if (editing != null) { save(editing, body); return }
-        val local = PendingMessage(newLocalId(), body, PendingStatus.Sending)
-        _state.update { it.copy(pending = it.pending + local, text = "", composerError = null) }
+        val mentions = if (s.directory.isDirect) emptyList() else MentionText.resolve(body, s.picks)
+        if (editing != null) { save(editing, body, mentions); return }
+        val local = PendingMessage(newLocalId(), body, PendingStatus.Sending, mentions = mentions)
+        _state.update { it.copy(pending = it.pending + local, text = "", composerError = null, picks = emptyList()) }
         viewModelScope.launch { attempt(local.localId, body) }
     }
 
@@ -213,7 +293,8 @@ class ChatViewModel(
 
     private suspend fun attempt(localId: String, body: String) {
         try {
-            val created = api.send(groupId, body)
+            val mentions = _state.value.pending.firstOrNull { it.localId == localId }?.mentions.orEmpty()
+            val created = api.send(groupId, body, mentions)
             // The realtime echo may have added it already: upsert dedupes by id.
             _state.update { s -> s.copy(pending = s.pending.filterNot { it.localId == localId }, messages = ChatMerge.upsert(s.messages, created)) }
         } catch (e: Throwable) {
@@ -228,17 +309,18 @@ class ChatViewModel(
         }
     }
 
-    private fun save(editing: ChatMessage, body: String) {
+    private fun save(editing: ChatMessage, body: String, mentions: List<String>) {
         // Saving unchanged text does nothing.
-        if (body == editing.body || _state.value.saving) return
+        if ((body == editing.body && mentions == editing.mentions) || _state.value.saving) return
         _state.update { it.copy(saving = true, composerError = null) }
         viewModelScope.launch {
             try {
-                val updated = api.edit(editing.id, body)
+                val updated = api.edit(editing.id, body, mentions)
                 _state.update { s ->
                     // Don't wipe a draft typed after Cancel while this was in flight.
                     val still = s.editing?.id == editing.id
                     s.copy(saving = false, text = if (still) "" else s.text, editing = if (still) null else s.editing,
+                        picks = if (still) emptyList() else s.picks,
                         messages = ChatMerge.upsert(s.messages, updated))
                 }
             } catch (e: Throwable) {
@@ -254,7 +336,7 @@ class ChatViewModel(
         viewModelScope.launch {
             try {
                 val deleted = api.delete(message.id)
-                _state.update { s -> s.copy(messages = ChatMerge.upsert(s.messages, deleted), composerError = null).withValidEdit() }
+                _state.update { s -> s.copy(messages = ChatMerge.upsert(s.messages, deleted), reactions = s.reactions - message.id, composerError = null).withValidEdit() }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
                 _state.update { it.copy(composerError = ComposerError.CouldntDelete) }
@@ -354,5 +436,5 @@ class ChatViewModel(
         bestEffort.launch { try { api.setOpen(groupId, false) } catch (e: Throwable) { if (e is CancellationException) throw e } }
     }
 
-    override fun onCleared() = stopLive()
+    override fun onCleared() { stopLive(); stopReactions() }
 }

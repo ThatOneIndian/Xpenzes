@@ -20,6 +20,7 @@ struct ChatModelTests {
         var mutedOnServer = false
         private(set) var pageCalls: [Int?] = []
         private(set) var sendBodies: [String] = []
+        private(set) var sendMentions: [[UUID]] = []
         private(set) var markReadCalls = 0
         private var _openCalls: [Bool] = [], _profileCalls: [UUID] = [], _muteCalls = 0, _editCalls = 0
         var openCalls: [Bool] { lock.lock(); defer { lock.unlock() }; return _openCalls }
@@ -52,7 +53,8 @@ struct ChatModelTests {
                     }
                     return Array(rows.prefix(limit))
                 },
-                send: { [self] _, body in
+                send: { [self] _, body, mentions in
+                    sendMentions.append(mentions)
                     sendBodies.append(body)
                     if holdSend { await hold() }
                     if let failSend { throw failSend }
@@ -61,7 +63,7 @@ struct ChatModelTests {
                     server.append(m)
                     return m
                 },
-                edit: { [self] id, body in
+                edit: { [self] id, body, _ in
                     note { _editCalls += 1 }
                     if holdEdit { await hold() }
                     if failEdit { throw Boom() }

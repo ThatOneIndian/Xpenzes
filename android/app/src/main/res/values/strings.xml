@@ -91,6 +91,7 @@
     <string name="couldnt_send">Couldn\'t Send</string>
     <string name="couldnt_update_your_comment">Couldn\'t update your comment.</string>
     <string name="couldnt_update_your_message">Couldn\'t update your message.</string>
+    <string name="couldnt_update_your_reaction">Couldn\'t update your reaction.</string>
     <string name="create_account">Create Account</string>
     <string name="create_group">Create group</string>
     <string name="create_or_join_a_group_to_start_splitting_expenses">Create or join a group to start splitting expenses.</string>
@@ -234,6 +235,8 @@
     <string name="n_h_ago">%1$s h ago</string>
     <string name="n_has_been_reminded">%1$s has been reminded</string>
     <string name="n_hasnt_added_payment_methods_yet">%1$s hasn\'t added payment methods yet</string>
+    <string name="n_mentioned_you_in_n2_n3">%1$s mentioned you in %2$s: %3$s</string>
+    <string name="n_mentioned_you_on_n2_n3">%1$s mentioned you on \"%2$s\": %3$s</string>
     <string name="n_min_ago">%1$s min ago</string>
     <string name="n_monthly_next_n2">%1$s monthly • next %2$s</string>
     <string name="n_n2_paid">%1$s · %2$s paid</string>
@@ -258,6 +261,7 @@
     <string name="new_expenses_in_this_group_start_in_this_currency">New expenses in this group start in this currency.</string>
     <string name="new_group">New Group</string>
     <string name="new_group_2">New group</string>
+    <string name="new_mention">New Mention</string>
     <string name="new_password">New password</string>
     <string name="new_password_at_least_n_characters">New password (at least %1$s characters)</string>
     <string name="new_shares">New shares</string>

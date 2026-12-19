@@ -12,13 +12,19 @@ struct ChatMessage: Identifiable, Equatable, Sendable, Decodable {
     let createdAt: Date
     let editedAt: Date?
     let deletedAt: Date?
+    /// `mentions` (specs/reactions-mentions.md M1); nil from servers without it.
+    var mentionIDs: [UUID]? = nil
+    /// Only `get_group_messages` returns reactions; the model keeps them apart, by message id.
+    var reactions: [Reaction]? = nil
 
     var isDeleted: Bool { deletedAt != nil }
+    var mentions: [UUID] { mentionIDs ?? [] }
 
     enum CodingKeys: String, CodingKey {
-        case id, body
+        case id, body, reactions
         case groupID = "group_id", authorID = "author_id", authorName = "author_name"
         case createdAt = "created_at", editedAt = "edited_at", deletedAt = "deleted_at"
+        case mentionIDs = "mentions"
     }
 }
 
@@ -44,6 +50,8 @@ struct PendingMessage: Identifiable, Equatable, Sendable {
 
     let localID: UUID
     let body: String
+    /// Mentioned users, sent with the message (M3).
+    var mentions: [UUID] = []
     var status: Status = .sending
     /// The one automatic retry on network return was used (rule 3).
     var autoRetried = false

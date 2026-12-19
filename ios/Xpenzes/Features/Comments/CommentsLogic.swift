@@ -15,10 +15,27 @@ struct ExpenseComment: Identifiable, Equatable, Sendable, Decodable {
     let createdAt: Date
     let editedAt: Date?
     let author: Author?
+    /// Mentioned users (specs/reactions-mentions.md M1); [] for rows from before mentions existed.
+    var mentions: [UUID] = []
+    /// Everyone's reactions on this comment (R1-R2).
+    var reactions: [Reaction] = []
 
     enum CodingKeys: String, CodingKey {
-        case id, body, author
+        case id, body, author, mentions, reactions
         case expenseID = "expense_id", authorID = "author_id", createdAt = "created_at", editedAt = "edited_at"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        expenseID = try c.decode(Int.self, forKey: .expenseID)
+        authorID = try c.decode(UUID.self, forKey: .authorID)
+        body = try c.decode(String.self, forKey: .body)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        editedAt = try c.decodeIfPresent(Date.self, forKey: .editedAt)
+        author = try c.decodeIfPresent(Author.self, forKey: .author)
+        mentions = try c.decodeIfPresent([UUID].self, forKey: .mentions) ?? []
+        reactions = try c.decodeIfPresent([Reaction].self, forKey: .reactions) ?? []
     }
 }
 

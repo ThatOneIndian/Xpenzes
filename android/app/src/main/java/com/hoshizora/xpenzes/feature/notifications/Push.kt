@@ -37,10 +37,13 @@ sealed interface PushRoute {
     data class Chat(val groupId: String) : PushRoute
 
     companion object {
-        /** `type == "chat_message"` with a valid `group_id` opens that chat; anything else opens Notifications. */
+        /**
+         * `type == "chat_message"` (or `"chat_mention"`, specs/reactions-mentions.md M8) with a valid
+         * `group_id` opens that chat; anything else opens Notifications.
+         */
         fun from(data: Map<String, String?>): PushRoute {
             val gid = data["group_id"]
-            if (data["type"] == "chat_message" && gid != null &&
+            if ((data["type"] == "chat_message" || data["type"] == "chat_mention") && gid != null &&
                 runCatching { UUID.fromString(gid) }.getOrNull()?.toString() == gid.lowercase()
             ) return Chat(gid.lowercase())
             return Notifications

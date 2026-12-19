@@ -1,0 +1,58 @@
+{
+ "function": "mentions: mentionQuery, insertMention, resolveMentions, mentionRanges, matchesMention",
+ "description": "Golden cases for @mentions (specs/reactions-mentions.md M2-M3). Whitespace = the comment trim set without the zero-width characters (U+0009-U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000-U+200A, U+2028, U+2029, U+202F, U+205F, U+3000). mentionQuery(text): the text after the last '@' when that '@' is at the start or after whitespace, and what follows has no whitespace and is at most 30 code points; else null. insertMention(text, firstName): replaces the trailing '@query' with '@firstName ' (only called when mentionQuery is not null). resolveMentions(text, picked): the ids of picked (in picked order, each once, at most 20) whose '@name' occurs as a whole token: preceded by start or whitespace, followed by end or a character that is not a letter, digit or '_'. mentionRanges(body, names): [start, length] in UTF-16 code units of every whole-token '@name' occurrence for the given names, sorted by start. matchesMention(query, fullName, username): empty query, or (ignoring case) any whitespace-separated word of fullName starts with query, or username starts with query.",
+ "query": [
+  {"text": "", "expected": null},
+  {"text": "@", "expected": ""},
+  {"text": "hi @", "expected": ""},
+  {"text": "hi @sa", "expected": "sa"},
+  {"text": "@Sam", "expected": "Sam"},
+  {"text": "hi\n@k", "expected": "k"},
+  {"text": "hi　@k", "expected": "k"},
+  {"text": "mail me@home", "expected": null},
+  {"text": "@sam hi", "expected": null},
+  {"text": "@sam ", "expected": null},
+  {"text": "@@", "expected": null},
+  {"text": "hi @a@b", "expected": null},
+  {"text": "@abcdefghijklmnopqrstuvwxyz1234", "expected": "abcdefghijklmnopqrstuvwxyz1234"},
+  {"text": "@abcdefghijklmnopqrstuvwxyz12345", "expected": null},
+  {"text": "@ケン", "expected": "ケン"},
+  {"text": "no at sign", "expected": null}
+ ],
+ "insert": [
+  {"text": "@", "name": "Sam", "expected": "@Sam "},
+  {"text": "hi @sa", "name": "Sam", "expected": "hi @Sam "},
+  {"text": "thanks\n@k", "name": "Kai", "expected": "thanks\n@Kai "},
+  {"text": "@Sam and @ケ", "name": "ケン", "expected": "@Sam and @ケン "}
+ ],
+ "resolve": [
+  {"text": "@Sam thanks", "picked": [{"id": "u1", "name": "Sam"}], "expected": ["u1"]},
+  {"text": "thanks", "picked": [{"id": "u1", "name": "Sam"}], "expected": []},
+  {"text": "@Sammy hi", "picked": [{"id": "u1", "name": "Sam"}], "expected": []},
+  {"text": "@Sam_ hi", "picked": [{"id": "u1", "name": "Sam"}], "expected": []},
+  {"text": "@Sam, @Kai!", "picked": [{"id": "u2", "name": "Kai"}, {"id": "u1", "name": "Sam"}], "expected": ["u2", "u1"]},
+  {"text": "x@Sam", "picked": [{"id": "u1", "name": "Sam"}], "expected": []},
+  {"text": "@sam", "picked": [{"id": "u1", "name": "Sam"}], "expected": []},
+  {"text": "@Sam @Sam", "picked": [{"id": "u1", "name": "Sam"}, {"id": "u1", "name": "Sam"}], "expected": ["u1"]},
+  {"text": "@Alex and @Alex", "picked": [{"id": "a1", "name": "Alex"}, {"id": "a2", "name": "Alex"}], "expected": ["a1", "a2"]},
+  {"text": "(@Sam)", "picked": [{"id": "u1", "name": "Sam"}], "expected": []},
+  {"text": "hi @ケン。", "picked": [{"id": "u3", "name": "ケン"}], "expected": ["u3"]}
+ ],
+ "ranges": [
+  {"body": "@Sam thanks", "names": ["Sam"], "expected": [[0, 4]]},
+  {"body": "hey @Kai and @Sam.", "names": ["Sam", "Kai"], "expected": [[4, 4], [13, 4]]},
+  {"body": "@Sammy", "names": ["Sam"], "expected": []},
+  {"body": "@Sam @Sam", "names": ["Sam"], "expected": [[0, 4], [5, 4]]},
+  {"body": "🎉 @Sam", "names": ["Sam"], "expected": [[3, 4]]},
+  {"body": "no mentions", "names": [], "expected": []}
+ ],
+ "match": [
+  {"query": "", "fullName": "Sam Lee", "username": null, "expected": true},
+  {"query": "s", "fullName": "Sam Lee", "username": null, "expected": true},
+  {"query": "LE", "fullName": "Sam Lee", "username": null, "expected": true},
+  {"query": "am", "fullName": "Sam Lee", "username": null, "expected": false},
+  {"query": "sl", "fullName": "Sam Lee", "username": "slee", "expected": true},
+  {"query": "lee2", "fullName": "Sam Lee", "username": "slee", "expected": false},
+  {"query": "ケ", "fullName": "ケン 田中", "username": null, "expected": true}
+ ]
+}

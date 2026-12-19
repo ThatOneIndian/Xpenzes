@@ -17,6 +17,7 @@ struct CommentsModelTests {
         var failLoad = false, failInsert = false, failUpdate = false, failDelete = false
         var holdInsert = false, holdUpdate = false, holdLoad = false
         private(set) var insertCalls = 0, updateCalls = 0, loadCalls = 0, deleteCalls = 0
+        private(set) var insertMentions: [[UUID]] = [], updateMentions: [[UUID]] = []
         private var waiters: [CheckedContinuation<Void, Never>] = []
         private var nextID = 100
 
@@ -35,7 +36,8 @@ struct CommentsModelTests {
                     if failLoad { throw Boom() }
                     return snapshot
                 },
-                insert: { [self] _, body in
+                insert: { [self] _, body, mentions in
+                    insertMentions.append(mentions)
                     insertCalls += 1
                     if holdInsert { await hold() }
                     if failInsert { throw Boom() }
@@ -44,7 +46,8 @@ struct CommentsModelTests {
                     rows.append(c)
                     return c
                 },
-                update: { [self] id, body in
+                update: { [self] id, body, mentions in
+                    updateMentions.append(mentions)
                     updateCalls += 1
                     if holdUpdate { await hold() }
                     if failUpdate { throw Boom() }
