@@ -291,6 +291,7 @@
     <string name="ok">好</string>
     <string name="only_the_two_people_in_this_debt_can_settle_it">只有这笔欠款的双方可以结算。</string>
     <string name="open_n">打开 %1$s</string>
+    <string name="open_xpenzes_to_see_your_balance">打开 Xpenzes 查看余额。</string>
     <string name="or">或</string>
     <string name="overpayment_error">超额付款</string>
     <string name="owed_n">应收：%1$s</string>
@@ -465,6 +466,7 @@
     <string name="unpin">取消置顶</string>
     <string name="update">动态</string>
     <string name="update_error">更新失败</string>
+    <string name="updated_n">更新于 %1$s</string>
     <string name="use_only_letters_and_numbers">只能使用字母和数字。</string>
     <string name="use_only_letters_numbers_and">只能使用字母、数字、- 和 _。</string>
     <string name="use_these_amounts">使用这些金额</string>

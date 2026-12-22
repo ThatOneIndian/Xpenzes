@@ -294,6 +294,7 @@
     <string name="ok">OK</string>
     <string name="only_the_two_people_in_this_debt_can_settle_it">Only the two people in this debt can settle it.</string>
     <string name="open_n">Open %1$s</string>
+    <string name="open_xpenzes_to_see_your_balance">Open Xpenzes to see your balance.</string>
     <string name="or">or</string>
     <string name="overpayment_error">Overpayment Error</string>
     <string name="owed_n">Owed: %1$s</string>
@@ -468,6 +469,7 @@
     <string name="unpin">Unpin</string>
     <string name="update">Update</string>
     <string name="update_error">Update Error</string>
+    <string name="updated_n">Updated %1$s</string>
     <string name="use_only_letters_and_numbers">Use only letters and numbers.</string>
     <string name="use_only_letters_numbers_and">Use only letters, numbers, - and _.</string>
     <string name="use_these_amounts">Use these amounts</string>

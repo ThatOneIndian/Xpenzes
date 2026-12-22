@@ -10,6 +10,7 @@
 		A10000000000000000000001 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = A70000000000000000000002 /* Supabase */; };
 		A10000000000000000000002 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A70000000000000000000004 /* GoogleSignIn */; };
 		A10000000000000000000002 /* fixtures in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005 /* fixtures */; };
+		B00000000000000000000003 /* XpenzesWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B00000000000000000000001 /* XpenzesWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -27,7 +28,28 @@
 			remoteGlobalIDString = A50000000000000000000001;
 			remoteInfo = Xpenzes;
 		};
+		B00000000000000000000004 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A90000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B00000000000000000000010;
+			remoteInfo = XpenzesWidget;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B00000000000000000000005 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B00000000000000000000003 /* XpenzesWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A20000000000000000000007 /* XpenzesUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = XpenzesUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -37,7 +59,27 @@
 		A20000000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A20000000000000000000005 /* fixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; name = fixtures; path = ../shared/fixtures; sourceTree = "<group>"; };
 		A20000000000000000000006 /* Secrets.example.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.example.xcconfig; sourceTree = "<group>"; };
+		B00000000000000000000001 /* XpenzesWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = XpenzesWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B00000000000000000000002 /* Widget.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Widget.xcconfig; sourceTree = "<group>"; };
+		B00000000000000000000006 /* Widget-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Widget-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		B00000000000000000000007 /* Exceptions for "Xpenzes" folder in "XpenzesWidget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Core/Localization/AppLanguage.swift,
+				Core/Money/Money.swift,
+				Core/Theme.swift,
+				Features/BalanceWidget/BalanceSnapshot.swift,
+				"Resources/Fonts/CormorantGaramond-SemiBold.ttf",
+				"Resources/Fonts/Outfit-Regular.ttf",
+				"Resources/Fonts/Outfit-SemiBold.ttf",
+				Resources/Localizable.xcstrings,
+			);
+			target = B00000000000000000000010 /* XpenzesWidget */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A40000000000000000000003 /* XpenzesUITests */ = {
@@ -47,12 +89,20 @@
 		};
 		A40000000000000000000001 /* Xpenzes */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B00000000000000000000007 /* Exceptions for "Xpenzes" folder in "XpenzesWidget" target */,
+			);
 			path = Xpenzes;
 			sourceTree = "<group>";
 		};
 		A40000000000000000000002 /* XpenzesTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = XpenzesTests;
+			sourceTree = "<group>";
+		};
+		B00000000000000000000008 /* XpenzesWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = XpenzesWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -81,6 +131,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B00000000000000000000011 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -88,6 +145,7 @@
 			isa = PBXGroup;
 			children = (
 				A40000000000000000000001 /* Xpenzes */,
+				B00000000000000000000008 /* XpenzesWidget */,
 				A40000000000000000000002 /* XpenzesTests */,
 				A40000000000000000000003 /* XpenzesUITests */,
 				A80000000000000000000003 /* Config */,
@@ -101,6 +159,7 @@
 			isa = PBXGroup;
 			children = (
 				A20000000000000000000001 /* Xpenzes.app */,
+				B00000000000000000000001 /* XpenzesWidget.appex */,
 				A20000000000000000000002 /* XpenzesTests.xctest */,
 				A20000000000000000000007 /* XpenzesUITests.xctest */,
 			);
@@ -112,6 +171,8 @@
 			children = (
 				A20000000000000000000003 /* Base.xcconfig */,
 				A20000000000000000000004 /* Info.plist */,
+				B00000000000000000000002 /* Widget.xcconfig */,
+				B00000000000000000000006 /* Widget-Info.plist */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -147,10 +208,12 @@
 				A60000000000000000000001 /* Sources */,
 				A60000000000000000000002 /* Frameworks */,
 				A60000000000000000000003 /* Resources */,
+				B00000000000000000000005 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				B00000000000000000000009 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A40000000000000000000001 /* Xpenzes */,
@@ -185,6 +248,26 @@
 			productReference = A20000000000000000000002 /* XpenzesTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		B00000000000000000000010 /* XpenzesWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B00000000000000000000016 /* Build configuration list for PBXNativeTarget "XpenzesWidget" */;
+			buildPhases = (
+				B00000000000000000000013 /* Sources */,
+				B00000000000000000000011 /* Frameworks */,
+				B00000000000000000000012 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B00000000000000000000008 /* XpenzesWidget */,
+			);
+			name = XpenzesWidget;
+			productName = XpenzesWidget;
+			productReference = B00000000000000000000001 /* XpenzesWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -205,6 +288,9 @@
 					A50000000000000000000003 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = A50000000000000000000001;
+					};
+					B00000000000000000000010 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -232,6 +318,7 @@
 				A50000000000000000000001 /* Xpenzes */,
 				A50000000000000000000002 /* XpenzesTests */,
 				A50000000000000000000003 /* XpenzesUITests */,
+				B00000000000000000000010 /* XpenzesWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -259,6 +346,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B00000000000000000000012 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -283,6 +377,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B00000000000000000000013 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -295,6 +396,11 @@
 			isa = PBXTargetDependency;
 			target = A50000000000000000000001 /* Xpenzes */;
 			targetProxy = A30000000000000000000001 /* PBXContainerItemProxy */;
+		};
+		B00000000000000000000009 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B00000000000000000000010 /* XpenzesWidget */;
+			targetProxy = B00000000000000000000004 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -452,6 +558,52 @@
 			};
 			name = Release;
 		};
+		B00000000000000000000014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B00000000000000000000002 /* Widget.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CURRENT_PROJECT_VERSION = 9;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hoshizora.xpenzes.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B00000000000000000000015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B00000000000000000000002 /* Widget.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CURRENT_PROJECT_VERSION = 9;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hoshizora.xpenzes.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -487,6 +639,15 @@
 			buildConfigurations = (
 				AB0000000000000000000005 /* Debug */,
 				AB0000000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B00000000000000000000016 /* Build configuration list for PBXNativeTarget "XpenzesWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B00000000000000000000014 /* Debug */,
+				B00000000000000000000015 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

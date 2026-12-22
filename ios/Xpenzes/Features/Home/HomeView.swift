@@ -51,12 +51,23 @@ struct HomeView: View {
         }
         // Rule 4: refresh whenever the tab is shown again.
         .onAppear { Task { await reload() } }
+        // specs/balance-widget.md rule 3.1.
+        .onChange(of: widgetTotals, initial: true) { _, totals in
+            if let totals { BalanceWidgetUpdater.shared.save(totals) }
+        }
         .screenIdentifier("home_screen")
     }
 
     private func reload() async {
         guard let id = session.userID else { return }
         await model.load(userID: id)
+    }
+
+    /// The totals on screen, once both the debts and the home currency belong to this account.
+    private var widgetTotals: BalanceTotals? {
+        guard let id = session.userID, model.phase == .loaded, model.userID == id, prefs.loadedFor == id else { return nil }
+        let summary = BalanceSummary.summarize(model.debts, for: id, value: prefs.converter.value)
+        return BalanceTotals(owed: summary.owed, owe: summary.owe, currency: prefs.homeCurrency)
     }
 
     // MARK: Loaded content

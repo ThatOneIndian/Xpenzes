@@ -291,6 +291,7 @@
     <string name="ok">OK</string>
     <string name="only_the_two_people_in_this_debt_can_settle_it">この貸し借りを精算できるのは当事者の2人だけです。</string>
     <string name="open_n">%1$sを開く</string>
+    <string name="open_xpenzes_to_see_your_balance">Xpenzesを開くと残高が表示されます。</string>
     <string name="or">または</string>
     <string name="overpayment_error">支払い超過エラー</string>
     <string name="owed_n">受け取り：%1$s</string>
@@ -465,6 +466,7 @@
     <string name="unpin">ピン留めを外す</string>
     <string name="update">お知らせ</string>
     <string name="update_error">更新エラー</string>
+    <string name="updated_n">%1$sに更新</string>
     <string name="use_only_letters_and_numbers">英数字のみ使用できます。</string>
     <string name="use_only_letters_numbers_and">英数字、- と _ のみ使用できます。</string>
     <string name="use_these_amounts">この金額を使う</string>

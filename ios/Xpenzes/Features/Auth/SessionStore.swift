@@ -80,6 +80,7 @@ final class SessionStore {
         if event == .initialSession { initialized = true }
 
         guard let newUserID else {
+            BalanceWidgetUpdater.shared.clear() // specs/balance-widget.md rule 5
             profile = .unknown
             return
         }

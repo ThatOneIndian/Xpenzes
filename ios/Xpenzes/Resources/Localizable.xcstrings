@@ -1785,6 +1785,29 @@
         }
       }
     },
+    "Balance": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "残高"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "余额"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "餘額"
+          }
+        }
+      }
+    },
     "Balance by currency": {
       "extractionState": "manual",
       "localizations": {
@@ -6707,6 +6730,29 @@
         }
       }
     },
+    "Open Xpenzes to see your balance.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xpenzesを開くと残高が表示されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Xpenzes 查看余额。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟 Xpenzes 查看餘額。"
+          }
+        }
+      }
+    },
     "Overpayment Error": {
       "extractionState": "manual",
       "localizations": {
@@ -10525,6 +10571,29 @@
         }
       }
     },
+    "Updated %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に更新"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新于 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新於 %@"
+          }
+        }
+      }
+    },
     "Use only letters and numbers.": {
       "extractionState": "manual",
       "localizations": {
@@ -10820,6 +10889,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "這筆支出是什麼？"
+          }
+        }
+      }
+    },
+    "What you owe and are owed, in your home currency.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払う金額と受け取る金額を基準通貨で表示します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以主要货币显示你的应付和应收金额。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以主要貨幣顯示你的應付和應收金額。"
           }
         }
       }
