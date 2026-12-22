@@ -126,7 +126,8 @@ Description, amount, currency, payer (default: me), category, who is involved, s
     1. In Shares mode each involved member has a "number of shares" field (rule 1's number rules; "."
        or ",") with the amount it makes, tax included, beside it: 2 for a couple, 1 for each single.
        **Blank counts as 1**, which is what the placeholder shows, so only the people who differ need
-       typing. Half shares (0.5) are fine; 0 pays nothing. Members not involved get 0.
+       typing. Half shares (0.5) are fine; 0 pays nothing. Members not involved get 0. The focused
+       field stays visible above the keyboard and its bar (the % fields too).
     2. Validation (after "at least one member"): every non-blank number is from 0 to 1000 ("Shares
        must be numbers from 0 to 1000."), and at least one is above 0 ("At least one person needs a
        share above 0."). No maths in these fields. An invalid number counts as 0 in the preview.

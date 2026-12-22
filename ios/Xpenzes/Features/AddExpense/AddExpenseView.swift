@@ -7,6 +7,8 @@ struct AddExpenseView: View {
     @State private var model: AddExpenseModel
     @State private var showScanner = false
     @FocusState private var mathField: MathField?
+    /// The member whose percentage or number of shares is focused: plain numbers, so no operator bar.
+    @FocusState private var plainField: UUID?
 
     init(groupID: UUID, expenseID: Int?) {
         _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID))
@@ -44,15 +46,21 @@ struct AddExpenseView: View {
     private var form: some View {
         ScrollViewReader { proxy in
             formScroll
-                // Rule 16.1: the operator bar can cover the share just tapped, so once the keyboard
-                // is up bring that member's row to the middle of the screen.
-                .task(id: mathField) {
-                    guard case .share(let id) = mathField else { return }
+                // Rules 15-17: the bar above the keyboard can cover the field just tapped, so once the
+                // keyboard is up bring that member's row to the middle of the screen.
+                .task(id: focusedMember) {
+                    guard let id = focusedMember else { return }
                     try? await Task.sleep(for: .milliseconds(350))
                     guard !Task.isCancelled else { return }
                     withAnimation { proxy.scrollTo(MathField.share(id), anchor: .center) }
                 }
         }
+    }
+
+    /// The member whose split field (custom amount, percentage or shares) is focused.
+    private var focusedMember: UUID? {
+        if case .share(let id) = mathField { return id }
+        return plainField
     }
 
     private var formScroll: some View {
@@ -342,6 +350,7 @@ struct AddExpenseView: View {
                                 set: { model.percentTexts[m.id] = $0 }))
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
+                                .focused($plainField, equals: m.id)
                                 .accessibilityIdentifier("percent_field_\(m.id.uuidString.lowercased())")
                             Text("%").foregroundStyle(Theme.Colors.textMuted)
                         }
@@ -360,6 +369,7 @@ struct AddExpenseView: View {
                                 set: { model.shareTexts[m.id] = $0 }))
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
+                                .focused($plainField, equals: m.id)
                                 .accessibilityIdentifier("shares_field_\(m.id.uuidString.lowercased())")
                         }
                         .frame(width: 64)
