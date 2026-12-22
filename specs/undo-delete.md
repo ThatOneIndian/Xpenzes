@@ -37,14 +37,16 @@ comments, reactions, receipt photo, splits and history are never touched. No bac
 5. **The delete runs early**, without waiting out the window, when:
    - another expense is deleted (one delete waits at a time; the bar is then for the newer one);
    - the user leaves the screen (back, chat, add / edit expense, another tab);
-   - the app goes to the background (not on rotation);
+   - the app goes to the background (not when Android recreates the screen, e.g. a new font size);
    - Home or Groups loads, which waits for the delete so its balances are right;
    - the user leaves or deletes the group, which waits for the delete first.
 6. **Failure** (offline, not allowed): the expense comes back and "Something went wrong" shows the
    reason. If the user already left the group screen there is no message; the expense is still
    there when they return.
 7. **App killed during the window:** the expense is not deleted.
-8. **Deleted by someone else during the window:** the bar goes away and nothing is sent.
+8. **Deleted by someone else during the window:** the bar goes away and nothing is sent. If the
+   delete was already on its way and fails because the expense is gone, it counts as deleted: the
+   expense stays hidden and there is no message.
 9. **Other people** keep seeing the expense until the delete runs.
 10. Permissions don't change (group-detail rule 1). Deleting a group or a comment has no undo.
 
@@ -79,7 +81,10 @@ Group G with A (owner) and B, an expense "Dinner" $60 split equally, with a comm
 7. Pull to refresh while the bar shows → the expense stays hidden and Undo still works.
 8. Delete a payment → "Payment deleted"; Undo brings it back.
 9. Airplane mode → delete → after 5 seconds the expense is back with "Something went wrong".
-10. Android: rotate while the bar shows → the bar stays and Undo still works.
+10. Android: change the system font size while the bar shows (the app is portrait only, so it can't
+    rotate) → the bar stays and Undo still works.
+11. A and B delete the same expense, B about 4.5 seconds after A → it is gone on both phones and
+    neither shows an error.
 
 ## Fixtures
 None (no money math). Each platform unit-tests the waiting delete: window over, undo, second delete,

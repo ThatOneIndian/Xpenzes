@@ -11,6 +11,12 @@ struct UndoDeleteTests {
     @MainActor final class Server {
         var deleted: [Int] = []
         var fails = false
+        /// nil: the check fails too.
+        var exists: Bool? = true
+        func check() throws -> Bool {
+            guard let exists else { throw Offline() }
+            return exists
+        }
         func delete(_ id: Int) throws {
             if fails { throw Offline() }
             deleted.append(id)
@@ -27,7 +33,8 @@ struct UndoDeleteTests {
 
     func queue() -> ExpenseDeleteQueue {
         let clock = time.clock, server = server
-        return ExpenseDeleteQueue(delete: { try await server.delete($0) }, sleep: { try await clock.sleep($0) })
+        return ExpenseDeleteQueue(delete: { try await server.delete($0) },
+                                  exists: { _ in try await server.check() }, sleep: { try await clock.sleep($0) })
     }
 
     func item(_ id: Int) -> ExpenseDeleteQueue.Waiting { .init(expenseID: id, groupID: group, isSettlement: false) }
@@ -92,6 +99,28 @@ struct UndoDeleteTests {
         await q.flush()
         #expect(results.errors.count == 1 && results.errors.first.flatMap { $0 } is Offline)
         #expect(q.hidden.isEmpty && !q.isBusy(groupID: group))
+    }
+
+    @Test func aFailureWhenItsAlreadyGoneIsFine() async {
+        let q = queue()
+        server.fails = true
+        server.exists = false
+        let results = Results()
+        q.hold(item(1), window: .seconds(5)) { results.errors.append($0) }
+        await q.flush()
+        #expect(results.errors.count == 1 && results.errors.first.flatMap { $0 } == nil)
+        #expect(q.hidden == [1])
+    }
+
+    @Test func aFailureThatCantBeCheckedIsShown() async {
+        let q = queue()
+        server.fails = true
+        server.exists = nil
+        let results = Results()
+        q.hold(item(1), window: .seconds(5)) { results.errors.append($0) }
+        await q.flush()
+        #expect(results.errors.first.flatMap { $0 } is Offline)
+        #expect(q.hidden.isEmpty)
     }
 
     @Test func deletedElsewhereSendsNothing() async {

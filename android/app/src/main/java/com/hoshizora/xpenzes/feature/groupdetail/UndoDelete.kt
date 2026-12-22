@@ -43,7 +43,12 @@ import kotlinx.coroutines.launch
  * and Groups can finish a waiting delete before they load balances, and a delete outlives its
  * screen. Call it on the main thread.
  */
-class ExpenseDeleteQueue(private val scope: CoroutineScope, private val delete: suspend (Long) -> Unit) {
+class ExpenseDeleteQueue(
+    private val scope: CoroutineScope,
+    /** Whether the server still has the expense; asked only after a failed delete. */
+    private val exists: suspend (Long) -> Boolean,
+    private val delete: suspend (Long) -> Unit,
+) {
     data class Waiting(val expenseId: Long, val groupId: String, val isSettlement: Boolean)
 
     data class State(
@@ -98,7 +103,10 @@ class ExpenseDeleteQueue(private val scope: CoroutineScope, private val delete: 
         // Lazy, so the job is in the map before it can finish.
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
+                // Rule 8: someone else's delete can win the race; the server then refuses ours with a
+                // permission error, but the expense is gone, which is what was asked for.
                 val error = runCatching { delete(item.expenseId) }.exceptionOrNull()
+                    ?.takeUnless { runCatching { exists(item.expenseId) }.getOrNull() == false }
                 if (error != null) _state.update { it.copy(hidden = it.hidden - item.expenseId) }
                 finished(error)
             } finally {
@@ -127,7 +135,10 @@ class ExpenseDeleteQueue(private val scope: CoroutineScope, private val delete: 
         const val WINDOW_MILLIS = 5_000L
 
         val shared: ExpenseDeleteQueue by lazy {
-            ExpenseDeleteQueue(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) { GroupDetailApi.deleteExpense(it) }
+            ExpenseDeleteQueue(
+                CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+                exists = GroupDetailApi::expenseExists, delete = GroupDetailApi::deleteExpense,
+            )
         }
     }
 }

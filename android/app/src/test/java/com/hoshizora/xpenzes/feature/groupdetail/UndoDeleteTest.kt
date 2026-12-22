@@ -23,10 +23,11 @@ class UndoDeleteTest {
     private val deleted = mutableListOf<Long>()
     private val results = mutableListOf<Throwable?>()
 
-    private fun TestScope.queue(fails: Boolean = false) = ExpenseDeleteQueue(this) { id ->
-        if (fails) throw IOException("offline")
-        deleted += id
-    }
+    private fun TestScope.queue(fails: Boolean = false, exists: suspend (Long) -> Boolean = { true }) =
+        ExpenseDeleteQueue(this, exists) { id ->
+            if (fails) throw IOException("offline")
+            deleted += id
+        }
 
     private fun item(id: Long) = Waiting(id, "g1", isSettlement = false)
 
@@ -88,6 +89,22 @@ class UndoDeleteTest {
         q.flush()
         assertTrue(results.single() is IOException)
         assertEquals(ExpenseDeleteQueue.State(), q.state.value)
+    }
+
+    @Test fun aFailureWhenItsAlreadyGoneIsFine() = runTest {
+        val q = queue(fails = true, exists = { false })
+        q.hold(item(1), 5_000) { results += it }
+        q.flush()
+        assertEquals(listOf<Throwable?>(null), results)
+        assertEquals(setOf(1L), q.state.value.hidden)
+    }
+
+    @Test fun aFailureThatCantBeCheckedIsShown() = runTest {
+        val q = queue(fails = true, exists = { throw IOException("offline") })
+        q.hold(item(1), 5_000) { results += it }
+        q.flush()
+        assertTrue(results.single() is IOException)
+        assertTrue(q.state.value.hidden.isEmpty())
     }
 
     @Test fun deletedElsewhereSendsNothing() = runTest {

@@ -24,11 +24,15 @@ final class ExpenseDeleteQueue {
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private var onFinished: (@MainActor (Error?) async -> Void)?
     private let delete: @Sendable (Int) async throws -> Void
+    /// Whether the server still has the expense; asked only after a failed delete.
+    private let exists: @Sendable (Int) async throws -> Bool
     private let sleep: @Sendable (Duration) async throws -> Void
 
     init(delete: @escaping @Sendable (Int) async throws -> Void = { try await GroupDetailAPI.deleteExpense(id: $0) },
+         exists: @escaping @Sendable (Int) async throws -> Bool = { try await GroupDetailAPI.expenseExists(id: $0) },
          sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.delete = delete
+        self.exists = exists
         self.sleep = sleep
     }
 
@@ -82,13 +86,16 @@ final class ExpenseDeleteQueue {
         guard let item = waiting else { return }
         let finished = onFinished
         clearWaiting()
-        let task = Task { [delete] in
+        let task = Task { [delete, exists] in
             do {
                 try await delete(item.expenseID)
                 await finished?(nil)
             } catch {
-                hidden.remove(item.expenseID)
-                await finished?(error)
+                // Rule 8: someone else's delete can win the race; the server then refuses ours with a
+                // permission error, but the expense is gone, which is what was asked for.
+                let gone = (try? await exists(item.expenseID)) == false
+                if !gone { hidden.remove(item.expenseID) }
+                await finished?(gone ? nil : error)
             }
             running[item.expenseID] = nil
         }
