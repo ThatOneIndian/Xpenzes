@@ -2,6 +2,7 @@
     <!-- Only what the manifest, launcher icon, splash and widget need. Compose colors live in ui/theme. -->
     <color name="background">#0B0C1A</color>
     <!-- Home screen widget: the same values as XpenzesColors (shared/design/tokens.json). -->
+    <color name="widget_background">#0B0C1A</color>
     <color name="widget_text">#FFFFFF</color>
     <color name="widget_text_muted">#99FFFFFF</color>
     <color name="widget_success">#34C759</color>
