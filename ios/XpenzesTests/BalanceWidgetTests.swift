@@ -7,7 +7,7 @@ import Testing
 struct BalanceWidgetTests {
     private let totals = BalanceTotals(owed: Decimal(string: "1234.56")!, owe: Decimal(string: "0.1")!, currency: .eur)
 
-    private func withStore(_ body: (BalanceWidgetStore) async throws -> Void) async throws {
+    private func withStore(_ body: @MainActor (BalanceWidgetStore) async throws -> Void) async throws {
         let name = "BalanceWidgetTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
