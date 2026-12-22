@@ -83,7 +83,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Account") {
+                Section(header: Text("Account").foregroundStyle(Theme.Colors.textMuted)) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(profile?.full_name ?? " ").font(Theme.body(Theme.FontSize.title, .semibold)).foregroundStyle(Theme.Colors.text)
                         if let u = profile?.username { Text("@\(u)").foregroundStyle(Theme.Colors.textMuted) }
@@ -92,7 +92,7 @@ struct SettingsView: View {
                     NavigationLink("Edit profile") { ProfileView() }.accessibilityIdentifier("profile_button")
                     NavigationLink("How to pay me") { PayMethodsScreen() }.accessibilityIdentifier("pay_methods_button")
                 }
-                Section("Preferences") {
+                Section(header: Text("Preferences").foregroundStyle(Theme.Colors.textMuted)) {
                     Picker("Home currency", selection: Binding(
                         get: { prefs.homeCurrency },
                         set: { new in Task { await setCurrency(new) } })) {
@@ -100,7 +100,10 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("home_currency_picker")
                     NavigationLink { LanguagePickerView() } label: {
-                        LabeledContent("Language", value: language.choice.nativeName ?? String(localized: "System default", bundle: .ui))
+                        LabeledContent("Language") {
+                            Text(verbatim: language.choice.nativeName ?? String(localized: "System default", bundle: .ui))
+                                .foregroundStyle(Theme.Colors.textMuted)
+                        }
                     }
                     .accessibilityIdentifier("language_picker")
                     // specs/appearance.md rule 1.
@@ -124,7 +127,7 @@ struct SettingsView: View {
                                         .buttonStyle(.borderless)
                                         .accessibilityIdentifier("link_\(method.id)_button")
                                 } else if method.canDisconnect {
-                                    Button("Disconnect", role: .destructive) { confirmDisconnect = method }
+                                    Button(role: .destructive) { confirmDisconnect = method } label: { Text("Disconnect").foregroundStyle(Theme.Colors.danger) }
                                         .buttonStyle(.borderless)
                                         .accessibilityIdentifier("unlink_\(method.id)_button")
                                 }
@@ -134,13 +137,13 @@ struct SettingsView: View {
                         .accessibilityIdentifier("sign_in_method_\(method.id)")
                     }
                 } header: {
-                    Text("Sign-in methods")
+                    Text("Sign-in methods").foregroundStyle(Theme.Colors.textMuted)
                 } footer: {
                     if methods.first(where: { $0.id == "email" })?.connected == false {
-                        Text("To add a password, sign out and use \u{201C}Forgot password?\u{201D}.")
+                        Text("To add a password, sign out and use \u{201C}Forgot password?\u{201D}.").foregroundStyle(Theme.Colors.textMuted)
                     }
                 }
-                Section("Security") {
+                Section(header: Text("Security").foregroundStyle(Theme.Colors.textMuted)) {
                     if session.hasPasswordLogin {
                         NavigationLink("Change password") { ChangePasswordView() }.accessibilityIdentifier("change_password_button")
                     }
@@ -148,7 +151,7 @@ struct SettingsView: View {
                         .accessibilityIdentifier("delete_account_button")
                 }
                 Section {
-                    Button("Sign out", role: .destructive) { Task { await session.signOut() } }
+                    Button(role: .destructive) { Task { await session.signOut() } } label: { Text("Sign out").foregroundStyle(Theme.Colors.danger) }
                         .accessibilityIdentifier("sign_out_button")
                 }
             }

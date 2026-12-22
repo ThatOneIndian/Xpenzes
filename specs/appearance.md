@@ -22,13 +22,18 @@ Show the whole app in light or dark, following the phone unless the user picks o
    older. The OS draws it before the app runs.
 6. **Dark looks exactly as it did** before light mode existed.
 7. These don't change with the appearance: the logo, the invite QR code (always black on a white
-   card, so it scans), receipt photos, and white text on `danger` (delete button, unread badge).
+   card, so it scans), receipt photos, and white text on the `danger` delete-account button.
+   The chat unread badge keeps each platform's look: `background` on `accent` on iOS, white on
+   `danger` on Android.
    The Sign in with Apple button is white on dark and black on light, per Apple's guidelines.
 
 ## Colors
 `shared/design/tokens.json`: `color` / `categoryColor` are dark, `colorLight` / `categoryColorLight`
 are light, with the same names in both. Both apps mirror it (`Theme.swift`, `Theme.kt`).
 - Screens use the named colors, never a fixed one. That is all a new screen needs for both modes.
+- On iOS, system styles are too pale in light (`role: .destructive`, `Section("…")` headers and
+  footers, `LabeledContent` values): color their labels with `danger` or `textMuted`. Alerts, menus
+  and confirmation dialogs drawn by the OS keep the system's colors.
 - `background` doubles as the text color on `accent` and category fills (buttons, chips), in both.
 - In light, every color used for text has a contrast of at least 4.5:1 (WCAG AA) on `background`,
   on `surface`, and on its own tint (up to 18% for `accent`, 15% for `warning`, 12% for categories,
@@ -58,6 +63,6 @@ None (no shared logic). Unit tests compare each theme with `shared/design/tokens
 
 ## Parity checklist
 - [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
-- [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
+- [x] Android implemented, unit tests pass, acceptance flow passes on emulator
 - [ ] Screenshots of both attached to the PR
 - [x] Spec updated with anything learned
