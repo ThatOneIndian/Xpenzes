@@ -295,12 +295,13 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                         })
                 }
                 composable(
-                    "groups/addExpense/{groupId}?expenseId={expenseId}",
-                    arguments = listOf(navArgument("expenseId") { defaultValue = "" }),
+                    "groups/addExpense/{groupId}?expenseId={expenseId}&copyFrom={copyFrom}",
+                    arguments = listOf(navArgument("expenseId") { defaultValue = "" }, navArgument("copyFrom") { defaultValue = "" }),
                 ) { entry ->
                     AddExpenseScreen(
                         groupId = entry.arguments?.getString("groupId").orEmpty(),
                         expenseId = entry.arguments?.getString("expenseId")?.toLongOrNull(),
+                        copyFrom = entry.arguments?.getString("copyFrom")?.toLongOrNull(),
                         userId = userId,
                         prefs = prefs,
                         onDone = { navController.popBackStack() },
@@ -321,6 +322,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                         onBack = { navController.popBackStack() },
                         onDeleted = { navController.navigate("groups/list") { popUpTo("groups/list") { inclusive = true } } },
                         onAddExpense = { gid, eid -> navController.navigate("groups/addExpense/$gid" + (eid?.let { "?expenseId=$it" } ?: "")) },
+                        onAddAgain = { gid, eid -> navController.navigate("groups/addExpense/$gid?copyFrom=$eid") },
                         justJoined = entry.arguments?.getString("joined") == "true",
                         openChat = entry.arguments?.getString("openChat") == "true",
                         openExpense = entry.arguments?.getString("openExpense")?.toLongOrNull(),

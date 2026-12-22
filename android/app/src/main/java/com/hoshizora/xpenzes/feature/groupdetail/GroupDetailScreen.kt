@@ -109,6 +109,7 @@ private val dateFormat: DateTimeFormatter
 fun GroupDetailScreen(
     groupId: String, initialName: String?, userId: String?, prefs: Prefs, onBack: () -> Unit, onDeleted: () -> Unit,
     onAddExpense: (groupId: String, expenseId: Long?) -> Unit,
+    onAddAgain: (groupId: String, expenseId: Long) -> Unit,
     onOpenChat: (title: String) -> Unit = {},
     /** Opened right after joining by invite: suggest adding the members as friends (rule 5). */
     justJoined: Boolean = false,
@@ -290,6 +291,7 @@ fun GroupDetailScreen(
 
     selected?.let { e ->
         ExpenseSheet(e, groupId, data, me, onDismiss = { selected = null }, onEdit = { selected = null; onAddExpense(groupId, e.id) },
+            onAddAgain = { selected = null; onAddAgain(groupId, e.id) },
             onDelete = { vm.deleteExpense(e); selected = null }, onFinalize = { selected = null; finalizing = e })
     }
     finalizing?.let { e ->
@@ -521,7 +523,7 @@ private fun ExpenseRow(e: GroupExpense, members: List<GroupMember>, me: String?,
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExpenseSheet(e: GroupExpense, groupId: String, data: GroupDetailData?, me: String?, onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+private fun ExpenseSheet(e: GroupExpense, groupId: String, data: GroupDetailData?, me: String?, onDismiss: () -> Unit, onEdit: () -> Unit, onAddAgain: () -> Unit, onDelete: () -> Unit,
                          onFinalize: () -> Unit) {
     val members = data?.people.orEmpty()
     val category = ExpenseCategory.of(if (e.isSettlement) "settlement" else e.category)
@@ -571,10 +573,12 @@ private fun ExpenseSheet(e: GroupExpense, groupId: String, data: GroupDetailData
                     ?: LinkButton(str(R.string.view_receipt), "view_receipt_button", { loadReceipt = true })
                 receiptError?.let { MessageText(it, isError = true) }
             }
-            if (canManage) Row {
-                if (!e.isSettlement) LinkButton(str(R.string.edit), "expense_edit_button", onEdit)
+            if (canManage || !e.isSettlement) Row {
+                if (canManage && !e.isSettlement) LinkButton(str(R.string.edit), "expense_edit_button", onEdit)
+                // specs/duplicate-expense.md rule 1: for every member, not only who may edit.
+                if (!e.isSettlement) LinkButton(str(R.string.add_again), "expense_add_again_button", onAddAgain)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { confirmDelete = true }, modifier = Modifier.testTag("expense_delete_button")) { Text(str(R.string.delete), color = XpenzesColors.danger) }
+                if (canManage) TextButton(onClick = { confirmDelete = true }, modifier = Modifier.testTag("expense_delete_button")) { Text(str(R.string.delete), color = XpenzesColors.danger) }
             }
         }
     }

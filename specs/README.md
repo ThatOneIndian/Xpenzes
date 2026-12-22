@@ -32,5 +32,6 @@ Build order (each is one vertical slice, iOS then Android):
 | 20 | [group-summary](group-summary.md) | none | ☑ | ☑ |
 | 21 | [activity-log](activity-log.md) | none | ☑ | ☑ |
 | 22 | [reactions-mentions](reactions-mentions.md) | none | ◐ feature-tested, two-account walk not done | ◐ feature-tested, two-account walk not done |
+| 23 | [duplicate-expense](duplicate-expense.md) ("Add again") | none | ◐ built, not walked | ◐ built, not walked |
 
 Legacy paths are relative to `legacy-expo/`.

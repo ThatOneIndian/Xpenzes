@@ -9,7 +9,7 @@ import org.junit.Test
 
 class FixtureHarnessTest {
     private val expectedFiles = listOf(
-        "amountMath.json", "balances.json", "categories.json", "csv.json", "currency.json", "customSplit.json", "groupSummary.json",
+        "amountMath.json", "balances.json", "categories.json", "csv.json", "currency.json", "customSplit.json", "duplicateExpense.json", "groupSummary.json",
         "invite.json", "leaveGroup.json", "mentions.json", "payLinks.json", "pendingExpense.json", "receipt.json", "splitMath.json",
     )
 

@@ -59,7 +59,8 @@ Description, amount, currency, payer (default: me), category, who is involved, s
    save the expense and tell the user the photo wasn't uploaded. If the save fails, delete
    the uploaded photo. When an edit replaces a photo, delete the old one.
 10. Draft autosave (new expenses only): keep the half-entered form per group on the device;
-    restore it when the screen reopens; clear it after a successful save.
+    restore it when the screen reopens; clear it after a successful save. A copy opened with
+    "Add again" neither uses nor touches it (`duplicate-expense.md` rule 5).
 11. Edit mode: load the expense and its splits; "Not Found" alert then go back if missing.
     No draft, no recurring option.
 12. After saving, go back to the group.

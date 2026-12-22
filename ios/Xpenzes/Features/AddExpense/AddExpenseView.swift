@@ -8,8 +8,8 @@ struct AddExpenseView: View {
     @State private var showScanner = false
     @FocusState private var amountFocused: Bool
 
-    init(groupID: UUID, expenseID: Int?) {
-        _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID))
+    init(groupID: UUID, expenseID: Int?, copyFrom: Int? = nil) {
+        _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID, copyFrom: copyFrom))
     }
 
     var body: some View {

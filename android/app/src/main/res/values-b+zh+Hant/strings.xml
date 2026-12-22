@@ -11,6 +11,7 @@
     <string name="activity">動態</string>
     <string name="add">新增</string>
     <string name="add_a_comment">新增留言</string>
+    <string name="add_again">再次新增</string>
     <string name="add_at_least_one_item">請至少新增一個項目。</string>
     <string name="add_expense">新增支出</string>
     <string name="add_expense_2">新增支出</string>

@@ -13,7 +13,8 @@ Everything about one group: balances, expenses, members, invites and group setti
 2. **Balances section**: pair debts for this group with Settle Up and Remind
    (see `settle-up.md`).
 3. **Search + category filter** over the expense list.
-4. **Expense actions**: edit (opens add-expense with `expenseId`), delete, view receipt photo.
+4. **Expense actions**: edit (opens add-expense with `expenseId`), delete, view receipt photo, and
+   **Add again** for every member ([duplicate-expense](duplicate-expense.md)).
 5. **Members**: list accepted members; owner can remove a member; invite friends
    (adds them as `pending`). Removing a member (or withdrawing an invite) resets the invite
    link on the server, so reload the group afterwards to show the new link.
