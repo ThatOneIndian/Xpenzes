@@ -80,7 +80,9 @@ A and B are members of "Tokyo trip" (A owes B ¥1000) and "Flat". A has pinned "
 
 ## Parity checklist
 - [x] Backend: migration + schema.sql + SQL test; applied to production 2026-12-22 (owner approved)
-- [ ] iOS implemented, unit tests pass, acceptance flow on simulator
-- [ ] Android implemented, unit tests pass, acceptance flow on emulator
-- [ ] Screenshots of both
-- [ ] Spec updated with anything learned
+- [x] iOS implemented, unit tests pass, acceptance steps 1-6 on the simulator (2026-12-22)
+- [x] Android implemented, unit tests pass, acceptance steps 1-6 on the emulator (2026-12-22)
+- [ ] Step 7 (no button in a 1:1 group), every group archived, and archiving offline on iOS: checked
+      in code only
+- [x] Screenshots of both (local, `test-reports/2026-12-22-2240-archive-group/`)
+- [x] Spec updated with anything learned
