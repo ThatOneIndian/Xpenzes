@@ -130,7 +130,7 @@ A and B are accepted members of group "Photo test"; both have the chat open.
 
 ## Parity checklist
 - [x] Backend: migration + `schema.sql` + SQL test (local)
-- [ ] Migration applied to live
+- [x] Migration applied to live (2026-12-22, version 20261222151641)
 - [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
 - [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
 - [ ] Screenshots of both attached to the PR
