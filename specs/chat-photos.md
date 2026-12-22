@@ -41,8 +41,8 @@ and the photo handling of [receipt-scan](receipt-scan.md). Rules there apply unl
    has a photo. Mentions work in captions.
 4. **Size in the chat:** fitted into 240 x 300 points / dp keeping the shape; each side at least 80
    (cropped to fill). `ChatPhoto.displaySize` in the fixture.
-5. **Sending:** upload the file, then insert the message with its path. Messages of one screen
-   leave one at a time, in order, so text typed after a photo arrives after it. If the upload
+5. **Sending:** upload the file, then insert the message with its path. A message sent after a
+   photo waits until that photo is sent or has failed, so "yum" arrives after the picture. If the upload
    failed, a retry uploads under a new name; if only the insert failed, it reuses the uploaded
    file. When the insert answers `23505` (the first try did arrive), the app fetches that message
    by `photo_path` and treats it as sent. The offline retry and rate limit rules (group-chat 3

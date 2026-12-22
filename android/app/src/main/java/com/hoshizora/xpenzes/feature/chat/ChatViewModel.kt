@@ -115,8 +115,8 @@ class ChatViewModel(
     private var loadJob: Job? = null
     private var retryJob: Job? = null
     private val deleting = mutableSetOf<Long>()
-    /** One send at a time, in order: text typed after a photo arrives after it (chat-photos rule 5). */
-    private val sendLock = Mutex()
+    /** The newest photo being sent; later messages wait for it, so they arrive after it (chat-photos rule 5). */
+    private var photoJob: Job? = null
 
     init {
         stopLive = live.messages(viewModelScope, groupId, ::onLive)
@@ -315,7 +315,7 @@ class ChatViewModel(
         if (editing != null) { save(editing, body, mentions); return }
         val local = PendingMessage(newLocalId(), body, PendingStatus.Sending, mentions = mentions, photo = s.photo)
         _state.update { it.copy(pending = it.pending + local, text = "", photo = null, composerError = null, picks = emptyList()) }
-        viewModelScope.launch { attempt(local.localId, body) }
+        launchAttempt(local)
     }
 
     /** Tap on a failed row. */
@@ -323,10 +323,20 @@ class ChatViewModel(
         val p = _state.value.pending.firstOrNull { it.localId == localId } ?: return
         if (p.status != PendingStatus.Failed) return
         _state.update { s -> s.copy(pending = s.pending.map { if (it.localId == localId) it.copy(status = PendingStatus.Sending) else it }) }
-        viewModelScope.launch { attempt(localId, p.body) }
+        launchAttempt(p)
     }
 
-    private suspend fun attempt(localId: String, body: String) = sendLock.withLock {
+    /** Texts go out side by side; anything sent after a photo waits until the photo is sent or failed. */
+    private fun launchAttempt(p: PendingMessage) {
+        val previous = photoJob
+        val job = viewModelScope.launch {
+            previous?.join()
+            attempt(p.localId, p.body)
+        }
+        if (p.photo != null) photoJob = job
+    }
+
+    private suspend fun attempt(localId: String, body: String) {
         try {
             val item = _state.value.pending.firstOrNull { it.localId == localId }
             val created = if (item?.photo == null) api.send(groupId, body, item?.mentions.orEmpty()) else sendPhoto(item, item.photo)
