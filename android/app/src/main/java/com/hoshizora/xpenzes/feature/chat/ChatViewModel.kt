@@ -46,6 +46,9 @@ data class ChatUiState(
     val loadingOlder: Boolean = false,
     val olderFailed: Boolean = false,
     val text: String = "",
+    /** The picked photo, sent with [text] as its caption (specs/chat-photos.md). */
+    val photo: ChatPhotoDraft? = null,
+    val preparingPhoto: Boolean = false,
     /** Message being edited; Send becomes Save. */
     val editing: ChatMessage? = null,
     val saving: Boolean = false,
@@ -68,7 +71,15 @@ data class ChatUiState(
 
     val validation: UserText.Result get() = ChatValidation.validate(text)
     val tooLong: Boolean get() = validation is UserText.Result.TooLong
-    val canSend: Boolean get() = validation is UserText.Result.Valid && !saving
+    /** Text, or a photo with an optional caption; an edited photo's caption may become empty. */
+    val canSend: Boolean get() = !saving && !preparingPhoto && body != null
+
+    /** The trimmed body to send; null when there is nothing (or too much) to send. */
+    val body: String? get() = when (val v = validation) {
+        is UserText.Result.Valid -> v.body
+        UserText.Result.Empty -> "".takeIf { if (editing == null) photo != null else editing.photo != null }
+        UserText.Result.TooLong -> null
+    }
 }
 
 /** One per open chat screen (specs/group-chat.md). */
@@ -85,6 +96,8 @@ class ChatViewModel(
     private val reactionApi: ReactionApi = SupabaseReactionApi.messages,
     /** Null (tests): nobody can be mentioned. ChatScreen passes the live one. */
     private val directoryApi: MentionDirectoryApi? = null,
+    /** Keeps my own sent photo so it isn't downloaded again. */
+    private val rememberPhoto: suspend (String, ByteArray) -> Unit = ChatPhotoStore::seed,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ChatUiState())
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
@@ -102,6 +115,8 @@ class ChatViewModel(
     private var loadJob: Job? = null
     private var retryJob: Job? = null
     private val deleting = mutableSetOf<Long>()
+    /** One send at a time, in order: text typed after a photo arrives after it (chat-photos rule 5). */
+    private val sendLock = Mutex()
 
     init {
         stopLive = live.messages(viewModelScope, groupId, ::onLive)
@@ -271,15 +286,35 @@ class ChatViewModel(
 
     fun cancelEdit() = _state.update { it.copy(editing = null, text = "", composerError = null, picks = emptyList()) }
 
+    /** Takes the photo [read] returns; [onFailed] when it couldn't be read. */
+    fun attachPhoto(read: suspend () -> ChatPhotoDraft, onFailed: () -> Unit) {
+        if (_state.value.preparingPhoto) return
+        _state.update { it.copy(preparingPhoto = true) }
+        viewModelScope.launch {
+            try {
+                val photo = read()
+                _state.update { it.copy(photo = photo) }
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                onFailed()
+            } finally {
+                _state.update { it.copy(preparingPhoto = false) }
+            }
+        }
+    }
+
+    fun removePhoto() = _state.update { it.copy(photo = null) }
+
     /** Send, or Save while editing. */
     fun submit() {
         val s = _state.value
-        val body = (s.validation as? UserText.Result.Valid)?.body ?: return
+        if (!s.canSend) return
+        val body = s.body ?: return
         val editing = s.editing
         val mentions = if (s.directory.isDirect) emptyList() else MentionText.resolve(body, s.picks)
         if (editing != null) { save(editing, body, mentions); return }
-        val local = PendingMessage(newLocalId(), body, PendingStatus.Sending, mentions = mentions)
-        _state.update { it.copy(pending = it.pending + local, text = "", composerError = null, picks = emptyList()) }
+        val local = PendingMessage(newLocalId(), body, PendingStatus.Sending, mentions = mentions, photo = s.photo)
+        _state.update { it.copy(pending = it.pending + local, text = "", photo = null, composerError = null, picks = emptyList()) }
         viewModelScope.launch { attempt(local.localId, body) }
     }
 
@@ -291,10 +326,10 @@ class ChatViewModel(
         viewModelScope.launch { attempt(localId, p.body) }
     }
 
-    private suspend fun attempt(localId: String, body: String) {
+    private suspend fun attempt(localId: String, body: String) = sendLock.withLock {
         try {
-            val mentions = _state.value.pending.firstOrNull { it.localId == localId }?.mentions.orEmpty()
-            val created = api.send(groupId, body, mentions)
+            val item = _state.value.pending.firstOrNull { it.localId == localId }
+            val created = if (item?.photo == null) api.send(groupId, body, item?.mentions.orEmpty()) else sendPhoto(item, item.photo)
             // The realtime echo may have added it already: upsert dedupes by id.
             _state.update { s -> s.copy(pending = s.pending.filterNot { it.localId == localId }, messages = ChatMerge.upsert(s.messages, created)) }
         } catch (e: Throwable) {
@@ -307,6 +342,16 @@ class ChatViewModel(
                 )
             }
         }
+    }
+
+    /** Uploads the file unless an earlier try did, then posts the message (chat-photos rule 5). */
+    private suspend fun sendPhoto(item: PendingMessage, photo: ChatPhotoDraft): ChatMessage {
+        val path = item.uploadedPath ?: ChatPhoto.newPath(groupId, checkNotNull(me)).also { path ->
+            api.uploadPhoto(path, photo.jpeg)
+            _state.update { s -> s.copy(pending = s.pending.map { if (it.localId == item.localId) it.copy(uploadedPath = path) else it }) }
+            rememberPhoto(path, photo.jpeg)
+        }
+        return api.sendPhoto(groupId, item.body, item.mentions, ChatPhotoRef(path, photo.width, photo.height))
     }
 
     private fun save(editing: ChatMessage, body: String, mentions: List<String>) {
@@ -337,6 +382,7 @@ class ChatViewModel(
             try {
                 val deleted = api.delete(message.id)
                 _state.update { s -> s.copy(messages = ChatMerge.upsert(s.messages, deleted), reactions = s.reactions - message.id, composerError = null).withValidEdit() }
+                if (message.photo != null) bestEffort.launch { api.cleanUpPhotos() }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
                 _state.update { it.copy(composerError = ComposerError.CouldntDelete) }
