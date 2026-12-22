@@ -78,7 +78,7 @@ The TestFlight archive fails until these exist (simulator builds and CI don't ne
 4. A new App Store profile for the widget's App ID named exactly **Xpenzes Widget App Store**.
 
 ## Parity checklist
-- [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
-- [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
-- [ ] Screenshots of both attached to the PR
-- [ ] Spec updated with anything learned
+- [x] iOS implemented, unit tests pass, acceptance flow passes on simulator (2026-12-23; step 7 with an unreachable server, the simulator has no airplane mode; the hourly background refresh, rule 3.3, needs a real phone)
+- [x] Android implemented, unit tests pass, acceptance flow passes on emulator (2026-12-23; rule 3.3 checked with the system update after a reinstall, not by waiting an hour)
+- [ ] Screenshots of both attached to the PR (saved on the owner's Mac: test-reports/2026-12-23-0544-balance-widget/)
+- [x] Spec updated with anything learned (rule 10: labels shrink too)
