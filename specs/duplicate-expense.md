@@ -68,12 +68,12 @@ Group with A, B, C.
 ## Notes from the build
 - Device run 2026-12-22 (two test accounts): steps 1-7 and 9 passed on both platforms, step 3 with a
   two-person 8000 / 4000 split. Step 8 not run (needs a third account); the fixture covers it.
-- Step 10 passed on Android and failed on iOS (endless spinner, on Edit too); see
-  `add-expense.md` rule 11 for the fix.
+- Step 10 first failed on iOS (endless spinner, on Edit too; `add-expense.md` rule 11 has the fix).
+  Retested the same day: passes on both platforms.
 
 ## Parity checklist
-- [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
-- [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
+- [x] iOS implemented, unit tests pass, acceptance flow passes on simulator (step 8 not run)
+- [x] Android implemented, unit tests pass, acceptance flow passes on emulator (step 8 not run)
 - [ ] Screenshots of both attached to the PR
 - [x] ja / zh-Hans / zh-Hant strings
 - [x] Spec updated with anything learned
