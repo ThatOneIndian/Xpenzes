@@ -47,6 +47,7 @@ foreign key is `(group_id, user_id)` to `group_members`, on delete cascade (rule
 also reference `groups` or `profiles`: PostgREST would then see it as a join table and reject the
 existing `group_members` → `groups(...)` / `profiles(...)` selects as ambiguous, in shipped builds too.
 Migration `20261222114500_group_archives.sql`, test `supabase/tests/group_archives_test.sql`.
+Applied to production 2026-12-22.
 
 ## Accessibility IDs
 `archive_group_button`, `unarchive_group_button`, `archived_groups_toggle`. Rows in the Archived
@@ -75,7 +76,7 @@ A and B are members of "Tokyo trip" (A owes B ¥1000) and "Flat". A has pinned "
   group as before and hide the button (rule 9).
 
 ## Parity checklist
-- [ ] Backend: migration + schema.sql + SQL test; applied to production
+- [x] Backend: migration + schema.sql + SQL test; applied to production 2026-12-22 (owner approved)
 - [ ] iOS implemented, unit tests pass, acceptance flow on simulator
 - [ ] Android implemented, unit tests pass, acceptance flow on emulator
 - [ ] Screenshots of both
