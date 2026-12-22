@@ -207,7 +207,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
             confirmButton = { TextButton(onClick = vm::dismissAlert) { Text(str(R.string.ok)) } })
     }
     if (s.notFound) AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = onDone, title = { Text(str(R.string.not_found)) }, text = { Text(str(R.string.this_expense_could_not_be_loaded)) },
-        confirmButton = { TextButton(onClick = onDone) { Text(str(R.string.ok)) } })
+        confirmButton = { TextButton(onClick = onDone, modifier = Modifier.testTag("expense_not_found_ok_button")) { Text(str(R.string.ok)) } })
 }
 
 @Composable

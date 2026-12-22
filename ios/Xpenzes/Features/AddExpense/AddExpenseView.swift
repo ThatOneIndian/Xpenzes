@@ -15,7 +15,9 @@ struct AddExpenseView: View {
     var body: some View {
         @Bindable var model = model
         Group {
-            if model.isLoading {
+            if model.notFound {
+                notFoundMessage
+            } else if model.isLoading {
                 ProgressView().tint(Theme.Colors.accent)
             } else {
                 form
@@ -35,10 +37,20 @@ struct AddExpenseView: View {
                 if model.savedWithNotice { dismiss() }
             }
         } message: { Text(model.alert?.message ?? "") }
-        .alert("Not Found", isPresented: .constant(model.notFound)) {
-            Button("OK") { dismiss() }
-        } message: { Text("This expense could not be loaded.") }
         .screenIdentifier("add_expense_screen")
+    }
+
+    /// Rule 11. Part of the screen, not an alert: the load can finish while the expense sheet is still
+    /// closing, and the alert didn't show then (the spinner stayed up instead).
+    private var notFoundMessage: some View {
+        VStack(spacing: 16) {
+            Text("Not Found").font(Theme.display(28, .semibold)).foregroundStyle(Theme.Colors.text)
+            Text("This expense could not be loaded.")
+                .font(Theme.body()).foregroundStyle(Theme.Colors.textMuted).multilineTextAlignment(.center)
+            PrimaryButton(title: "OK", id: "expense_not_found_ok_button", isLoading: false) { dismiss() }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var form: some View {

@@ -10,7 +10,7 @@ already filled in from an earlier one, to change what's different and save.
 ## Screens & states
 - **Expense sheet** (group detail): an **Add again** button beside Edit and Delete.
 - **Add expense**: the ordinary new-expense screen ("Add Expense"), filled in. Loading and error
-  states are `add-expense.md`'s; if the expense is gone, its "Not Found" alert, then back.
+  states are `add-expense.md`'s; if the expense is gone, its "Not Found" message, then back.
 
 ## Behavior
 1. **Who and what.** Every member of the group sees Add again, also on expenses they can't edit:
@@ -59,13 +59,21 @@ Group with A, B, C.
 8. C leaves. Add again on step 3's expense → A 6000, B 3000, "Remaining: ¥3000" → Split remaining →
    7500 / 4500.
 9. An expense with a receipt photo → Add again → "Scan receipt", nothing attached.
+10. Open an expense's sheet, delete that expense on another device, then Add again → "Not Found" →
+    OK → the group. Edit does the same.
 
 ## Fixtures
 `shared/fixtures/duplicateExpense.json` (rules 3-4).
+
+## Notes from the build
+- Device run 2026-12-22 (two test accounts): steps 1-7 and 9 passed on both platforms, step 3 with a
+  two-person 8000 / 4000 split. Step 8 not run (needs a third account); the fixture covers it.
+- Step 10 passed on Android and failed on iOS (endless spinner, on Edit too); see
+  `add-expense.md` rule 11 for the fix.
 
 ## Parity checklist
 - [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
 - [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
 - [ ] Screenshots of both attached to the PR
 - [x] ja / zh-Hans / zh-Hant strings
-- [ ] Spec updated with anything learned
+- [x] Spec updated with anything learned

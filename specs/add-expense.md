@@ -61,7 +61,9 @@ Description, amount, currency, payer (default: me), category, who is involved, s
 10. Draft autosave (new expenses only): keep the half-entered form per group on the device;
     restore it when the screen reopens; clear it after a successful save. A copy opened with
     "Add again" neither uses nor touches it (`duplicate-expense.md` rule 5).
-11. Edit mode: load the expense and its splits; "Not Found" alert then go back if missing.
+11. Edit mode: load the expense and its splits; if missing, "Not Found" with an OK button
+    that goes back (an alert on Android; on iOS part of the screen, because an alert raised while the
+    expense sheet was still closing never showed).
     No draft, no recurring option.
 12. After saving, go back to the group.
 13. **Maths in the amount** (decided 2026-11-29): the amount field accepts an expression, e.g.
@@ -122,7 +124,7 @@ RPCs `create_expense_with_splits`, `update_expense_with_splits`.
 `repeat_<none|weekly|monthly>` (Android chips; iOS uses one segmented `repeat_picker`),
 `split_mode_percent`, `percent_field_<userId>`, `split_remaining_button`, `expense_amount_preview`, `amount_op_plus`, `amount_op_minus`, `amount_op_times`, `amount_op_divide`
 (`amount_operator_bar` is the Android bar; on iOS the keys sit in the keyboard toolbar),
-screen `add_expense_screen`
+`expense_not_found_ok_button`, screen `add_expense_screen`
 
 ## Acceptance flow
 1. In a 3-person USD group add "Pizza" 10.00, equal → shares 3.34 / 3.33 / 3.33, first
