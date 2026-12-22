@@ -68,6 +68,8 @@ data class GroupExpense(
     val isPending: Boolean = false,
     /** The quote, kept after finalizing ("Quoted ¥12000"); null for ordinary expenses. */
     val quotedAmount: BigDecimal? = null,
+    /** specs/expense-notes.md: optional free text; null when there is none. */
+    val note: String? = null,
 ) {
     val isSettlement: Boolean get() = HomeStats.isSettlement(category, description)
 }
@@ -129,6 +131,7 @@ object GroupDetailApi {
         @SerialName("expense_comments") val comments: List<CommentCount>? = null,
         @SerialName("is_pending") val isPending: Boolean? = null,
         @SerialName("quoted_amount") val quotedAmount: String? = null,
+        val note: String? = null,
     )
     @Serializable private data class ShareRow(@SerialName("expenses_id") val expenseId: Long, @SerialName("user_id") val userId: String,
                                               @SerialName("amount_owed") val amountOwed: String? = null)
@@ -156,7 +159,7 @@ object GroupDetailApi {
         }
         val expenses = async {
             client.from("expenses")
-                .select(Columns.raw("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, expense_comments(count)")) {
+                .select(Columns.raw("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, note, expense_comments(count)")) {
                     filter { eq("group_id", groupId) }
                     order("created_at", Order.DESCENDING)
                 }.decodeList<ExpenseRow>()
@@ -169,7 +172,7 @@ object GroupDetailApi {
             Money.parse(r.amount)?.let {
                 GroupExpense(r.id, r.paidBy, r.description ?: "", it, Currency.of(r.currency), r.category, r.receiptPath,
                     OffsetDateTime.parse(r.createdAt).toInstant(), Money.parse(r.rate), r.createdBy, r.comments?.firstOrNull()?.count?.toInt() ?: 0,
-                    isPending = r.isPending == true, quotedAmount = Money.parse(r.quotedAmount))
+                    isPending = r.isPending == true, quotedAmount = Money.parse(r.quotedAmount), note = r.note.nonBlank())
             }
         }
         val memberIds = memberList.map { it.userId }.toSet()

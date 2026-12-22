@@ -36,6 +36,8 @@ struct GroupExpense: Identifiable, Equatable, Sendable {
     var isPending = false
     /// The quote, kept after finalizing ("Quoted ¥12000"); nil for ordinary expenses.
     var quotedAmount: Decimal? = nil
+    /// specs/expense-notes.md: optional free text; nil when there is none.
+    var note: String? = nil
 
     var isSettlement: Bool { HomeStats.isSettlement(category: category, description: description) }
 }
@@ -91,6 +93,7 @@ enum GroupDetailAPI {
         let exchange_rate_to_usd: String?
         let is_pending: Bool?
         let quoted_amount: String?
+        let note: String?
         /// `[{"count": 2}]`; empty or absent means none.
         let expense_comments: [CommentCount]?
 
@@ -128,7 +131,7 @@ enum GroupDetailAPI {
             .order("id", ascending: true) // oldest first (leave-group.md rule 3.2)
             .execute().value
         async let expenses: [ExpenseRow] = client.from("expenses")
-            .select("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, expense_comments(count)")
+            .select("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, note, expense_comments(count)")
             .eq("group_id", value: groupID).order("created_at", ascending: false)
             .execute().value
         async let debts = BalancesAPI.pairDebts(groupIDs: [groupID])
@@ -147,7 +150,7 @@ enum GroupDetailAPI {
                                 receiptPath: row.receipt_path, createdAt: row.created_at,
                                 rateToUSD: Money.parse(row.exchange_rate_to_usd), createdBy: row.created_by,
                                 commentCount: row.commentCount, isPending: row.is_pending ?? false,
-                                quotedAmount: Money.parse(row.quoted_amount))
+                                quotedAmount: Money.parse(row.quoted_amount), note: row.note?.nilIfBlank)
         }
         // Only debts between current members (legacy behavior).
         let memberIDs = Set(data.members.map(\.userID))

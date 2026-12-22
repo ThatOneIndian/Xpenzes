@@ -164,6 +164,7 @@ struct ExpenseDraftTests {
         draft.splitMode = .custom
         draft.customSplits = ["x": "5"]
         draft.frequency = .monthly
+        draft.note = "Booking 1234\nAsk for Ken"
         draft.save(group, defaults: defaults)
         #expect(ExpenseDraft.load(group, defaults: defaults) == draft)
         #expect(ExpenseDraft.load(other, defaults: defaults) == nil)

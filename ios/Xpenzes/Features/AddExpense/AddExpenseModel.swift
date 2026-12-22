@@ -29,6 +29,8 @@ struct ExpenseDraft: Codable, Equatable {
     var frequency: ExpenseFrequency = .none
     /// pending-expenses.md rule 1.6. Optional so older drafts still decode.
     var isPending: Bool?
+    /// expense-notes.md rule 5. Optional so older drafts still decode.
+    var note: String?
 
     static func key(_ groupID: UUID) -> String { "@expense_draft_\(groupID.uuidString.lowercased())" }
 
@@ -61,6 +63,7 @@ enum AddExpenseAPI {
         let receiptPath: String?
         let shares: [(userID: UUID, amount: Decimal)]
         var isPending = false
+        var note: String? = nil
     }
 
     static func members(groupID: UUID) async throws -> [Member] {
@@ -86,10 +89,11 @@ enum AddExpenseAPI {
             let category: String?
             let receipt_path: String?
             let is_pending: Bool?
+            let note: String?
         }
         struct Share: Decodable { let user_id: UUID; let amount_owed: String? }
         async let rows: [Row] = Backend.client.from("expenses")
-            .select("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path, is_pending")
+            .select("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path, is_pending, note")
             .eq("id", value: id).limit(1).execute().value
         async let shares: [Share] = Backend.client.from("expense_splits")
             .select("user_id, amount_owed::text").eq("expenses_id", value: id).execute().value
@@ -99,7 +103,7 @@ enum AddExpenseAPI {
             rate: Money.parse(row.exchange_rate_to_usd), paidBy: row.paid_by, category: row.category,
             receiptPath: row.receipt_path,
             shares: try await shares.compactMap { s in Money.parse(s.amount_owed).map { (s.user_id, $0) } },
-            isPending: row.is_pending ?? false)
+            isPending: row.is_pending ?? false, note: row.note)
     }
 
     /// Money goes over the wire as text; Postgres parses it into numeric exactly.
@@ -115,6 +119,8 @@ enum AddExpenseAPI {
         /// pending-expenses.md rule 1: sent on create only (nil is left out of the JSON); the
         /// server ignores it on update.
         var is_pending: Bool? = nil
+        /// expense-notes.md rule 3: always sent, "" clears it. (Without the key the server keeps the saved note.)
+        let note: String
     }
 
     struct SplitPayload: Encodable {
@@ -144,6 +150,14 @@ enum AddExpenseAPI {
         try await Backend.client.rpc("update_expense_with_splits", params: Params(
             p_expense_id: id, p_expense: expense, p_splits: splits)).execute()
     }
+}
+
+/// specs/expense-notes.md rule 2: same trim set and code-point length as comments; the server repeats both.
+enum ExpenseNote {
+    static let maxLength = 1000
+    static var tooLongMessage: String { String(localized: "Notes can be at most 1000 characters.", bundle: .ui) }
+    static func trimmed(_ text: String) -> String { CommentsLogic.trimmed(text) }
+    static func isTooLong(_ text: String) -> Bool { CommentsLogic.length(text) > maxLength }
 }
 
 @Observable @MainActor
@@ -192,6 +206,10 @@ final class AddExpenseModel {
             saveDraft()
         }
     }
+
+    /// expense-notes.md: optional free text.
+    var note = "" { didSet { saveDraft() } }
+    var isNoteTooLong: Bool { ExpenseNote.isTooLong(note) }
 
     /// A scanned receipt photo to upload with the expense (rule 9).
     var receiptJPEG: Data?
@@ -334,6 +352,7 @@ final class AddExpenseModel {
         existingReceiptPath = e.receiptPath
         involved = shares.isEmpty ? memberIDs : Set(shares.map(\.userID))
         isPending = e.isPending
+        note = e.note ?? ""
         let factor = ExpenseMath.unitFactor(e.currency)
         let units = shares.map { NSDecimalNumber(decimal: $0.amount * factor).intValue }
         if ExpenseMath.looksEqual(units) {
@@ -360,6 +379,7 @@ final class AddExpenseModel {
         isCategoryPicked = d.isCategoryPicked
         frequency = d.frequency
         isPending = d.isPending ?? false
+        note = d.note ?? ""
     }
 
     /// Rule 10: new expenses only.
@@ -370,7 +390,7 @@ final class AddExpenseModel {
                      customSplits: customByString, percentSplits: percentByString.isEmpty ? nil : percentByString,
                      involvedMembers: involvedInOrder,
                      category: category, isCategoryPicked: isCategoryPicked, frequency: frequency,
-                     isPending: isPending ? true : nil)
+                     isPending: isPending ? true : nil, note: note.isEmpty ? nil : note)
             .save(groupID)
     }
 
@@ -422,6 +442,10 @@ final class AddExpenseModel {
             alert = (error.title, error.message)
             return
         }
+        if isNoteTooLong {
+            alert = (String(localized: "Note", bundle: .ui), ExpenseNote.tooLongMessage)
+            return
+        }
         let rate: Decimal
         switch rateForSave(home: home, today: today) {
         case .success(let value): rate = value
@@ -450,7 +474,8 @@ final class AddExpenseModel {
             amount: ExpenseMath.text(total, currency), currency: currency.code,
             exchange_rate_to_usd: "\(rate)", category: category,
             receipt_path: newReceiptPath, // nil keeps an edited expense's existing photo (server coalesces)
-            is_pending: !isEditing && isPending ? true : nil)
+            is_pending: !isEditing && isPending ? true : nil,
+            note: ExpenseNote.trimmed(note))
         let splitPayload = splits.compactMap { row in
             UUID(uuidString: row.id).map { AddExpenseAPI.SplitPayload(user_id: $0, amount_owed: ExpenseMath.text(row.amount, currency)) }
         }

@@ -10,6 +10,7 @@ import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.core.money.ExpenseCategory
 import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.core.money.RatesToUsd
+import com.hoshizora.xpenzes.core.text.UserText
 import com.hoshizora.xpenzes.feature.addexpense.ExpenseMath.SplitMode
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import com.hoshizora.xpenzes.feature.groups.GroupCurrency
@@ -57,6 +58,8 @@ data class ExpenseDraft(
     val percentSplits: Map<String, String> = emptyMap(),
     /** pending-expenses.md rule 1.6. */
     val isPending: Boolean = false,
+    /** expense-notes.md rule 5. */
+    val note: String = "",
 ) {
     companion object {
         fun key(groupId: String) = "@expense_draft_$groupId"
@@ -67,6 +70,13 @@ data class ExpenseDraft(
         fun clear(context: Context, groupId: String) = prefs(context).edit { remove(key(groupId)) }
         private fun prefs(context: Context) = context.getSharedPreferences("xpenzes_drafts", Context.MODE_PRIVATE)
     }
+}
+
+/** specs/expense-notes.md rule 2: same trim set and code-point length as comments; the server repeats both. */
+object ExpenseNote {
+    const val MAX_LENGTH = 1000
+    fun trim(text: String): String = UserText.trim(text)
+    fun isTooLong(text: String): Boolean = UserText.length(trim(text)) > MAX_LENGTH
 }
 
 data class ExpenseMember(val id: String, val fullName: String)
@@ -100,7 +110,10 @@ data class AddExpenseUiState(
     val chargedEdited: Boolean = false,
     /** pending-expenses.md rule 1: "Final amount not known yet". */
     val pending: Boolean = false,
+    /** expense-notes.md: optional free text. */
+    val note: String = "",
 ) {
+    val noteTooLong: Boolean get() = ExpenseNote.isTooLong(note)
     val memberIds get() = members.map { it.id }
     val involvedInOrder get() = memberIds.filter { it in involved }
     /** Invalid tax counts as none in the preview; saving reports it. */
@@ -155,6 +168,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         val category: String? = null,
         @SerialName("receipt_path") val receiptPath: String? = null,
         @SerialName("is_pending") val isPending: Boolean? = null,
+        val note: String? = null,
     )
     @Serializable private data class ShareRow(@SerialName("user_id") val userId: String, @SerialName("amount_owed") val amount: String? = null)
     /** Money as text; Postgres parses it into numeric exactly. */
@@ -164,6 +178,8 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         @SerialName("receipt_path") val receiptPath: String? = null,
         /** pending-expenses.md rule 1: set on create only; the server ignores it on update. */
         @SerialName("is_pending") val isPending: Boolean? = null,
+        /** expense-notes.md rule 3: always sent, "" clears it. (Without the key the server keeps the saved note.) */
+        val note: String,
     )
     @Serializable private data class SplitPayload(@SerialName("user_id") val userId: String, @SerialName("amount_owed") val amount: String)
 
@@ -212,6 +228,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     fun onPending(on: Boolean) {
         if (!isEditing) update { it.copy(pending = on, frequency = if (on) ExpenseFrequency.NONE else it.frequency) }
     }
+    fun onNote(v: String) = update { it.copy(note = v) }
     fun dismissAlert() = _state.update { it.copy(alert = null, saved = it.savedWithNotice) }
 
     fun load(me: String?) {
@@ -244,7 +261,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     /** Rule 11: "Not Found" if the expense can't be loaded. */
     private suspend fun loadForEdit(id: Long, members: List<ExpenseMember>) = coroutineScope {
         val expense = async {
-            Backend.client.from("expenses").select(Columns.raw("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path, is_pending")) {
+            Backend.client.from("expenses").select(Columns.raw("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path, is_pending, note")) {
                 filter { eq("id", id) }; limit(1)
             }.decodeList<ExpenseRow>().firstOrNull()
         }
@@ -269,6 +286,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
                 mode = if (equal) SplitMode.EQUAL else SplitMode.CUSTOM,
                 custom = if (equal) emptyMap() else owed.associate { (u, a) -> u to ExpenseMath.text(a, currency) },
                 pending = e.isPending == true,
+                note = e.note ?: "",
             )
         }
     }
@@ -283,6 +301,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
                 involved = d.involvedMembers.filter { it in ids }.toSet().ifEmpty { s.involved },
                 category = d.category, categoryPicked = d.isCategoryPicked, frequency = d.frequency,
                 pending = d.isPending,
+                note = d.note,
             )
         }
     }
@@ -293,7 +312,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         val s = _state.value
         ExpenseDraft.save(getApplication(), groupId, ExpenseDraft(s.description, s.amount, s.currency.code, s.paidBy, s.mode,
             s.custom, s.involvedInOrder, s.category, s.categoryPicked, s.frequency, percentSplits = s.percents,
-            isPending = s.pending))
+            isPending = s.pending, note = s.note))
     }
 
     /** Rule 6: today's rate (edit keeps the saved rate if the currency is unchanged). */
@@ -305,6 +324,10 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         ExpenseMath.validate(s.description, s.amount, s.involvedInOrder, s.mode, s.custom, s.currency,
             taxText = if (s.taxEnabled) s.tax else null, percents = s.percents)?.let {
             _state.update { st -> st.copy(alert = it.title to it.message) }
+            return
+        }
+        if (s.noteTooLong) {
+            _state.update { it.copy(alert = str(R.string.note) to str(R.string.notes_can_be_at_most_1000_characters)) }
             return
         }
         val rate = ChargedAmount.rateForSave(s, rate(today, s.currency), home, today) ?: run {
@@ -324,7 +347,8 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
             }
             // A null receipt_path keeps an edited expense's existing photo (the server coalesces).
             val payload = ExpensePayload(groupId, payer, s.description.trim(), ExpenseMath.text(s.total, s.currency), s.currency.code,
-                rate.toPlainString(), s.category, newPath, isPending = if (!isEditing && s.pending) true else null)
+                rate.toPlainString(), s.category, newPath, isPending = if (!isEditing && s.pending) true else null,
+                note = ExpenseNote.trim(s.note))
             try {
                 val json = Json { encodeDefaults = true }
                 if (expenseId != null) {

@@ -160,6 +160,7 @@ enum ActivityLogic {
         if changes.contains("split") { lines.append(String(localized: "Split changed", bundle: bundle)) }
         if changes.contains("category") { lines.append(String(localized: "Category changed", bundle: bundle)) }
         if changes.contains("receipt") { lines.append(String(localized: "Receipt changed", bundle: bundle)) }
+        if changes.contains("note") { lines.append(String(localized: "Note changed", bundle: bundle)) }
         return lines
     }
 
