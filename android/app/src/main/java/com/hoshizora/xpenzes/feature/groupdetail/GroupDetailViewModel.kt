@@ -32,7 +32,10 @@ import com.hoshizora.xpenzes.core.l10n.str
 
 data class GroupDetailUiState(
     val phase: Phase = Phase.Loading,
-    val data: GroupDetailData? = null,
+    /** As loaded; [data] is what the screen shows. */
+    val loaded: GroupDetailData? = null,
+    /** specs/undo-delete.md */
+    val deletes: ExpenseDeleteQueue.State = ExpenseDeleteQueue.State(),
     val query: String = "",
     val categoryFilter: String? = null,
     val actionError: String? = null,
@@ -50,11 +53,18 @@ data class GroupDetailUiState(
         data class Failed(val message: String) : Phase
     }
 
+    /** Without expenses whose delete is waiting or done (specs/undo-delete.md). */
+    val data: GroupDetailData? = loaded?.hiding(deletes.hidden)
+
     val visibleExpenses: List<GroupExpense>
         get() = GroupDetailLogic.filter(data?.expenses.orEmpty(), data?.people.orEmpty(), query, categoryFilter)
 }
 
-class GroupDetailViewModel(app: Application, private val groupId: String) : AndroidViewModel(app) {
+class GroupDetailViewModel(
+    app: Application,
+    private val groupId: String,
+    private val deletes: ExpenseDeleteQueue = ExpenseDeleteQueue.shared,
+) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(GroupDetailUiState())
     val state: StateFlow<GroupDetailUiState> = _state.asStateFlow()
 
@@ -62,21 +72,27 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
     private var refreshJob: Job? = null
 
     init {
+        viewModelScope.launch { deletes.state.collect { d -> _state.update { it.copy(deletes = d) } } }
         load()
         startLive()
     }
 
     fun load() {
-        viewModelScope.launch {
-            try {
-                val data = GroupDetailApi.load(groupId)
-                _state.update { it.copy(phase = GroupDetailUiState.Phase.Loaded, data = data) }
-            } catch (e: Throwable) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                _state.update {
-                    if (it.phase == GroupDetailUiState.Phase.Loaded) it
-                    else it.copy(phase = GroupDetailUiState.Phase.Failed(AuthApiError.from(e).userMessage))
-                }
+        viewModelScope.launch { reload() }
+    }
+
+    private suspend fun reload() {
+        try {
+            val data = GroupDetailApi.load(groupId)
+            _state.update { it.copy(phase = GroupDetailUiState.Phase.Loaded, loaded = data) }
+            // undo-delete.md rule 8: already gone on the server.
+            val waiting = deletes.state.value.waiting
+            if (waiting?.groupId == groupId && data.expenses.none { it.id == waiting.expenseId }) deletes.dropWaiting()
+        } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            _state.update {
+                if (it.phase == GroupDetailUiState.Phase.Loaded) it
+                else it.copy(phase = GroupDetailUiState.Phase.Failed(AuthApiError.from(e).userMessage))
             }
         }
     }
@@ -106,7 +122,7 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
         ch.postgresChangeFlow<PostgresAction.Delete>(schema = "public") { table = "expenses" }
             .onEach { action ->
                 val id = action.oldRecord["id"]?.jsonPrimitive?.longOrNull
-                if (id != null && _state.value.data?.expenses?.any { it.id == id } == true) refreshSoon()
+                if (id != null && _state.value.loaded?.expenses?.any { it.id == id } == true) refreshSoon()
             }.launchIn(viewModelScope)
         // Comment counts on the expense rows (expense-comments.md): any event for this group, plus
         // the unfiltered delete (under RLS the old record carries only the id, so just refresh).
@@ -125,6 +141,7 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
     }
 
     override fun onCleared() {
+        finishDeletes()
         val ch = channel ?: return
         // viewModelScope is already cancelled here; unsubscribe on the client's own scope.
         AppScope.launch { runCatching { Backend.client.realtime.removeChannel(ch) } }
@@ -144,7 +161,20 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
         }
     }
 
-    fun deleteExpense(expense: GroupExpense) = perform { GroupDetailApi.deleteExpense(expense.id) }
+    /** Hides it now; the delete runs when the undo time is over (specs/undo-delete.md). */
+    fun deleteExpense(expense: GroupExpense, windowMillis: Long) =
+        deletes.hold(ExpenseDeleteQueue.Waiting(expense.id, groupId, expense.isSettlement), windowMillis) { error ->
+            if (error != null) showError(AuthApiError.from(error).userMessage)
+            reload()
+        }
+
+    fun undoDelete() = deletes.undo()
+
+    /** undo-delete.md rule 5: the screen or the app is going away. */
+    fun finishDeletes() {
+        if (deletes.state.value.waiting?.groupId == groupId) deletes.runWaiting()
+    }
+
     fun removeMember(member: GroupMember) = perform { GroupDetailApi.removeMember(member.rowId) }
 
     fun loadFriendLinks(me: String?) {
@@ -170,7 +200,7 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
 
     fun resetInvite() = perform {
         val code = GroupDetailApi.resetInvite(groupId)
-        _state.update { s -> s.copy(data = s.data?.copy(info = s.data.info.copy(inviteCode = code))) }
+        _state.update { s -> s.copy(loaded = s.loaded?.copy(info = s.loaded.info.copy(inviteCode = code))) }
     }
 
     /** Rule 4: name can't be empty. */
@@ -180,12 +210,13 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
         val d = description.trim().ifEmpty { null }
         perform(after = onDone) {
             GroupDetailApi.update(groupId, n, d, defaultCurrency)
-            _state.update { s -> s.copy(data = s.data?.copy(info = s.data.info.copy(name = n, description = d))) }
+            _state.update { s -> s.copy(loaded = s.loaded?.copy(info = s.loaded.info.copy(name = n, description = d))) }
         }
     }
 
     /** Rule 3: also clears this group's pin and local expense draft. */
     fun deleteGroup(userId: String?, onDeleted: () -> Unit) = perform(after = onDeleted) {
+        deletes.flush()
         GroupDetailApi.deleteGroup(groupId)
         forgetGroupLocally(userId)
     }
@@ -211,6 +242,7 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
         _state.update { it.copy(leaving = true) }
         viewModelScope.launch {
             try {
+                deletes.flush()
                 when (val outcome = GroupDetailApi.leave(groupId)) {
                     LeaveGroupLogic.Outcome.Left -> { forgetGroupLocally(userId); onLeft(); return@launch }
                     is LeaveGroupLogic.Outcome.Blocked -> _state.update { it.copy(leaveBlocker = outcome.blocker) }

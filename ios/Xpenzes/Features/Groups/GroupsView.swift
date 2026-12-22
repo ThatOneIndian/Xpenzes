@@ -116,6 +116,7 @@ struct GroupsView: View {
 
     private func reload() async {
         guard let id = session.userID else { return }
+        await ExpenseDeleteQueue.shared.flush() // undo-delete.md rule 5: balances without it
         await model.load(userID: id)
     }
 }

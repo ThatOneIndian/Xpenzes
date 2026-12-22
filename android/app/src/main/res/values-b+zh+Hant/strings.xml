@@ -142,6 +142,7 @@
     <string name="equal">平分</string>
     <string name="error">錯誤</string>
     <string name="everyone_is_square_no_open_debts">大家都結清了！沒有未結欠款。✓</string>
+    <string name="expense_deleted">支出已刪除</string>
     <string name="expense_finalized">支出已確定</string>
     <string name="expenses">支出</string>
     <string name="export">匯出</string>
@@ -305,6 +306,7 @@
     <string name="passwords_dont_match">密碼不一致</string>
     <string name="pay_n_with">用以下方式向%1$s付款</string>
     <string name="payer_changed">付款人已變更</string>
+    <string name="payment_deleted">付款已刪除</string>
     <string name="payment_received">已收到付款</string>
     <string name="payment_reminder">付款提醒</string>
     <string name="paypal_me_link_name">PayPal.me 連結名稱</string>
@@ -456,6 +458,7 @@
     <string name="type_the_email_address_on_your_account_exactly">請準確輸入帳號的電子郵件地址。</string>
     <string name="type_your_email_to_continue">請輸入電子郵件以繼續。</string>
     <string name="unbalanced_split">分攤不平衡</string>
+    <string name="undo">復原</string>
     <string name="unknown">未知</string>
     <string name="unknown_group">未知群組</string>
     <string name="unknown_member">未知成員</string>
@@ -502,6 +505,7 @@
     <string name="you_owe_n">你欠%1$s</string>
     <string name="you_owe_n_2">你欠 %1$s</string>
     <string name="you_wont_be_able_to_sign_in_with_n_any_more">之後將無法再使用 %1$s 登入。</string>
+    <string name="youll_have_a_few_seconds_to_undo">你有幾秒鐘可以復原。</string>
     <string name="youll_no_longer_see_this_groups_expenses_or_chat_your_past_e">你將無法再查看此群組的支出和聊天。你過去的支出會保留在群組中。</string>
     <string name="your_account_has_been_deleted_sorry_to_see_you_go">你的帳號已刪除。很遺憾看到你離開！</string>
     <string name="your_current_password_is_incorrect">目前密碼錯誤。</string>

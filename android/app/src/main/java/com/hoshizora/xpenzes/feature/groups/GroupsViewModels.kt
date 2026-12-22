@@ -70,6 +70,7 @@ class GroupsViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(pins = GroupPins(getApplication(), userId).ids, refreshing = pullToRefresh) }
         viewModelScope.launch {
             try {
+                com.hoshizora.xpenzes.feature.groupdetail.ExpenseDeleteQueue.shared.flush() // undo-delete.md rule 5: balances without it
                 coroutineScope {
                     val groups = async { GroupsApi.myGroups(userId) }
                     val debts = async { BalancesApi.pairDebts() }
