@@ -100,6 +100,13 @@ struct AppearanceTests {
         }
     }
 
+    @Test("an unsent message is readable in light")
+    func pendingMessageContrast() {
+        let background = resolve(Theme.Colors.background, .light)
+        let bubble = resolve(Theme.Colors.accentPending, .light).over(background)
+        #expect(background.contrast(with: bubble) >= 4.5)
+    }
+
     @Test("the choice is stored, and anything unknown follows the phone")
     func store() throws {
         let suite = "AppearanceTests-\(UUID().uuidString)"

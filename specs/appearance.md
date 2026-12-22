@@ -38,6 +38,7 @@ are light, with the same names in both. Both apps mirror it (`Theme.swift`, `The
 - In light, every color used for text has a contrast of at least 4.5:1 (WCAG AA) on `background`,
   on `surface`, and on its own tint (up to 18% for `accent`, 15% for `warning`, 12% for categories,
   10% for `danger` and `success`). Unit tests check this. Placeholders and disabled buttons are exempt.
+  Text on an unsent chat message also has 4.5:1 in light (iOS fades that bubble less than in dark).
 
 ## Data
 None. iOS: `UserDefaults` key `appearance`. Android: preferences file `appearance`, key `choice`,
@@ -62,7 +63,7 @@ plus the system's per-app night mode on Android 12+. Values: `system`, `light`, 
 None (no shared logic). Unit tests compare each theme with `shared/design/tokens.json`.
 
 ## Parity checklist
-- [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
+- [x] iOS implemented, unit tests pass, acceptance flow passes on simulator
 - [x] Android implemented, unit tests pass, acceptance flow passes on emulator
 - [ ] Screenshots of both attached to the PR
 - [x] Spec updated with anything learned

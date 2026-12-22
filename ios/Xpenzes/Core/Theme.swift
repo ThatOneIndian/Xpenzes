@@ -13,6 +13,8 @@ enum Theme {
         static let textMuted = Color(light: 0x12132A, dark: 0xFFFFFF, lightOpacity: 0.66, darkOpacity: 0.6)
         static let border = Color(light: 0x12132A, dark: 0xFFFFFF, lightOpacity: 0.15, darkOpacity: 0.15)
         static let fill = Color(light: 0x12132A, dark: 0xFFFFFF, lightOpacity: 0.06, darkOpacity: 0.08)
+        /// Accent for a message not sent yet. Less faded in light, where the text on it is pale.
+        static let accentPending = Color(light: 0x3053C6, dark: 0x7C9EF8, lightOpacity: 0.9, darkOpacity: 0.6)
         static let danger = Color(light: 0xC0281C, dark: 0xFF3B30)
         static let success = Color(light: 0x187332, dark: 0x34C759)
         static let warning = Color(light: 0x944E05, dark: 0xFF9500)

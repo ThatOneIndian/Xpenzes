@@ -308,7 +308,7 @@ struct ChatView: View {
         return VStack(alignment: .trailing, spacing: 3) {
             Text(verbatim: item.body).font(Theme.body()).foregroundStyle(Theme.Colors.background)
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(Theme.Colors.accent.opacity(0.6), in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                .background(Theme.Colors.accentPending, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
             Group {
                 if failed { Text("Not sent. Tap to retry.").foregroundStyle(Theme.Colors.danger) } else { Text("Sending…") }
             }
