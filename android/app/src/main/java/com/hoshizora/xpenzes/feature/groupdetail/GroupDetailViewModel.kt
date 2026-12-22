@@ -9,6 +9,7 @@ import com.hoshizora.xpenzes.core.Backend
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import com.hoshizora.xpenzes.feature.groups.FriendProfile
+import com.hoshizora.xpenzes.feature.groups.GroupArchiveApi
 import com.hoshizora.xpenzes.feature.groups.GroupPins
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.RealtimeChannel
@@ -43,6 +44,9 @@ data class GroupDetailUiState(
     /** leave-group.md: set when leaving isn't allowed (the "You can't leave yet" dialog). */
     val leaveBlocker: LeaveGroupLogic.Blocker? = null,
     val leaving: Boolean = false,
+    /** archive-group.md: null until it has been read; the button stays hidden (rule 9). */
+    val archived: Boolean? = null,
+    val savingArchived: Boolean = false,
 ) {
     sealed interface Phase {
         data object Loading : Phase
@@ -67,6 +71,7 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
     }
 
     fun load() {
+        loadArchived()
         viewModelScope.launch {
             try {
                 val data = GroupDetailApi.load(groupId)
@@ -193,6 +198,34 @@ class GroupDetailViewModel(app: Application, private val groupId: String) : Andr
     private fun forgetGroupLocally(userId: String?) {
         userId?.let { val pins = GroupPins(getApplication(), it); if (groupId in pins.ids) pins.toggle(groupId) }
         getApplication<Application>().getSharedPreferences("xpenzes_drafts", 0).edit { remove("@expense_draft_$groupId") }
+    }
+
+    // Archive (specs/archive-group.md)
+
+    private fun loadArchived() {
+        viewModelScope.launch {
+            val ids = runCatching { GroupArchiveApi.archivedIds() }.getOrNull() ?: return@launch
+            // A save in flight has the final say.
+            _state.update { if (it.savingArchived) it else it.copy(archived = groupId in ids) }
+        }
+    }
+
+    /** Rule 3: calls [onSaved] once saved. */
+    fun setArchived(archived: Boolean, onSaved: () -> Unit = {}) {
+        if (_state.value.savingArchived) return
+        _state.update { it.copy(savingArchived = true) }
+        viewModelScope.launch {
+            try {
+                if (archived) GroupArchiveApi.archive(groupId) else GroupArchiveApi.unarchive(groupId)
+                _state.update { it.copy(archived = archived) }
+                onSaved()
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update { it.copy(actionError = AuthApiError.from(e).userMessage) }
+            } finally {
+                _state.update { it.copy(savingArchived = false) }
+            }
+        }
     }
 
     // Leave (specs/leave-group.md)

@@ -30,6 +30,8 @@
     <string name="allow_camera_access_in_settings_to_photograph_receipts">請在設定中允許取用相機以拍攝收據。</string>
     <string name="already_have_an_account_sign_in">已有帳號？登入</string>
     <string name="amount_n_n2">金額：%1$s → %2$s</string>
+    <string name="archive_group">封存群組</string>
+    <string name="archived_n">已封存（%1$s）</string>
     <string name="assign_at_least_one_item_to_someone">請至少將一個項目分配給某人。</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">分攤帳單至少需要包含一位群組成員。</string>
     <string name="back">返回</string>
@@ -455,6 +457,7 @@
     <string name="type_or_paste_receipt_text">輸入或貼上收據文字</string>
     <string name="type_the_email_address_on_your_account_exactly">請準確輸入帳號的電子郵件地址。</string>
     <string name="type_your_email_to_continue">請輸入電子郵件以繼續。</string>
+    <string name="unarchive_group">取消封存群組</string>
     <string name="unbalanced_split">分攤不平衡</string>
     <string name="unknown">未知</string>
     <string name="unknown_group">未知群組</string>

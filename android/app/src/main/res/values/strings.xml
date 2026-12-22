@@ -31,6 +31,8 @@
     <string name="allow_camera_access_in_settings_to_photograph_receipts">Allow camera access in Settings to photograph receipts.</string>
     <string name="already_have_an_account_sign_in">Already have an account? Sign In</string>
     <string name="amount_n_n2">Amount: %1$s → %2$s</string>
+    <string name="archive_group">Archive group</string>
+    <string name="archived_n">Archived (%1$s)</string>
     <string name="assign_at_least_one_item_to_someone">Assign at least one item to someone.</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">At least one group member must be included to split the bill.</string>
     <string name="back">Back</string>
@@ -458,6 +460,7 @@
     <string name="type_or_paste_receipt_text">Type or paste receipt text</string>
     <string name="type_the_email_address_on_your_account_exactly">Type the email address on your account exactly.</string>
     <string name="type_your_email_to_continue">Type your email to continue.</string>
+    <string name="unarchive_group">Unarchive group</string>
     <string name="unbalanced_split">Unbalanced Split</string>
     <string name="unknown">Unknown</string>
     <string name="unknown_group">Unknown Group</string>

@@ -30,6 +30,8 @@
     <string name="allow_camera_access_in_settings_to_photograph_receipts">请在设置中允许访问相机以拍摄收据。</string>
     <string name="already_have_an_account_sign_in">已有账号？登录</string>
     <string name="amount_n_n2">金额：%1$s → %2$s</string>
+    <string name="archive_group">归档群组</string>
+    <string name="archived_n">已归档（%1$s）</string>
     <string name="assign_at_least_one_item_to_someone">请至少将一个项目分配给某人。</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">分摊账单至少需要包含一位群组成员。</string>
     <string name="back">返回</string>
@@ -455,6 +457,7 @@
     <string name="type_or_paste_receipt_text">输入或粘贴收据文字</string>
     <string name="type_the_email_address_on_your_account_exactly">请准确输入账号的邮箱地址。</string>
     <string name="type_your_email_to_continue">请输入邮箱以继续。</string>
+    <string name="unarchive_group">取消归档群组</string>
     <string name="unbalanced_split">分摊不平衡</string>
     <string name="unknown">未知</string>
     <string name="unknown_group">未知群组</string>

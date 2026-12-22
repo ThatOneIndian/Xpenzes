@@ -257,6 +257,22 @@ fun GroupDetailScreen(
                     if (data.expenses.isEmpty()) item { Text(str(R.string.no_expenses_yet_add_the_first_one), color = XpenzesColors.textMuted) }
                     else if (state.visibleExpenses.isEmpty()) item { Text(str(R.string.no_expenses_match), color = XpenzesColors.textMuted) }
                     items(state.visibleExpenses, key = { it.id }) { e -> ExpenseRow(e, data.people, me) { selected = e } }
+                    // specs/archive-group.md
+                    val archived = state.archived
+                    if (!isDirect && archived != null) item {
+                        TextButton(
+                            // Archiving goes back to the Groups list, like leaving; unarchiving stays here.
+                            onClick = { vm.setArchived(!archived) { if (!archived) onDeleted() } },
+                            enabled = !state.savingArchived,
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp)
+                                .testTag(if (archived) "unarchive_group_button" else "archive_group_button"),
+                        ) {
+                            if (state.savingArchived) CircularProgressIndicator(color = XpenzesColors.accent, strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp).padding(end = 4.dp))
+                            Text(if (archived) str(R.string.unarchive_group) else str(R.string.archive_group),
+                                color = XpenzesColors.accent, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                     if (!isDirect) item {
                         TextButton(
                             onClick = {

@@ -222,7 +222,13 @@ struct GroupDetailView: View {
                     balancesSection(data)
                     RecurringSection(groupID: model.groupID, items: $recurring)
                     expensesSection(data)
-                    if !isDirect { leaveButton(data) }
+                    if !isDirect {
+                        VStack(spacing: 4) {
+                            if let archived = model.isArchived { archiveButton(archived: archived) }
+                            leaveButton(data)
+                        }
+                        .padding(.top, 12)
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 96)
@@ -238,6 +244,25 @@ struct GroupDetailView: View {
             .accessibilityIdentifier("add_expense_button")
             .padding(20)
         }
+    }
+
+    // MARK: Archive (specs/archive-group.md)
+
+    private func archiveButton(archived: Bool) -> some View {
+        Button {
+            Task { if await model.setArchived(!archived), !archived { router.backToGroups() } }
+        } label: {
+            HStack(spacing: 8) {
+                if model.savingArchived { ProgressView().tint(Theme.Colors.accent) }
+                if archived { Label("Unarchive group", systemImage: "tray.and.arrow.up") }
+                else { Label("Archive group", systemImage: "archivebox") }
+            }
+            .font(Theme.body(Theme.FontSize.body, .semibold))
+            .foregroundStyle(Theme.Colors.accent)
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .disabled(model.savingArchived)
+        .accessibilityIdentifier(archived ? "unarchive_group_button" : "archive_group_button")
     }
 
     // MARK: Leave (specs/leave-group.md)
@@ -263,7 +288,6 @@ struct GroupDetailView: View {
             .frame(maxWidth: .infinity, minHeight: 44)
         }
         .disabled(model.leaving)
-        .padding(.top, 12)
         .accessibilityIdentifier("leave_group_button")
     }
 
