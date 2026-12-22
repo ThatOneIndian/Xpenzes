@@ -94,6 +94,8 @@ struct AddExpenseView: View {
                     .accessibilityIdentifier("repeat_picker")
                 }
 
+                noteSection
+
                 PrimaryButton(title: model.isEditing ? "Save changes" : "Add expense", id: "save_expense_button",
                               isLoading: model.isSaving) {
                     Task { await model.save(today: prefs.rates, home: prefs.homeCurrency) }
@@ -154,6 +156,29 @@ struct AddExpenseView: View {
             if model.isPending {
                 Text(model.isEditing ? "Pending. Use Finalize once it's paid." : "Enter the quote. You'll finalize it after you pay.")
                     .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+            }
+        }
+    }
+
+    /// specs/expense-notes.md
+    private var noteSection: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 6) {
+            TextField("", text: $model.note,
+                      prompt: Text("Add a note (optional)").foregroundStyle(Theme.Colors.text.opacity(0.38)), axis: .vertical)
+                .lineLimit(2...6)
+                .textInputAutocapitalization(.sentences)
+                .font(Theme.body(Theme.FontSize.bodyLarge))
+                .foregroundStyle(Theme.Colors.text)
+                .padding(.horizontal, 16).padding(.vertical, 14)
+                .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.md).stroke(Theme.Colors.border, lineWidth: 1))
+                .accessibilityLabel("Note")
+                .accessibilityIdentifier("expense_note_field")
+            if model.isNoteTooLong {
+                Text(ExpenseNote.tooLongMessage)
+                    .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.danger)
+                    .accessibilityIdentifier("expense_note_error")
             }
         }
     }

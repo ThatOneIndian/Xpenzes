@@ -72,6 +72,8 @@ data class GroupExpense(
     val quotedAmount: BigDecimal? = null,
     /** specs/multiple-payers.md: two or more payers, [paidBy] being the main one; empty when [paidBy] paid it all. */
     val payers: List<ExpensePayer> = emptyList(),
+    /** specs/expense-notes.md: optional free text; null when there is none. */
+    val note: String? = null,
 ) {
     /** What each payer paid, whether one or several. */
     val paidAmounts: List<ExpensePayer> get() = payers.ifEmpty { listOfNotNull(paidBy?.let { ExpensePayer(it, amount) }) }
@@ -138,6 +140,7 @@ object GroupDetailApi {
         @SerialName("is_pending") val isPending: Boolean? = null,
         @SerialName("quoted_amount") val quotedAmount: String? = null,
         val payers: List<PayerRow>? = null,
+        val note: String? = null,
     )
     @Serializable private data class ShareRow(@SerialName("expenses_id") val expenseId: Long, @SerialName("user_id") val userId: String,
                                               @SerialName("amount_owed") val amountOwed: String? = null)
@@ -165,7 +168,7 @@ object GroupDetailApi {
         }
         val expenses = async {
             client.from("expenses")
-                .select(Columns.raw("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, payers, expense_comments(count)")) {
+                .select(Columns.raw("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, payers, note, expense_comments(count)")) {
                     filter { eq("group_id", groupId) }
                     order("created_at", Order.DESCENDING)
                 }.decodeList<ExpenseRow>()
@@ -179,7 +182,7 @@ object GroupDetailApi {
                 GroupExpense(r.id, r.paidBy, r.description ?: "", it, Currency.of(r.currency), r.category, r.receiptPath,
                     OffsetDateTime.parse(r.createdAt).toInstant(), Money.parse(r.rate), r.createdBy, r.comments?.firstOrNull()?.count?.toInt() ?: 0,
                     isPending = r.isPending == true, quotedAmount = Money.parse(r.quotedAmount),
-                    payers = PayerRow.parse(r.payers))
+                    payers = PayerRow.parse(r.payers), note = r.note.nonBlank())
             }
         }
         val memberIds = memberList.map { it.userId }.toSet()

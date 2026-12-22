@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.groupdetail
 
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
@@ -576,6 +577,13 @@ private fun ExpenseSheet(e: GroupExpense, groupId: String, data: GroupDetailData
                 Row {
                     Text(if (s.userId == me) str(R.string.you) else members.firstOrNull { it.userId == s.userId }?.fullName ?: str(R.string.someone), color = XpenzesColors.text, modifier = Modifier.weight(1f))
                     Text(PendingLogic.amountText(s.amount, e.currency, e.isPending), color = XpenzesColors.textMuted)
+                }
+            }
+            // specs/expense-notes.md rule 4.
+            e.note?.let { note ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(str(R.string.note), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    SelectionContainer { Text(note, color = XpenzesColors.text, modifier = Modifier.testTag("expense_note_text")) }
                 }
             }
             CommentsSection(e.id, me, groupId)

@@ -32,6 +32,8 @@ struct ExpenseDraft: Codable, Equatable {
     /// multiple-payers.md rule 1.5. Optional so older drafts still decode.
     var severalPayers: Bool?
     var payerAmounts: [String: String]?
+    /// expense-notes.md rule 5. Optional so older drafts still decode.
+    var note: String?
 
     static func key(_ groupID: UUID) -> String { "@expense_draft_\(groupID.uuidString.lowercased())" }
 
@@ -66,6 +68,7 @@ enum AddExpenseAPI {
         var isPending = false
         /// Two or more payers; empty when `paidBy` paid it all.
         var payers: [ExpensePayer] = []
+        var note: String? = nil
     }
 
     static func members(groupID: UUID) async throws -> [Member] {
@@ -92,10 +95,11 @@ enum AddExpenseAPI {
             let receipt_path: String?
             let is_pending: Bool?
             let payers: [PayerRow]?
+            let note: String?
         }
         struct Share: Decodable { let user_id: UUID; let amount_owed: String? }
         async let rows: [Row] = Backend.client.from("expenses")
-            .select("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path, is_pending, payers")
+            .select("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path, is_pending, payers, note")
             .eq("id", value: id).limit(1).execute().value
         async let shares: [Share] = Backend.client.from("expense_splits")
             .select("user_id, amount_owed::text").eq("expenses_id", value: id).execute().value
@@ -105,7 +109,7 @@ enum AddExpenseAPI {
             rate: Money.parse(row.exchange_rate_to_usd), paidBy: row.paid_by, category: row.category,
             receiptPath: row.receipt_path,
             shares: try await shares.compactMap { s in Money.parse(s.amount_owed).map { (s.user_id, $0) } },
-            isPending: row.is_pending ?? false, payers: PayerRow.parse(row.payers))
+            isPending: row.is_pending ?? false, payers: PayerRow.parse(row.payers), note: row.note)
     }
 
     /// Money goes over the wire as text; Postgres parses it into numeric exactly.
@@ -124,9 +128,12 @@ enum AddExpenseAPI {
         /// nil: one payer. Always encoded, because a missing key would mean an older app
         /// (multiple-payers.md rule 12).
         var payers: [PayerRow]? = nil
+        /// expense-notes.md rule 3: the expense form always sends it, "" clears it. nil (settlements)
+        /// leaves the key out, and the server then keeps the saved note.
+        var note: String? = nil
 
         enum CodingKeys: String, CodingKey {
-            case group_id, paid_by, description, amount, currency, exchange_rate_to_usd, category, receipt_path, is_pending, payers
+            case group_id, paid_by, description, amount, currency, exchange_rate_to_usd, category, receipt_path, is_pending, payers, note
         }
 
         func encode(to encoder: Encoder) throws {
@@ -141,6 +148,7 @@ enum AddExpenseAPI {
             try c.encodeIfPresent(receipt_path, forKey: .receipt_path)
             try c.encodeIfPresent(is_pending, forKey: .is_pending)
             try c.encode(payers, forKey: .payers)
+            try c.encodeIfPresent(note, forKey: .note)
         }
     }
 
@@ -171,6 +179,14 @@ enum AddExpenseAPI {
         try await Backend.client.rpc("update_expense_with_splits", params: Params(
             p_expense_id: id, p_expense: expense, p_splits: splits)).execute()
     }
+}
+
+/// specs/expense-notes.md rule 2: same trim set and code-point length as comments; the server repeats both.
+enum ExpenseNote {
+    static let maxLength = 1000
+    static var tooLongMessage: String { String(localized: "Notes can be at most 1000 characters.", bundle: .ui) }
+    static func trimmed(_ text: String) -> String { CommentsLogic.trimmed(text) }
+    static func isTooLong(_ text: String) -> Bool { CommentsLogic.length(text) > maxLength }
 }
 
 @Observable @MainActor
@@ -226,6 +242,10 @@ final class AddExpenseModel {
             saveDraft()
         }
     }
+
+    /// expense-notes.md: optional free text.
+    var note = "" { didSet { saveDraft() } }
+    var isNoteTooLong: Bool { ExpenseNote.isTooLong(note) }
 
     /// A scanned receipt photo to upload with the expense (rule 9).
     var receiptJPEG: Data?
@@ -395,6 +415,7 @@ final class AddExpenseModel {
         // multiple-payers.md rule 11: former members have no field.
         payerAmounts = Dictionary(uniqueKeysWithValues: e.payers.filter { memberIDs.contains($0.userID) }
             .map { ($0.userID, ExpenseMath.text($0.amount, e.currency)) })
+        note = e.note ?? ""
         let factor = ExpenseMath.unitFactor(e.currency)
         let units = shares.map { NSDecimalNumber(decimal: $0.amount * factor).intValue }
         if ExpenseMath.looksEqual(units) {
@@ -423,6 +444,7 @@ final class AddExpenseModel {
         isPending = d.isPending ?? false
         severalPayers = d.severalPayers == true && canHaveSeveralPayers
         payerAmounts = Dictionary(uniqueKeysWithValues: (d.payerAmounts ?? [:]).compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
+        note = d.note ?? ""
     }
 
     /// Rule 10: new expenses only.
@@ -435,7 +457,8 @@ final class AddExpenseModel {
                      category: category, isCategoryPicked: isCategoryPicked, frequency: frequency,
                      isPending: isPending ? true : nil,
                      severalPayers: severalPayers ? true : nil,
-                     payerAmounts: payerAmounts.isEmpty ? nil : payersByString)
+                     payerAmounts: payerAmounts.isEmpty ? nil : payersByString,
+                     note: note.isEmpty ? nil : note)
             .save(groupID)
     }
 
@@ -487,6 +510,10 @@ final class AddExpenseModel {
             alert = (error.title, error.message)
             return
         }
+        if isNoteTooLong {
+            alert = (String(localized: "Note", bundle: .ui), ExpenseNote.tooLongMessage)
+            return
+        }
         // multiple-payers.md rules 2-3: one person's amount alone is an ordinary expense.
         var mainPayer = paidBy
         var payerRows: [PayerRow] = []
@@ -531,7 +558,8 @@ final class AddExpenseModel {
             exchange_rate_to_usd: "\(rate)", category: category,
             receipt_path: newReceiptPath, // nil keeps an edited expense's existing photo (server coalesces)
             is_pending: !isEditing && isPending ? true : nil,
-            payers: payerRows.isEmpty ? nil : payerRows)
+            payers: payerRows.isEmpty ? nil : payerRows,
+            note: ExpenseNote.trimmed(note))
         let splitPayload = splits.compactMap { row in
             UUID(uuidString: row.id).map { AddExpenseAPI.SplitPayload(user_id: $0, amount_owed: ExpenseMath.text(row.amount, currency)) }
         }

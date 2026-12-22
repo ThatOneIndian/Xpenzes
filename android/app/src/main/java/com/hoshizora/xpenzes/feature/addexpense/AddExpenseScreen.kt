@@ -34,6 +34,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -51,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
@@ -190,6 +193,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
                     }
                 }
             }
+            NoteField(s, vm::onNote)
             PrimaryButton(if (vm.isEditing) str(R.string.save_changes) else str(R.string.add_expense_2), "save_expense_button", { vm.save(prefs.rates, prefs.homeCurrency) }, isLoading = s.saving)
             Spacer(Modifier.height(24.dp))
         }
@@ -209,6 +213,33 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
     }
     if (s.notFound) AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = onDone, title = { Text(str(R.string.not_found)) }, text = { Text(str(R.string.this_expense_could_not_be_loaded)) },
         confirmButton = { TextButton(onClick = onDone) { Text(str(R.string.ok)) } })
+}
+
+/** specs/expense-notes.md */
+@Composable
+private fun NoteField(s: AddExpenseUiState, onNote: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(
+            value = s.note,
+            onValueChange = onNote,
+            placeholder = { Text(str(R.string.add_a_note_optional), color = XpenzesColors.text.copy(alpha = 0.38f)) },
+            minLines = 2,
+            maxLines = 6,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            textStyle = MaterialTheme.typography.bodyLarge,
+            shape = RoundedCornerShape(Radii.md),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = XpenzesColors.fill, unfocusedContainerColor = XpenzesColors.fill,
+                focusedBorderColor = XpenzesColors.accent, unfocusedBorderColor = XpenzesColors.border,
+                focusedTextColor = XpenzesColors.text, unfocusedTextColor = XpenzesColors.text, cursorColor = XpenzesColors.accent,
+            ),
+            modifier = Modifier.fillMaxWidth().testTag("expense_note_field"),
+        )
+        if (s.noteTooLong) {
+            Text(str(R.string.notes_can_be_at_most_1000_characters), color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag("expense_note_error"))
+        }
+    }
 }
 
 @Composable

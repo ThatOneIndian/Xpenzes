@@ -653,6 +653,19 @@ private struct ExpenseDetailSheet: View {
                         .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
                     }
 
+                    // specs/expense-notes.md rule 4.
+                    if let note = expense.note {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Note").font(Theme.body(Theme.FontSize.small, .medium)).foregroundStyle(Theme.Colors.textMuted)
+                            Text(verbatim: note).font(Theme.body()).foregroundStyle(Theme.Colors.text)
+                                .textSelection(.enabled)
+                                .accessibilityIdentifier("expense_note_text")
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                    }
+
                     if let path = expense.receiptPath {
                         if let receiptURL {
                             AsyncImage(url: receiptURL) { image in image.resizable().scaledToFit() } placeholder: { ProgressView() }
