@@ -112,7 +112,7 @@ Description, amount, currency, payer (default: me), category, who is involved, s
 16. **Maths in the custom shares** (decided 2026-12-22): in Custom mode each member's amount accepts
     an expression too, e.g. `10+1` for someone who had a $10 main and a $1 side.
     1. Keyboard, grammar and rounding are rule 13.1-13.3: the same **+ − × ÷** bar shows while a
-       custom amount is focused, and works on that field. The share's value is the rounded result;
+       custom amount is focused, and works on that field, which stays visible above the bar. The share's value is the rounded result;
        a plain number keeps rules 1, 2 and 14.3 as before.
     2. While the text has an operator and its result is valid and 0 or more, show "= <formatted
        result>" under that field. The remaining text and **Split remaining** use the result; an

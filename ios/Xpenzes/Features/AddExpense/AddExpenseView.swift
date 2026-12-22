@@ -42,6 +42,20 @@ struct AddExpenseView: View {
     }
 
     private var form: some View {
+        ScrollViewReader { proxy in
+            formScroll
+                // Rule 16.1: the operator bar can cover the share just tapped, so once the keyboard
+                // is up bring that member's row to the middle of the screen.
+                .task(id: mathField) {
+                    guard case .share(let id) = mathField else { return }
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard !Task.isCancelled else { return }
+                    withAnimation { proxy.scrollTo(MathField.share(id), anchor: .center) }
+                }
+        }
+    }
+
+    private var formScroll: some View {
         @Bindable var model = model
         return ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -328,6 +342,7 @@ struct AddExpenseView: View {
                 }
                 .padding(12)
                 .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                .id(MathField.share(m.id))
             }
             if model.mode != .equal {
                 let isPercent = model.mode == .percent
