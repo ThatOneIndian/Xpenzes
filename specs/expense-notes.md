@@ -34,6 +34,8 @@ what was ordered, why the split is uneven. Everyone in the group sees it on the 
 8. Changing only the note logs an edit with the detail line "Note changed" (`activity-log.md` rule
    5), never the text. Builds without that line show just "A edited "Dinner"".
 9. Adding or changing a note sends no notification of its own.
+10. While typing in the field, the line being typed and the over-the-limit message stay visible above
+    the keyboard.
 
 ## Data
 Migration `supabase/migrations/20261222120000_expense_note.sql`; test
@@ -67,7 +69,8 @@ A and B in group G.
 3. A edits Dinner's note to "Booking 99" → the detail shows it; Activity: "A edited "Dinner"" with
    "Note changed".
 4. A clears the note and saves → the block is gone.
-5. A pastes 1001 characters → the message shows under the field; Save shows the alert and nothing is
+5. A types a note of 8 lines → the last line stays above the keyboard. A pastes 1001 characters → the
+   message shows under the field, also with the keyboard open; Save shows the alert and nothing is
    saved.
 6. A types a description and a note, leaves, comes back → both restored.
 7. A adds a pending expense with a note, finalizes it → the note is still there.
