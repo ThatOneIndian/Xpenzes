@@ -27,3 +27,4 @@ Conventions:
 | `leaveGroup.json` | `leaveCheck` (native only, 2026-12-15, `specs/leave-group.md` rules 2-4) | none (new) |
 | `groupSummary.json` | `SpendingSummary.compute` (native only, 2026-12-15, `specs/group-summary.md`) | none (new) |
 | `mentions.json` | `MentionText.query`, `insert`, `resolve`, `ranges`, `matches` (native only, 2026-12-15, `specs/reactions-mentions.md` M2-M3) | none (new) |
+| `chatPhoto.json` | `ChatPhoto.uploadSize`, `ChatPhoto.displaySize` (native only, 2026-12-22, `specs/chat-photos.md` rules 2 and 4) | none (new) |

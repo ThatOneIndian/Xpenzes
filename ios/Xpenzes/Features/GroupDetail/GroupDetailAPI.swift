@@ -188,6 +188,7 @@ enum GroupDetailAPI {
     static func deleteGroup(id: UUID) async throws {
         let paths: [String] = try await Backend.client.rpc("delete_group", params: ["p_group_id": id]).execute().value
         if !paths.isEmpty { _ = try? await Backend.client.storage.from("receipts").remove(paths: paths) }
+        await ChatAPI.cleanUpPhotos() // its chat photos (specs/chat-photos.md rule 9)
     }
 
     /// `defaultCurrency` nil leaves it unchanged (specs/group-currency.md rule 7).

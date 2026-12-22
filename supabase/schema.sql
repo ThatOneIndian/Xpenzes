@@ -15,7 +15,9 @@
 -- send-push edge function sender, flush_group_chat_pushes + cron; specs/notifications.md P7-P12) and
 -- migrations/20261215140000_group_default_currency.sql (groups.default_currency; specs/group-currency.md).
 -- migrations/20261215170000_reactions_mentions.sql (mentions columns, comment/message reactions,
--- comment_mention/chat_mention notifications; specs/reactions-mentions.md).
+-- comment_mention/chat_mention notifications; specs/reactions-mentions.md) and
+-- migrations/20261222130000_chat_photos.sql (group_messages.photo_*, chat_photo_deletions, bucket
+-- chat-photos; specs/chat-photos.md).
 
 -- Extensions in use: pgcrypto, uuid-ossp, pg_net (extensions schema), pg_cron, supabase_vault.
 
@@ -202,14 +204,24 @@ create table public.group_messages (
   edited_at timestamptz,
   deleted_at timestamptz,
   mentions uuid[] not null default '{}',              -- normalized by group_messages_mentions; {} once deleted (20261215170000)
+  photo_path text,                                    -- <group_id>/<author_id>/<uuid>.jpg in bucket 'chat-photos' (20261222130000)
+  photo_width int,
+  photo_height int,
   constraint group_messages_body_valid check (
-    (deleted_at is null and char_length(body) between 1 and 2000)
+    (deleted_at is null and char_length(body) between (case when photo_path is null then 1 else 0 end) and 2000)
     or (deleted_at is not null and body = '')
+  ),
+  constraint group_messages_photo_valid check (
+    (photo_path is null and photo_width is null and photo_height is null)
+    or (deleted_at is null and photo_path is not null
+        and photo_width is not null and photo_width between 1 and 10000
+        and photo_height is not null and photo_height between 1 and 10000)
   )
 );
 
 create index idx_group_messages_group_created on public.group_messages (group_id, created_at desc, id desc);
 create index idx_group_messages_author_created on public.group_messages (author_id, created_at);
+create unique index group_messages_photo_path_key on public.group_messages (photo_path) where photo_path is not null;
 
 create table public.group_chat_reads (
   group_id uuid not null references public.groups(id) on delete cascade,
@@ -441,7 +453,7 @@ create policy "Members read group activity" on public.group_activity for select 
   using (public._is_group_member(group_id, (select auth.uid())));
 grant select on public.group_activity to authenticated;
 
--- group_messages: members read; authors post and edit (body only); no client delete (soft delete via RPC)
+-- group_messages: members read; authors post and edit (body, mentions); no client delete (soft delete via RPC)
 -- group_chat_reads: own rows readable; group_chat_push_queue: no policies, no grants
 create policy "Members read group messages" on public.group_messages for select to authenticated
   using (public._is_group_member(group_id, (select auth.uid())));
@@ -537,6 +549,22 @@ create policy "Group members delete receipts" on storage.objects for delete to a
     )
   );
 
+-- Bucket 'chat-photos' (private, 5 MB, image/jpeg; migration 20261222130000).
+-- Object path: <group_id>/<author_id>/<uuid>.jpg
+create policy "Members read chat photos" on storage.objects for select to authenticated
+  using (bucket_id = 'chat-photos' and public._may_read_chat_photo(name));
+create policy "Members upload own chat photos" on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'chat-photos'
+    and name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]jpg$'
+    and (storage.foldername(name))[2] = (select auth.uid())::text
+    and exists (select 1 from public.group_members gm
+                where gm.group_id::text = (storage.foldername(objects.name))[1]
+                  and gm.user_id = (select auth.uid()) and gm.status = 'accepted')
+  );
+create policy "Users remove noted chat photos" on storage.objects for delete to authenticated
+  using (bucket_id = 'chat-photos' and public._may_remove_chat_photo(name));
+
 
 -- ───────────────────────────── Realtime ─────────────────────────────
 -- Publication supabase_realtime: groups, group_members, expenses, expense_splits, notifications, expense_comments, group_messages, expense_comment_reactions, group_message_reactions
@@ -577,6 +605,8 @@ create policy "Group members delete receipts" on storage.objects for delete to a
 --   for each row execute function expense_comment_reactions_before_insert();
 -- create trigger group_message_reactions_before_insert before insert on public.group_message_reactions
 --   for each row execute function group_message_reactions_before_insert();
+-- create trigger groups_note_chat_photos before delete on public.groups
+--   for each row execute function groups_note_chat_photos();        -- chat photos to remove from Storage, for the caller
 -- create trigger group_members_rotate_invite after delete on public.group_members
 --   for each row execute function rotate_invite_on_member_removal();  -- removed by someone else -> new invite code
 -- create trigger payment_methods_before_update before update on public.payment_methods
@@ -1292,6 +1322,82 @@ $$;
 revoke execute on function public._may_delete_receipt(text) from public, anon;
 grant execute on function public._may_delete_receipt(text) to authenticated;
 
+-- Chat photos whose message or group is gone; the user listed removes the files (20261222130000).
+create table if not exists public.chat_photo_deletions (
+  path text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_chat_photo_deletions_user on public.chat_photo_deletions (user_id);
+alter table public.chat_photo_deletions enable row level security;
+create policy "Users read own photo deletions" on public.chat_photo_deletions for select to authenticated
+  using (user_id = (select auth.uid()));
+create policy "Users clear own photo deletions" on public.chat_photo_deletions for delete to authenticated
+  using (user_id = (select auth.uid()));
+revoke all on public.chat_photo_deletions from anon, authenticated;
+grant select, delete on public.chat_photo_deletions to authenticated;
+
+-- BEFORE DELETE on groups (delete_group, or delete_my_account removing an empty group): the messages
+-- cascade, so note their photos for the caller first. Never blocks the delete.
+create or replace function public.groups_note_chat_photos()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  if auth.uid() is not null then
+    begin
+      insert into public.chat_photo_deletions (path, user_id)
+      select m.photo_path, auth.uid() from public.group_messages m
+      where m.group_id = old.id and m.photo_path is not null
+      on conflict (path) do update set user_id = excluded.user_id;
+    exception when others then
+      null;
+    end;
+  end if;
+  return old;
+end;
+$function$;
+revoke execute on function public.groups_note_chat_photos() from public, anon, authenticated;
+
+-- Used by the Storage policies, so callable by signed-in users; both answer only for the caller.
+create or replace function public._may_remove_chat_photo(p_path text)
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public'
+as $function$
+  select exists (select 1 from public.chat_photo_deletions d
+                 where d.path = p_path and d.user_id = (select auth.uid()));
+$function$;
+
+-- A photo is readable by the group's members while a live message shows it, and by its uploader
+-- while they are a member (Storage reads the row back on upload). Storage deletes need the row
+-- visible too, hence the last branch.
+create or replace function public._may_read_chat_photo(p_path text)
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public'
+as $function$
+  select exists (select 1 from public.group_messages m
+                 where m.photo_path = p_path and m.deleted_at is null
+                   and public._is_group_member(m.group_id, (select auth.uid())))
+      or exists (select 1 from public.group_members gm
+                 where gm.group_id::text = split_part(p_path, '/', 1)
+                   and gm.user_id::text = split_part(p_path, '/', 2)
+                   and gm.user_id = (select auth.uid()) and gm.status = 'accepted')
+      or public._may_remove_chat_photo(p_path);
+$function$;
+
+revoke execute on function public._may_remove_chat_photo(text) from public, anon;
+grant execute on function public._may_remove_chat_photo(text) to authenticated;
+revoke execute on function public._may_read_chat_photo(text) from public, anon;
+grant execute on function public._may_read_chat_photo(text) to authenticated;
+
 -- Returns the receipt paths of the deleted group's expenses, and records them in receipt_deletions
 -- so the caller may remove the photos after the memberships are gone.
 create or replace function public.delete_group(p_group_id uuid)
@@ -1615,6 +1721,9 @@ begin
     return;
   end if;
   if jsonb_typeof(p_payload -> 'preview') = 'string' then v_preview := p_payload ->> 'preview'; end if;
+  if coalesce(v_preview, '') = '' and p_payload -> 'photo' = 'true'::jsonb then
+    v_preview := U&'\+01F4F7 ' || public._l10n('Photo', v_loc);  -- a photo without a caption
+  end if;
   if v_preview is null or v_preview = '' then
     return;
   end if;
@@ -2326,8 +2435,16 @@ begin
     end if;
 
     new.body := regexp_replace(coalesce(new.body, ''), '^' || v_trim || '+|' || v_trim || '+$', '', 'g');
-    if new.body = '' then
-      raise exception 'A message can''t be empty' using errcode = '23514';
+    if new.photo_path is null then
+      new.photo_width := null;
+      new.photo_height := null;
+      if new.body = '' then
+        raise exception 'A message can''t be empty' using errcode = '23514';
+      end if;
+    elsif new.photo_path !~ ('^' || new.group_id::text || '/' || new.author_id::text
+        || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]jpg$') then
+      -- Only a photo the author uploaded to this group's folder: never someone else's file.
+      raise exception 'That photo can''t be sent here' using errcode = '23514';
     end if;
     if char_length(new.body) > 2000 then
       raise exception 'Messages can be at most 2000 characters' using errcode = '23514';
@@ -2344,9 +2461,21 @@ begin
       new.deleted_at := now();
       new.body := '';
       new.edited_at := old.edited_at;
+      if old.photo_path is not null then
+        -- The author's app removes the file (Storage has no SQL delete); nobody can read it from now on.
+        insert into public.chat_photo_deletions (path, user_id) values (old.photo_path, old.author_id)
+        on conflict (path) do nothing;
+      end if;
+      new.photo_path := null;
+      new.photo_width := null;
+      new.photo_height := null;
     else
       new.body := regexp_replace(coalesce(new.body, ''), '^' || v_trim || '+|' || v_trim || '+$', '', 'g');
-      if new.body = '' then
+      -- The photo of a message never changes; its caption may be edited or removed.
+      new.photo_path := old.photo_path;
+      new.photo_width := old.photo_width;
+      new.photo_height := old.photo_height;
+      if new.body = '' and new.photo_path is null then
         raise exception 'A message can''t be empty' using errcode = '23514';
       end if;
       if char_length(new.body) > 2000 then
@@ -2406,6 +2535,7 @@ begin
              'sender_id', new.author_id,
              'message_id', new.id,
              'preview', v_preview,
+             'photo', new.photo_path is not null,
              'count', 1)
     from public.group_members m
     where m.group_id = new.group_id
@@ -2434,7 +2564,8 @@ create or replace function public.get_group_messages(
   p_group_id uuid, p_before_id bigint default null, p_limit int default 50)
 returns table (id bigint, group_id uuid, author_id uuid, author_name text, body text,
                created_at timestamptz, edited_at timestamptz, deleted_at timestamptz,
-               mentions uuid[], reactions jsonb)
+               mentions uuid[], reactions jsonb,
+               photo_path text, photo_width int, photo_height int)
 language plpgsql
 stable
 security definer
@@ -2464,7 +2595,8 @@ begin
            m.mentions,
            coalesce((select jsonb_agg(jsonb_build_object('user_id', r.user_id, 'emoji', r.emoji)
                                       order by r.created_at, r.user_id, r.emoji)
-                     from public.group_message_reactions r where r.message_id = m.id), '[]'::jsonb)
+                     from public.group_message_reactions r where r.message_id = m.id), '[]'::jsonb),
+           m.photo_path, m.photo_width, m.photo_height
     from public.group_messages m
     left join public.profiles p on p.id = m.author_id
     where m.group_id = p_group_id
@@ -2521,6 +2653,7 @@ begin
               'sender_id', v_prev.author_id,
               'message_id', v_prev.id,
               'preview', public._group_chat_preview(v_prev.body),
+              'photo', v_prev.photo_path is not null,
               'count', v_q.message_count - 1),
             updated_at = now()
         where q.recipient_id = v_q.recipient_id and q.group_id = v_q.group_id;

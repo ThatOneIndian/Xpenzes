@@ -36,7 +36,7 @@ supabase db pull          # writes a baseline migration from the live schema
 | `finalize_expense(p_expense_id, p_expense, p_splits)` → expense | Finalize a pending expense (final amount, rate, rescaled shares; one-way) |
 | `reminder_available_at(p_group_id, p_debtor)` → timestamptz or null | When the next reminder is allowed |
 | `get_group_messages(p_group_id, p_before_id, p_limit)` | Chat page, newest first (keyset on created_at, id; limit 1-100) |
-| `delete_group_message(p_message_id)` | Soft-delete own chat message (idempotent) |
+| `delete_group_message(p_message_id)` | Soft-delete own chat message (idempotent); its photo's path lands in `chat_photo_deletions` |
 | `get_group_chat_unread()` | Unread count (capped 100), muted flag and last message time for every group of the caller |
 | `mark_group_chat_read(p_group_id)` | Mark the chat read, drop the caller's queued push |
 | `set_group_chat_muted(p_group_id, p_muted)` | Mute / unmute pushes of one chat |

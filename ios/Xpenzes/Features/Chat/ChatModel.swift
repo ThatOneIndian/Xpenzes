@@ -19,6 +19,9 @@ final class ChatModel {
     private(set) var hasMore = false
     private(set) var olderState: OlderState = .idle
     var draft = ""
+    /// The picked photo, sent with the draft text as its caption (specs/chat-photos.md).
+    private(set) var draftPhoto: ChatPhotoDraft?
+    private(set) var isPreparingPhoto = false
     /// The message whose text is in the composer (Send reads "Save").
     private(set) var editing: ChatMessage?
     private(set) var isSaving = false
@@ -130,7 +133,11 @@ final class ChatModel {
 
     var isEmpty: Bool { phase == .loaded && messages.isEmpty && pending.isEmpty }
     var isTooLong: Bool { ChatLogic.isTooLong(draft) }
-    var canSend: Bool { !isSaving && ChatLogic.isValid(draft) }
+    /// Text, or a photo with an optional caption; an edited photo's caption may become empty.
+    var canSend: Bool {
+        if isSaving || isTooLong || isPreparingPhoto { return false }
+        return !ChatLogic.isEmpty(draft) || (editing == nil ? draftPhoto != nil : editing?.photo != nil)
+    }
     var lengthError: String? {
         isTooLong ? String(localized: "Messages can be at most 2000 characters.", bundle: .ui) : nil
     }
@@ -195,6 +202,19 @@ final class ChatModel {
         if (try? await service.markRead(groupID)) != nil { onMarkedRead?() }
     }
 
+    // MARK: Photo (specs/chat-photos.md)
+
+    /// Takes the photo `prepare` returns; false when it couldn't be read.
+    func attachPhoto(_ prepare: @Sendable () async -> ChatPhotoDraft?) async -> Bool {
+        isPreparingPhoto = true
+        defer { isPreparingPhoto = false }
+        guard let photo = await prepare() else { return false }
+        draftPhoto = photo
+        return true
+    }
+
+    func removePhoto() { draftPhoto = nil }
+
     // MARK: Sending (rules 3, 4)
 
     func send() async {
@@ -208,7 +228,8 @@ final class ChatModel {
         draft = ""
         picks = []
         actionError = nil
-        let item = PendingMessage(localID: UUID(), body: body, mentions: mentions)
+        let item = PendingMessage(localID: UUID(), body: body, mentions: mentions, photo: draftPhoto)
+        draftPhoto = nil
         pending.append(item)
         bottomToken += 1
         await enqueue(item.localID)
@@ -239,7 +260,12 @@ final class ChatModel {
         let body = pending[index].body
         let mentions = pending[index].mentions
         do {
-            let sent = try await service.send(groupID, body, mentions)
+            let sent: ChatMessage
+            if let photo = pending[index].photo {
+                sent = try await deliverPhoto(photo, localID: localID, body: body, mentions: mentions)
+            } else {
+                sent = try await service.send(groupID, body, mentions)
+            }
             pending.removeAll { $0.localID == localID }
             messages = ChatLogic.merge(messages, [sent])
             if actionError == ChatLogic.rateLimitMessage() { actionError = nil }
@@ -254,6 +280,20 @@ final class ChatModel {
                 pending[index].status = .failed(rateLimited: false)
             }
         }
+    }
+
+    /// Uploads the file unless an earlier try did, then posts the message (chat-photos rule 5).
+    private func deliverPhoto(_ photo: ChatPhotoDraft, localID: UUID, body: String, mentions: [UUID]) async throws -> ChatMessage {
+        let path: String
+        if let uploaded = pending.first(where: { $0.localID == localID })?.uploadedPath {
+            path = uploaded
+        } else {
+            path = ChatPhoto.newPath(groupID: groupID, authorID: me)
+            try await service.uploadPhoto(path, photo.jpeg)
+            ChatPhotoStore.shared.seed(path, jpeg: photo.jpeg)
+            if let index = pending.firstIndex(where: { $0.localID == localID }) { pending[index].uploadedPath = path }
+        }
+        return try await service.sendPhoto(groupID, body, mentions, ChatPhotoRef(path: path, width: photo.width, height: photo.height))
     }
 
     /// Rule 3: when the network comes back, failed messages are retried once, in order.
@@ -312,6 +352,7 @@ final class ChatModel {
             reactions[message.id] = nil
             if editing?.id == message.id { cancelEdit() }
             actionError = nil
+            if message.photo != nil { Task { [service] in await service.cleanUpPhotos() } }
         } catch {
             actionError = String(localized: "Couldn't delete your message.", bundle: .ui)
         }
@@ -348,7 +389,7 @@ final class ChatModel {
             if hasMore, let first = messages.first, ChatLogic.areInOrder(message, first) { return }
         }
         if isNew, message.authorID == me,
-           let echo = pending.firstIndex(where: { $0.status == .sending && $0.body == message.body }) {
+           let echo = pending.firstIndex(where: { ChatLogic.isEcho(message, of: $0) }) {
             pending.remove(at: echo)
         }
         messages = ChatLogic.merge(messages, [message])
