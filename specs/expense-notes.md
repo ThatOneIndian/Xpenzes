@@ -83,7 +83,7 @@ Non-blocking:
 - Tappable links.
 
 ## Parity checklist
-- [ ] Backend: migration + `schema.sql` + SQL test (local run passes 2026-12-22); applied to live
+- [x] Backend: migration + `schema.sql` + SQL test (local run passes 2026-12-22); applied to live 2026-12-22 (owner approved)
 - [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
 - [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
 - [ ] Screenshots of both attached to the PR
