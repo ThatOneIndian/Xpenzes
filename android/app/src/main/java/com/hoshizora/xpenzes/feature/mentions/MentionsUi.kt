@@ -12,6 +12,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,8 +26,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.hoshizora.xpenzes.ui.theme.Radii
@@ -93,6 +100,29 @@ fun MentionSuggestions(suggestions: List<MentionCandidate>, onPick: (MentionCand
                 }
             }
         }
+    }
+}
+
+/** A composer's field value, and what to call when the user types or moves the cursor. */
+data class ComposerField(val value: TextFieldValue, val onChange: (TextFieldValue) -> Unit)
+
+/**
+ * The field value for a composer whose [text] lives in a ViewModel. A plain String field keeps the
+ * cursor where it was when the ViewModel replaces the text, so after a pick the next letters landed
+ * inside the name ("@pingJohn") and the mention was lost. Here the cursor goes to the end whenever
+ * the picks or the edited item change; typing keeps it where the user put it.
+ */
+@Composable
+fun rememberComposerField(text: String, picks: List<MentionPick>, editingId: Long?, onText: (String) -> Unit): ComposerField {
+    var field by remember(picks, editingId) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    var lastText by remember(text) { mutableStateOf(text) }
+    val value = field.copy(text = text)
+    SideEffect { if (field != value) field = value }
+    return ComposerField(value) { new ->
+        field = new
+        val changed = new.text != lastText
+        lastText = new.text
+        if (changed) onText(new.text)
     }
 }
 

@@ -94,9 +94,15 @@ class SupabaseReactionApi(private val table: String, private val key: String) : 
 }
 
 /** The group's members someone could mention, and whether it is a direct group (no mentions there). */
-data class MentionDirectory(val isDirect: Boolean, val candidates: List<MentionCandidate>) {
-    /** First names to highlight for the given mentioned ids (unknown ids are skipped). */
-    fun names(ids: List<String>): List<String> = ids.mapNotNull { id -> candidates.firstOrNull { it.userId == id }?.firstName }
+data class MentionDirectory(
+    val isDirect: Boolean,
+    val candidates: List<MentionCandidate>,
+    /** Me: never offered as a suggestion, but others can mention me and that is highlighted. */
+    val self: MentionCandidate? = null,
+) {
+    /** First names to highlight for the given mentioned ids, mine included (unknown ids are skipped). */
+    fun names(ids: List<String>): List<String> =
+        ids.mapNotNull { id -> (candidates.firstOrNull { it.userId == id } ?: self?.takeIf { it.userId == id })?.firstName }
 
     fun picks(ids: List<String>): List<MentionPick> =
         ids.mapNotNull { id -> candidates.firstOrNull { it.userId == id }?.let { MentionPick(id, it.firstName) } }
@@ -113,6 +119,10 @@ data class MentionDirectory(val isDirect: Boolean, val candidates: List<MentionC
                 if (id == me || name == null || name == DELETED_USER_NAME || MentionText.firstWord(name) == null) null
                 else MentionCandidate(id, name, username)
             }
+
+        /** The directory of a normal group from its accepted members, [me] included. */
+        fun of(rows: List<Triple<String, String?, String?>>, me: String?): MentionDirectory =
+            MentionDirectory(false, candidates(rows, me), self = candidates(rows.filter { it.first == me }, null).firstOrNull())
     }
 }
 
@@ -136,6 +146,6 @@ object SupabaseMentionDirectoryApi : MentionDirectoryApi {
             }.decodeList<MemberRow>()
         }
         if (group.await().isDirect == true) MentionDirectory(true, emptyList())
-        else MentionDirectory(false, MentionDirectory.candidates(members.await().map { Triple(it.userId, it.profiles?.fullName, it.profiles?.username) }, me))
+        else MentionDirectory.of(members.await().map { Triple(it.userId, it.profiles?.fullName, it.profiles?.username) }, me)
     }
 }

@@ -119,6 +119,16 @@ struct ReactionsMentionsLogicTests {
         #expect(dir.picks(for: [sam.userID]) == [MentionPick(userID: sam.userID, name: "Sam")])
     }
 
+    /// Someone who is mentioned sees their own name highlighted, but is never offered it.
+    @Test func aMentionOfMeIsHighlighted() {
+        let sam = UUID()
+        let dir = MentionsAPI.groupDirectory([(me, "John Doe", nil), (sam, "Sam Lee", nil)], me: me)
+        #expect(dir.names(for: [me, sam, UUID()]) == ["John", "Sam"])
+        #expect(dir.candidates.map(\.userID) == [sam])
+        #expect(dir.picks(for: [me]).isEmpty)
+        #expect(MentionsAPI.groupDirectory([(me, nil, nil)], me: me).me == nil)
+    }
+
     @Test func attributedBodyKeepsText() {
         let text = MentionStyle.attributed("🎉 @Sam hi @Sammy", names: ["Sam"])
         #expect(String(text.characters) == "🎉 @Sam hi @Sammy")
