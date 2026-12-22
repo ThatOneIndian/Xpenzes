@@ -7,6 +7,7 @@ struct AddExpenseView: View {
     @State private var model: AddExpenseModel
     @State private var showScanner = false
     @FocusState private var amountFocused: Bool
+    @FocusState private var noteFocused: Bool
 
     init(groupID: UUID, expenseID: Int?) {
         _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID))
@@ -41,7 +42,28 @@ struct AddExpenseView: View {
         .screenIdentifier("add_expense_screen")
     }
 
+    /// expense-notes.md rule 10: SwiftUI doesn't follow the caret as a multi-line field grows, so keep
+    /// the end of the note section (text and message) just above the keyboard while typing in it.
     private var form: some View {
+        ScrollViewReader { proxy in
+            formContent
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    revealNote(proxy)
+                }
+                .onChange(of: noteFocused) { revealNote(proxy) }
+                .onChange(of: model.note) { revealNote(proxy) }
+        }
+    }
+
+    private func revealNote(_ proxy: ScrollViewProxy) {
+        guard noteFocused else { return }
+        // Next turn of the run loop: the field has its new height by then.
+        Task { @MainActor in
+            withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("note_section", anchor: .bottom) }
+        }
+    }
+
+    private var formContent: some View {
         @Bindable var model = model
         return ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -94,7 +116,7 @@ struct AddExpenseView: View {
                     .accessibilityIdentifier("repeat_picker")
                 }
 
-                noteSection
+                noteSection.id("note_section")
 
                 PrimaryButton(title: model.isEditing ? "Save changes" : "Add expense", id: "save_expense_button",
                               isLoading: model.isSaving) {
@@ -167,6 +189,7 @@ struct AddExpenseView: View {
             TextField("", text: $model.note,
                       prompt: Text("Add a note (optional)").foregroundStyle(Theme.Colors.text.opacity(0.38)), axis: .vertical)
                 .lineLimit(2...6)
+                .focused($noteFocused)
                 .textInputAutocapitalization(.sentences)
                 .font(Theme.body(Theme.FontSize.bodyLarge))
                 .foregroundStyle(Theme.Colors.text)

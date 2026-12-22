@@ -12,12 +12,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -218,7 +223,12 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
 /** specs/expense-notes.md */
 @Composable
 private fun NoteField(s: AddExpenseUiState, onNote: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Rule 10: the field follows its cursor above the keyboard by itself, but not the message under it.
+    val section = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(s.noteTooLong, focused, keyboard) { if (s.noteTooLong && focused) section.bringIntoView() }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.bringIntoViewRequester(section)) {
         OutlinedTextField(
             value = s.note,
             onValueChange = onNote,
@@ -233,7 +243,7 @@ private fun NoteField(s: AddExpenseUiState, onNote: (String) -> Unit) {
                 focusedBorderColor = XpenzesColors.accent, unfocusedBorderColor = XpenzesColors.border,
                 focusedTextColor = XpenzesColors.text, unfocusedTextColor = XpenzesColors.text, cursorColor = XpenzesColors.accent,
             ),
-            modifier = Modifier.fillMaxWidth().testTag("expense_note_field"),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.testTag("expense_note_field"),
         )
         if (s.noteTooLong) {
             Text(str(R.string.notes_can_be_at_most_1000_characters), color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall,
