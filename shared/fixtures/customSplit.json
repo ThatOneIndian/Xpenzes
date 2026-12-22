@@ -1,5 +1,5 @@
 {
-  "_doc": "specs/add-expense.md rules 14-15. splitRemaining(amount, currency, involved in member order, custom texts) and percentSplitRemaining(involved, percent texts) -> the texts they set, or null when the button isn't offered. percentSplit: validate + splitsForSave in % mode (members in group order; tax optional). sharesSplit: the same in shares mode (rule 17; blank = 1 share), error = its code.",
+  "_doc": "specs/add-expense.md rules 14-17. splitRemaining(amount, currency, involved in member order, custom texts) and percentSplitRemaining(involved, percent texts) -> the texts they set, or null when the button isn't offered. percentSplit: validate + splitsForSave in % mode (members in group order; tax optional). shareText: what a custom amount becomes when its field loses focus (null = stays as typed). customSplit: remaining + validate + splitsForSave in custom mode with expressions. sharesSplit: validate + splitsForSave in shares mode (rule 17; blank = 1 share), error = its code.",
   "splitRemaining": [
     {
       "name": "fills the blank members",
@@ -147,6 +147,53 @@
         "b": "22.50",
         "c": "22.50"
       }
+    },
+    {
+      "name": "a custom amount is an expression",
+      "amount": "30",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "custom": {
+        "a": "10+1"
+      },
+      "expected": {
+        "b": "9.50",
+        "c": "9.50"
+      }
+    },
+    {
+      "name": "nobody blank, an expression gets its result plus the rest",
+      "amount": "30",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "10+1",
+        "b": "9"
+      },
+      "expected": {
+        "a": "16.00",
+        "b": "14.00"
+      }
+    },
+    {
+      "name": "an unfinished custom expression",
+      "amount": "30",
+      "currency": "USD",
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "10+"
+      },
+      "expected": null
     },
     {
       "name": "sub-cent typed: whole cents only",
@@ -674,6 +721,312 @@
       "involved": [],
       "percents": {},
       "expected": null
+    }
+  ],
+  "shareText": [
+    {
+      "text": "10+1",
+      "currency": "USD",
+      "expected": "11.00"
+    },
+    {
+      "text": "10/3",
+      "currency": "USD",
+      "expected": "3.33"
+    },
+    {
+      "text": "12,50+1",
+      "currency": "EUR",
+      "expected": "13.50"
+    },
+    {
+      "text": "2×4.50",
+      "currency": "USD",
+      "expected": "9.00"
+    },
+    {
+      "text": "(10+2)÷2",
+      "currency": "USD",
+      "expected": "6.00"
+    },
+    {
+      "text": "500+300",
+      "currency": "JPY",
+      "expected": "800"
+    },
+    {
+      "text": "1000/3",
+      "currency": "TWD",
+      "expected": "333"
+    },
+    {
+      "text": "5-5",
+      "currency": "USD",
+      "expected": "0.00"
+    },
+    {
+      "text": "5-10",
+      "currency": "USD",
+      "expected": null
+    },
+    {
+      "text": "10+",
+      "currency": "USD",
+      "expected": null
+    },
+    {
+      "text": "10/0",
+      "currency": "USD",
+      "expected": null
+    },
+    {
+      "text": "10.5",
+      "currency": "USD",
+      "expected": null
+    },
+    {
+      "text": "",
+      "currency": "USD",
+      "expected": null
+    }
+  ],
+  "customSplit": [
+    {
+      "name": "10+1 on one share",
+      "amount": "20",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "10+1",
+        "b": "9"
+      },
+      "remaining": "0",
+      "expected": {
+        "a": "11.00",
+        "b": "9.00"
+      },
+      "error": null
+    },
+    {
+      "name": "expressions on every share, one not involved",
+      "amount": "30",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "custom": {
+        "a": "10+1",
+        "b": "2×4.50",
+        "c": "20/2"
+      },
+      "remaining": "0",
+      "expected": {
+        "a": "11.00",
+        "b": "9.00",
+        "c": "10.00",
+        "d": "0.00"
+      },
+      "error": null
+    },
+    {
+      "name": "shares scale with tax",
+      "amount": "20",
+      "currency": "USD",
+      "tax": "10",
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "10+1",
+        "b": "10-1"
+      },
+      "remaining": "0",
+      "expected": {
+        "a": "12.10",
+        "b": "9.90"
+      },
+      "error": null
+    },
+    {
+      "name": "each result is rounded first",
+      "amount": "10",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "custom": {
+        "a": "10/3",
+        "b": "10/3",
+        "c": "10/3"
+      },
+      "remaining": "0.01",
+      "expected": {
+        "a": "3.34",
+        "b": "3.33",
+        "c": "3.33"
+      },
+      "error": null
+    },
+    {
+      "name": "JPY stays whole",
+      "amount": "1000",
+      "currency": "JPY",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "500+300",
+        "b": "400/2"
+      },
+      "remaining": "0",
+      "expected": {
+        "a": "800",
+        "b": "200"
+      },
+      "error": null
+    },
+    {
+      "name": "5-5 is a share of 0",
+      "amount": "10",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "5-5",
+        "b": "10"
+      },
+      "remaining": "0",
+      "expected": {
+        "a": "0.00",
+        "b": "10.00"
+      },
+      "error": null
+    },
+    {
+      "name": "doesn't add up",
+      "amount": "20",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "10+1"
+      },
+      "remaining": "9",
+      "expected": null,
+      "error": "unbalanced"
+    },
+    {
+      "name": "unfinished",
+      "amount": "20",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "10+",
+        "b": "10"
+      },
+      "remaining": "10",
+      "expected": null,
+      "error": "invalidShare"
+    },
+    {
+      "name": "division by zero",
+      "amount": "20",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "10/0",
+        "b": "20"
+      },
+      "remaining": "0",
+      "expected": null,
+      "error": "invalidShare"
+    },
+    {
+      "name": "negative result",
+      "amount": "20",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "custom": {
+        "a": "5-10",
+        "b": "25"
+      },
+      "remaining": "0",
+      "expected": null,
+      "error": "negativeShare"
     }
   ],
   "sharesSplit": [

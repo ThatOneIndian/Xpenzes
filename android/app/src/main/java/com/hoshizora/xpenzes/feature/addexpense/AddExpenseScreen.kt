@@ -39,10 +39,12 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,6 +92,8 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
     // from elsewhere (draft, receipt scan, evaluation on blur) puts the cursor at the end.
     var amountField by remember { mutableStateOf(TextFieldValue(s.amount, TextRange(s.amount.length))) }
     if (amountField.text != s.amount) amountField = TextFieldValue(s.amount, TextRange(s.amount.length))
+    // Rule 16: the focused custom share and how an operator key types into it.
+    var focusedShare by remember { mutableStateOf<ShareFocus?>(null) }
     if (showScanner) com.hoshizora.xpenzes.feature.receipt.ReceiptScannerDialog(s.members, userId, onDone = vm::applyScan, onDismiss = { showScanner = false })
     LaunchedEffect(s.saved) { if (s.saved) onDone() }
 
@@ -178,7 +182,10 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
                 }
             }
 
-            SplitSection(s, userId, vm)
+            SplitSection(s, userId, vm) { id, insert ->
+                if (insert != null) focusedShare = ShareFocus(id, insert)
+                else if (focusedShare?.memberId == id) focusedShare = null
+            }
 
             if (!vm.isEditing && !s.pending) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("repeat_picker")) {
@@ -193,13 +200,14 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
             PrimaryButton(if (vm.isEditing) str(R.string.save_changes) else str(R.string.add_expense_2), "save_expense_button", { vm.save(prefs.rates, prefs.homeCurrency) }, isLoading = s.saving)
             Spacer(Modifier.height(24.dp))
         }
-        // Rule 13: the number keyboards have no operator keys, so a bar sits on top of the keyboard.
-        if (amountFocused) AmountOperatorBar(onOperator = { op ->
-            // Insert at the cursor (replacing any selection) and put the cursor after the symbol.
-            val v = amountField
-            val text = v.text.replaceRange(v.selection.min, v.selection.max, op)
-            amountField = TextFieldValue(text, TextRange(v.selection.min + op.length))
-            vm.onAmount(text)
+        // Rules 13 and 16: the number keyboards have no operator keys, so a bar sits on top of the keyboard.
+        val share = focusedShare
+        if (amountFocused || share != null) AmountOperatorBar(onOperator = { op ->
+            if (share != null) share.insert(op)
+            else {
+                amountField = amountField.inserting(op)
+                vm.onAmount(amountField.text)
+            }
         })
     }
 
@@ -241,7 +249,7 @@ private fun PayerPicker(s: AddExpenseUiState, me: String?, onPick: (String) -> U
 }
 
 @Composable
-private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewModel) {
+private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewModel, onShareFocus: (String, ((String) -> Unit)?) -> Unit) {
     val preview = s.preview
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(str(R.string.split), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
@@ -265,14 +273,7 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
                 }
                 Text(if (m.id == me) str(R.string.you) else m.fullName, color = XpenzesColors.text, modifier = Modifier.weight(1f))
                 if (s.mode == SplitMode.CUSTOM && on) {
-                    BasicTextField(
-                        value = s.custom[m.id] ?: "", onValueChange = { vm.onCustom(m.id, it) }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = if (s.currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal),
-                        textStyle = TextStyle(color = XpenzesColors.text, textAlign = TextAlign.End),
-                        cursorBrush = SolidColor(XpenzesColors.accent),
-                        decorationBox = { inner -> Box(contentAlignment = Alignment.CenterEnd) { if ((s.custom[m.id] ?: "").isEmpty()) Text("0", color = XpenzesColors.textMuted); inner() } },
-                        modifier = Modifier.width(90.dp).background(XpenzesColors.fill, RoundedCornerShape(Radii.sm)).padding(8.dp).testTag("custom_amount_field_${m.id}"),
-                    )
+                    CustomShareField(m.id, s.custom[m.id].orEmpty(), s.currency, vm, onShareFocus)
                 } else if (s.mode == SplitMode.PERCENT && on) {
                     // Rule 15: the percentage, with the share it makes (tax included) beside it.
                     Text(PendingLogic.amountText(preview[m.id] ?: BigDecimal.ZERO, s.currency, s.pending), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
@@ -339,7 +340,53 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
     }
 }
 
-/** + − × ÷ above the keyboard while the amount is focused (rule 13). Done closes the keyboard. */
+private class ShareFocus(val memberId: String, val insert: (String) -> Unit)
+
+/** Types [op] at the cursor (replacing any selection) and puts the cursor after it. */
+private fun TextFieldValue.inserting(op: String) =
+    TextFieldValue(text.replaceRange(selection.min, selection.max, op), TextRange(selection.min + op.length))
+
+/**
+ * Rule 16: one member's custom amount, with the live result while it's an expression. [onFocus] gets
+ * the way to type an operator into this field, or null once it isn't focused any more.
+ */
+@Composable
+private fun CustomShareField(id: String, text: String, currency: Currency, vm: AddExpenseViewModel, onFocus: (String, ((String) -> Unit)?) -> Unit) {
+    // Like the amount: the field keeps its own cursor; text set from elsewhere puts it at the end.
+    var field by remember(id) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    if (field.text != text) field = TextFieldValue(text, TextRange(text.length))
+    var focused by remember(id) { mutableStateOf(false) }
+    fun type(value: TextFieldValue) {
+        if (!ExpenseMath.isShareInput(value.text)) return
+        field = value
+        vm.onCustom(id, value.text)
+    }
+    // The field can go away while focused (mode or member switched off): take the operator bar with it.
+    val currentOnFocus by rememberUpdatedState(onFocus)
+    DisposableEffect(id) { onDispose { currentOnFocus(id, null) } }
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        BasicTextField(
+            value = field, onValueChange = ::type, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = if (currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal),
+            textStyle = TextStyle(color = XpenzesColors.text, textAlign = TextAlign.End),
+            cursorBrush = SolidColor(XpenzesColors.accent),
+            decorationBox = { inner -> Box(contentAlignment = Alignment.CenterEnd) { if (text.isEmpty()) Text("0", color = XpenzesColors.textMuted); inner() } },
+            modifier = Modifier.onFocusChanged { f ->
+                if (f.isFocused && !focused) onFocus(id) { op -> type(field.inserting(op)) }
+                if (!f.isFocused && focused) { onFocus(id, null); vm.onCustomFocusLost(id) }
+                focused = f.isFocused
+            }.width(120.dp).background(XpenzesColors.fill, RoundedCornerShape(Radii.sm)).padding(8.dp).testTag("custom_amount_field_$id"),
+        )
+        if (AmountExpression.hasOperator(text)) {
+            ExpenseMath.amount(text, currency)?.takeIf { it.signum() >= 0 }?.let { value ->
+                Text("= ${Money.format(value, currency)}", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("custom_amount_preview_$id"))
+            }
+        }
+    }
+}
+
+/** + − × ÷ above the keyboard while the amount or a custom share is focused (rules 13, 16). Done closes the keyboard. */
 @Composable
 private fun AmountOperatorBar(onOperator: (String) -> Unit) {
     val focus = LocalFocusManager.current

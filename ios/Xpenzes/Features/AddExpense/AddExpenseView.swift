@@ -6,7 +6,7 @@ struct AddExpenseView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: AddExpenseModel
     @State private var showScanner = false
-    @FocusState private var amountFocused: Bool
+    @FocusState private var mathField: MathField?
 
     init(groupID: UUID, expenseID: Int?) {
         _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID))
@@ -42,6 +42,20 @@ struct AddExpenseView: View {
     }
 
     private var form: some View {
+        ScrollViewReader { proxy in
+            formScroll
+                // Rule 16.1: the operator bar can cover the share just tapped, so once the keyboard
+                // is up bring that member's row to the middle of the screen.
+                .task(id: mathField) {
+                    guard case .share(let id) = mathField else { return }
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard !Task.isCancelled else { return }
+                    withAnimation { proxy.scrollTo(MathField.share(id), anchor: .center) }
+                }
+        }
+    }
+
+    private var formScroll: some View {
         @Bindable var model = model
         return ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -66,7 +80,7 @@ struct AddExpenseView: View {
                     .accessibilityIdentifier("currency_picker")
                     XTextField(placeholder: model.currency.decimals == 0 ? "0" : "0.00", text: $model.amountText,
                                id: "expense_amount_field", keyboard: model.currency.decimals == 0 ? .numberPad : .decimalPad)
-                        .focused($amountFocused)
+                        .focused($mathField, equals: .amount)
                 }
                 // Rule 13: live result while the amount is an expression (nothing while it's incomplete).
                 if AmountExpression.hasOperator(model.amountText),
@@ -108,10 +122,10 @@ struct AddExpenseView: View {
             // Rule 13.1: the number pads have no operator keys. Real key-sized buttons (44 pt tall):
             // plain toolbar buttons were too small to notice on an iPhone 15 (beta feedback).
             ToolbarItem(placement: .keyboard) {
-                if amountFocused {
+                if let mathField {
                     HStack(spacing: 8) {
                         ForEach(AmountOperator.allCases, id: \.self) { op in
-                            Button { model.amountText += op.symbol } label: {
+                            Button { model.insert(op, into: mathField) } label: {
                                 Text(op.symbol)
                                     .font(.system(size: 24, weight: .semibold))
                                     .foregroundStyle(Theme.Colors.text)
@@ -135,11 +149,9 @@ struct AddExpenseView: View {
                 }
             }
         }
-        .onChange(of: amountFocused) { _, focused in
-            // Rule 13: leaving the field replaces a valid expression with its result.
-            if !focused, let result = ExpenseMath.evaluatedText(model.amountText, currency: model.currency) {
-                model.amountText = result
-            }
+        .onChange(of: mathField) { left, _ in
+            // Rules 13 and 16: leaving the field replaces a valid expression with its result.
+            if let left { model.evaluate(left) }
         }
     }
 
@@ -258,6 +270,30 @@ struct AddExpenseView: View {
         }
     }
 
+    /// Rule 16: one member's custom amount, with the live result while it's an expression.
+    private func customShareField(_ id: UUID) -> some View {
+        let text = model.customAmounts[id] ?? ""
+        return VStack(alignment: .trailing, spacing: 4) {
+            TextField("0", text: Binding(
+                get: { model.customAmounts[id] ?? "" },
+                set: { model.customAmounts[id] = $0 }))
+                .keyboardType(model.currency.decimals == 0 ? .numberPad : .decimalPad)
+                .multilineTextAlignment(.trailing)
+                .focused($mathField, equals: .share(id))
+                .frame(width: 120)
+                .padding(8).background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
+                .foregroundStyle(Theme.Colors.text)
+                .accessibilityIdentifier("custom_amount_field_\(id.uuidString.lowercased())")
+            if AmountExpression.hasOperator(text),
+               let value = ExpenseMath.amount(text, currency: model.currency), value >= 0 {
+                Text("= \(Money.format(value, model.currency))")
+                    .font(Theme.body(Theme.FontSize.small, .medium))
+                    .foregroundStyle(Theme.Colors.textMuted)
+                    .accessibilityIdentifier("custom_amount_preview_\(id.uuidString.lowercased())")
+            }
+        }
+    }
+
     private var splitSection: some View {
         @Bindable var model = model
         let preview = model.previewShares
@@ -294,15 +330,7 @@ struct AddExpenseView: View {
                     Text(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.fullName).foregroundStyle(Theme.Colors.text)
                     Spacer()
                     if model.mode == .custom && on {
-                        TextField("0", text: Binding(
-                            get: { model.customAmounts[m.id] ?? "" },
-                            set: { model.customAmounts[m.id] = $0 }))
-                            .keyboardType(model.currency.decimals == 0 ? .numberPad : .decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: 90)
-                            .padding(8).background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
-                            .foregroundStyle(Theme.Colors.text)
-                            .accessibilityIdentifier("custom_amount_field_\(m.id.uuidString.lowercased())")
+                        customShareField(m.id)
                     } else if model.mode == .percent && on {
                         // Rule 15: the percentage, with the share it makes (tax included) beside it.
                         Text(PendingLogic.amountText(preview[m.id] ?? 0, model.currency, pending: model.isPending))
@@ -344,6 +372,7 @@ struct AddExpenseView: View {
                 }
                 .padding(12)
                 .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                .id(MathField.share(m.id))
             }
             if model.mode == .shares {
                 Text("Total shares: \(ExpenseMath.percentText(model.totalShares))")
@@ -377,7 +406,13 @@ struct AddExpenseView: View {
     }
 }
 
-/// The operator keys shown above the keyboard while the amount is focused (rule 13).
+/// The fields that accept maths (rules 13 and 16).
+enum MathField: Hashable {
+    case amount
+    case share(UUID)
+}
+
+/// The operator keys shown above the keyboard while the amount or a custom share is focused (rules 13, 16).
 enum AmountOperator: String, CaseIterable {
     case plus, minus, times, divide
 

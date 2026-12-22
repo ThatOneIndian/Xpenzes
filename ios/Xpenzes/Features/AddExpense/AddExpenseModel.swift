@@ -299,6 +299,24 @@ final class AddExpenseModel {
         return Dictionary(uniqueKeysWithValues: rows.compactMap { row in UUID(uuidString: row.id).map { ($0, row.amount) } })
     }
 
+    /// Rules 13 and 16: an operator key adds its symbol to the focused field.
+    func insert(_ op: AmountOperator, into field: MathField) {
+        switch field {
+        case .amount: amountText += op.symbol
+        case .share(let id): customAmounts[id, default: ""] += op.symbol
+        }
+    }
+
+    /// Rules 13.5 and 16.3: leaving a field replaces a valid expression with its result.
+    func evaluate(_ field: MathField) {
+        switch field {
+        case .amount:
+            if let result = ExpenseMath.evaluatedText(amountText, currency: currency) { amountText = result }
+        case .share(let id):
+            if let result = ExpenseMath.evaluatedShareText(customAmounts[id] ?? "", currency: currency) { customAmounts[id] = result }
+        }
+    }
+
     // MARK: Load
 
     func load(me: UUID?) async {
