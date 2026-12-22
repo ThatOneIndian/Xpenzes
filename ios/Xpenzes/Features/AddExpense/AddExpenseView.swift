@@ -40,8 +40,8 @@ struct AddExpenseView: View {
         .screenIdentifier("add_expense_screen")
     }
 
-    /// Rule 11. Part of the screen, not an alert: the load can finish while the expense sheet is still
-    /// closing, and the alert didn't show then (the spinner stayed up instead).
+    /// Rule 11. Part of the screen, not an alert: opened from the expense sheet, the alert never showed
+    /// and the spinner stayed up (probably because the sheet was still closing).
     private var notFoundMessage: some View {
         VStack(spacing: 16) {
             Text("Not Found").font(Theme.display(28, .semibold)).foregroundStyle(Theme.Colors.text)

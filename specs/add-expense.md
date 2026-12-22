@@ -62,8 +62,8 @@ Description, amount, currency, payer (default: me), category, who is involved, s
     restore it when the screen reopens; clear it after a successful save. A copy opened with
     "Add again" neither uses nor touches it (`duplicate-expense.md` rule 5).
 11. Edit mode: load the expense and its splits; if missing, "Not Found" with an OK button
-    that goes back (an alert on Android; on iOS part of the screen, because an alert raised while the
-    expense sheet was still closing never showed).
+    that goes back (an alert on Android; on iOS part of the screen, because the alert never showed
+    when this screen was opened from the expense sheet).
     No draft, no recurring option.
 12. After saving, go back to the group.
 13. **Maths in the amount** (decided 2026-11-29): the amount field accepts an expression, e.g.
