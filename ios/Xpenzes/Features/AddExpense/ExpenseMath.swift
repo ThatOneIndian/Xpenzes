@@ -97,8 +97,9 @@ enum ExpenseMath {
         }
     }
 
-    /// The amount field's value (rule 13): a plain number as typed, or an expression's result
-    /// rounded to the currency's minor unit (what the field shows once it loses focus).
+    /// The value of the amount field (rule 13) or a custom share (rule 16): a plain number
+    /// as typed, or an expression's result rounded to the currency's minor unit (what the field
+    /// shows once it loses focus).
     static func amount(_ text: String, currency: Currency) -> Decimal? {
         guard AmountExpression.hasOperator(text) else { return Money.parseInput(text) }
         return AmountExpression.evaluate(text).map { Money.round($0, to: currency) }
@@ -111,10 +112,16 @@ enum ExpenseMath {
         return self.text(value, currency)
     }
 
+    /// Rule 16.3: like `evaluatedText` for a custom share, where a result of 0 is fine.
+    static func evaluatedShareText(_ text: String, currency: Currency) -> String? {
+        guard AmountExpression.hasOperator(text), let value = amount(text, currency: currency), value >= 0 else { return nil }
+        return self.text(value, currency)
+    }
+
     /// What's left to allocate in custom mode: subtotal minus entered amounts (blank = 0).
     static func remaining(amountText: String, customAmounts: [String: String], involved: [String], currency: Currency) -> Decimal {
         let total = amount(amountText, currency: currency) ?? 0
-        let allocated = involved.reduce(Decimal(0)) { $0 + (Money.parseInput(customAmounts[$1]) ?? 0) }
+        let allocated = involved.reduce(Decimal(0)) { $0 + (amount(customAmounts[$1] ?? "", currency: currency) ?? 0) }
         return total - allocated
     }
 
@@ -130,7 +137,7 @@ enum ExpenseMath {
         for id in involved {
             let raw = (customAmounts[id] ?? "").trimmingCharacters(in: .whitespaces)
             if raw.isEmpty { continue }
-            guard let value = Money.parseInput(raw), value >= 0 else { return nil }
+            guard let value = self.amount(raw, currency: currency), value >= 0 else { return nil }
             entered[id] = value
         }
         let left = amount - entered.values.reduce(0, +)
@@ -217,7 +224,7 @@ enum ExpenseMath {
             for id in involved {
                 let raw = (customAmounts[id] ?? "").trimmingCharacters(in: .whitespaces)
                 if raw.isEmpty { continue }
-                guard let value = Money.parseInput(raw) else { return .invalidShare }
+                guard let value = self.amount(raw, currency: currency) else { return .invalidShare }
                 entered.append(value)
             }
             if entered.contains(where: { $0 < 0 }) { return .negativeShare }
@@ -244,7 +251,7 @@ enum ExpenseMath {
         let involvedInOrder = memberIDs.filter(involved.contains)
         let units: [String: Int] = switch mode {
         case .equal: equalShares(totalUnits: totalUnits, involved: involvedInOrder)
-        case .custom: splitUnitsByWeight(totalUnits, involvedInOrder.map { ($0, Money.parseInput(customAmounts[$0]) ?? 0) })
+        case .custom: splitUnitsByWeight(totalUnits, involvedInOrder.map { ($0, amount(customAmounts[$0] ?? "", currency: currency) ?? 0) })
         // Rule 15.3: the percentages are weights, so shares always sum to the total (tax included).
         case .percent: splitUnitsByWeight(totalUnits, involvedInOrder.map { ($0, Money.parseInput(percents[$0]) ?? 0) })
         }
