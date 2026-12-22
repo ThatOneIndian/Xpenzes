@@ -16,6 +16,13 @@ enum GroupArchive {
     }
 }
 
+extension GroupSummary {
+    /// A row's identity in the Archived section, different from its identity in the main list. Both
+    /// lists share one LazyVStack, which otherwise reuses the old row (with its old pin button) when
+    /// a group moves between them.
+    var archivedRowID: String { "archived-\(id.uuidString)" }
+}
+
 enum GroupArchiveAPI {
     /// RLS returns only my rows.
     static func archivedIDs() async throws -> Set<UUID> {

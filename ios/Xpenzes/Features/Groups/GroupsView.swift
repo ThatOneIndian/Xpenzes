@@ -101,7 +101,7 @@ struct GroupsView: View {
                         if !sections.archived.isEmpty {
                             archivedToggle(count: sections.archived.count)
                             if showArchived {
-                                ForEach(sections.archived) { group in
+                                ForEach(sections.archived, id: \.archivedRowID) { group in
                                     GroupRow(group: group,
                                              net: summary?.netByGroup[group.id] ?? 0,
                                              currency: prefs.homeCurrency,

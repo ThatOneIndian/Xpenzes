@@ -75,6 +75,9 @@ A and B are members of "Tokyo trip" (A owes B ¥1000) and "Flat". A has pinned "
 - Deploy order doesn't matter for existing features: without the migration the apps list every
   group as before and hide the button (rule 9).
 
+- iOS: a group's row needs a different identity in the Archived section than in the main list.
+  With the same one, SwiftUI kept the old row, and its pin button, after archiving or unarchiving.
+
 ## Parity checklist
 - [x] Backend: migration + schema.sql + SQL test; applied to production 2026-12-22 (owner approved)
 - [ ] iOS implemented, unit tests pass, acceptance flow on simulator
