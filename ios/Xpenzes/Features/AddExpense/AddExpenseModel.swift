@@ -119,8 +119,9 @@ enum AddExpenseAPI {
         /// pending-expenses.md rule 1: sent on create only (nil is left out of the JSON); the
         /// server ignores it on update.
         var is_pending: Bool? = nil
-        /// expense-notes.md rule 3: always sent, "" clears it. (Without the key the server keeps the saved note.)
-        let note: String
+        /// expense-notes.md rule 3: the expense form always sends it, "" clears it. nil (settlements)
+        /// leaves the key out, and the server then keeps the saved note.
+        var note: String? = nil
     }
 
     struct SplitPayload: Encodable {
