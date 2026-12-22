@@ -1,5 +1,5 @@
 {
-  "_doc": "specs/add-expense.md rules 14-15. splitRemaining(amount, currency, involved in member order, custom texts) and percentSplitRemaining(involved, percent texts) -> the texts they set, or null when the button isn't offered. percentSplit: validate + splitsForSave in % mode (members in group order; tax optional).",
+  "_doc": "specs/add-expense.md rules 14-15. splitRemaining(amount, currency, involved in member order, custom texts) and percentSplitRemaining(involved, percent texts) -> the texts they set, or null when the button isn't offered. percentSplit: validate + splitsForSave in % mode (members in group order; tax optional). sharesSplit: the same in shares mode (rule 17; blank = 1 share), error = its code.",
   "splitRemaining": [
     {
       "name": "fills the blank members",
@@ -674,6 +674,380 @@
       "involved": [],
       "percents": {},
       "expected": null
+    }
+  ],
+  "sharesSplit": [
+    {
+      "name": "a couple and two singles",
+      "amount": "80",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "shares": {
+        "a": "2"
+      },
+      "expected": {
+        "a": "40.00",
+        "b": "20.00",
+        "c": "20.00"
+      },
+      "error": null
+    },
+    {
+      "name": "all blank is one share each, odd cent to the first",
+      "amount": "10",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "shares": {},
+      "expected": {
+        "a": "3.34",
+        "b": "3.33",
+        "c": "3.33"
+      },
+      "error": null
+    },
+    {
+      "name": "odd cents go to the largest remainder",
+      "amount": "100",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "shares": {
+        "a": "2",
+        "b": "2",
+        "c": "3"
+      },
+      "expected": {
+        "a": "28.57",
+        "b": "28.57",
+        "c": "42.86"
+      },
+      "error": null
+    },
+    {
+      "name": "with tax",
+      "amount": "60",
+      "currency": "USD",
+      "tax": "8.25",
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "shares": {
+        "a": "2",
+        "b": "1",
+        "c": "1"
+      },
+      "expected": {
+        "a": "32.47",
+        "b": "16.24",
+        "c": "16.24"
+      },
+      "error": null
+    },
+    {
+      "name": "JPY stays whole",
+      "amount": "1000",
+      "currency": "JPY",
+      "tax": null,
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "shares": {
+        "a": "2",
+        "b": "1",
+        "c": "3"
+      },
+      "expected": {
+        "a": "333",
+        "b": "167",
+        "c": "500"
+      },
+      "error": null
+    },
+    {
+      "name": "TWD stays whole",
+      "amount": "1000",
+      "currency": "TWD",
+      "tax": null,
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "shares": {
+        "a": "2"
+      },
+      "expected": {
+        "a": "500",
+        "b": "250",
+        "c": "250"
+      },
+      "error": null
+    },
+    {
+      "name": "half shares, comma decimal",
+      "amount": "50",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "shares": {
+        "a": "1",
+        "b": "1",
+        "c": "0,5"
+      },
+      "expected": {
+        "a": "20.00",
+        "b": "20.00",
+        "c": "10.00"
+      },
+      "error": null
+    },
+    {
+      "name": "zero shares pays nothing",
+      "amount": "30",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "involved": [
+        "a",
+        "b",
+        "c"
+      ],
+      "shares": {
+        "c": "0"
+      },
+      "expected": {
+        "a": "15.00",
+        "b": "15.00",
+        "c": "0.00"
+      },
+      "error": null
+    },
+    {
+      "name": "whitespace is blank",
+      "amount": "30",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "shares": {
+        "a": "2",
+        "b": " "
+      },
+      "expected": {
+        "a": "20.00",
+        "b": "10.00"
+      },
+      "error": null
+    },
+    {
+      "name": "members not involved get 0, their shares are ignored",
+      "amount": "30",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "involved": [
+        "b",
+        "c"
+      ],
+      "shares": {
+        "a": "abc",
+        "b": "2"
+      },
+      "expected": {
+        "a": "0.00",
+        "b": "20.00",
+        "c": "10.00"
+      },
+      "error": null
+    },
+    {
+      "name": "1000 is the most",
+      "amount": "1001",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "shares": {
+        "a": "1000"
+      },
+      "expected": {
+        "a": "1000.00",
+        "b": "1.00"
+      },
+      "error": null
+    },
+    {
+      "name": "over 1000",
+      "amount": "10",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "shares": {
+        "a": "1000.5"
+      },
+      "expected": null,
+      "error": "invalidShareCount"
+    },
+    {
+      "name": "not a number",
+      "amount": "10",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "shares": {
+        "a": "2x"
+      },
+      "expected": null,
+      "error": "invalidShareCount"
+    },
+    {
+      "name": "negative",
+      "amount": "10",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "shares": {
+        "a": "-1"
+      },
+      "expected": null,
+      "error": "invalidShareCount"
+    },
+    {
+      "name": "no maths in shares",
+      "amount": "10",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "shares": {
+        "a": "1+1"
+      },
+      "expected": null,
+      "error": "invalidShareCount"
+    },
+    {
+      "name": "everyone at 0",
+      "amount": "10",
+      "currency": "USD",
+      "tax": null,
+      "members": [
+        "a",
+        "b"
+      ],
+      "involved": [
+        "a",
+        "b"
+      ],
+      "shares": {
+        "a": "0",
+        "b": "0"
+      },
+      "expected": null,
+      "error": "noShares"
     }
   ]
 }

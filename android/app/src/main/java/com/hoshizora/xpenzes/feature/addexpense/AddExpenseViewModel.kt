@@ -55,6 +55,8 @@ data class ExpenseDraft(
     val frequency: ExpenseFrequency = ExpenseFrequency.NONE,
     /** Rule 15. */
     val percentSplits: Map<String, String> = emptyMap(),
+    /** Rule 17. */
+    val shareSplits: Map<String, String> = emptyMap(),
     /** pending-expenses.md rule 1.6. */
     val isPending: Boolean = false,
 ) {
@@ -88,6 +90,8 @@ data class AddExpenseUiState(
     val mode: SplitMode = SplitMode.EQUAL,
     val custom: Map<String, String> = emptyMap(),
     val percents: Map<String, String> = emptyMap(),
+    /** Rule 17: numbers of shares as typed (blank = 1). */
+    val shareCounts: Map<String, String> = emptyMap(),
     val taxEnabled: Boolean = false,
     val tax: String = "",
     val frequency: ExpenseFrequency = ExpenseFrequency.NONE,
@@ -111,14 +115,15 @@ data class AddExpenseUiState(
     /** Rule 14: the custom amounts "Split remaining" would set, or null when it isn't offered. */
     val splitRemainingResult: Map<String, String>?
         get() = when (mode) {
-            SplitMode.EQUAL -> null
+            SplitMode.EQUAL, SplitMode.SHARES -> null
             SplitMode.CUSTOM -> ExpenseMath.splitRemaining(amount, custom, involvedInOrder, currency)
             SplitMode.PERCENT -> ExpenseMath.percentSplitRemaining(percents, involvedInOrder)
         }
+    val totalShares: BigDecimal get() = ExpenseMath.totalShares(shareCounts, involvedInOrder)
     val remainingPercent: BigDecimal get() = ExpenseMath.remainingPercent(percents, involvedInOrder)
     val preview: Map<String, BigDecimal> get() =
         (if (mode == SplitMode.PERCENT) ExpenseMath.percentPreview(percents, involvedInOrder, totalUnits, currency) else null)
-            ?: ExpenseMath.splitsForSave(memberIds, involvedInOrder.toSet(), mode, custom, totalUnits, currency, percents).toMap()
+            ?: ExpenseMath.splitsForSave(memberIds, involvedInOrder.toSet(), mode, custom, totalUnits, currency, percents, shareCounts).toMap()
 }
 
 class AddExpenseViewModel(app: Application, private val groupId: String, private val expenseId: Long?) : AndroidViewModel(app) {
@@ -198,6 +203,9 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     }
     fun onPercent(id: String, v: String) {
         if (ExpenseMath.isUnsignedNumberInput(v)) update { it.copy(percents = it.percents + (id to v)) }
+    }
+    fun onShareCount(id: String, v: String) {
+        if (ExpenseMath.isUnsignedNumberInput(v)) update { it.copy(shareCounts = it.shareCounts + (id to v)) }
     }
     fun splitRemaining() = update { s ->
         val result = s.splitRemainingResult ?: return@update s
@@ -279,7 +287,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
             s.copy(
                 description = d.description, amount = d.amount, currency = Currency.of(d.currency),
                 paidBy = d.paidBy?.takeIf { it in ids } ?: s.paidBy, mode = d.splitMode, custom = d.customSplits,
-                percents = d.percentSplits,
+                percents = d.percentSplits, shareCounts = d.shareSplits,
                 involved = d.involvedMembers.filter { it in ids }.toSet().ifEmpty { s.involved },
                 category = d.category, categoryPicked = d.isCategoryPicked, frequency = d.frequency,
                 pending = d.isPending,
@@ -292,7 +300,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         if (!draftReady || isEditing) return
         val s = _state.value
         ExpenseDraft.save(getApplication(), groupId, ExpenseDraft(s.description, s.amount, s.currency.code, s.paidBy, s.mode,
-            s.custom, s.involvedInOrder, s.category, s.categoryPicked, s.frequency, percentSplits = s.percents,
+            s.custom, s.involvedInOrder, s.category, s.categoryPicked, s.frequency, percentSplits = s.percents, shareSplits = s.shareCounts,
             isPending = s.pending))
     }
 
@@ -303,7 +311,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     fun save(today: RatesToUsd, home: Currency) {
         val s = _state.value
         ExpenseMath.validate(s.description, s.amount, s.involvedInOrder, s.mode, s.custom, s.currency,
-            taxText = if (s.taxEnabled) s.tax else null, percents = s.percents)?.let {
+            taxText = if (s.taxEnabled) s.tax else null, percents = s.percents, shareCounts = s.shareCounts)?.let {
             _state.update { st -> st.copy(alert = it.title to it.message) }
             return
         }
@@ -312,7 +320,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
             return
         }
         val payer = s.paidBy ?: run { _state.update { it.copy(alert = str(R.string.missing_info) to str(R.string.choose_who_paid)) }; return }
-        val splits = ExpenseMath.splitsForSave(s.memberIds, s.involvedInOrder.toSet(), s.mode, s.custom, s.totalUnits, s.currency, s.percents)
+        val splits = ExpenseMath.splitsForSave(s.memberIds, s.involvedInOrder.toSet(), s.mode, s.custom, s.totalUnits, s.currency, s.percents, s.shareCounts)
             .map { (id, amount) -> SplitPayload(id, ExpenseMath.text(amount, s.currency)) }
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {

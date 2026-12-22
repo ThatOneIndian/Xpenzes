@@ -54,7 +54,7 @@ enum ExpenseMath {
         return Dictionary(uniqueKeysWithValues: involved.enumerated().map { ($0.element, base + ($0.offset < remainder ? 1 : 0)) })
     }
 
-    enum SplitMode: String, Codable, Sendable { case equal, percent, custom }
+    enum SplitMode: String, Codable, Sendable { case equal, percent, shares, custom }
 
     enum ValidationError: Equatable {
         case missingInfo
@@ -67,6 +67,8 @@ enum ExpenseMath {
         case unbalanced(remaining: Decimal, currency: Currency)
         case invalidPercent
         case unbalancedPercent(remaining: Decimal)
+        case invalidShareCount
+        case noShares
 
         var title: String {
             switch self {
@@ -76,6 +78,7 @@ enum ExpenseMath {
             case .noMembers: String(localized: "No Members Selected", bundle: .ui)
             case .negativeShare, .unbalanced, .unbalancedPercent: String(localized: "Unbalanced Split", bundle: .ui)
             case .invalidPercent: String(localized: "Invalid Percentage", bundle: .ui)
+            case .invalidShareCount, .noShares: String(localized: "Invalid Shares", bundle: .ui)
             }
         }
 
@@ -93,6 +96,8 @@ enum ExpenseMath {
             case .invalidPercent: String(localized: "Percentages must be numbers from 0 to 100.", bundle: .ui)
             case .unbalancedPercent(let remaining):
                 String(localized: "The percentages don't add up to 100%. Remaining: \(ExpenseMath.percentText(remaining))%", bundle: .ui)
+            case .invalidShareCount: String(localized: "Shares must be numbers from 0 to 1000.", bundle: .ui)
+            case .noShares: String(localized: "At least one person needs a share above 0.", bundle: .ui)
             }
         }
     }
@@ -195,6 +200,21 @@ enum ExpenseMath {
         })
     }
 
+    // MARK: Rule 17, split by shares
+
+    /// One member's number of shares: blank = 1 (what the field's placeholder shows); a number from
+    /// 0 to 1000; anything else is invalid (nil).
+    static func shareCount(_ text: String?) -> Decimal? {
+        guard let raw = text?.trimmingCharacters(in: .whitespaces), !raw.isEmpty else { return 1 }
+        guard let value = Money.parseInput(raw), value >= 0, value <= 1000 else { return nil }
+        return value
+    }
+
+    /// The involved members' shares added up (an invalid one counts as 0 until it's fixed).
+    static func totalShares(_ texts: [String: String], involved: [String]) -> Decimal {
+        involved.reduce(Decimal(0)) { $0 + (shareCount(texts[$1]) ?? 0) }
+    }
+
     /// Tax % for the total: blank is 0; a number from 0 to 100 is used; anything else is invalid (nil).
     static func taxPercent(_ taxText: String?) -> Decimal?? {
         guard let taxText, !taxText.trimmingCharacters(in: .whitespaces).isEmpty else { return .some(nil) }
@@ -205,7 +225,8 @@ enum ExpenseMath {
     /// Rule 1, in order, each with its own message. `taxText` is nil when tax is off.
     static func validate(description: String, amountText: String, involved: [String], mode: SplitMode,
                          customAmounts: [String: String], currency: Currency, taxText: String? = nil,
-                         percents percentTexts: [String: String] = [:]) -> ValidationError? {
+                         percents percentTexts: [String: String] = [:],
+                         shareCounts: [String: String] = [:]) -> ValidationError? {
         if description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || amountText.trimmingCharacters(in: .whitespaces).isEmpty { return .missingInfo }
         guard let amount = amount(amountText, currency: currency), amount > 0 else { return .invalidAmount }
@@ -234,19 +255,26 @@ enum ExpenseMath {
                 return .unbalancedPercent(remaining: left)
             }
         }
+        if mode == .shares {
+            if involved.contains(where: { shareCount(shareCounts[$0]) == nil }) { return .invalidShareCount }
+            if totalShares(shareCounts, involved: involved) <= 0 { return .noShares }
+        }
         return nil
     }
 
     /// Rule 5: a split row for every group member (in member order); not involved = 0.
     static func splitsForSave(memberIDs: [String], involved: Set<String>, mode: SplitMode,
                               customAmounts: [String: String], totalUnits: Int, currency: Currency,
-                              percents: [String: String] = [:]) -> [(id: String, amount: Decimal)] {
+                              percents: [String: String] = [:],
+                              shareCounts: [String: String] = [:]) -> [(id: String, amount: Decimal)] {
         let involvedInOrder = memberIDs.filter(involved.contains)
         let units: [String: Int] = switch mode {
         case .equal: equalShares(totalUnits: totalUnits, involved: involvedInOrder)
         case .custom: splitUnitsByWeight(totalUnits, involvedInOrder.map { ($0, Money.parseInput(customAmounts[$0]) ?? 0) })
         // Rule 15.3: the percentages are weights, so shares always sum to the total (tax included).
         case .percent: splitUnitsByWeight(totalUnits, involvedInOrder.map { ($0, Money.parseInput(percents[$0]) ?? 0) })
+        // Rule 17.3: so are the numbers of shares.
+        case .shares: splitUnitsByWeight(totalUnits, involvedInOrder.map { ($0, shareCount(shareCounts[$0]) ?? 0) })
         }
         return memberIDs.map { ($0, decimal(units: units[$0] ?? 0, currency: currency)) }
     }

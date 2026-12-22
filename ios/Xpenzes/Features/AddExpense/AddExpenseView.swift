@@ -249,25 +249,38 @@ struct AddExpenseView: View {
         return model.members.first { $0.id == paidBy }?.fullName ?? String(localized: "Someone", bundle: .ui)
     }
 
+    private func modeLabel(_ mode: ExpenseMath.SplitMode) -> LocalizedStringKey {
+        switch mode {
+        case .equal: "Equal"
+        case .percent: "%"
+        case .shares: "Shares"
+        case .custom: "Custom"
+        }
+    }
+
     private var splitSection: some View {
         @Bindable var model = model
         let preview = model.previewShares
         return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Split").font(Theme.body(Theme.FontSize.title, .semibold)).foregroundStyle(Theme.Colors.text)
-                Spacer()
-                // Two buttons (not a segmented Picker) so each mode has its own accessibility ID.
-                HStack(spacing: 4) {
-                    ForEach([ExpenseMath.SplitMode.equal, .percent, .custom], id: \.self) { mode in
-                        let on = model.mode == mode
-                        Button(mode == .equal ? "Equal" : mode == .percent ? "%" : "Custom") { model.mode = mode }
+            Text("Split").font(Theme.body(Theme.FontSize.title, .semibold)).foregroundStyle(Theme.Colors.text)
+            // Buttons (not a segmented Picker) so each mode has its own accessibility ID. On their own
+            // line: four modes don't fit beside the title on a small phone.
+            HStack(spacing: 4) {
+                ForEach([ExpenseMath.SplitMode.equal, .percent, .shares, .custom], id: \.self) { mode in
+                    let on = model.mode == mode
+                    Button { model.mode = mode } label: {
+                        Text(modeLabel(mode))
                             .font(Theme.body(Theme.FontSize.small, .semibold))
+                            .lineLimit(1).minimumScaleFactor(0.7)
                             .foregroundStyle(on ? Theme.Colors.background : Theme.Colors.text)
-                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .padding(.horizontal, 6).padding(.vertical, 8)
+                            .frame(maxWidth: .infinity)
                             .background(on ? Theme.Colors.accent : Theme.Colors.fill, in: Capsule())
-                            .accessibilityIdentifier("split_mode_\(mode.rawValue)")
-                            .accessibilityAddTraits(on ? .isSelected : [])
+                            .contentShape(Capsule())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("split_mode_\(mode.rawValue)")
+                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
             ForEach(model.members) { m in
@@ -307,6 +320,23 @@ struct AddExpenseView: View {
                         .frame(width: 80)
                         .padding(8).background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
                         .foregroundStyle(Theme.Colors.text)
+                    } else if model.mode == .shares && on {
+                        // Rule 17: the number of shares (blank = 1), with the amount it makes beside it.
+                        Text(PendingLogic.amountText(preview[m.id] ?? 0, model.currency, pending: model.isPending))
+                            .font(Theme.body(Theme.FontSize.small))
+                            .foregroundStyle(Theme.Colors.textMuted)
+                        HStack(spacing: 2) {
+                            Text("×").foregroundStyle(Theme.Colors.textMuted)
+                            TextField("1", text: Binding(
+                                get: { model.shareTexts[m.id] ?? "" },
+                                set: { model.shareTexts[m.id] = $0 }))
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                                .accessibilityIdentifier("shares_field_\(m.id.uuidString.lowercased())")
+                        }
+                        .frame(width: 64)
+                        .padding(8).background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
+                        .foregroundStyle(Theme.Colors.text)
                     } else {
                         Text(PendingLogic.amountText(preview[m.id] ?? 0, model.currency, pending: model.isPending))
                             .foregroundStyle(on ? Theme.Colors.text : Theme.Colors.textMuted)
@@ -315,7 +345,12 @@ struct AddExpenseView: View {
                 .padding(12)
                 .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
             }
-            if model.mode != .equal {
+            if model.mode == .shares {
+                Text("Total shares: \(ExpenseMath.percentText(model.totalShares))")
+                    .font(Theme.body(Theme.FontSize.small, .medium))
+                    .foregroundStyle(Theme.Colors.textMuted)
+                    .accessibilityIdentifier("total_shares_text")
+            } else if model.mode != .equal {
                 let isPercent = model.mode == .percent
                 let left = isPercent ? model.remainingPercent : model.remaining
                 HStack {
@@ -333,10 +368,10 @@ struct AddExpenseView: View {
                             .accessibilityIdentifier("split_remaining_button")
                     }
                 }
-                if model.taxEnabled {
-                    Text("Shares scale with tax so they add up to the total.")
-                        .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
-                }
+            }
+            if model.mode != .equal && model.taxEnabled {
+                Text("Shares scale with tax so they add up to the total.")
+                    .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
             }
         }
     }

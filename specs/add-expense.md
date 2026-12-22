@@ -8,7 +8,7 @@ Record an expense in a group and split it between members.
 
 ## Inputs
 Description, amount, currency, payer (default: me), category, who is involved, split mode
-(equal / % / custom), optional tax %, repeat (none / weekly / monthly), optional receipt scan.
+(equal / % / shares / custom), optional tax %, repeat (none / weekly / monthly), optional receipt scan.
 
 ## Behavior
 1. Validation, in order, each with its own message:
@@ -108,6 +108,21 @@ Description, amount, currency, payer (default: me), category, who is involved, s
        33.34 / 33.33 / 33.33.
     5. Only the amounts are saved, so editing a %-split expense opens in Custom with those amounts
        (no schema change). New-expense drafts keep the mode and the percentages.
+17. **Split by shares** (decided 2026-12-22): split modes are **Equal | % | Shares | Custom**, on their
+    own line under the "Split" title so four fit on a small phone.
+    1. In Shares mode each involved member has a "number of shares" field (rule 1's number rules; "."
+       or ",") with the amount it makes, tax included, beside it: 2 for a couple, 1 for each single.
+       **Blank counts as 1**, which is what the placeholder shows, so only the people who differ need
+       typing. Half shares (0.5) are fine; 0 pays nothing. Members not involved get 0.
+    2. Validation (after "at least one member"): every non-blank number is from 0 to 1000 ("Shares
+       must be numbers from 0 to 1000."), and at least one is above 0 ("At least one person needs a
+       share above 0."). No maths in these fields. An invalid number counts as 0 in the preview.
+    3. Amounts = `splitUnitsByWeight(totalUnits, numbers of shares)` (rule 4), so they always sum
+       exactly to the total, tax included, and JPY stays whole. All blank is the same as Equal.
+    4. Under the members: "Total shares: 4". There is nothing left to allocate, so no remaining text
+       and no Split remaining.
+    5. Only the amounts are saved, so editing opens in Custom (or Equal) with those amounts, like
+       rule 15.5. New-expense drafts keep the mode and the numbers.
 
 ## Data
 `group_members` (accepted) + `profiles`, `expenses`, `expense_splits`, storage `receipts`;
@@ -119,7 +134,7 @@ RPCs `create_expense_with_splits`, `update_expense_with_splits`.
 `custom_amount_field_<userId>`, `tax_field`, `repeat_picker`, `scan_receipt_button`,
 `save_expense_button`, `remaining_balance_text`, `category_<categoryId>`,
 `repeat_<none|weekly|monthly>` (Android chips; iOS uses one segmented `repeat_picker`),
-`split_mode_percent`, `percent_field_<userId>`, `split_remaining_button`, `expense_amount_preview`, `amount_op_plus`, `amount_op_minus`, `amount_op_times`, `amount_op_divide`
+`split_mode_percent`, `percent_field_<userId>`, `split_mode_shares`, `shares_field_<userId>`, `total_shares_text`, `split_remaining_button`, `expense_amount_preview`, `amount_op_plus`, `amount_op_minus`, `amount_op_times`, `amount_op_divide`
 (`amount_operator_bar` is the Android bar; on iOS the keys sit in the keyboard toolbar),
 screen `add_expense_screen`
 
@@ -136,6 +151,9 @@ screen `add_expense_screen`
    "All allocated ✓". $10 among three with none typed → 3.34 / 3.33 / 3.33; ¥1000 → 334 / 333 / 333.
 8. % mode, $60, 66.67 for one and Split remaining for the other → 33.33% → shares $40.00 / $20.00 →
    save. 60% / 30% can't be saved ("Remaining: 10%"). With 8.25% tax, 50 / 50 → 32.48 / 32.47.
+10. Shares mode, $80 among three, type 2 for one → $40.00 / $20.00 / $20.00, "Total shares: 4" → save.
+   ¥1000 with 2 / blank / 3 → 333 / 167 / 500. All 0, or 1001 for one, can't be saved. Leave and come
+   back → still Shares with the 2.
 
 ## Fixtures
 `shared/fixtures/splitMath.json`, `shared/fixtures/categories.json`, `shared/fixtures/amountMath.json`, `shared/fixtures/customSplit.json`

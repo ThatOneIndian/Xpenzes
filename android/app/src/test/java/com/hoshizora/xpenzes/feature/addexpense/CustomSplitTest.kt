@@ -56,6 +56,38 @@ class CustomSplitTest {
         }
     }
 
+    /** Rule 17. */
+    @Test fun sharesSplit() = file.getValue("sharesSplit").jsonArray.map { it.jsonObject }.forEach { c ->
+        val name = c.getValue("name").jsonPrimitive.content
+        val amount = c.getValue("amount").jsonPrimitive.content
+        val currency = Currency.of(c.getValue("currency").jsonPrimitive.content)
+        val tax = c["tax"]?.takeIf { it != JsonNull }?.jsonPrimitive?.content
+        val members = c.getValue("members").jsonArray.map { it.jsonPrimitive.content }
+        val involved = c.getValue("involved").jsonArray.map { it.jsonPrimitive.content }
+        val shares = c.getValue("shares").jsonObject.mapValues { it.value.jsonPrimitive.content }
+        val error = ExpenseMath.validate("x", amount, involved, ExpenseMath.SplitMode.SHARES, emptyMap(), currency, tax, shareCounts = shares)
+        when (c["error"]?.takeIf { it != JsonNull }?.jsonPrimitive?.content) {
+            "invalidShareCount" -> assertEquals(name, ExpenseMath.ValidationError.InvalidShareCount, error)
+            "noShares" -> assertEquals(name, ExpenseMath.ValidationError.NoShares, error)
+            else -> {
+                assertEquals(name, null, error)
+                val units = ExpenseMath.totalUnits(BigDecimal(amount), (ExpenseMath.taxPercent(tax) as ExpenseMath.Tax.Ok).percent, currency)
+                val rows = ExpenseMath.splitsForSave(members, involved.toSet(), ExpenseMath.SplitMode.SHARES, emptyMap(), units, currency, shareCounts = shares)
+                val expected = c.getValue("expected").jsonObject.mapValues { it.value.jsonPrimitive.content }
+                assertEquals(name, expected, rows.associate { (id, a) -> id to ExpenseMath.text(a, currency) })
+                assertEquals(name, 0, rows.fold(BigDecimal.ZERO) { acc, r -> acc + r.second }.compareTo(ExpenseMath.decimal(units, currency)))
+            }
+        }
+    }
+
+    /** Blank = 1, invalid = 0, only members involved. */
+    @Test fun totalShares() {
+        fun total(texts: Map<String, String>, vararg ids: String) = ExpenseMath.percentText(ExpenseMath.totalShares(texts, ids.toList()))
+        assertEquals("4", total(mapOf("a" to "2"), "a", "b", "c"))
+        assertEquals("2.5", total(mapOf("a" to "2", "b" to "0,5", "c" to "x", "d" to "9"), "a", "b", "c"))
+        assertEquals("1", total(mapOf("a" to "0.5", "b" to "0.5"), "a", "b"))
+    }
+
     @Test fun percentSplitRemaining() = file.getValue("percentSplitRemaining").jsonArray.map { it.jsonObject }.forEach { c ->
         val name = c.getValue("name").jsonPrimitive.content
         val involved = c.getValue("involved").jsonArray.map { it.jsonPrimitive.content }

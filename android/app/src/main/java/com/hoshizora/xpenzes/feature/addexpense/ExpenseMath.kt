@@ -14,7 +14,7 @@ import com.hoshizora.xpenzes.core.l10n.str
  * shared/fixtures/splitMath.json). Integer minor units and BigDecimal only.
  */
 object ExpenseMath {
-    enum class SplitMode { EQUAL, PERCENT, CUSTOM }
+    enum class SplitMode { EQUAL, PERCENT, SHARES, CUSTOM }
 
     private val UNSIGNED_INPUT = Regex("[0-9.,]*")
 
@@ -90,6 +90,8 @@ object ExpenseMath {
             override val message get() = str(R.string.the_custom_amounts_dont_add_up_to_the_total_remaining_n, Money.format(remaining, currency))
         }
         data object InvalidPercent : ValidationError() { override val title get() = str(R.string.invalid_percentage); override val message get() = str(R.string.percentages_must_be_numbers_from_0_to_100) }
+        data object InvalidShareCount : ValidationError() { override val title get() = str(R.string.invalid_shares); override val message get() = str(R.string.shares_must_be_numbers_from_0_to_1000) }
+        data object NoShares : ValidationError() { override val title get() = str(R.string.invalid_shares); override val message get() = str(R.string.at_least_one_person_needs_a_share_above_0) }
         data class UnbalancedPercent(val remaining: BigDecimal) : ValidationError() {
             override val title get() = str(R.string.unbalanced_split)
             override val message get() = str(R.string.the_percentages_dont_add_up_to_100_percent_remaining_n_perce, percentText(remaining))
@@ -189,6 +191,22 @@ object ExpenseMath {
         return targets.associateWith { id -> percentText((entered[id] ?: BigDecimal.ZERO) + BigDecimal(shares[id] ?: 0).movePointLeft(2)) }
     }
 
+    // Rule 17, split by shares
+
+    private val MAX_SHARES = BigDecimal(1000)
+
+    /**
+     * One member's number of shares: blank = 1 (what the field's placeholder shows); a number from
+     * 0 to 1000; anything else -> null.
+     */
+    fun shareCount(text: String?): BigDecimal? =
+        if (text.isNullOrBlank()) BigDecimal.ONE
+        else Money.parseInput(text)?.takeIf { it.signum() >= 0 && it <= MAX_SHARES }
+
+    /** The involved members' shares added up (an invalid one counts as 0 until it's fixed). */
+    fun totalShares(texts: Map<String, String>, involved: List<String>): BigDecimal =
+        involved.fold(BigDecimal.ZERO) { acc, id -> acc + (shareCount(texts[id]) ?: BigDecimal.ZERO) }
+
     /** Tax % for the total: blank is 0 (null); 0..100 is used; anything else is invalid. */
     sealed interface Tax { data class Ok(val percent: BigDecimal?) : Tax; data object Invalid : Tax }
     fun taxPercent(taxText: String?): Tax {
@@ -200,7 +218,7 @@ object ExpenseMath {
     /** Rule 1, in order. [taxText] is null when tax is off. */
     fun validate(description: String, amountText: String, involved: List<String>, mode: SplitMode,
                  custom: Map<String, String>, currency: Currency, taxText: String? = null,
-                 percents: Map<String, String> = emptyMap()): ValidationError? {
+                 percents: Map<String, String> = emptyMap(), shareCounts: Map<String, String> = emptyMap()): ValidationError? {
         if (description.isBlank() || amountText.isBlank()) return ValidationError.MissingInfo
         val amount = amount(amountText, currency)
         if (amount == null || amount.signum() <= 0) return ValidationError.InvalidAmount
@@ -220,18 +238,25 @@ object ExpenseMath {
             val left = entered.values.fold(HUNDRED) { acc, v -> acc - v }
             if (left.abs() > BigDecimal("0.01") || entered.values.none { it.signum() > 0 }) return ValidationError.UnbalancedPercent(left)
         }
+        if (mode == SplitMode.SHARES) {
+            if (involved.any { shareCount(shareCounts[it]) == null }) return ValidationError.InvalidShareCount
+            if (totalShares(shareCounts, involved).signum() <= 0) return ValidationError.NoShares
+        }
         return null
     }
 
     /** Rule 5: a split row for every member, in member order; not involved = 0. */
     fun splitsForSave(memberIds: List<String>, involved: Set<String>, mode: SplitMode, custom: Map<String, String>,
-                      totalUnits: Long, currency: Currency, percents: Map<String, String> = emptyMap()): List<Pair<String, BigDecimal>> {
+                      totalUnits: Long, currency: Currency, percents: Map<String, String> = emptyMap(),
+                      shareCounts: Map<String, String> = emptyMap()): List<Pair<String, BigDecimal>> {
         val inOrder = memberIds.filter { it in involved }
         val units = when (mode) {
             SplitMode.EQUAL -> equalShares(totalUnits, inOrder)
             SplitMode.CUSTOM -> splitUnitsByWeight(totalUnits, inOrder.map { it to (Money.parseInput(custom[it]) ?: BigDecimal.ZERO) })
             // Rule 15.3: the percentages are weights, so shares always sum to the total (tax included).
             SplitMode.PERCENT -> splitUnitsByWeight(totalUnits, inOrder.map { it to (Money.parseInput(percents[it]) ?: BigDecimal.ZERO) })
+            // Rule 17.3: so are the numbers of shares.
+            SplitMode.SHARES -> splitUnitsByWeight(totalUnits, inOrder.map { it to (shareCount(shareCounts[it]) ?: BigDecimal.ZERO) })
         }
         return memberIds.map { it to decimal(units[it] ?: 0, currency) }
     }
