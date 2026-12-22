@@ -47,12 +47,14 @@
             <TextView
                 android:id="@+id/widget_owed_label"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
+                android:layout_height="17sp"
+                android:autoSizeMaxTextSize="12sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical"
                 android:maxLines="1"
                 android:text="@string/you_are_owed"
-                android:textColor="@color/widget_text_muted"
-                android:textSize="12sp" />
+                android:textColor="@color/widget_text_muted" />
 
             <TextView
                 android:id="@+id/widget_owed_total"
@@ -78,12 +80,14 @@
             <TextView
                 android:id="@+id/widget_owe_label"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
+                android:layout_height="17sp"
+                android:autoSizeMaxTextSize="12sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical"
                 android:maxLines="1"
                 android:text="@string/you_owe"
-                android:textColor="@color/widget_text_muted"
-                android:textSize="12sp" />
+                android:textColor="@color/widget_text_muted" />
 
             <TextView
                 android:id="@+id/widget_owe_total"

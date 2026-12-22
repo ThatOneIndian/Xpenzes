@@ -42,7 +42,8 @@ widget, 3×2 cells by default, totals side by side.
    StandBy can show widgets then). Android offers the widget for the home screen only.
 10. **Look:** the dark app colors on both platforms. Once light mode is merged, the widget follows
     the phone's light/dark setting, not the choice made in the app (the widget can't read it). iOS uses Outfit; Android widgets can't load
-    bundled fonts, so the system font is used. Amounts shrink to fit rather than being cut off.
+    bundled fonts, so the system font is used. Labels and amounts shrink to fit rather than being cut off, also when the
+    Android widget is made narrower.
 
 ## Data
 No backend change. Reads `get_pair_debts` and `profiles.home_currency`.
