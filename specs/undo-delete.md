@@ -83,8 +83,8 @@ Group G with A (owner) and B, an expense "Dinner" $60 split equally, with a comm
 9. Airplane mode → delete → after 5 seconds the expense is back with "Something went wrong".
 10. Android: change the system font size while the bar shows (the app is portrait only, so it can't
     rotate) → the bar stays and Undo still works.
-11. A and B delete the same expense, B about 4.5 seconds after A → it is gone on both phones and
-    neither shows an error.
+11. A and B delete the same expense, timed so that A's delete reaches the server less than a second
+    before B's undo time ends → it is gone on both phones and neither shows an error.
 
 ## Fixtures
 None (no money math). Each platform unit-tests the waiting delete: window over, undo, second delete,
@@ -95,8 +95,10 @@ Non-blocking:
 - Undo after the window (a "Recently deleted" list) would need deleted expenses kept on the server.
 
 ## Parity checklist
-- [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
-- [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
-- [ ] Screenshots of both attached to the PR
-- [ ] Strings added to `shared/i18n/strings.json` (iOS catalog + Android strings.xml regenerated)
-- [ ] Spec updated with anything learned
+- [x] iOS implemented, unit tests pass, acceptance flow passes on simulator (2026-12-22; not run: step 9
+      offline and the longer VoiceOver window; step 4 is covered by a unit test only)
+- [x] Android implemented, unit tests pass, acceptance flow passes on emulator (2026-12-22)
+- [ ] Screenshots of both attached to the PR (saved on the owner's Mac in
+      `test-reports/2026-12-22-2345-undo-delete/` and `test-reports/2026-12-23-0451-undo-delete-retest/`)
+- [x] Strings added to `shared/i18n/strings.json` (iOS catalog + Android strings.xml regenerated; both `--check` pass)
+- [x] Spec updated with anything learned (rule 8 race, step 10 font size, step 11)
