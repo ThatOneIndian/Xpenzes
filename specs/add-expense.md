@@ -108,6 +108,7 @@ Description, amount, currency, payer (default: me), category, who is involved, s
        33.34 / 33.33 / 33.33.
     5. Only the amounts are saved, so editing a %-split expense opens in Custom with those amounts
        (no schema change). New-expense drafts keep the mode and the percentages.
+- **Several people paying**: the "Paid by" picker's last entry; see [multiple-payers](multiple-payers.md).
 
 ## Data
 `group_members` (accepted) + `profiles`, `expenses`, `expense_splits`, storage `receipts`;

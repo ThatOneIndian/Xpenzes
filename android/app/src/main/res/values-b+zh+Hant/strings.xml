@@ -47,6 +47,7 @@
     <string name="charged_to_card">信用卡扣款金額</string>
     <string name="chat">聊天</string>
     <string name="check_the_amount">請檢查金額</string>
+    <string name="check_who_paid">請檢查付款人</string>
     <string name="check_your_email_to_confirm_your_account_then_sign_in">請查看電子郵件確認帳號，然後登入。</string>
     <string name="check_your_new_email_address_to_confirm_the_change">請查看新的電子郵件地址以確認變更。</string>
     <string name="choose">選擇</string>
@@ -295,9 +296,11 @@
     <string name="overpayment_error">超額付款</string>
     <string name="owed_n">應收：%1$s</string>
     <string name="owes_you_n">欠你 %1$s</string>
+    <string name="paid_amounts_must_be_valid_numbers">付款金額必須是有效數字。</string>
     <string name="paid_by">付款人</string>
     <string name="paid_by_card_enter_the_amount_on_your_statement">用卡片付款？請輸入帳單上的金額。</string>
     <string name="paid_by_n_n2">付款人：%1$s · %2$s</string>
+    <string name="paid_in_full">已全額支付 ✓</string>
     <string name="paid_n_record_it_below_so_your_balance_updates">已向%1$s付款？請在下方記錄，這樣你的餘額才會更新。</string>
     <string name="paid_n_share_n2">已付 %1$s · 分攤 %2$s</string>
     <string name="password">密碼</string>
@@ -378,6 +381,7 @@
     <string name="settings">設定</string>
     <string name="settlement">結清</string>
     <string name="settlement_failed">結清失敗</string>
+    <string name="several_people">多人</string>
     <string name="share">分享</string>
     <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">分攤額是每個人應負擔的支出部分。不含結清，因此這不是任何人的欠款。</string>
     <string name="shares_scale_with_tax_so_they_add_up_to_the_total">每人分攤額會隨稅金按比例調整，使總和等於總額。</string>
@@ -414,6 +418,7 @@
     <string name="that_code_is_wrong_or_has_expired_check_the_email_or_send_a">驗證碼錯誤或已過期。請檢查電子郵件或重新傳送。</string>
     <string name="that_conversion_looks_off_check_the_charged_amount">換算結果似乎不對，請檢查扣款金額。</string>
     <string name="that_password_is_incorrect">密碼錯誤。</string>
+    <string name="the_amounts_paid_dont_add_up_to_the_total_remaining_n">付款金額的總和與總額不符。剩餘：%1$s</string>
     <string name="the_current_link_and_qr_code_will_stop_working">目前的連結和 QR 碼將失效。</string>
     <string name="the_custom_amounts_dont_add_up_to_the_total_remaining_n">自訂金額加總與總額不符。剩餘：%1$s</string>
     <string name="the_expense_was_saved_but_the_receipt_photo_couldnt_be_uploa">支出已儲存，但收據照片上傳失敗。</string>

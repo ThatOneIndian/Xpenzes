@@ -86,7 +86,7 @@ struct AddExpenseView: View {
                 payerAndCategory
                 splitSection
 
-                if !model.isEditing && !model.isPending {
+                if !model.isEditing && !model.isPending && !model.severalPayers {
                     Picker("Repeat", selection: $model.frequency) {
                         ForEach(ExpenseFrequency.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
@@ -211,7 +211,11 @@ struct AddExpenseView: View {
         VStack(alignment: .leading, spacing: 10) {
             Menu {
                 ForEach(model.members) { m in
-                    Button(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.fullName) { model.paidBy = m.id }
+                    Button(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.fullName) { model.pickPayer(m.id) }
+                }
+                if model.canHaveSeveralPayers {
+                    Button("Several people") { model.pickSeveralPayers() }
+                        .accessibilityIdentifier("payer_several")
                 }
             } label: {
                 HStack {
@@ -223,6 +227,7 @@ struct AddExpenseView: View {
                 .padding(14).background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
             }
             .accessibilityIdentifier("payer_picker")
+            if model.severalPayers { payerAmounts }
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -243,7 +248,36 @@ struct AddExpenseView: View {
         }
     }
 
+    /// multiple-payers.md rule 1: what each member paid, tax included.
+    private var payerAmounts: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(model.members) { m in
+                HStack(spacing: 12) {
+                    Text(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.fullName).foregroundStyle(Theme.Colors.text)
+                    Spacer()
+                    TextField("0", text: Binding(
+                        get: { model.payerAmounts[m.id] ?? "" },
+                        set: { model.payerAmounts[m.id] = $0 }))
+                        .keyboardType(model.currency.decimals == 0 ? .numberPad : .decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 120)
+                        .padding(8).background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
+                        .foregroundStyle(Theme.Colors.text)
+                        .accessibilityIdentifier("payer_amount_field_\(m.id.uuidString.lowercased())")
+                }
+                .padding(12)
+                .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+            }
+            let left = model.payersRemaining
+            Text(left == 0 ? "Paid in full ✓" : "Remaining: \(Money.format(left, model.currency))")
+                .font(Theme.body(Theme.FontSize.small, .medium))
+                .foregroundStyle(left == 0 ? Theme.Colors.success : Theme.Colors.warning)
+                .accessibilityIdentifier("payers_remaining_text")
+        }
+    }
+
     private var payerName: String {
+        if model.severalPayers { return String(localized: "Several people", bundle: .ui) }
         guard let paidBy = model.paidBy else { return String(localized: "Choose", bundle: .ui) }
         if paidBy == session.userID { return String(localized: "You", bundle: .ui) }
         return model.members.first { $0.id == paidBy }?.fullName ?? String(localized: "Someone", bundle: .ui)

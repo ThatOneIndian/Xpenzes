@@ -9,6 +9,8 @@ import com.hoshizora.xpenzes.core.Backend
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.core.money.ExpenseCategory
 import com.hoshizora.xpenzes.core.money.Money
+import com.hoshizora.xpenzes.feature.addexpense.ExpensePayer
+import com.hoshizora.xpenzes.feature.addexpense.PayerRow
 import com.hoshizora.xpenzes.feature.balances.BalancesApi
 import com.hoshizora.xpenzes.feature.balances.PairDebt
 import com.hoshizora.xpenzes.feature.groups.FriendProfile
@@ -68,7 +70,13 @@ data class GroupExpense(
     val isPending: Boolean = false,
     /** The quote, kept after finalizing ("Quoted ¥12000"); null for ordinary expenses. */
     val quotedAmount: BigDecimal? = null,
+    /** specs/multiple-payers.md: two or more payers, [paidBy] being the main one; empty when [paidBy] paid it all. */
+    val payers: List<ExpensePayer> = emptyList(),
 ) {
+    /** What each payer paid, whether one or several. */
+    val paidAmounts: List<ExpensePayer> get() = payers.ifEmpty { listOfNotNull(paidBy?.let { ExpensePayer(it, amount) }) }
+    fun isPayer(userId: String?): Boolean = userId != null && paidAmounts.any { it.userId == userId }
+
     val isSettlement: Boolean get() = HomeStats.isSettlement(category, description)
 }
 
@@ -129,6 +137,7 @@ object GroupDetailApi {
         @SerialName("expense_comments") val comments: List<CommentCount>? = null,
         @SerialName("is_pending") val isPending: Boolean? = null,
         @SerialName("quoted_amount") val quotedAmount: String? = null,
+        val payers: List<PayerRow>? = null,
     )
     @Serializable private data class ShareRow(@SerialName("expenses_id") val expenseId: Long, @SerialName("user_id") val userId: String,
                                               @SerialName("amount_owed") val amountOwed: String? = null)
@@ -156,7 +165,7 @@ object GroupDetailApi {
         }
         val expenses = async {
             client.from("expenses")
-                .select(Columns.raw("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, expense_comments(count)")) {
+                .select(Columns.raw("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, payers, expense_comments(count)")) {
                     filter { eq("group_id", groupId) }
                     order("created_at", Order.DESCENDING)
                 }.decodeList<ExpenseRow>()
@@ -169,7 +178,8 @@ object GroupDetailApi {
             Money.parse(r.amount)?.let {
                 GroupExpense(r.id, r.paidBy, r.description ?: "", it, Currency.of(r.currency), r.category, r.receiptPath,
                     OffsetDateTime.parse(r.createdAt).toInstant(), Money.parse(r.rate), r.createdBy, r.comments?.firstOrNull()?.count?.toInt() ?: 0,
-                    isPending = r.isPending == true, quotedAmount = Money.parse(r.quotedAmount))
+                    isPending = r.isPending == true, quotedAmount = Money.parse(r.quotedAmount),
+                    payers = PayerRow.parse(r.payers))
             }
         }
         val memberIds = memberList.map { it.userId }.toSet()
@@ -251,7 +261,7 @@ object GroupDetailLogic {
     /** leave-group.md rule 6: payers, creators and people with shares who aren't members now. */
     fun formerMemberIds(data: GroupDetailData): List<String> {
         val members = data.members.map { it.userId }.toSet()
-        return (data.expenses.flatMap { listOfNotNull(it.paidBy, it.createdBy) } + data.shares.map { it.userId })
+        return (data.expenses.flatMap { it.paidAmounts.map { p -> p.userId } + listOfNotNull(it.createdBy) } + data.shares.map { it.userId })
             .filter { it !in members }.distinct()
     }
 
@@ -271,8 +281,8 @@ object GroupDetailLogic {
         return expenses.filter { e ->
             if (category != null && (e.category ?: "general") != category) return@filter false
             if (q.isEmpty()) return@filter true
-            val payer = members.firstOrNull { it.userId == e.paidBy }?.fullName ?: ""
-            "${e.description} $payer ${ExpenseCategory.of(e.category).label}".lowercase().contains(q)
+            val payers = e.paidAmounts.joinToString(" ") { p -> members.firstOrNull { it.userId == p.userId }?.fullName.orEmpty() }
+            "${e.description} $payers ${ExpenseCategory.of(e.category).label}".lowercase().contains(q)
         }
     }
 
@@ -289,14 +299,18 @@ object GroupDetailLogic {
         if (amount.abs() < minUnit) null else "${Money.format(amount, c)} ${c.code}"
     }.joinToString(" + ")
 
-    /** Rule 1: the person who added it, the payer, or the group owner. */
-    fun canManage(expense: GroupExpense, me: String?, owner: String?): Boolean =
-        me != null && (expense.createdBy == me || expense.paidBy == me || owner == me)
+    /** multiple-payers.md: "Ken", or "Ken +1" with the number of other payers. */
+    fun payerLabel(expense: GroupExpense, mainPayer: String): String =
+        if (expense.payers.size > 1) "$mainPayer +${expense.payers.size - 1}" else mainPayer
 
-    /** Rule 1: "Added by <first name>" when someone other than the payer added it. */
+    /** Rule 1: the person who added it, any payer, or the group owner. */
+    fun canManage(expense: GroupExpense, me: String?, owner: String?): Boolean =
+        me != null && (expense.createdBy == me || expense.isPayer(me) || owner == me)
+
+    /** Rule 1: "Added by <first name>" when someone who didn't pay added it. */
     fun addedByText(expense: GroupExpense, members: List<GroupMember>, me: String?): String? {
         val creator = expense.createdBy ?: return null
-        if (creator == expense.paidBy) return null
+        if (expense.isPayer(creator)) return null
         if (creator == me) return str(R.string.added_by_you)
         val name = members.firstOrNull { it.userId == creator }?.firstName ?: return str(R.string.added_by_a_former_member)
         return str(R.string.added_by_n, name)

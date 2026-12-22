@@ -34,6 +34,10 @@ struct CSVFixtureTests {
         let lines = csv.components(separatedBy: "\r\n")
         #expect(lines[0] == "Date,Description,Category,Paid by,Amount,Currency,Rate to USD,Amount (USD),Status,Alex Kim owes,\"Sam, Lee owes\"")
         #expect(lines[1] == "2026-11-17,'=SUM(A1),Food & Drink,Alex Kim,1000,JPY,0.0066,6.60,,,500")
+        // specs/multiple-payers.md rule 8; someone who left keeps their amount.
+        var shared = e
+        shared.payers = [ExpensePayer(userID: alex.userID, amount: 600), ExpensePayer(userID: UUID(), amount: 400)]
+        #expect(GroupCSV.build(expenses: [shared], members: [alex, sam], shares: []).contains(",Alex Kim 600 + Former member 400,1000,JPY,"))
         #expect(GroupCSV.fileName(group: "Tokyo Trip!", date: date).hasPrefix("xpenzes-tokyo-trip--"))
     }
 }

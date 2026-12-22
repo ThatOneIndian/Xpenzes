@@ -1,6 +1,7 @@
 package com.hoshizora.xpenzes.feature.groupdetail
 
 import com.hoshizora.xpenzes.core.money.Currency
+import com.hoshizora.xpenzes.feature.addexpense.ExpensePayer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -22,6 +23,21 @@ class GroupDetailLogicTest {
         assertEquals(listOf(2L, 3L), f("SAM"))
         assertEquals(listOf(2L), f("transport"))
         assertEquals(listOf(1L, 2L, 3L), f("  "))
+    }
+
+    /** specs/multiple-payers.md rules 5, 8 and 10. */
+    @Test fun severalPayers() {
+        val x = e(1, "Dinner", "alex", "food").copy(createdBy = "sam",
+            payers = listOf(ExpensePayer("alex", BigDecimal(6)), ExpensePayer("sam", BigDecimal(4))))
+        assertEquals(listOf(1L), GroupDetailLogic.filter(listOf(x), listOf(alex, sam), "sam", null).map { it.id })
+        assertTrue(GroupDetailLogic.canManage(x, "sam", "kai"))
+        assertFalse(GroupDetailLogic.canManage(x, "jo", "kai"))
+        assertNull(GroupDetailLogic.addedByText(x, listOf(alex, sam), "alex"))
+        assertEquals("Alex +1", GroupDetailLogic.payerLabel(x, "Alex"))
+        assertEquals("Alex", GroupDetailLogic.payerLabel(expenses[0], "Alex"))
+        assertEquals(listOf(ExpensePayer("alex", BigDecimal.TEN)), expenses[0].paidAmounts)
+        val data = GroupDetailData(GroupInfo("g", "Trip", null, "alex", false, null), members = listOf(alex), expenses = listOf(x))
+        assertEquals(listOf("sam"), GroupDetailLogic.formerMemberIds(data))
     }
 
     @Test fun categoryChip() {

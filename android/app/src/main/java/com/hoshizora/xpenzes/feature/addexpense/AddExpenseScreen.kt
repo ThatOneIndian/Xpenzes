@@ -167,7 +167,8 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
                     modifier = Modifier.testTag("charged_amount_hint"))
             }
 
-            PayerPicker(s, userId, vm::onPayer)
+            PayerPicker(s, userId, vm::onPayer, vm::onSeveralPayers)
+            if (s.severalPayers) PayerAmounts(s, userId, vm::onPayerAmount)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("category_picker")) {
                 ExpenseCategory.ALL.forEach { c ->
                     val on = s.category == c.id
@@ -179,7 +180,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
 
             SplitSection(s, userId, vm)
 
-            if (!vm.isEditing && !s.pending) {
+            if (!vm.isEditing && !s.pending && !s.severalPayers) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("repeat_picker")) {
                     ExpenseFrequency.entries.forEach { f ->
                         val on = s.frequency == f
@@ -224,18 +225,49 @@ private fun CurrencyPicker(current: Currency, onPick: (Currency) -> Unit) {
 }
 
 @Composable
-private fun PayerPicker(s: AddExpenseUiState, me: String?, onPick: (String) -> Unit) {
+private fun PayerPicker(s: AddExpenseUiState, me: String?, onPick: (String) -> Unit, onSeveral: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     fun name(id: String?) = if (id == me) str(R.string.you) else s.members.firstOrNull { it.id == id }?.fullName ?: str(R.string.choose)
     Box {
         Row(Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).clickable { open = true }
             .padding(14.dp).testTag("payer_picker")) {
             Text(str(R.string.paid_by), color = XpenzesColors.textMuted, modifier = Modifier.weight(1f))
-            Text(name(s.paidBy), color = XpenzesColors.text)
+            Text(if (s.severalPayers) str(R.string.several_people) else name(s.paidBy), color = XpenzesColors.text)
         }
         DropdownMenu(modifier = Modifier.exposeTestTags(), expanded = open, onDismissRequest = { open = false }) {
             s.members.forEach { m -> DropdownMenuItem(text = { Text(name(m.id)) }, onClick = { onPick(m.id); open = false }) }
+            if (s.canHaveSeveralPayers) {
+                DropdownMenuItem(text = { Text(str(R.string.several_people)) }, onClick = { onSeveral(); open = false },
+                    modifier = Modifier.testTag("payer_several"))
+            }
         }
+    }
+}
+
+/** multiple-payers.md rule 1: what each member paid, tax included. */
+@Composable
+private fun PayerAmounts(s: AddExpenseUiState, me: String?, onAmount: (String, String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        s.members.forEach { m ->
+            val text = s.payerAmounts[m.id].orEmpty()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).padding(12.dp)) {
+                Text(if (m.id == me) str(R.string.you) else m.fullName, color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                BasicTextField(
+                    value = text, onValueChange = { onAmount(m.id, it) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = if (s.currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal),
+                    textStyle = TextStyle(color = XpenzesColors.text, textAlign = TextAlign.End),
+                    cursorBrush = SolidColor(XpenzesColors.accent),
+                    decorationBox = { inner -> Box(contentAlignment = Alignment.CenterEnd) { if (text.isEmpty()) Text("0", color = XpenzesColors.textMuted); inner() } },
+                    modifier = Modifier.width(120.dp).background(XpenzesColors.fill, RoundedCornerShape(Radii.sm)).padding(8.dp)
+                        .testTag("payer_amount_field_${m.id}"),
+                )
+            }
+        }
+        val left = s.payersRemaining
+        Text(if (left.signum() == 0) str(R.string.paid_in_full) else str(R.string.remaining_n, Money.format(left, s.currency)),
+            color = if (left.signum() == 0) XpenzesColors.success else XpenzesColors.warning, fontWeight = FontWeight.Medium,
+            modifier = Modifier.testTag("payers_remaining_text"))
     }
 }
 

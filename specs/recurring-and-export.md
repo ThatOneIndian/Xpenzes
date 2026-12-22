@@ -18,7 +18,7 @@ Legacy reference: `app/(app)/group/[id].tsx`, `utils/csv.ts`; server:
    No expenses → "Nothing to Export".
 5. Cell rules are in `csv.json` (quoting, formula-injection guard, CRLF rows). Columns, in
    order (from legacy): Date (UTC, YYYY-MM-DD), Description, Category (label), Paid by (full
-   name, "Former member" if gone), Amount (currency precision), Currency, Rate to USD,
+   name, "Former member" if gone; several payers: `multiple-payers.md` rule 8), Amount (currency precision), Currency, Rate to USD,
    Amount (USD) (2 decimals), Status ("Pending" for a pending expense, else blank; added 2026-12-14,
    `pending-expenses.md` rule 9), then "<full name> owes" per current member (blank if no split).
    File name `xpenzes-<group-slug>-<date>.csv`.

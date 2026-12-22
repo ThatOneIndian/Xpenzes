@@ -32,7 +32,8 @@ Everything about one group: balances, expenses, members, invites and group setti
 8. **Recurring list + CSV export**: see `recurring-and-export.md`.
 
 ## Behavior
-1. The person who added the expense (`expenses.created_by`), the payer, or the group owner can
+1. The person who added the expense (`expenses.created_by`), the payer (any of them, see
+   [multiple-payers](multiple-payers.md)), or the group owner can
    edit/delete it, and only while they are an accepted member of the group (server enforces via
    `_can_manage_expense`). Hide the actions for everyone else. Expenses saved before
    2026-11-27 count the payer as the creator. Recurring runs are created by the person who set

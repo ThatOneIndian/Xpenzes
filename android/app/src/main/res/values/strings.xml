@@ -48,6 +48,7 @@
     <string name="charged_to_card">Charged to card</string>
     <string name="chat">Chat</string>
     <string name="check_the_amount">Check the Amount</string>
+    <string name="check_who_paid">Check Who Paid</string>
     <string name="check_your_email_to_confirm_your_account_then_sign_in">Check your email to confirm your account, then sign in.</string>
     <string name="check_your_new_email_address_to_confirm_the_change">Check your new email address to confirm the change.</string>
     <string name="choose">Choose</string>
@@ -298,9 +299,11 @@
     <string name="overpayment_error">Overpayment Error</string>
     <string name="owed_n">Owed: %1$s</string>
     <string name="owes_you_n">owes you %1$s</string>
+    <string name="paid_amounts_must_be_valid_numbers">Paid amounts must be valid numbers.</string>
     <string name="paid_by">Paid by</string>
     <string name="paid_by_card_enter_the_amount_on_your_statement">Paid by card? Enter the amount on your statement.</string>
     <string name="paid_by_n_n2">Paid by %1$s · %2$s</string>
+    <string name="paid_in_full">Paid in full ✓</string>
     <string name="paid_n_record_it_below_so_your_balance_updates">Paid %1$s? Record it below so your balance updates.</string>
     <string name="paid_n_share_n2">Paid %1$s · Share %2$s</string>
     <string name="password">Password</string>
@@ -381,6 +384,7 @@
     <string name="settings">Settings</string>
     <string name="settlement">Settlement</string>
     <string name="settlement_failed">Settlement Failed</string>
+    <string name="several_people">Several people</string>
     <string name="share">Share</string>
     <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">Share is each person\'s part of the spending. Settle-ups aren\'t counted, so this isn\'t what anyone owes.</string>
     <string name="shares_scale_with_tax_so_they_add_up_to_the_total">Shares scale with tax so they add up to the total.</string>
@@ -417,6 +421,7 @@
     <string name="that_code_is_wrong_or_has_expired_check_the_email_or_send_a">That code is wrong or has expired. Check the email or send a new one.</string>
     <string name="that_conversion_looks_off_check_the_charged_amount">That conversion looks off. Check the charged amount.</string>
     <string name="that_password_is_incorrect">That password is incorrect.</string>
+    <string name="the_amounts_paid_dont_add_up_to_the_total_remaining_n">The amounts paid don\'t add up to the total. Remaining: %1$s</string>
     <string name="the_current_link_and_qr_code_will_stop_working">The current link and QR code will stop working.</string>
     <string name="the_custom_amounts_dont_add_up_to_the_total_remaining_n">The custom amounts don\'t add up to the total. Remaining: %1$s</string>
     <string name="the_expense_was_saved_but_the_receipt_photo_couldnt_be_uploa">The expense was saved, but the receipt photo couldn\'t be uploaded.</string>
