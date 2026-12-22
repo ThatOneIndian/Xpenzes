@@ -1,32 +1,34 @@
 import SwiftUI
 
-/// Mirrors `shared/design/tokens.json`. Dark theme only. Change the tokens file first, then this.
+/// Mirrors `shared/design/tokens.json`. Change the tokens file first, then this. Every color is
+/// dynamic: it follows the light / dark appearance on screen (specs/appearance.md). `background`
+/// doubles as the text color on accent and category fills, in both appearances.
 enum Theme {
     enum Colors {
-        static let background = Color(hex: 0x0B0C1A)
-        static let surface = Color(hex: 0x12132A)
-        static let surfaceRaised = Color(hex: 0x161836)
-        static let accent = Color(hex: 0x7C9EF8)
-        static let text = Color.white
-        static let textMuted = Color.white.opacity(0.6)
-        static let border = Color.white.opacity(0.15)
-        static let fill = Color.white.opacity(0.08)
-        static let danger = Color(hex: 0xFF3B30)
-        static let success = Color(hex: 0x34C759)
-        static let warning = Color(hex: 0xFF9500)
+        static let background = Color(light: 0xF1F3FA, dark: 0x0B0C1A)
+        static let surface = Color(light: 0xFFFFFF, dark: 0x12132A)
+        static let surfaceRaised = Color(light: 0xF1F3FA, dark: 0x161836)
+        static let accent = Color(light: 0x3053C6, dark: 0x7C9EF8)
+        static let text = Color(light: 0x12132A, dark: 0xFFFFFF)
+        static let textMuted = Color(light: 0x12132A, dark: 0xFFFFFF, lightOpacity: 0.66, darkOpacity: 0.6)
+        static let border = Color(light: 0x12132A, dark: 0xFFFFFF, lightOpacity: 0.15, darkOpacity: 0.15)
+        static let fill = Color(light: 0x12132A, dark: 0xFFFFFF, lightOpacity: 0.06, darkOpacity: 0.08)
+        static let danger = Color(light: 0xC0281C, dark: 0xFF3B30)
+        static let success = Color(light: 0x187332, dark: 0x34C759)
+        static let warning = Color(light: 0x944E05, dark: 0xFF9500)
     }
 
     enum CategoryColors {
-        static let general = Color(hex: 0x7C9EF8)
-        static let food = Color(hex: 0xFF9F0A)
-        static let groceries = Color(hex: 0x34C759)
-        static let transport = Color(hex: 0x5AC8FA)
-        static let travel = Color(hex: 0xBF5AF2)
-        static let rent = Color(hex: 0xFF6482)
-        static let utilities = Color(hex: 0xFFD60A)
-        static let entertainment = Color(hex: 0xFF453A)
-        static let shopping = Color(hex: 0x64D2FF)
-        static let settlement = Color(hex: 0x34C759)
+        static let general = Color(light: 0x3053C6, dark: 0x7C9EF8)
+        static let food = Color(light: 0x985000, dark: 0xFF9F0A)
+        static let groceries = Color(light: 0x187131, dark: 0x34C759)
+        static let transport = Color(light: 0x086A93, dark: 0x5AC8FA)
+        static let travel = Color(light: 0x9130C9, dark: 0xBF5AF2)
+        static let rent = Color(light: 0xB72558, dark: 0xFF6482)
+        static let utilities = Color(light: 0x7D5E00, dark: 0xFFD60A)
+        static let entertainment = Color(light: 0xBB271C, dark: 0xFF453A)
+        static let shopping = Color(light: 0x096B8D, dark: 0x64D2FF)
+        static let settlement = Color(light: 0x187131, dark: 0x34C759)
     }
 
     enum FontSize {
@@ -97,7 +99,16 @@ extension ToolbarContent {
 }
 
 extension Color {
-    /// `0xRRGGBB`, sRGB.
+    /// A color that follows the appearance it is drawn in. `0xRRGGBB`, sRGB.
+    init(light: UInt32, dark: UInt32, lightOpacity: CGFloat = 1, darkOpacity: CGFloat = 1) {
+        self.init(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .light
+                ? UIColor(hex: light, alpha: lightOpacity)
+                : UIColor(hex: dark, alpha: darkOpacity)
+        })
+    }
+
+    /// `0xRRGGBB`, sRGB. The same in both appearances.
     init(hex: UInt32) {
         self.init(
             .sRGB,
@@ -105,6 +116,18 @@ extension Color {
             green: Double((hex >> 8) & 0xFF) / 255,
             blue: Double(hex & 0xFF) / 255,
             opacity: 1
+        )
+    }
+}
+
+extension UIColor {
+    /// `0xRRGGBB`, sRGB.
+    convenience init(hex: UInt32, alpha: CGFloat = 1) {
+        self.init(
+            red: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: alpha
         )
     }
 }

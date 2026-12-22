@@ -67,6 +67,7 @@ struct SettingsView: View {
     @Environment(SessionStore.self) private var session
     @Environment(PrefsStore.self) private var prefs
     @Environment(LanguageStore.self) private var language
+    @Environment(AppearanceStore.self) private var appearance
     @State private var profile: AccountAPI.Profile?
     @State private var error: String?
     @State private var methodsModel = SignInMethodsModel()
@@ -102,6 +103,11 @@ struct SettingsView: View {
                         LabeledContent("Language", value: language.choice.nativeName ?? String(localized: "System default", bundle: .ui))
                     }
                     .accessibilityIdentifier("language_picker")
+                    // specs/appearance.md rule 1.
+                    Picker("Appearance", selection: Binding(get: { appearance.choice }, set: { appearance.select($0) })) {
+                        ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
+                    }
+                    .accessibilityIdentifier("appearance_picker")
                 }
                 Section {
                     ForEach(methods) { method in

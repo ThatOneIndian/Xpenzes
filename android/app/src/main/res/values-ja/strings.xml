@@ -30,6 +30,7 @@
     <string name="allow_camera_access_in_settings_to_photograph_receipts">レシートを撮影するには、設定でカメラへのアクセスを許可してください。</string>
     <string name="already_have_an_account_sign_in">アカウントをお持ちの方はサインイン</string>
     <string name="amount_n_n2">金額：%1$s → %2$s</string>
+    <string name="appearance">外観</string>
     <string name="assign_at_least_one_item_to_someone">品目を1つ以上、誰かに割り当ててください。</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">割り勘するには、グループメンバーを1人以上含めてください。</string>
     <string name="back">戻る</string>
@@ -98,6 +99,7 @@
     <string name="custom">カスタム</string>
     <string name="custom_amounts_cant_be_negative">カスタム金額にマイナスは使えません。</string>
     <string name="custom_amounts_must_be_valid_numbers">カスタム金額には有効な数値を入力してください。</string>
+    <string name="dark">ダーク</string>
     <string name="decline">拒否</string>
     <string name="default_currency">既定の通貨</string>
     <string name="delete">削除</string>
@@ -193,6 +195,7 @@
     <string name="leave">退出</string>
     <string name="leave_group">グループを退出</string>
     <string name="leave_n">%1$sを退出しますか？</string>
+    <string name="light">ライト</string>
     <string name="link_expired">リンクの有効期限切れ</string>
     <string name="load_more">さらに読み込む</string>
     <string name="loading_earlier_messages">以前のメッセージを読み込み中…</string>

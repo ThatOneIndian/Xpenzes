@@ -1,4 +1,5 @@
 <resources>
-    <!-- Only what the manifest, launcher icon and splash need. Compose colors live in ui/theme. -->
-    <color name="background">#0B0C1A</color>
+    <!-- Only what the manifest, launcher icon and splash need. Compose colors live in ui/theme.
+         Light here, dark in values-night (specs/appearance.md). -->
+    <color name="background">#F1F3FA</color>
 </resources>

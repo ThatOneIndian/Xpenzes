@@ -117,7 +117,7 @@ struct AddExpenseView: View {
                                     .foregroundStyle(Theme.Colors.text)
                                     .frame(width: 56, height: 44)
                                     // Opaque (fill over surface): nothing behind the bar shows through a key.
-                                    .background(Color(hex: 0x2A2C45), in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
+                                    .background(Color(light: 0xE4E6F0, dark: 0x2A2C45), in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)

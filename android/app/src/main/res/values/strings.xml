@@ -31,6 +31,7 @@
     <string name="allow_camera_access_in_settings_to_photograph_receipts">Allow camera access in Settings to photograph receipts.</string>
     <string name="already_have_an_account_sign_in">Already have an account? Sign In</string>
     <string name="amount_n_n2">Amount: %1$s → %2$s</string>
+    <string name="appearance">Appearance</string>
     <string name="assign_at_least_one_item_to_someone">Assign at least one item to someone.</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">At least one group member must be included to split the bill.</string>
     <string name="back">Back</string>
@@ -99,6 +100,7 @@
     <string name="custom">Custom</string>
     <string name="custom_amounts_cant_be_negative">Custom amounts can\'t be negative.</string>
     <string name="custom_amounts_must_be_valid_numbers">Custom amounts must be valid numbers.</string>
+    <string name="dark">Dark</string>
     <string name="decline">Decline</string>
     <string name="default_currency">Default currency</string>
     <string name="delete">Delete</string>
@@ -194,6 +196,7 @@
     <string name="leave">Leave</string>
     <string name="leave_group">Leave group</string>
     <string name="leave_n">Leave %1$s?</string>
+    <string name="light">Light</string>
     <string name="link_expired">Link expired</string>
     <string name="load_more">Load more</string>
     <string name="loading_earlier_messages">Loading earlier messages…</string>
