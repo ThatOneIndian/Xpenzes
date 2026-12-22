@@ -184,5 +184,6 @@ screen `add_expense_screen`
 ## Parity checklist
 - [x] iOS: splitMath.json + acceptance numbers 1/2/3/5 + validation order + drafts tested
 - [x] Android: the same tests pass
+- [x] Rule 17 (shares): fixtures pass on both; step 10 walked on simulator and emulator 2026-12-22, except saving a three-person split
 - [ ] Acceptance flow on devices with a real group (needs accounts)
 - [x] Spec updated
