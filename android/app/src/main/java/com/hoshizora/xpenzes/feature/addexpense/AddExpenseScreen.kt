@@ -59,6 +59,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -251,14 +252,16 @@ private fun PayerPicker(s: AddExpenseUiState, me: String?, onPick: (String) -> U
 private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewModel, onShareFocus: (String, ((String) -> Unit)?) -> Unit) {
     val preview = s.preview
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(str(R.string.split), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            listOf(SplitMode.EQUAL to str(R.string.equal), SplitMode.PERCENT to "%", SplitMode.CUSTOM to str(R.string.custom)).forEach { (mode, label) ->
+        Text(str(R.string.split), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
+        // On their own line: four modes don't fit beside the title on a small phone.
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf(SplitMode.EQUAL to str(R.string.equal), SplitMode.PERCENT to "%", SplitMode.SHARES to str(R.string.shares),
+                SplitMode.CUSTOM to str(R.string.custom)).forEach { (mode, label) ->
                 val on = s.mode == mode
                 Text(label, color = if (on) XpenzesColors.background else XpenzesColors.text, fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(start = 4.dp).background(if (on) XpenzesColors.accent else XpenzesColors.fill, CircleShape)
-                        .clickable { vm.onMode(mode) }.padding(horizontal = 14.dp, vertical = 8.dp).testTag("split_mode_${mode.name.lowercase()}"))
+                    style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).background(if (on) XpenzesColors.accent else XpenzesColors.fill, CircleShape)
+                        .clickable { vm.onMode(mode) }.padding(horizontal = 6.dp, vertical = 8.dp).testTag("split_mode_${mode.name.lowercase()}"))
             }
         }
         s.members.forEach { m ->
@@ -287,12 +290,31 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
                         },
                         modifier = Modifier.width(80.dp).background(XpenzesColors.fill, RoundedCornerShape(Radii.sm)).padding(8.dp).testTag("percent_field_${m.id}"),
                     )
+                } else if (s.mode == SplitMode.SHARES && on) {
+                    // Rule 17: the number of shares (blank = 1), with the amount it makes beside it.
+                    Text(PendingLogic.amountText(preview[m.id] ?: BigDecimal.ZERO, s.currency, s.pending), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+                    BasicTextField(
+                        value = s.shareCounts[m.id] ?: "", onValueChange = { vm.onShareCount(m.id, it) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        textStyle = TextStyle(color = XpenzesColors.text, textAlign = TextAlign.End),
+                        cursorBrush = SolidColor(XpenzesColors.accent),
+                        decorationBox = { inner ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("× ", color = XpenzesColors.textMuted)
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { if ((s.shareCounts[m.id] ?: "").isEmpty()) Text("1", color = XpenzesColors.textMuted); inner() }
+                            }
+                        },
+                        modifier = Modifier.width(80.dp).background(XpenzesColors.fill, RoundedCornerShape(Radii.sm)).padding(8.dp).testTag("shares_field_${m.id}"),
+                    )
                 } else {
                     Text(PendingLogic.amountText(preview[m.id] ?: BigDecimal.ZERO, s.currency, s.pending), color = if (on) XpenzesColors.text else XpenzesColors.textMuted)
                 }
             }
         }
-        if (s.mode != SplitMode.EQUAL) {
+        if (s.mode == SplitMode.SHARES) {
+            Text(str(R.string.total_shares_n, ExpenseMath.percentText(s.totalShares)), color = XpenzesColors.textMuted, fontWeight = FontWeight.Medium,
+                modifier = Modifier.testTag("total_shares_text"))
+        } else if (s.mode != SplitMode.EQUAL) {
             val isPercent = s.mode == SplitMode.PERCENT
             val left = if (isPercent) s.remainingPercent else s.remaining
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -311,7 +333,9 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
                     }
                 }
             }
-            if (s.taxEnabled) Text(str(R.string.shares_scale_with_tax_so_they_add_up_to_the_total), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+        }
+        if (s.mode != SplitMode.EQUAL && s.taxEnabled) {
+            Text(str(R.string.shares_scale_with_tax_so_they_add_up_to_the_total), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
         }
     }
 }

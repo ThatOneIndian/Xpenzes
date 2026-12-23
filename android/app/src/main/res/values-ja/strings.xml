@@ -32,6 +32,7 @@
     <string name="amount_n_n2">金額：%1$s → %2$s</string>
     <string name="assign_at_least_one_item_to_someone">品目を1つ以上、誰かに割り当ててください。</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">割り勘するには、グループメンバーを1人以上含めてください。</string>
+    <string name="at_least_one_person_needs_a_share_above_0">少なくとも1人の口数を0より大きくしてください。</string>
     <string name="back">戻る</string>
     <string name="balance_by_currency">通貨別の残高</string>
     <string name="balances">残高</string>
@@ -178,6 +179,7 @@
     <string name="incorrect_password">パスワードが正しくありません</string>
     <string name="invalid_amount">無効な金額</string>
     <string name="invalid_percentage">無効なパーセンテージ</string>
+    <string name="invalid_shares">無効な口数</string>
     <string name="invalid_tax">無効な税率</string>
     <string name="invite">招待</string>
     <string name="invite_friends">友達を招待</string>
@@ -380,6 +382,8 @@
     <string name="settlement_failed">精算に失敗しました</string>
     <string name="share">共有</string>
     <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">負担額は各自が負担する支出の分です。精算は含まれないため、借りている金額ではありません。</string>
+    <string name="shares">口数</string>
+    <string name="shares_must_be_numbers_from_0_to_1000">口数は0〜1000の数値で入力してください。</string>
     <string name="shares_scale_with_tax_so_they_add_up_to_the_total">各自の負担額は税に合わせて調整され、合計と一致します。</string>
     <string name="shopping">買い物</string>
     <string name="show_all">すべて表示</string>
@@ -445,6 +449,7 @@
     <string name="too_short">短すぎます</string>
     <string name="total">合計</string>
     <string name="total_n">合計 %1$s</string>
+    <string name="total_shares_n">合計口数：%1$s</string>
     <string name="total_spent">支出合計</string>
     <string name="total_with_tax_n">税込合計：%1$s</string>
     <string name="total_youve_paid">あなたの支払い合計</string>

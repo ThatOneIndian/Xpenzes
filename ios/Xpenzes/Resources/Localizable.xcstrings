@@ -1785,6 +1785,29 @@
         }
       }
     },
+    "At least one person needs a share above 0.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "少なくとも1人の口数を0より大きくしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至少一人的份数必须大于 0。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至少一人的份數必須大於 0。"
+          }
+        }
+      }
+    },
     "Balance by currency": {
       "extractionState": "manual",
       "localizations": {
@@ -5093,6 +5116,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "百分比無效"
+          }
+        }
+      }
+    },
+    "Invalid Shares": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無効な口数"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "份数无效"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "份數無效"
           }
         }
       }
@@ -8593,6 +8639,52 @@
         }
       }
     },
+    "Shares": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "口数"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "份数"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "份數"
+          }
+        }
+      }
+    },
+    "Shares must be numbers from 0 to 1000.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "口数は0〜1000の数値で入力してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "份数必须是 0 到 1000 之间的数字。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "份數必須是 0 到 1000 之間的數字。"
+          }
+        }
+      }
+    },
     "Shares scale with tax so they add up to the total.": {
       "extractionState": "manual",
       "localizations": {
@@ -10061,6 +10153,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "總計 %@"
+          }
+        }
+      }
+    },
+    "Total shares: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合計口数：%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "总份数：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "總份數：%@"
           }
         }
       }

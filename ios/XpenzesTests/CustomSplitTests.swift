@@ -19,6 +19,11 @@ struct CustomSplitTests {
         struct PercentRemaining: Decodable {
             let name: String; let involved: [String]; let percents: [String: String]; let expected: [String: String]?
         }
+        struct SharesCase: Decodable {
+            let name: String; let amount: String; let currency: String; let tax: String?
+            let members: [String]; let involved: [String]; let shares: [String: String]
+            let expected: [String: String]?; let error: String?
+        }
         struct ShareText: Decodable { let text: String; let currency: String; let expected: String? }
         struct CustomCase: Decodable {
             let name: String; let amount: String; let currency: String; let tax: String?
@@ -28,6 +33,7 @@ struct CustomSplitTests {
         let shareText: [ShareText]
         let customSplit: [CustomCase]
         let splitRemaining: [Remaining]
+        let sharesSplit: [SharesCase]
         let percentSplit: [PercentCase]
         let percentSplitRemaining: [PercentRemaining]
     }
@@ -112,6 +118,34 @@ struct CustomSplitTests {
                 #expect(rows.reduce(Decimal(0)) { $0 + $1.amount } == ExpenseMath.decimal(units: units, currency: currency))
             }
         }
+    }
+
+    /// Rule 17.
+    @Test func sharesSplit() {
+        for c in file.sharesSplit {
+            let currency = Currency(code: c.currency)
+            let error = ExpenseMath.validate(description: "x", amountText: c.amount, involved: c.involved, mode: .shares,
+                                             customAmounts: [:], currency: currency, taxText: c.tax, shareCounts: c.shares)
+            switch c.error {
+            case "invalidShareCount": #expect(error == .invalidShareCount, "\(c.name)")
+            case "noShares": #expect(error == .noShares, "\(c.name)")
+            default:
+                #expect(error == nil, "\(c.name)")
+                let units = ExpenseMath.totalUnits(amount: Money.parse(c.amount)!, taxPercent: ExpenseMath.taxPercent(c.tax) ?? nil, currency: currency)
+                let rows = ExpenseMath.splitsForSave(memberIDs: c.members, involved: Set(c.involved), mode: .shares,
+                                                     customAmounts: [:], totalUnits: units, currency: currency, shareCounts: c.shares)
+                let got = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, ExpenseMath.text($0.amount, currency)) })
+                #expect(got == c.expected, "\(c.name)")
+                #expect(rows.reduce(Decimal(0)) { $0 + $1.amount } == ExpenseMath.decimal(units: units, currency: currency))
+            }
+        }
+    }
+
+    @Test("total shares: blank = 1, invalid = 0, only members involved")
+    func totalShares() {
+        #expect(ExpenseMath.totalShares(["a": "2"], involved: ["a", "b", "c"]) == 4)
+        #expect(ExpenseMath.totalShares(["a": "2", "b": "0,5", "c": "x", "d": "9"], involved: ["a", "b", "c"]) == Decimal(string: "2.5")!)
+        #expect(ExpenseMath.percentText(ExpenseMath.totalShares(["a": "0.5", "b": "0.5"], involved: ["a", "b"])) == "1")
     }
 
     @Test func percentSplitRemaining() {
