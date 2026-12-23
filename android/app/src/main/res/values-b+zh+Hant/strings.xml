@@ -30,6 +30,7 @@
     <string name="allow_camera_access_in_settings_to_photograph_receipts">請在設定中允許取用相機以拍攝收據。</string>
     <string name="already_have_an_account_sign_in">已有帳號？登入</string>
     <string name="amount_n_n2">金額：%1$s → %2$s</string>
+    <string name="appearance">外觀</string>
     <string name="assign_at_least_one_item_to_someone">請至少將一個項目分配給某人。</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">分攤帳單至少需要包含一位群組成員。</string>
     <string name="at_least_one_person_needs_a_share_above_0">至少一人的份數必須大於 0。</string>
@@ -99,6 +100,7 @@
     <string name="custom">自訂</string>
     <string name="custom_amounts_cant_be_negative">自訂金額不能為負數。</string>
     <string name="custom_amounts_must_be_valid_numbers">自訂金額必須是有效數字。</string>
+    <string name="dark">深色</string>
     <string name="decline">拒絕</string>
     <string name="default_currency">預設貨幣</string>
     <string name="delete">刪除</string>
@@ -195,6 +197,7 @@
     <string name="leave">退出</string>
     <string name="leave_group">退出群組</string>
     <string name="leave_n">要退出%1$s嗎？</string>
+    <string name="light">淺色</string>
     <string name="link_expired">連結已過期</string>
     <string name="load_more">載入更多</string>
     <string name="loading_earlier_messages">正在載入較早的訊息…</string>

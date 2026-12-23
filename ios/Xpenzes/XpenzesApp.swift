@@ -11,6 +11,7 @@ struct XpenzesApp: App {
     @State private var badge = NotificationBadge()
     @State private var chatUnread = ChatUnreadStore()
     @State private var language = LanguageStore.shared
+    @State private var appearance = AppearanceStore.shared
 
     var body: some Scene {
         WindowGroup {
@@ -22,7 +23,8 @@ struct XpenzesApp: App {
                 .environment(chatUnread)
                 .environment(language)
                 .environment(push)
-                .preferredColorScheme(.dark)
+                .environment(appearance)
+                .background(WindowAppearance(style: appearance.choice.interfaceStyle))
                 .tint(Theme.Colors.accent)
                 .task { await session.start() }
                 .onOpenURL { url in

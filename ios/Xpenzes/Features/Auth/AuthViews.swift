@@ -77,6 +77,7 @@ struct SignInView: View {
 /// Rule 4: "Continue with Google" and Sign in with Apple, under an "or" divider.
 private struct SocialSignInButtons: View {
     let model: SignInModel
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         if SocialAuth.googleSignInConfigured || SocialAuth.appleSignInEnabled {
@@ -94,12 +95,13 @@ private struct SocialSignInButtons: View {
                     } onCompletion: { result in
                         Task { await model.completeApple(result) }
                     }
-                    .signInWithAppleButtonStyle(.white)
+                    .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                    .id(colorScheme) // the button keeps its first style otherwise
                     .frame(height: 52)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.md))
                     .disabled(model.isBusy)
                     .overlay {
-                        if model.socialLoading == .apple { ProgressView().tint(.black) }
+                        if model.socialLoading == .apple { ProgressView().tint(colorScheme == .dark ? .black : .white) }
                     }
                     .accessibilityIdentifier("apple_sign_in_button")
                 }

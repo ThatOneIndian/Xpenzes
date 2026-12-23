@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.hoshizora.xpenzes.core.AppearanceStore
 import com.hoshizora.xpenzes.core.l10n.AppStrings
 import com.hoshizora.xpenzes.core.l10n.LanguageStore
 import com.hoshizora.xpenzes.feature.auth.AppRoute
@@ -20,6 +21,7 @@ import com.hoshizora.xpenzes.feature.notifications.NotificationBadgeViewModel
 import com.hoshizora.xpenzes.feature.notifications.PushRoute
 import com.hoshizora.xpenzes.feature.notifications.PushRouter
 import com.hoshizora.xpenzes.ui.AppRoot
+import com.hoshizora.xpenzes.ui.theme.XpenzesColors
 import com.hoshizora.xpenzes.ui.theme.XpenzesTheme
 
 class MainActivity : ComponentActivity() {
@@ -28,15 +30,18 @@ class MainActivity : ComponentActivity() {
     private val invites: InviteViewModel by viewModels()
     private val badge: NotificationBadgeViewModel by viewModels()
 
-    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(LanguageStore.wrap(newBase))
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppearanceStore.wrap(LanguageStore.wrap(newBase)))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Strings built outside composables follow this activity's language (recreated on a change).
         AppStrings.use(this)
         // Keep the splash up until the session check has decided where to go.
         installSplashScreen().setKeepOnScreenCondition { session.route.value == AppRoute.Loading }
-        // Dark only: light icons on the system bars regardless of the device theme.
-        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        // specs/appearance.md: a light / dark change recreates this activity, so reading it here is enough.
+        val dark = AppearanceStore.isDark(this)
+        XpenzesColors.isDark = dark
+        val clear = android.graphics.Color.TRANSPARENT
+        val bars = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleDeepLink(intent)
