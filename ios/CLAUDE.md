@@ -7,6 +7,9 @@ Swift + SwiftUI. Created by `specs/00-bootstrap.md`.
 - `Xpenzes.xcodeproj` — targets `Xpenzes`, `XpenzesTests` (Swift Testing), `XpenzesUITests`
   (XCTest UI). Folders are file-system-synchronized: new files in `Xpenzes/`, `XpenzesTests/`
   or `XpenzesUITests/` join their target automatically, no project edits needed.
+- `XpenzesWidget/` — the home screen widget extension (`specs/balance-widget.md`). It only draws what the
+  app saved in the App Group. App files it also compiles (Theme, Money, AppLanguage, the string
+  catalog, fonts) are listed in the project's exception set for the `Xpenzes` folder.
 - `Xpenzes/Core/` — `AppConfig` (Info.plist values), `Supabase.swift` (shared client),
   `Theme.swift`, `TabBarAccessibility.swift`.
 - `Xpenzes/Features/` — one folder per feature slice.
@@ -46,7 +49,8 @@ Pipe `xcodebuild` output to a log and grep it; it is very long. Gate commits on 
 - Acceptance flows: XCUITest in `XpenzesUITests/`, driven by accessibility IDs.
 - Money: `Decimal` or `Int` minor units only.
 - Design: `Theme.swift` mirrors `../shared/design/tokens.json`. Fonts: `Theme.body(size, weight)`
-  (Outfit) and `Theme.display(size, weight)` (Cormorant Garamond). Dark mode only.
+  (Outfit) and `Theme.display(size, weight)` (Cormorant Garamond). Light and dark (`specs/appearance.md`): use
+  `Theme.Colors`, never a fixed color, and check new screens in both.
 - Every tappable element gets an `.accessibilityIdentifier` from the feature spec.
 - Localization (`specs/localization.md`): SwiftUI literals (`Text("…")`, `Button("…")`) are
   localized automatically; components take `LocalizedStringKey`. Text built in code uses
@@ -60,14 +64,15 @@ Pipe `xcodebuild` output to a log and grep it; it is very long. Gate commits on 
 
 1. `Secrets.xcconfig` must exist; it is read last, so it can override `Config/Base.xcconfig`.
    Someone uploading from another Apple team sets `DEVELOPMENT_TEAM = <their team>` there.
-2. Raise `CURRENT_PROJECT_VERSION` (target build settings) above the highest build already in
+2. Raise `CURRENT_PROJECT_VERSION` (target build settings, the same number in `Xpenzes` and `XpenzesWidget`) above the highest build already in
    App Store Connect for this `MARKETING_VERSION`, or the upload is rejected.
 3. Sign in with Apple is on (`APPLE_SIGN_IN_ENABLED = YES`). If a build ever turns it off, also set
    `GOOGLE_SIGN_IN_ENABLED = NO` for App Store submission (rule 4.8: Google needs Apple too).
 4. Release device builds sign manually (`Config/Base.xcconfig`): identity "Apple Distribution" and
    the App Store profile **Xpenzes App Store** for `com.hoshizora.xpenzes.app`. Both must be on this
    Mac (certificate in Keychain; profile via Xcode → Settings → Accounts → Download Manual Profiles).
-   The team has no registered devices, so automatic signing can't archive.
+   The team has no registered devices, so automatic signing can't archive. The widget needs its own
+   profile, **Xpenzes Widget App Store**, and both App IDs the App Group (`specs/balance-widget.md`).
 5. Xcode → Product → Archive (device destination "Any iOS Device") → Distribute App →
    App Store Connect. `Xpenzes/Resources/PrivacyInfo.xcprivacy` declares the UserDefaults use;
    add an entry there if new required-reason APIs are used.

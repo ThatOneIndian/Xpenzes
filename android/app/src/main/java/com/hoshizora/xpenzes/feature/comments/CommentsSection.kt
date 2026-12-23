@@ -53,6 +53,7 @@ import com.hoshizora.xpenzes.feature.mentions.ReactionChips
 import com.hoshizora.xpenzes.feature.mentions.ReactionEmoji
 import com.hoshizora.xpenzes.feature.mentions.ReactionLogic
 import com.hoshizora.xpenzes.feature.mentions.ReactionPickerRow
+import com.hoshizora.xpenzes.feature.mentions.rememberComposerField
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import com.hoshizora.xpenzes.ui.theme.Radii
@@ -172,10 +173,11 @@ private fun CommentRowView(
 private fun Composer(state: CommentsUiState, onText: (String) -> Unit, onSubmit: () -> Unit, onCancelEdit: () -> Unit) {
     val requester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
+    val field = rememberComposerField(state.text, state.picks, state.editing?.id, onText)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedTextField(
-            value = state.text,
-            onValueChange = onText,
+            value = field.value,
+            onValueChange = field.onChange,
             placeholder = { Text(str(R.string.add_a_comment), color = XpenzesColors.text.copy(alpha = 0.38f)) },
             maxLines = 5,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
