@@ -81,9 +81,9 @@ import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.str
 
 @Composable
-fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: Prefs, onDone: () -> Unit) {
+fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: Prefs, copyFrom: Long? = null, onDone: () -> Unit) {
     val app = LocalContext.current.applicationContext as Application
-    val vm: AddExpenseViewModel = viewModel(key = "add-$groupId-$expenseId") { AddExpenseViewModel(app, groupId, expenseId) }
+    val vm: AddExpenseViewModel = viewModel(key = "add-$groupId-$expenseId-$copyFrom") { AddExpenseViewModel(app, groupId, expenseId, copyFrom) }
     val s by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.load(userId) }
     var showScanner by remember { mutableStateOf(false) }
@@ -216,7 +216,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
             confirmButton = { TextButton(onClick = vm::dismissAlert) { Text(str(R.string.ok)) } })
     }
     if (s.notFound) AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = onDone, title = { Text(str(R.string.not_found)) }, text = { Text(str(R.string.this_expense_could_not_be_loaded)) },
-        confirmButton = { TextButton(onClick = onDone) { Text(str(R.string.ok)) } })
+        confirmButton = { TextButton(onClick = onDone, modifier = Modifier.testTag("expense_not_found_ok_button")) { Text(str(R.string.ok)) } })
 }
 
 @Composable

@@ -22,6 +22,7 @@ Conventions:
 | `receipt.json` | `parseReceiptText`, `calculateMemberSplits`, `rowsFromOcrLines` | `utils/receiptScanner.ts` |
 | `amountMath.json` | `AmountExpression.evaluate`, `hasOperator` (native only, 2026-11-29) | none (new) |
 | `customSplit.json` | `ExpenseMath.splitRemaining`, `percentSplitRemaining`, % mode `validate` + `splitsForSave` (native only, 2026-11-29); maths in custom shares: `evaluatedShareText`, custom mode `validate` + `splitsForSave` (2026-12-22); shares mode `validate` + `splitsForSave` (2026-12-22) | none (new) |
+| `duplicateExpense.json` | `ExpenseCopy.form` (native only, 2026-12-22, `specs/duplicate-expense.md` rules 3-4) | none (new) |
 | `payLinks.json` | `normalizeHandle`, `displayHandle`, `percentEncode`, `formatAmount`, `noteText`, `buildPayLink` (native only, 2026-12-09) | none (new) |
 | `pendingExpense.json` | `finalizeShares` (native only, 2026-12-14, `specs/pending-expenses.md` rule 5.3) | none (new) |
 | `leaveGroup.json` | `leaveCheck` (native only, 2026-12-15, `specs/leave-group.md` rules 2-4) | none (new) |

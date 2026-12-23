@@ -10,14 +10,16 @@ struct AddExpenseView: View {
     /// The member whose percentage or number of shares is focused: plain numbers, so no operator bar.
     @FocusState private var plainField: UUID?
 
-    init(groupID: UUID, expenseID: Int?) {
-        _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID))
+    init(groupID: UUID, expenseID: Int?, copyFrom: Int? = nil) {
+        _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID, copyFrom: copyFrom))
     }
 
     var body: some View {
         @Bindable var model = model
         Group {
-            if model.isLoading {
+            if model.notFound {
+                notFoundMessage
+            } else if model.isLoading {
                 ProgressView().tint(Theme.Colors.accent)
             } else {
                 form
@@ -37,10 +39,20 @@ struct AddExpenseView: View {
                 if model.savedWithNotice { dismiss() }
             }
         } message: { Text(model.alert?.message ?? "") }
-        .alert("Not Found", isPresented: .constant(model.notFound)) {
-            Button("OK") { dismiss() }
-        } message: { Text("This expense could not be loaded.") }
         .screenIdentifier("add_expense_screen")
+    }
+
+    /// Rule 11. Part of the screen, not an alert: opened from the expense sheet, the alert never showed
+    /// and the spinner stayed up (probably because the sheet was still closing).
+    private var notFoundMessage: some View {
+        VStack(spacing: 16) {
+            Text("Not Found").font(Theme.display(28, .semibold)).foregroundStyle(Theme.Colors.text)
+            Text("This expense could not be loaded.")
+                .font(Theme.body()).foregroundStyle(Theme.Colors.textMuted).multilineTextAlignment(.center)
+            PrimaryButton(title: "OK", id: "expense_not_found_ok_button", isLoading: false) { dismiss() }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var form: some View {

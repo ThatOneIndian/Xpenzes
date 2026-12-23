@@ -63,6 +63,7 @@ struct GroupsView: View {
                     case .createGroup: CreateGroupView()
                     case .join(let code): JoinGroupView(code: code)
                     case .addExpense(let groupID, let expenseID): AddExpenseView(groupID: groupID, expenseID: expenseID)
+                    case .copyExpense(let groupID, let expenseID): AddExpenseView(groupID: groupID, expenseID: nil, copyFrom: expenseID)
                     case .chat(let groupID, let title):
                         if let me = session.userID { ChatView(groupID: groupID, title: title, me: me) }
                     }

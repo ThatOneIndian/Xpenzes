@@ -11,6 +11,7 @@
     <string name="activity">アクティビティ</string>
     <string name="add">追加</string>
     <string name="add_a_comment">コメントを追加</string>
+    <string name="add_again">もう一度追加</string>
     <string name="add_at_least_one_item">品目を1つ以上追加してください。</string>
     <string name="add_expense">支出を追加</string>
     <string name="add_expense_2">支出を追加</string>

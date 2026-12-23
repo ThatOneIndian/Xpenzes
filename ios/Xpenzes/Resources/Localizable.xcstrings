@@ -1279,6 +1279,29 @@
         }
       }
     },
+    "Add again": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度追加"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再次添加"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再次新增"
+          }
+        }
+      }
+    },
     "Add at least one item.": {
       "extractionState": "manual",
       "localizations": {

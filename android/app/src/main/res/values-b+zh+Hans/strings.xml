@@ -11,6 +11,7 @@
     <string name="activity">动态</string>
     <string name="add">添加</string>
     <string name="add_a_comment">添加评论</string>
+    <string name="add_again">再次添加</string>
     <string name="add_at_least_one_item">请至少添加一个项目。</string>
     <string name="add_expense">添加支出</string>
     <string name="add_expense_2">添加支出</string>

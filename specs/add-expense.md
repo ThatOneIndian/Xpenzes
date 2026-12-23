@@ -59,8 +59,11 @@ Description, amount, currency, payer (default: me), category, who is involved, s
    save the expense and tell the user the photo wasn't uploaded. If the save fails, delete
    the uploaded photo. When an edit replaces a photo, delete the old one.
 10. Draft autosave (new expenses only): keep the half-entered form per group on the device;
-    restore it when the screen reopens; clear it after a successful save.
-11. Edit mode: load the expense and its splits; "Not Found" alert then go back if missing.
+    restore it when the screen reopens; clear it after a successful save. A copy opened with
+    "Add again" neither uses nor touches it (`duplicate-expense.md` rule 5).
+11. Edit mode: load the expense and its splits; if missing, "Not Found" with an OK button
+    that goes back (an alert on Android; on iOS part of the screen, because the alert never showed
+    when this screen was opened from the expense sheet).
     No draft, no recurring option.
 12. After saving, go back to the group.
 13. **Maths in the amount** (decided 2026-11-29): the amount field accepts an expression, e.g.
@@ -151,7 +154,7 @@ RPCs `create_expense_with_splits`, `update_expense_with_splits`.
 `split_mode_percent`, `percent_field_<userId>`, `split_mode_shares`, `shares_field_<userId>`, `total_shares_text`, `split_remaining_button`, `expense_amount_preview`, `amount_op_plus`, `amount_op_minus`, `amount_op_times`, `amount_op_divide`
 `custom_amount_preview_<userId>`
 (the `amount_op_*` keys serve the amount and the custom amounts; `amount_operator_bar` is the Android bar; on iOS the keys sit in the keyboard toolbar),
-screen `add_expense_screen`
+`expense_not_found_ok_button`, screen `add_expense_screen`
 
 ## Acceptance flow
 1. In a 3-person USD group add "Pizza" 10.00, equal → shares 3.34 / 3.33 / 3.33, first

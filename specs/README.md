@@ -36,5 +36,6 @@ Build order (each is one vertical slice, iOS then Android):
 | 24 | [appearance](appearance.md) (light mode) | none | ☑ | ☑ |
 | 25 | [archive-group](archive-group.md) | none | ☑ | ☑ |
 | 26 | [balance-widget](balance-widget.md) | none | ☑ | ☑ |
+| 27 | [duplicate-expense](duplicate-expense.md) ("Add again") | none | ☑ | ☑ |
 
 Legacy paths are relative to `legacy-expo/`.

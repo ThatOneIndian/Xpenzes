@@ -98,9 +98,9 @@ struct GroupDetailView: View {
                 await model.loadFriendLinks(me: me)
             }
             .sheet(item: $selectedExpense) { expense in
-                ExpenseDetailSheet(expense: expense, model: model, me: me, owner: info?.createdBy) {
-                    router.groupsPath.append(.addExpense(groupID: model.groupID, expenseID: expense.id))
-                }
+                ExpenseDetailSheet(expense: expense, model: model, me: me, owner: info?.createdBy,
+                                   onEdit: { router.groupsPath.append(.addExpense(groupID: model.groupID, expenseID: expense.id)) },
+                                   onAddAgain: { router.groupsPath.append(.copyExpense(groupID: model.groupID, expenseID: expense.id)) })
             }
             .sheet(isPresented: $showInviteFriends) { InviteFriendsSheet(model: model) }
             .sheet(item: $cardMember) { MemberPayCardSheet(member: $0) }
@@ -604,6 +604,7 @@ private struct ExpenseDetailSheet: View {
     let me: UUID?
     let owner: UUID?
     let onEdit: () -> Void
+    let onAddAgain: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
     @State private var receiptURL: URL?
@@ -611,12 +612,14 @@ private struct ExpenseDetailSheet: View {
     @State private var comments: CommentsModel
     @State private var showFinalize = false
 
-    init(expense: GroupExpense, model: GroupDetailModel, me: UUID?, owner: UUID?, onEdit: @escaping () -> Void) {
+    init(expense: GroupExpense, model: GroupDetailModel, me: UUID?, owner: UUID?, onEdit: @escaping () -> Void,
+         onAddAgain: @escaping () -> Void) {
         self.expense = expense
         self.model = model
         self.me = me
         self.owner = owner
         self.onEdit = onEdit
+        self.onAddAgain = onAddAgain
         _comments = State(initialValue: CommentsModel(expenseID: expense.id, groupID: model.groupID, me: me))
     }
 
@@ -694,18 +697,28 @@ private struct ExpenseDetailSheet: View {
 
                     CommentsSection(model: comments, me: me)
 
-                    if canManage {
-                        HStack(spacing: 12) {
-                            if !expense.isSettlement {
+                    if canManage || !expense.isSettlement {
+                        HStack(spacing: 20) {
+                            if canManage && !expense.isSettlement {
                                 Button {
                                     dismiss()
                                     onEdit()
                                 } label: { Label("Edit", systemImage: "pencil") }
                                     .accessibilityIdentifier("expense_edit_button")
                             }
+                            // specs/duplicate-expense.md rule 1: for every member, not only who may edit.
+                            if !expense.isSettlement {
+                                Button {
+                                    dismiss()
+                                    onAddAgain()
+                                } label: { Label("Add again", systemImage: "plus.square.on.square") }
+                                    .accessibilityIdentifier("expense_add_again_button")
+                            }
                             Spacer()
-                            Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash").foregroundStyle(Theme.Colors.danger) }
-                                .accessibilityIdentifier("expense_delete_button")
+                            if canManage {
+                                Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash").foregroundStyle(Theme.Colors.danger) }
+                                    .accessibilityIdentifier("expense_delete_button")
+                            }
                         }
                         .font(Theme.body(Theme.FontSize.body, .medium))
                         .padding(.top, 8)
