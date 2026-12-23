@@ -55,6 +55,13 @@ class DuplicateExpenseTest {
         assertFalse(s.taxEnabled || s.pending || s.chargedEdited)
     }
 
+    /** expense-notes.md rule 11. */
+    @Test fun copiesTheNote() {
+        val original = source("10", Currency.USD, listOf("a" to "5", "b" to "5"))
+        assertEquals("", ExpenseCopy.fill(members, original, me = "a").note)
+        assertEquals("Booking 1234", ExpenseCopy.fill(members, original.copy(note = "Booking 1234"), me = "a").note)
+    }
+
     @Test fun pendingCopiesAsPending() {
         val s = ExpenseCopy.fill(members, source("10", Currency.USD, listOf("a" to "5", "b" to "5"), pending = true), me = "a")
         assertTrue(s.pending)

@@ -12,12 +12,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +38,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -50,9 +56,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
@@ -197,6 +205,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
                     }
                 }
             }
+            NoteField(s, vm::onNote)
             PrimaryButton(if (vm.isEditing) str(R.string.save_changes) else str(R.string.add_expense_2), "save_expense_button", { vm.save(prefs.rates, prefs.homeCurrency) }, isLoading = s.saving)
             Spacer(Modifier.height(24.dp))
         }
@@ -217,6 +226,38 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
     }
     if (s.notFound) AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = onDone, title = { Text(str(R.string.not_found)) }, text = { Text(str(R.string.this_expense_could_not_be_loaded)) },
         confirmButton = { TextButton(onClick = onDone, modifier = Modifier.testTag("expense_not_found_ok_button")) { Text(str(R.string.ok)) } })
+}
+
+/** specs/expense-notes.md */
+@Composable
+private fun NoteField(s: AddExpenseUiState, onNote: (String) -> Unit) {
+    // Rule 10: the field follows its cursor above the keyboard by itself, but not the message under it.
+    val section = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(s.noteTooLong, focused, keyboard) { if (s.noteTooLong && focused) section.bringIntoView() }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.bringIntoViewRequester(section)) {
+        OutlinedTextField(
+            value = s.note,
+            onValueChange = onNote,
+            placeholder = { Text(str(R.string.add_a_note_optional), color = XpenzesColors.text.copy(alpha = 0.38f)) },
+            minLines = 2,
+            maxLines = 6,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            textStyle = MaterialTheme.typography.bodyLarge,
+            shape = RoundedCornerShape(Radii.md),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = XpenzesColors.fill, unfocusedContainerColor = XpenzesColors.fill,
+                focusedBorderColor = XpenzesColors.accent, unfocusedBorderColor = XpenzesColors.border,
+                focusedTextColor = XpenzesColors.text, unfocusedTextColor = XpenzesColors.text, cursorColor = XpenzesColors.accent,
+            ),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.testTag("expense_note_field"),
+        )
+        if (s.noteTooLong) {
+            Text(str(R.string.notes_can_be_at_most_1000_characters), color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag("expense_note_error"))
+        }
+    }
 }
 
 @Composable

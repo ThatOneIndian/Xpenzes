@@ -11,6 +11,7 @@
     <string name="activity">アクティビティ</string>
     <string name="add">追加</string>
     <string name="add_a_comment">コメントを追加</string>
+    <string name="add_a_note_optional">メモを追加（任意）</string>
     <string name="add_again">もう一度追加</string>
     <string name="add_at_least_one_item">品目を1つ以上追加してください。</string>
     <string name="add_expense">支出を追加</string>
@@ -293,6 +294,9 @@
     <string name="not_selected_text">未選択</string>
     <string name="not_sent_tap_to_retry">送信されませんでした。タップして再試行。</string>
     <string name="not_set">未設定</string>
+    <string name="note">メモ</string>
+    <string name="note_changed">メモを変更</string>
+    <string name="notes_can_be_at_most_1000_characters">メモは1000文字までです。</string>
     <string name="nothing_found">何も見つかりませんでした</string>
     <string name="nothing_to_export">書き出す内容がありません</string>
     <string name="notice">お知らせ</string>

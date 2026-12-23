@@ -9,6 +9,7 @@ struct AddExpenseView: View {
     @FocusState private var mathField: MathField?
     /// The member whose percentage or number of shares is focused: plain numbers, so no operator bar.
     @FocusState private var plainField: UUID?
+    @FocusState private var noteFocused: Bool
 
     init(groupID: UUID, expenseID: Int?, copyFrom: Int? = nil) {
         _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID, copyFrom: copyFrom))
@@ -66,6 +67,13 @@ struct AddExpenseView: View {
                     guard !Task.isCancelled else { return }
                     withAnimation { proxy.scrollTo(MathField.share(id), anchor: .center) }
                 }
+                // expense-notes.md rule 10: SwiftUI doesn't follow the caret as a multi-line field grows,
+                // so keep the end of the note section (text and message) just above the keyboard.
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    revealNote(proxy)
+                }
+                .onChange(of: noteFocused) { revealNote(proxy) }
+                .onChange(of: model.note) { revealNote(proxy) }
         }
     }
 
@@ -73,6 +81,14 @@ struct AddExpenseView: View {
     private var focusedMember: UUID? {
         if case .share(let id) = mathField { return id }
         return plainField
+    }
+
+    private func revealNote(_ proxy: ScrollViewProxy) {
+        guard noteFocused else { return }
+        // Next turn of the run loop: the field has its new height by then.
+        Task { @MainActor in
+            withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("note_section", anchor: .bottom) }
+        }
     }
 
     private var formScroll: some View {
@@ -127,6 +143,8 @@ struct AddExpenseView: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("repeat_picker")
                 }
+
+                noteSection.id("note_section")
 
                 PrimaryButton(title: model.isEditing ? "Save changes" : "Add expense", id: "save_expense_button",
                               isLoading: model.isSaving) {
@@ -186,6 +204,30 @@ struct AddExpenseView: View {
             if model.isPending {
                 Text(model.isEditing ? "Pending. Use Finalize once it's paid." : "Enter the quote. You'll finalize it after you pay.")
                     .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+            }
+        }
+    }
+
+    /// specs/expense-notes.md
+    private var noteSection: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 6) {
+            TextField("", text: $model.note,
+                      prompt: Text("Add a note (optional)").foregroundStyle(Theme.Colors.text.opacity(0.38)), axis: .vertical)
+                .lineLimit(2...6)
+                .focused($noteFocused)
+                .textInputAutocapitalization(.sentences)
+                .font(Theme.body(Theme.FontSize.bodyLarge))
+                .foregroundStyle(Theme.Colors.text)
+                .padding(.horizontal, 16).padding(.vertical, 14)
+                .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.md).stroke(Theme.Colors.border, lineWidth: 1))
+                .accessibilityLabel("Note")
+                .accessibilityIdentifier("expense_note_field")
+            if model.isNoteTooLong {
+                Text(ExpenseNote.tooLongMessage)
+                    .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.danger)
+                    .accessibilityIdentifier("expense_note_error")
             }
         }
     }

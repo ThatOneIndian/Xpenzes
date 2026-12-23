@@ -8,7 +8,8 @@ Record an expense in a group and split it between members.
 
 ## Inputs
 Description, amount, currency, payer (default: me), category, who is involved, split mode
-(equal / % / shares / custom), optional tax %, repeat (none / weekly / monthly), optional receipt scan.
+(equal / % / shares / custom), optional tax %, repeat (none / weekly / monthly), optional receipt scan,
+optional note (`expense-notes.md`).
 
 ## Behavior
 1. Validation, in order, each with its own message:

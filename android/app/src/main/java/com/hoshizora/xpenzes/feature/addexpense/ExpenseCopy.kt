@@ -10,6 +10,7 @@ object ExpenseCopy {
     data class Source(
         val description: String, val amount: BigDecimal, val currency: Currency, val paidBy: String?,
         val category: String, val pending: Boolean, val shares: List<Pair<String, BigDecimal>>,
+        val note: String = "",
     )
 
     /** [involved] is in member order; [customUnits] (minor units) is null for an equal split. */
@@ -39,7 +40,7 @@ object ExpenseCopy {
             involved = form.involved.toSet(),
             mode = if (form.customUnits == null) SplitMode.EQUAL else SplitMode.CUSTOM,
             custom = form.customUnits.orEmpty().mapValues { ExpenseMath.text(ExpenseMath.decimal(it.value, currency), currency) },
-            pending = source.pending,
+            pending = source.pending, note = source.note,
         )
     }
 }

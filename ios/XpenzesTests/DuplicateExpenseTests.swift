@@ -52,6 +52,14 @@ struct DuplicateExpenseTests {
         #expect(m.rateToUSD(today: .fallback) == RatesToUSD.fallback.rate(for: .jpy))
     }
 
+    @Test("expense-notes.md rule 11: the note is copied") @MainActor
+    func copiesNote() {
+        var original = source("10", .usd, [(a, "5"), (b, "5")])
+        #expect(copy(original).note.isEmpty)
+        original.note = "Booking 1234"
+        #expect(copy(original).note == "Booking 1234")
+    }
+
     @Test("rule 2: a pending expense copies as pending, and the switch can be turned off") @MainActor
     func pending() {
         let m = copy(source("10", .usd, [(a, "5"), (b, "5")], pending: true))

@@ -70,9 +70,9 @@ class ActivityLogicTest {
 
     @Test fun editDetailsInOrder() {
         val e = entry("edited", desc = "Team dinner", amount = "80", old = "60", oldCurrency = "USD", oldDesc = "Dinner",
-            changes = listOf("receipt", "split", "description", "amount", "payer", "category"))
+            changes = listOf("receipt", "split", "description", "amount", "payer", "category", "note"))
         assertEquals(listOf("Amount: \$60.00 → \$80.00", "Renamed from \"Dinner\"", "Payer changed", "Split changed",
-            "Category changed", "Receipt changed"), ActivityLogic.details(e))
+            "Category changed", "Receipt changed", "Note changed"), ActivityLogic.details(e))
         assertEquals(listOf("Amount: \$10.00 → €10.00"),
             ActivityLogic.details(entry("edited", amount = "10", currency = "EUR", old = "10", oldCurrency = "USD", changes = listOf("amount"))))
         assertEquals(listOf("Split changed"), ActivityLogic.details(entry("edited", changes = listOf("split"))))

@@ -16,7 +16,7 @@ already filled in from an earlier one, to change what's different and save.
 1. **Who and what.** Every member of the group sees Add again, also on expenses they can't edit:
    it only creates a new expense. Not offered on settlements.
 2. **What's copied**: description, amount, currency, category (kept as is, not guessed again),
-   payer (rule 3), split (rule 4), and the "Final amount not known yet" switch when the original is
+   payer (rule 3), split (rule 4), note (`expense-notes.md`), and the "Final amount not known yet" switch when the original is
    still pending (it can be turned off, as this is a new expense).
    - The amount is the saved total, tax included, so "Add tax" starts off (same as editing).
    - **Not copied**: the date (it's added now), the exchange rate and charged amount (today's rate,

@@ -11,6 +11,7 @@
     <string name="activity">動態</string>
     <string name="add">新增</string>
     <string name="add_a_comment">新增留言</string>
+    <string name="add_a_note_optional">新增備註（選填）</string>
     <string name="add_again">再次新增</string>
     <string name="add_at_least_one_item">請至少新增一個項目。</string>
     <string name="add_expense">新增支出</string>
@@ -293,6 +294,9 @@
     <string name="not_selected_text">未選取</string>
     <string name="not_sent_tap_to_retry">未傳送。點一下重試。</string>
     <string name="not_set">未設定</string>
+    <string name="note">備註</string>
+    <string name="note_changed">備註已變更</string>
+    <string name="notes_can_be_at_most_1000_characters">備註最多 1000 個字元。</string>
     <string name="nothing_found">找不到內容</string>
     <string name="nothing_to_export">沒有可匯出的內容</string>
     <string name="notice">提示</string>

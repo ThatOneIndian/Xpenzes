@@ -92,6 +92,8 @@ create table public.expenses (
   quoted_amount numeric,                              -- the quote; set while pending, frozen at finalize
   finalized_at timestamptz,
   finalized_by uuid references public.profiles(id),
+  note text                                           -- optional free text (20261222120000, specs/expense-notes.md)
+    constraint expenses_note_length check (char_length(note) between 1 and 1000),
   constraint expenses_receipt_path_matches_group check (public._valid_receipt_path(group_id, receipt_path)),
   constraint expenses_pending_not_settlement check (not (is_pending and category = 'settlement')),
   constraint expenses_pending_has_quote check (not is_pending or quoted_amount is not null),
@@ -120,7 +122,9 @@ create table public.recurring_expenses (
   splits jsonb not null,                              -- [{user_id, amount_owed}]
   frequency text not null check (frequency in ('weekly', 'monthly')),
   next_run date not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  note text                                           -- copied to every expense it creates (20261222120000)
+    constraint recurring_expenses_note_length check (char_length(note) between 1 and 1000)
 );
 
 create table public.friends (
@@ -824,6 +828,9 @@ begin
       if p_old.receipt_path is distinct from p_expense.receipt_path then
         v_changes := v_changes || 'receipt'::text;
       end if;
+      if p_old.note is distinct from p_expense.note then
+        v_changes := v_changes || 'note'::text;  -- specs/expense-notes.md
+      end if;
       if cardinality(v_changes) = 0 then
         return;  -- saved unchanged: nothing to log
       end if;
@@ -853,6 +860,24 @@ revoke execute on function public._log_expense_activity(text, public.expenses, u
 
 -- SECURITY DEFINER; checks caller, payer and split members are accepted group members.
 -- Expense notifications carry kind 'expense_added' + params (20261209120000).
+-- Trims a note (specs/expense-notes.md rule 2; blank becomes null) and rejects one over 1000 characters.
+create or replace function public._clean_expense_note(p_note text)
+returns text
+language plpgsql
+immutable
+set search_path to 'public'
+as $function$
+declare
+  v_note text := nullif(btrim(p_note, (select string_agg(chr(c), '') from unnest(array[9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279]) c)), '');
+begin
+  if char_length(v_note) > 1000 then
+    raise exception 'Notes can be at most 1000 characters.';
+  end if;
+  return v_note;
+end;
+$function$;
+revoke execute on function public._clean_expense_note(text) from public, anon, authenticated;
+
 create or replace function public.create_expense_with_splits(p_expense jsonb, p_splits jsonb, p_frequency text default null::text)
 returns jsonb
 language plpgsql
@@ -877,6 +902,7 @@ begin
 
   select * into v_new from jsonb_populate_record(null::public.expenses, p_expense);
   perform public._check_expense_input(v_new.amount, p_splits);
+  v_new.note := public._clean_expense_note(v_new.note);  -- specs/expense-notes.md
 
   if not public._is_group_member(v_new.group_id, auth.uid()) then
     raise exception 'You can only add expenses to groups you belong to';
@@ -902,10 +928,10 @@ begin
   end if;
 
   insert into public.expenses (group_id, paid_by, description, amount, currency, exchange_rate_to_usd, category, receipt_path,
-                               is_pending, quoted_amount)
+                               is_pending, quoted_amount, note)
   values (v_new.group_id, v_new.paid_by, v_new.description, v_new.amount, v_new.currency,
           v_new.exchange_rate_to_usd, coalesce(v_new.category, 'general'), v_new.receipt_path,
-          v_pending, case when v_pending then v_new.amount end)
+          v_pending, case when v_pending then v_new.amount end, v_new.note)
   returning * into v_expense;
 
   insert into public.expense_splits (expenses_id, user_id, amount_owed)
@@ -921,11 +947,12 @@ begin
 
   if p_frequency in ('weekly', 'monthly') then
     insert into public.recurring_expenses
-      (group_id, created_by, paid_by, description, amount, currency, exchange_rate_to_usd, category, splits, frequency, next_run)
+      (group_id, created_by, paid_by, description, amount, currency, exchange_rate_to_usd, category, splits, frequency, next_run, note)
     values
       (v_expense.group_id, auth.uid(), v_expense.paid_by, v_expense.description, v_expense.amount, v_expense.currency,
        v_expense.exchange_rate_to_usd, v_expense.category, p_splits, p_frequency,
-       case p_frequency when 'weekly' then current_date + 7 else (current_date + interval '1 month')::date end);
+       case p_frequency when 'weekly' then current_date + 7 else (current_date + interval '1 month')::date end,
+       v_expense.note);
   end if;
 
   -- Tell everyone who owes a share (except the person adding it). Settlements send their own message.
@@ -1000,6 +1027,7 @@ begin
   from public.expense_splits sp where sp.expenses_id = p_expense_id;
   select * into v_new from jsonb_populate_record(null::public.expenses, p_expense);
   perform public._check_expense_input(v_new.amount, p_splits);
+  v_new.note := public._clean_expense_note(v_new.note);  -- specs/expense-notes.md
 
   if not public._is_group_member(v_group, v_new.paid_by) then
     raise exception 'The payer must be a member of this group';
@@ -1022,6 +1050,8 @@ begin
     exchange_rate_to_usd = v_new.exchange_rate_to_usd,
     category = coalesce(v_new.category, expenses.category),
     receipt_path = coalesce(v_new.receipt_path, expenses.receipt_path),
+    -- Builds from before notes don't send the key: keep the saved note (20261222120000).
+    note = case when p_expense ? 'note' then v_new.note else expenses.note end,
     -- is_pending is never changed here (finalize_expense does that); while pending, the amount
     -- is the quote (20261214120000).
     quoted_amount = case when expenses.is_pending then v_new.amount else expenses.quoted_amount end
@@ -2007,8 +2037,8 @@ begin
 
     v_next := r.next_run;
     while v_next <= current_date loop
-      insert into public.expenses (group_id, paid_by, created_by, description, amount, currency, exchange_rate_to_usd, category)
-      values (r.group_id, r.paid_by, r.created_by, r.description, r.amount, r.currency, v_rate, r.category)
+      insert into public.expenses (group_id, paid_by, created_by, description, amount, currency, exchange_rate_to_usd, category, note)
+      values (r.group_id, r.paid_by, r.created_by, r.description, r.amount, r.currency, v_rate, r.category, r.note)
       returning id into v_expense_id;
 
       insert into public.expense_splits (expenses_id, user_id, amount_owed)
