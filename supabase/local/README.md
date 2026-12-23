@@ -59,6 +59,9 @@ adb -s <serial> install -r app/build/outputs/apk/local/app-local.apk
 adb -s <serial> shell am start -n com.hoshizora.xpenzes.local/com.hoshizora.xpenzes.MainActivity
 ```
 
+CI also keeps this APK for 7 days, so it can be installed without building:
+`gh run download <run id> -n xpenzes-local-apk`.
+
 Both install beside the normal test app and don't touch its sign-in. Debug, Release, TestFlight and Play
 builds are unaffected: they still read `ios/Secrets.xcconfig` / `android/local.properties`.
 
