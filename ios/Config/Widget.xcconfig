@@ -1,0 +1,12 @@
+// Build settings for the XpenzesWidget extension (specs/balance-widget.md). Same signing setup as the
+// app (Base.xcconfig), with the extension's own App Store profile: developer portal → Profiles → + →
+// App Store Connect → com.hoshizora.xpenzes.app.widget → named exactly as below. The App ID needs the
+// App Groups capability with group.com.hoshizora.xpenzes.app.
+DEVELOPMENT_TEAM = 3N3U6U7U32
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_STYLE[config=Release][sdk=iphoneos*] = Manual
+CODE_SIGN_IDENTITY[config=Release][sdk=iphoneos*] = Apple Distribution
+PROVISIONING_PROFILE_SPECIFIER[config=Release][sdk=iphoneos*] = Xpenzes Widget App Store
+CODE_SIGN_ENTITLEMENTS = Config/XpenzesWidget.entitlements
+
+#include? "../Secrets.xcconfig"

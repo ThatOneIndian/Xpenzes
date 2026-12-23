@@ -11,6 +11,7 @@ struct XpenzesApp: App {
     @State private var badge = NotificationBadge()
     @State private var chatUnread = ChatUnreadStore()
     @State private var language = LanguageStore.shared
+    @State private var appearance = AppearanceStore.shared
 
     var body: some Scene {
         WindowGroup {
@@ -22,12 +23,18 @@ struct XpenzesApp: App {
                 .environment(chatUnread)
                 .environment(language)
                 .environment(push)
-                .preferredColorScheme(.dark)
+                .environment(appearance)
+                .background(WindowAppearance(style: appearance.choice.interfaceStyle))
                 .tint(Theme.Colors.accent)
                 .task { await session.start() }
                 .onOpenURL { url in
                     // The Google sheet's redirect (com.googleusercontent.apps...:/oauth...).
                     if GIDSignIn.sharedInstance.handle(url) { return }
+                    // A tap on the balance widget (specs/balance-widget.md rule 8).
+                    if url == BalanceWidgetStore.homeURL {
+                        if session.route == .main { router.selectedTab = .home }
+                        return
+                    }
                     if let code = Invite.code(from: url.absoluteString) {
                         // Signed in: open Join now. Otherwise remember it for after sign-in (auth rule 7).
                         router.handleInvite(code: code, signedIn: session.route == .main)
@@ -36,6 +43,10 @@ struct XpenzesApp: App {
                         Task { await session.handle(url: url) }
                     }
                 }
+        }
+        // specs/balance-widget.md rule 3.3.
+        .backgroundTask(.appRefresh(BalanceWidgetUpdater.refreshTaskID)) {
+            await BalanceWidgetUpdater.shared.backgroundRefresh()
         }
     }
 }
@@ -49,6 +60,7 @@ struct AppRootView: View {
     @Environment(ChatUnreadStore.self) private var chatUnread
     @Environment(LanguageStore.self) private var language
     @Environment(PushManager.self) private var push
+    @Environment(\.scenePhase) private var scenePhase
     @State private var localeSync = LocaleSync()
 
     var body: some View {
@@ -76,6 +88,14 @@ struct AppRootView: View {
             guard route != nil, session.route == .main, session.userID != nil,
                   let route = push.takePendingRoute() else { return }
             open(route)
+        }
+        // specs/balance-widget.md rules 3.2 and 7.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .background, session.route == .main, session.userID != nil else { return }
+            Task { await BalanceWidgetUpdater.shared.appDidEnterBackground() }
+        }
+        .onChange(of: language.effective, initial: true) { _, effective in
+            BalanceWidgetUpdater.shared.setLanguage(effective)
         }
         .alert(session.notice?.title ?? "", isPresented: .constant(session.notice != nil)) {
             Button("OK") { session.notice = nil }

@@ -5,7 +5,8 @@ Legacy reference: `app/(app)/(tabs)/settings.tsx`, `app/(app)/profile.tsx`,
 `app/(app)/change-password.tsx`, `app/(app)/delete-account.tsx`, `utils/account.ts`
 
 ## Behavior
-**Settings tab**: profile summary, home currency picker, links to Profile, Change Password,
+**Settings tab**: profile summary, home currency picker, language (`localization.md`),
+appearance (`appearance.md`), links to Profile, Change Password,
 Delete Account, and Sign Out.
 1. Home currency: see `balances.md` rule 6. On failure show
    "Could not save your home currency. Please try again." and roll back.

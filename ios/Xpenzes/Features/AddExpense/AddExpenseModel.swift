@@ -23,6 +23,8 @@ struct ExpenseDraft: Codable, Equatable {
     var customSplits: [String: String] = [:]
     /// Rule 15. Optional so drafts saved before % existed still decode.
     var percentSplits: [String: String]?
+    /// Rule 17. Optional for the same reason.
+    var shareSplits: [String: String]?
     var involvedMembers: [String] = []
     var category = "general"
     var isCategoryPicked = false
@@ -184,6 +186,8 @@ final class AddExpenseModel {
     var mode: ExpenseMath.SplitMode = .equal { didSet { saveDraft() } }
     var customAmounts: [UUID: String] = [:] { didSet { saveDraft() } }
     var percentTexts: [UUID: String] = [:] { didSet { saveDraft() } }
+    /// Rule 17: numbers of shares as typed (blank = 1).
+    var shareTexts: [UUID: String] = [:] { didSet { saveDraft() } }
     var taxEnabled = false
     var taxText = ""
     var frequency: ExpenseFrequency = .none { didSet { saveDraft() } }
@@ -250,6 +254,11 @@ final class AddExpenseModel {
         Dictionary(uniqueKeysWithValues: percentTexts.map { ($0.key.uuidString, $0.value) })
     }
 
+    private var sharesByString: [String: String] {
+        Dictionary(uniqueKeysWithValues: shareTexts.map { ($0.key.uuidString, $0.value) })
+    }
+
+    var totalShares: Decimal { ExpenseMath.totalShares(sharesByString, involved: involvedInOrder) }
     var remainingPercent: Decimal { ExpenseMath.remainingPercent(percentByString, involved: involvedInOrder) }
 
     /// Invalid tax counts as none in the preview; saving reports it.
@@ -264,7 +273,7 @@ final class AddExpenseModel {
     /// Rule 14: the custom amounts "Split remaining" would set, or nil when it isn't offered.
     var splitRemainingResult: [UUID: String]? {
         let result: [String: String]? = switch mode {
-        case .equal: nil
+        case .equal, .shares: nil
         case .custom: ExpenseMath.splitRemaining(amountText: amountText, customAmounts: customByString,
                                                  involved: involvedInOrder, currency: currency)
         case .percent: ExpenseMath.percentSplitRemaining(percentByString, involved: involvedInOrder)
@@ -290,8 +299,26 @@ final class AddExpenseModel {
         }
         let rows = ExpenseMath.splitsForSave(memberIDs: memberOrder, involved: Set(involvedInOrder), mode: mode,
                                              customAmounts: customByString, totalUnits: totalUnits, currency: currency,
-                                             percents: percentByString)
+                                             percents: percentByString, shareCounts: sharesByString)
         return Dictionary(uniqueKeysWithValues: rows.compactMap { row in UUID(uuidString: row.id).map { ($0, row.amount) } })
+    }
+
+    /// Rules 13 and 16: an operator key adds its symbol to the focused field.
+    func insert(_ op: AmountOperator, into field: MathField) {
+        switch field {
+        case .amount: amountText += op.symbol
+        case .share(let id): customAmounts[id, default: ""] += op.symbol
+        }
+    }
+
+    /// Rules 13.5 and 16.3: leaving a field replaces a valid expression with its result.
+    func evaluate(_ field: MathField) {
+        switch field {
+        case .amount:
+            if let result = ExpenseMath.evaluatedText(amountText, currency: currency) { amountText = result }
+        case .share(let id):
+            if let result = ExpenseMath.evaluatedShareText(customAmounts[id] ?? "", currency: currency) { customAmounts[id] = result }
+        }
     }
 
     // MARK: Load
@@ -386,6 +413,7 @@ final class AddExpenseModel {
         mode = d.splitMode
         customAmounts = Dictionary(uniqueKeysWithValues: d.customSplits.compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
         percentTexts = Dictionary(uniqueKeysWithValues: (d.percentSplits ?? [:]).compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
+        shareTexts = Dictionary(uniqueKeysWithValues: (d.shareSplits ?? [:]).compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
         let restored = Set(d.involvedMembers.compactMap(UUID.init(uuidString:))).intersection(memberIDs)
         if !restored.isEmpty { involved = restored }
         category = d.category
@@ -400,6 +428,7 @@ final class AddExpenseModel {
         ExpenseDraft(description: description, amount: amountText, currency: currency.code,
                      paidBy: paidBy?.uuidString, splitMode: mode,
                      customSplits: customByString, percentSplits: percentByString.isEmpty ? nil : percentByString,
+                     shareSplits: sharesByString.isEmpty ? nil : sharesByString,
                      involvedMembers: involvedInOrder,
                      category: category, isCategoryPicked: isCategoryPicked, frequency: frequency,
                      isPending: isPending ? true : nil)
@@ -450,7 +479,8 @@ final class AddExpenseModel {
     func save(today: RatesToUSD, home: Currency) async {
         if let error = ExpenseMath.validate(description: description, amountText: amountText, involved: involvedInOrder,
                                             mode: mode, customAmounts: customByString, currency: currency,
-                                            taxText: taxEnabled ? taxText : nil, percents: percentByString) {
+                                            taxText: taxEnabled ? taxText : nil, percents: percentByString,
+                                            shareCounts: sharesByString) {
             alert = (error.title, error.message)
             return
         }
@@ -469,7 +499,7 @@ final class AddExpenseModel {
         defer { isSaving = false }
         let splits = ExpenseMath.splitsForSave(memberIDs: memberOrder, involved: Set(involvedInOrder), mode: mode,
                                                customAmounts: customByString, totalUnits: totalUnits, currency: currency,
-                                               percents: percentByString)
+                                               percents: percentByString, shareCounts: sharesByString)
         // Rule 9: upload a new receipt photo first; if that fails, still save the expense.
         var newReceiptPath: String?
         var photoFailed = false

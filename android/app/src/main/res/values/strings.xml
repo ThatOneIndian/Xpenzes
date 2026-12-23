@@ -32,8 +32,12 @@
     <string name="allow_camera_access_in_settings_to_photograph_receipts">Allow camera access in Settings to photograph receipts.</string>
     <string name="already_have_an_account_sign_in">Already have an account? Sign In</string>
     <string name="amount_n_n2">Amount: %1$s → %2$s</string>
+    <string name="appearance">Appearance</string>
+    <string name="archive_group">Archive group</string>
+    <string name="archived_n">Archived (%1$s)</string>
     <string name="assign_at_least_one_item_to_someone">Assign at least one item to someone.</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">At least one group member must be included to split the bill.</string>
+    <string name="at_least_one_person_needs_a_share_above_0">At least one person needs a share above 0.</string>
     <string name="back">Back</string>
     <string name="balance_by_currency">Balance by currency</string>
     <string name="balances">Balances</string>
@@ -100,6 +104,7 @@
     <string name="custom">Custom</string>
     <string name="custom_amounts_cant_be_negative">Custom amounts can\'t be negative.</string>
     <string name="custom_amounts_must_be_valid_numbers">Custom amounts must be valid numbers.</string>
+    <string name="dark">Dark</string>
     <string name="decline">Decline</string>
     <string name="default_currency">Default currency</string>
     <string name="delete">Delete</string>
@@ -144,6 +149,7 @@
     <string name="equal">Equal</string>
     <string name="error">Error</string>
     <string name="everyone_is_square_no_open_debts">Everyone is square! No open debts. ✓</string>
+    <string name="expense_deleted">Expense deleted</string>
     <string name="expense_finalized">Expense Finalized</string>
     <string name="expenses">Expenses</string>
     <string name="export">Export</string>
@@ -180,6 +186,7 @@
     <string name="incorrect_password">Incorrect Password</string>
     <string name="invalid_amount">Invalid Amount</string>
     <string name="invalid_percentage">Invalid Percentage</string>
+    <string name="invalid_shares">Invalid Shares</string>
     <string name="invalid_tax">Invalid Tax</string>
     <string name="invite">Invite</string>
     <string name="invite_friends">Invite friends</string>
@@ -195,6 +202,7 @@
     <string name="leave">Leave</string>
     <string name="leave_group">Leave group</string>
     <string name="leave_n">Leave %1$s?</string>
+    <string name="light">Light</string>
     <string name="link_expired">Link expired</string>
     <string name="load_more">Load more</string>
     <string name="loading_earlier_messages">Loading earlier messages…</string>
@@ -295,6 +303,7 @@
     <string name="ok">OK</string>
     <string name="only_the_two_people_in_this_debt_can_settle_it">Only the two people in this debt can settle it.</string>
     <string name="open_n">Open %1$s</string>
+    <string name="open_xpenzes_to_see_your_balance">Open Xpenzes to see your balance.</string>
     <string name="or">or</string>
     <string name="overpayment_error">Overpayment Error</string>
     <string name="owed_n">Owed: %1$s</string>
@@ -309,6 +318,7 @@
     <string name="passwords_dont_match">Passwords Don\'t Match</string>
     <string name="pay_n_with">Pay %1$s with</string>
     <string name="payer_changed">Payer changed</string>
+    <string name="payment_deleted">Payment deleted</string>
     <string name="payment_received">Payment Received</string>
     <string name="payment_reminder">Payment Reminder</string>
     <string name="paypal_me_link_name">PayPal.me link name</string>
@@ -384,6 +394,8 @@
     <string name="settlement_failed">Settlement Failed</string>
     <string name="share">Share</string>
     <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">Share is each person\'s part of the spending. Settle-ups aren\'t counted, so this isn\'t what anyone owes.</string>
+    <string name="shares">Shares</string>
+    <string name="shares_must_be_numbers_from_0_to_1000">Shares must be numbers from 0 to 1000.</string>
     <string name="shares_scale_with_tax_so_they_add_up_to_the_total">Shares scale with tax so they add up to the total.</string>
     <string name="shopping">Shopping</string>
     <string name="show_all">Show all</string>
@@ -449,6 +461,7 @@
     <string name="too_short">Too Short</string>
     <string name="total">Total</string>
     <string name="total_n">Total %1$s</string>
+    <string name="total_shares_n">Total shares: %1$s</string>
     <string name="total_spent">Total spent</string>
     <string name="total_with_tax_n">Total with tax: %1$s</string>
     <string name="total_youve_paid">Total you\'ve paid</string>
@@ -459,7 +472,9 @@
     <string name="type_or_paste_receipt_text">Type or paste receipt text</string>
     <string name="type_the_email_address_on_your_account_exactly">Type the email address on your account exactly.</string>
     <string name="type_your_email_to_continue">Type your email to continue.</string>
+    <string name="unarchive_group">Unarchive group</string>
     <string name="unbalanced_split">Unbalanced Split</string>
+    <string name="undo">Undo</string>
     <string name="unknown">Unknown</string>
     <string name="unknown_group">Unknown Group</string>
     <string name="unknown_member">Unknown member</string>
@@ -469,6 +484,7 @@
     <string name="unpin">Unpin</string>
     <string name="update">Update</string>
     <string name="update_error">Update Error</string>
+    <string name="updated_n">Updated %1$s</string>
     <string name="use_only_letters_and_numbers">Use only letters and numbers.</string>
     <string name="use_only_letters_numbers_and">Use only letters, numbers, - and _.</string>
     <string name="use_these_amounts">Use these amounts</string>
@@ -506,6 +522,7 @@
     <string name="you_owe_n">You owe %1$s</string>
     <string name="you_owe_n_2">you owe %1$s</string>
     <string name="you_wont_be_able_to_sign_in_with_n_any_more">You won\'t be able to sign in with %1$s any more.</string>
+    <string name="youll_have_a_few_seconds_to_undo">You\'ll have a few seconds to undo.</string>
     <string name="youll_no_longer_see_this_groups_expenses_or_chat_your_past_e">You\'ll no longer see this group\'s expenses or chat. Your past expenses stay in the group.</string>
     <string name="your_account_has_been_deleted_sorry_to_see_you_go">Your account has been deleted. Sorry to see you go!</string>
     <string name="your_current_password_is_incorrect">Your current password is incorrect.</string>

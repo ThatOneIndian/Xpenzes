@@ -8,13 +8,19 @@ final class GroupsModel {
     private(set) var groups: [GroupSummary] = []
     private(set) var debts: [PairDebt] = []
     private(set) var pins: [UUID] = []
+    /// archive-group.md
+    private(set) var archivedIDs: Set<UUID> = []
 
     func load(userID: UUID) async {
         pins = GroupPins(userID: userID).ids
         do {
             async let groups = GroupsAPI.myGroups(userID: userID)
             async let debts = BalancesAPI.pairDebts()
-            (self.groups, self.debts) = try await (groups, debts)
+            // Best effort (archive-group.md rule 9): if it can't be read, keep what we last knew.
+            async let archived = try? GroupArchiveAPI.archivedIDs()
+            let loaded = try await (groups, debts)
+            if let archived = await archived { archivedIDs = archived }
+            (self.groups, self.debts) = loaded
             phase = .loaded
         } catch is CancellationError {
             return
@@ -29,7 +35,7 @@ final class GroupsModel {
         self.pins = pins.ids
     }
 
-    var sortedGroups: [GroupSummary] { GroupPins.sorted(groups, pins: pins) }
+    var sections: GroupArchive.Sections { GroupArchive.sections(groups, pins: pins, archived: archivedIDs) }
 }
 
 struct GroupsView: View {
@@ -38,6 +44,7 @@ struct GroupsView: View {
     @Environment(AppRouter.self) private var router
     @Environment(ChatUnreadStore.self) private var chatUnread
     @State private var model = GroupsModel()
+    @State private var showArchived = false
 
     var body: some View {
         @Bindable var router = router
@@ -83,13 +90,26 @@ struct GroupsView: View {
                                 .accessibilityIdentifier("groups_empty")
                         }
                         let summary = session.userID.map { BalanceSummary.summarize(model.debts, for: $0, value: prefs.converter.value) }
-                        ForEach(model.sortedGroups) { group in
+                        let sections = model.sections
+                        ForEach(sections.active) { group in
                             GroupRow(group: group,
                                      net: summary?.netByGroup[group.id] ?? 0,
                                      currency: prefs.homeCurrency,
                                      isPinned: model.pins.contains(group.id),
-                                     unread: chatUnread.count(for: group.id)) {
-                                if let id = session.userID { model.togglePin(group.id, userID: id) }
+                                     unread: chatUnread.count(for: group.id),
+                                     onPin: { if let id = session.userID { model.togglePin(group.id, userID: id) } })
+                        }
+                        if !sections.archived.isEmpty {
+                            archivedToggle(count: sections.archived.count)
+                            if showArchived {
+                                ForEach(sections.archived, id: \.archivedRowID) { group in
+                                    GroupRow(group: group,
+                                             net: summary?.netByGroup[group.id] ?? 0,
+                                             currency: prefs.homeCurrency,
+                                             isPinned: false,
+                                             unread: chatUnread.count(for: group.id),
+                                             onPin: nil)
+                                }
                             }
                         }
                     }
@@ -115,8 +135,25 @@ struct GroupsView: View {
         .onAppear { Task { await reload() }; chatUnread.refresh() }
     }
 
+    private func archivedToggle(count: Int) -> some View {
+        Button { withAnimation { showArchived.toggle() } } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "archivebox")
+                Text("Archived (\(count))")
+                Spacer()
+                Image(systemName: showArchived ? "chevron.up" : "chevron.down")
+            }
+            .font(Theme.body(Theme.FontSize.body, .medium))
+            .foregroundStyle(Theme.Colors.textMuted)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("archived_groups_toggle")
+    }
+
     private func reload() async {
         guard let id = session.userID else { return }
+        await ExpenseDeleteQueue.shared.flush() // undo-delete.md rule 5: balances without it
         await model.load(userID: id)
     }
 }
@@ -127,7 +164,8 @@ private struct GroupRow: View {
     let currency: Currency
     let isPinned: Bool
     let unread: Int
-    let onPin: () -> Void
+    /// nil hides the pin button (archived groups).
+    let onPin: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -149,13 +187,15 @@ private struct GroupRow: View {
             }
             .accessibilityIdentifier("group_row_\(group.id.uuidString.lowercased())")
 
-            Button(action: onPin) {
-                Image(systemName: isPinned ? "pin.fill" : "pin")
-                    .foregroundStyle(isPinned ? Theme.Colors.accent : Theme.Colors.textMuted)
-                    .frame(width: 44, height: 44)
+            if let onPin {
+                Button(action: onPin) {
+                    Image(systemName: isPinned ? "pin.fill" : "pin")
+                        .foregroundStyle(isPinned ? Theme.Colors.accent : Theme.Colors.textMuted)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(isPinned ? "Unpin" : "Pin")
+                .accessibilityIdentifier("group_pin_button_\(group.id.uuidString.lowercased())")
             }
-            .accessibilityLabel(isPinned ? "Unpin" : "Pin")
-            .accessibilityIdentifier("group_pin_button_\(group.id.uuidString.lowercased())")
         }
         .padding(16)
         .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.lg))

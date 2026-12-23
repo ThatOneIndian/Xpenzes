@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.str
+import com.hoshizora.xpenzes.feature.widget.BalanceWidget
 
 /** App-wide auth state and the routing gate (specs/auth.md rules 1, 2, 6 and 9). Activity-scoped. */
 class SessionViewModel(app: Application) : AndroidViewModel(app) {
@@ -83,6 +84,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                         onSession(status.session.user?.id, status.session.user?.email)
                     }
                     is SessionStatus.NotAuthenticated -> {
+                        BalanceWidget.clear(getApplication()) // specs/balance-widget.md rule 5
                         _userId.value = null
                         _email.value = null
                         profile.value = ProfileState.Unknown

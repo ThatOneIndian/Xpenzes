@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -54,6 +55,8 @@ import com.hoshizora.xpenzes.feature.balances.HomeConverter
 import com.hoshizora.xpenzes.feature.balances.PeopleNet
 import com.hoshizora.xpenzes.feature.balances.PersonNet
 import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
+import com.hoshizora.xpenzes.feature.widget.BalanceTotals
+import com.hoshizora.xpenzes.feature.widget.BalanceWidget
 import com.hoshizora.xpenzes.ui.components.MessageText
 import com.hoshizora.xpenzes.ui.components.PrimaryButton
 import com.hoshizora.xpenzes.ui.theme.DisplayFont
@@ -81,6 +84,13 @@ fun HomeScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onFriends: ()
         onPauseOrDispose { }
     }
     LaunchedEffect(prefs.loadedFor) { userId?.let { vm.load(it) } }
+
+    // specs/balance-widget.md rule 3.1: once both the debts and the home currency belong to this account.
+    val context = LocalContext.current
+    val widgetTotals = userId?.takeIf { state.phase == HomeUiState.Phase.Loaded && prefs.loadedFor == it }?.let { id ->
+        BalanceSummary.summarize(state.debts, id, prefs.converter::value).let { BalanceTotals(it.owed, it.owe, prefs.homeCurrency) }
+    }
+    LaunchedEffect(widgetTotals) { widgetTotals?.let { BalanceWidget.save(context, it) } }
 
     Column(Modifier.fillMaxSize().testTag("home_screen")) {
         Row(

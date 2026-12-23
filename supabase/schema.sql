@@ -15,7 +15,8 @@
 -- send-push edge function sender, flush_group_chat_pushes + cron; specs/notifications.md P7-P12) and
 -- migrations/20261215140000_group_default_currency.sql (groups.default_currency; specs/group-currency.md).
 -- migrations/20261215170000_reactions_mentions.sql (mentions columns, comment/message reactions,
--- comment_mention/chat_mention notifications; specs/reactions-mentions.md).
+-- comment_mention/chat_mention notifications; specs/reactions-mentions.md) and
+-- migrations/20261222114500_group_archives.sql (group_archives; specs/archive-group.md).
 
 -- Extensions in use: pgcrypto, uuid-ossp, pg_net (extensions schema), pg_cron, supabase_vault.
 
@@ -223,6 +224,19 @@ create table public.group_chat_reads (
 
 create index idx_group_chat_reads_user on public.group_chat_reads (user_id);
 
+-- Groups a member hid from their own list (migration 20261222114500, specs/archive-group.md).
+-- Keep group_members as the only foreign key: one to groups or profiles as well makes PostgREST
+-- see a join table, and the apps' group_members -> groups(...) / profiles(...) selects ambiguous.
+create table public.group_archives (
+  group_id uuid not null,
+  user_id uuid not null default auth.uid(),
+  archived_at timestamptz not null default now(),
+  primary key (group_id, user_id),
+  constraint group_archives_member_fkey foreign key (group_id, user_id)
+    references public.group_members (group_id, user_id) on delete cascade
+);
+create index idx_group_archives_user on public.group_archives (user_id);
+
 -- Reactions (migration 20261215170000, specs/reactions-mentions.md). Written directly via PostgREST:
 -- RLS + *_reactions_before_insert (caller, group_id, created_at, membership; no reactions on deleted messages).
 -- Palette (spec R1): thumbs up, red heart (with VS16), tears of joy, open mouth, crying, party popper.
@@ -348,6 +362,7 @@ alter table public.group_activity enable row level security;
 alter table public.group_messages enable row level security;
 alter table public.group_chat_reads enable row level security;
 alter table public.group_chat_push_queue enable row level security;
+alter table public.group_archives enable row level security;
 alter table public.expense_comment_reactions enable row level security;
 alter table public.group_message_reactions enable row level security;
 alter table public.push_tokens enable row level security;
@@ -458,6 +473,18 @@ create policy "Users read own chat state" on public.group_chat_reads for select 
 grant select, insert on public.group_messages to authenticated;
 grant update (body, mentions) on public.group_messages to authenticated;
 grant select on public.group_chat_reads to authenticated;
+
+-- group_archives: own rows only; accepted members of normal groups add; no update
+create policy "Users read own archived groups" on public.group_archives for select to authenticated
+  using (user_id = (select auth.uid()));
+create policy "Members archive a group for themselves" on public.group_archives for insert to authenticated
+  with check (user_id = (select auth.uid())
+              and public._is_group_member(group_id, (select auth.uid()))
+              and not public._is_direct_group(group_id));
+create policy "Users unarchive own groups" on public.group_archives for delete to authenticated
+  using (user_id = (select auth.uid()));
+grant select, delete on public.group_archives to authenticated;
+grant insert (group_id, user_id) on public.group_archives to authenticated;
 
 -- expense_comment_reactions / group_message_reactions: members read; add and remove their own; no update
 create policy "Members read comment reactions" on public.expense_comment_reactions for select to authenticated

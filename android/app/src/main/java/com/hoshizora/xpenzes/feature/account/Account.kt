@@ -42,6 +42,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hoshizora.xpenzes.core.AppAppearance
+import com.hoshizora.xpenzes.core.AppearanceStore
 import com.hoshizora.xpenzes.core.Backend
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
@@ -165,6 +167,7 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
     var profile by remember { mutableStateOf<AccountApi.Profile?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var currencyOpen by remember { mutableStateOf(false) }
+    var appearanceOpen by remember { mutableStateOf(false) }
     var showPayMethods by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(userId) { userId?.let { profile = runCatching { AccountApi.profile(it) }.getOrNull() } }
@@ -229,6 +232,27 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
                 Text(str(R.string.language), color = XpenzesColors.text, modifier = Modifier.weight(1f))
                 Text(LanguageStore.choice(context).nativeName ?: str(R.string.system_default), color = XpenzesColors.accent)
             }
+            // specs/appearance.md rule 1.
+            val activity = androidx.activity.compose.LocalActivity.current
+            var appearance by remember { mutableStateOf(AppearanceStore.choice(context)) }
+            Box {
+                Row(Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).clickable { appearanceOpen = true }
+                    .padding(16.dp).testTag("appearance_picker")) {
+                    Text(str(R.string.appearance), color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                    Text(appearanceLabel(appearance), color = XpenzesColors.accent)
+                }
+                DropdownMenu(modifier = Modifier.exposeTestTags(), expanded = appearanceOpen, onDismissRequest = { appearanceOpen = false }) {
+                    AppAppearance.entries.forEach { option ->
+                        DropdownMenuItem(text = { Text(appearanceLabel(option)) }, onClick = {
+                            appearanceOpen = false
+                            if (option != appearance && activity != null) {
+                                appearance = option
+                                AppearanceStore.select(activity, option)
+                            }
+                        })
+                    }
+                }
+            }
             Text(str(R.string.sign_in_methods), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
             SignInMethods.rows(identities, SignInMethods.googleAvailable, appleAvailable = false).forEach { method ->
                 Row(verticalAlignment = Alignment.CenterVertically,
@@ -273,6 +297,12 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
                 Text(str(R.string.disconnect), color = XpenzesColors.danger) } },
             dismissButton = { TextButton(onClick = { confirmDisconnect = null }) { Text(str(R.string.cancel)) } })
     }
+}
+
+private fun appearanceLabel(appearance: AppAppearance) = when (appearance) {
+    AppAppearance.System -> str(R.string.system_default)
+    AppAppearance.Light -> str(R.string.light)
+    AppAppearance.Dark -> str(R.string.dark)
 }
 
 /** Settings › Language (specs/localization.md). Choosing recreates the app in that language. */
