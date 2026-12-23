@@ -78,7 +78,7 @@ object GroupCsv {
                 e.createdAt.atOffset(ZoneOffset.UTC).toLocalDate().toString(),
                 e.description,
                 ExpenseCategory.of(e.category).label,
-                members.firstOrNull { it.userId == e.paidBy }?.fullName ?: "Former member",
+                payers(e, members),
                 ExpenseMath.text(e.amount, e.currency),
                 e.currency.code,
                 rate.stripTrailingZeros().toPlainString(),
@@ -87,6 +87,12 @@ object GroupCsv {
             ) + members.map { m -> shares.firstOrNull { it.expenseId == e.id && it.userId == m.userId }?.let { ExpenseMath.text(it.amount, e.currency) } ?: "" }
         }
         return Csv.make(listOf(header) + rows)
+    }
+
+    /** "Alex Kim", or "Alex Kim 8000 + Ken Ito 4000" (multiple-payers.md rule 8). */
+    private fun payers(e: GroupExpense, members: List<GroupMember>): String {
+        fun name(id: String?) = members.firstOrNull { it.userId == id }?.fullName ?: "Former member"
+        return if (e.payers.isEmpty()) name(e.paidBy) else e.payers.joinToString(" + ") { "${name(it.userId)} ${ExpenseMath.text(it.amount, e.currency)}" }
     }
 
     fun fileName(group: String, date: LocalDate = LocalDate.now()): String {

@@ -1,0 +1,33 @@
+{
+  "_doc": "specs/multiple-payers.md rules 2-3. resolve(texts, members in group order, total, currency). expected: paidBy = the main payer, payers = null when one person paid everything. error: 'invalid', or 'unbalanced' with what remains.",
+  "cases": [
+    { "name": "two payers, JPY", "members": ["a", "b", "c"], "total": "12000", "currency": "JPY", "texts": { "a": "8000", "b": "4000" },
+      "expected": { "paidBy": "a", "payers": [["a", "8000"], ["b", "4000"]] } },
+    { "name": "the main payer paid most, the list keeps member order", "members": ["a", "b", "c"], "total": "110.00", "currency": "USD", "texts": { "c": "70", "a": "40.00" },
+      "expected": { "paidBy": "c", "payers": [["a", "40.00"], ["c", "70.00"]] } },
+    { "name": "a tie goes to the earlier member", "members": ["a", "b", "c"], "total": "20", "currency": "USD", "texts": { "c": "10", "b": "10" },
+      "expected": { "paidBy": "b", "payers": [["b", "10.00"], ["c", "10.00"]] } },
+    { "name": "one amount is an ordinary expense", "members": ["a", "b"], "total": "9.99", "currency": "USD", "texts": { "a": "", "b": "9,99" },
+      "expected": { "paidBy": "b", "payers": null } },
+    { "name": "zero and blank aren't payers", "members": ["a", "b", "c"], "total": "1000", "currency": "TWD", "texts": { "a": "0", "b": " ", "c": "1000" },
+      "expected": { "paidBy": "c", "payers": null } },
+    { "name": "three payers, cents", "members": ["a", "b", "c"], "total": "10.00", "currency": "EUR", "texts": { "a": "3.33", "b": "3.33", "c": "3.34" },
+      "expected": { "paidBy": "c", "payers": [["a", "3.33"], ["b", "3.33"], ["c", "3.34"]] } },
+    { "name": "extra decimals round half up to the minor unit", "members": ["a", "b"], "total": "10.00", "currency": "USD", "texts": { "a": "5.005", "b": "4.99" },
+      "expected": { "paidBy": "a", "payers": [["a", "5.01"], ["b", "4.99"]] } },
+    { "name": "someone who isn't in the group is ignored", "members": ["a", "b"], "total": "10", "currency": "USD", "texts": { "a": "10", "x": "5" },
+      "expected": { "paidBy": "a", "payers": null } },
+    { "name": "too little", "members": ["a", "b"], "total": "12000", "currency": "JPY", "texts": { "a": "6000", "b": "5000" },
+      "error": { "code": "unbalanced", "remaining": "1000" } },
+    { "name": "one cent off is off", "members": ["a", "b"], "total": "10.00", "currency": "USD", "texts": { "a": "5", "b": "4.99" },
+      "error": { "code": "unbalanced", "remaining": "0.01" } },
+    { "name": "too much", "members": ["a", "b"], "total": "10.00", "currency": "USD", "texts": { "a": "10", "b": "2.50" },
+      "error": { "code": "unbalanced", "remaining": "-2.50" } },
+    { "name": "nothing entered", "members": ["a", "b"], "total": "10.00", "currency": "USD", "texts": {},
+      "error": { "code": "unbalanced", "remaining": "10.00" } },
+    { "name": "not a number", "members": ["a", "b"], "total": "10.00", "currency": "USD", "texts": { "a": "5+5" },
+      "error": { "code": "invalid" } },
+    { "name": "negative", "members": ["a", "b"], "total": "10.00", "currency": "USD", "texts": { "a": "15", "b": "-5" },
+      "error": { "code": "invalid" } }
+  ]
+}

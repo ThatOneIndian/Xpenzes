@@ -14,7 +14,8 @@ Work out who owes whom, and show totals in the user's home currency.
    `formatMoney` = sign, symbol, fixed decimals (`-€3.00`, `¥1200`, `NT$351`). No thousands separators.
 2. Every expense stores `exchange_rate_to_usd` (1 unit = X USD) at creation. If missing, use
    the built-in fallback (JPY 1/155, EUR 1.08, GBP 1.25, TWD 1/32, USD 1).
-3. **Pair debts** (per group, per pair of people): for each split where debtor ≠ payer, add
+3. **Pair debts** (per group, per pair of people; an expense several people paid for is first settled
+   by [multiple-payers](multiple-payers.md) rule 4): for each split where debtor ≠ payer, add
    the amount to that pair's running net, per currency.
    - If exactly one currency is still non-zero, the debt is in that currency, no conversion.
    - If several are non-zero, combine in USD using each expense's saved rate; `currency` is

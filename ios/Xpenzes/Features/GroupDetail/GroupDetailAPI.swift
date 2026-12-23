@@ -36,6 +36,17 @@ struct GroupExpense: Identifiable, Equatable, Sendable {
     var isPending = false
     /// The quote, kept after finalizing ("Quoted ¥12000"); nil for ordinary expenses.
     var quotedAmount: Decimal? = nil
+    /// specs/multiple-payers.md: two or more payers, `paidBy` being the main one; empty when
+    /// `paidBy` paid it all.
+    var payers: [ExpensePayer] = []
+
+    /// What each payer paid, whether one or several.
+    var paidAmounts: [ExpensePayer] {
+        payers.isEmpty ? paidBy.map { [ExpensePayer(userID: $0, amount: amount)] } ?? [] : payers
+    }
+    func isPayer(_ user: UUID?) -> Bool { user != nil && paidAmounts.contains { $0.userID == user } }
+    /// specs/expense-notes.md: optional free text; nil when there is none.
+    var note: String? = nil
 
     var isSettlement: Bool { HomeStats.isSettlement(category: category, description: description) }
 }
@@ -91,6 +102,8 @@ enum GroupDetailAPI {
         let exchange_rate_to_usd: String?
         let is_pending: Bool?
         let quoted_amount: String?
+        let payers: [PayerRow]?
+        let note: String?
         /// `[{"count": 2}]`; empty or absent means none.
         let expense_comments: [CommentCount]?
 
@@ -128,7 +141,7 @@ enum GroupDetailAPI {
             .order("id", ascending: true) // oldest first (leave-group.md rule 3.2)
             .execute().value
         async let expenses: [ExpenseRow] = client.from("expenses")
-            .select("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, expense_comments(count)")
+            .select("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, payers, note, expense_comments(count)")
             .eq("group_id", value: groupID).order("created_at", ascending: false)
             .execute().value
         async let debts = BalancesAPI.pairDebts(groupIDs: [groupID])
@@ -147,7 +160,7 @@ enum GroupDetailAPI {
                                 receiptPath: row.receipt_path, createdAt: row.created_at,
                                 rateToUSD: Money.parse(row.exchange_rate_to_usd), createdBy: row.created_by,
                                 commentCount: row.commentCount, isPending: row.is_pending ?? false,
-                                quotedAmount: Money.parse(row.quoted_amount))
+                                quotedAmount: Money.parse(row.quoted_amount), payers: PayerRow.parse(row.payers), note: row.note?.nilIfBlank)
         }
         // Only debts between current members (legacy behavior).
         let memberIDs = Set(data.members.map(\.userID))
@@ -182,6 +195,13 @@ enum GroupDetailAPI {
     static func deleteExpense(id: Int) async throws {
         let path: String? = try await Backend.client.rpc("delete_expense", params: ["p_expense_id": id]).execute().value
         if let path, !path.isEmpty { _ = try? await Backend.client.storage.from("receipts").remove(paths: [path]) }
+    }
+
+    /// undo-delete.md rule 8. False also when I can't see it any more (no longer a member).
+    static func expenseExists(id: Int) async throws -> Bool {
+        struct Row: Decodable { let id: Int }
+        let rows: [Row] = try await Backend.client.from("expenses").select("id").eq("id", value: id).execute().value
+        return !rows.isEmpty
     }
 
     /// Rule 3: owner only; removes the returned receipt photos (best effort).
@@ -235,7 +255,7 @@ enum GroupDetailLogic {
     static func formerMemberIDs(_ data: GroupDetailData) -> [UUID] {
         let members = Set(data.members.map(\.userID))
         var seen = Set<UUID>()
-        let ids = data.expenses.flatMap { [$0.paidBy, $0.createdBy].compactMap { $0 } } + data.shares.map(\.userID)
+        let ids = data.expenses.flatMap { e in e.paidAmounts.map(\.userID) + [e.createdBy].compactMap { $0 } } + data.shares.map(\.userID)
         return ids.filter { !members.contains($0) && seen.insert($0).inserted }
     }
 
@@ -256,8 +276,8 @@ enum GroupDetailLogic {
         return expenses.filter { expense in
             if let category, (expense.category ?? "general") != category { return false }
             guard !q.isEmpty else { return true }
-            let payer = members.first { $0.userID == expense.paidBy }?.fullName ?? ""
-            return "\(expense.description) \(payer) \(ExpenseCategory.of(expense.category).label)".lowercased().contains(q)
+            let payers = expense.paidAmounts.compactMap { p in members.first { $0.userID == p.userID }?.fullName }.joined(separator: " ")
+            return "\(expense.description) \(payers) \(ExpenseCategory.of(expense.category).label)".lowercased().contains(q)
         }
     }
 
@@ -278,15 +298,20 @@ enum GroupDetailLogic {
         .joined(separator: " + ")
     }
 
-    /// Rule 1: the person who added it, the payer, or the group owner.
-    static func canManage(_ expense: GroupExpense, me: UUID?, owner: UUID?) -> Bool {
-        guard let me else { return false }
-        return expense.createdBy == me || expense.paidBy == me || owner == me
+    /// multiple-payers.md: "Ken", or "Ken +1" with the number of other payers.
+    static func payerLabel(_ expense: GroupExpense, mainPayer: String) -> String {
+        expense.payers.count > 1 ? "\(mainPayer) +\(expense.payers.count - 1)" : mainPayer
     }
 
-    /// Rule 1: "Added by <first name>" when someone other than the payer added it.
+    /// Rule 1: the person who added it, any payer, or the group owner.
+    static func canManage(_ expense: GroupExpense, me: UUID?, owner: UUID?) -> Bool {
+        guard let me else { return false }
+        return expense.createdBy == me || expense.isPayer(me) || owner == me
+    }
+
+    /// Rule 1: "Added by <first name>" when someone who didn't pay added it.
     static func addedByText(_ expense: GroupExpense, members: [GroupMember], me: UUID?) -> String? {
-        guard let creator = expense.createdBy, creator != expense.paidBy else { return nil }
+        guard let creator = expense.createdBy, !expense.isPayer(creator) else { return nil }
         if creator == me { return String(localized: "Added by you", bundle: .ui) }
         guard let name = members.first(where: { $0.userID == creator })?.firstName else {
             return String(localized: "Added by a former member", bundle: .ui)

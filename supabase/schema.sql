@@ -15,7 +15,8 @@
 -- send-push edge function sender, flush_group_chat_pushes + cron; specs/notifications.md P7-P12) and
 -- migrations/20261215140000_group_default_currency.sql (groups.default_currency; specs/group-currency.md).
 -- migrations/20261215170000_reactions_mentions.sql (mentions columns, comment/message reactions,
--- comment_mention/chat_mention notifications; specs/reactions-mentions.md) and
+-- comment_mention/chat_mention notifications; specs/reactions-mentions.md),
+-- migrations/20261222114500_group_archives.sql (group_archives; specs/archive-group.md) and
 -- migrations/20261222130000_chat_photos.sql (group_messages.photo_*, chat_photo_deletions, bucket
 -- chat-photos; specs/chat-photos.md).
 
@@ -93,10 +94,16 @@ create table public.expenses (
   quoted_amount numeric,                              -- the quote; set while pending, frozen at finalize
   finalized_at timestamptz,
   finalized_by uuid references public.profiles(id),
+  note text                                           -- optional free text (20261222120000, specs/expense-notes.md)
+    constraint expenses_note_length check (char_length(note) between 1 and 1000),
+  payers jsonb,                                       -- several payers: [{user_id, amount_paid (text)}], paid_by = who paid
+                                                      -- most; null = paid_by paid it all (20261222140000)
   constraint expenses_receipt_path_matches_group check (public._valid_receipt_path(group_id, receipt_path)),
   constraint expenses_pending_not_settlement check (not (is_pending and category = 'settlement')),
   constraint expenses_pending_has_quote check (not is_pending or quoted_amount is not null),
-  constraint expenses_finalized_not_pending check (finalized_at is null or not is_pending)
+  constraint expenses_finalized_not_pending check (finalized_at is null or not is_pending),
+  constraint expenses_payers_valid check (payers is null or (not is_pending and category <> 'settlement'
+    and public._payers_ok(payers, amount, paid_by)))
 );
 create index idx_expenses_pending on public.expenses (group_id) where is_pending;  -- 20261214120000
 
@@ -121,7 +128,9 @@ create table public.recurring_expenses (
   splits jsonb not null,                              -- [{user_id, amount_owed}]
   frequency text not null check (frequency in ('weekly', 'monthly')),
   next_run date not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  note text                                           -- copied to every expense it creates (20261222120000)
+    constraint recurring_expenses_note_length check (char_length(note) between 1 and 1000)
 );
 
 create table public.friends (
@@ -234,6 +243,19 @@ create table public.group_chat_reads (
 );
 
 create index idx_group_chat_reads_user on public.group_chat_reads (user_id);
+
+-- Groups a member hid from their own list (migration 20261222114500, specs/archive-group.md).
+-- Keep group_members as the only foreign key: one to groups or profiles as well makes PostgREST
+-- see a join table, and the apps' group_members -> groups(...) / profiles(...) selects ambiguous.
+create table public.group_archives (
+  group_id uuid not null,
+  user_id uuid not null default auth.uid(),
+  archived_at timestamptz not null default now(),
+  primary key (group_id, user_id),
+  constraint group_archives_member_fkey foreign key (group_id, user_id)
+    references public.group_members (group_id, user_id) on delete cascade
+);
+create index idx_group_archives_user on public.group_archives (user_id);
 
 -- Reactions (migration 20261215170000, specs/reactions-mentions.md). Written directly via PostgREST:
 -- RLS + *_reactions_before_insert (caller, group_id, created_at, membership; no reactions on deleted messages).
@@ -360,6 +382,7 @@ alter table public.group_activity enable row level security;
 alter table public.group_messages enable row level security;
 alter table public.group_chat_reads enable row level security;
 alter table public.group_chat_push_queue enable row level security;
+alter table public.group_archives enable row level security;
 alter table public.expense_comment_reactions enable row level security;
 alter table public.group_message_reactions enable row level security;
 alter table public.push_tokens enable row level security;
@@ -470,6 +493,18 @@ create policy "Users read own chat state" on public.group_chat_reads for select 
 grant select, insert on public.group_messages to authenticated;
 grant update (body, mentions) on public.group_messages to authenticated;
 grant select on public.group_chat_reads to authenticated;
+
+-- group_archives: own rows only; accepted members of normal groups add; no update
+create policy "Users read own archived groups" on public.group_archives for select to authenticated
+  using (user_id = (select auth.uid()));
+create policy "Members archive a group for themselves" on public.group_archives for insert to authenticated
+  with check (user_id = (select auth.uid())
+              and public._is_group_member(group_id, (select auth.uid()))
+              and not public._is_direct_group(group_id));
+create policy "Users unarchive own groups" on public.group_archives for delete to authenticated
+  using (user_id = (select auth.uid()));
+grant select, delete on public.group_archives to authenticated;
+grant insert (group_id, user_id) on public.group_archives to authenticated;
 
 -- expense_comment_reactions / group_message_reactions: members read; add and remove their own; no update
 create policy "Members read comment reactions" on public.expense_comment_reactions for select to authenticated
@@ -622,7 +657,7 @@ create policy "Users remove noted chat photos" on storage.objects for delete to 
 -- they are callable over /rest/v1/rpc, so they must not reveal other people's friendships or
 -- memberships.
 
--- Payer or owner, and still an accepted member of the group.
+-- Creator, any payer or owner, and still an accepted member of the group.
 create or replace function public._can_manage_expense(p_expense_id bigint)
 returns boolean
 language sql
@@ -634,7 +669,8 @@ as $function$
     select 1 from public.expenses e
     join public.groups g on g.id = e.group_id
     where e.id = p_expense_id
-      and (e.created_by = auth.uid() or e.paid_by = auth.uid() or g.created_by = auth.uid())
+      and (e.created_by = auth.uid() or e.paid_by = auth.uid() or g.created_by = auth.uid()
+           or e.payers @> jsonb_build_array(jsonb_build_object('user_id', auth.uid())))
       and public._is_group_member(e.group_id, auth.uid())
   );
 $function$;
@@ -755,6 +791,100 @@ $$;
 
 revoke execute on function public._check_expense_input(numeric, jsonb) from public, anon, authenticated;
 
+-- Several people paying for one expense (migrations/20261222140000_multiple_payers.sql,
+-- specs/multiple-payers.md). Backs CHECK expenses_payers_valid: two or more distinct people,
+-- positive amounts that add up to the expense exactly, the main payer among them.
+create or replace function public._payers_ok(p_payers jsonb, p_amount numeric, p_paid_by uuid)
+returns boolean
+language sql
+immutable
+set search_path to 'public'
+as $function$
+  select coalesce(
+    count(*) >= 2
+    and count(*) = count(distinct (p ->> 'user_id')::uuid)
+    and bool_and((p ->> 'amount_paid')::numeric > 0)
+    and sum((p ->> 'amount_paid')::numeric) = p_amount
+    and bool_or((p ->> 'user_id')::uuid = p_paid_by), false)
+  from jsonb_array_elements(case when jsonb_typeof(p_payers) = 'array' then p_payers else '[]'::jsonb end) p;
+$function$;
+
+-- Checks p_expense's payers and returns them as saved (lowercase ids, amounts as text), or null
+-- when paid_by paid it all.
+create or replace function public._normalize_payers(p_expense public.expenses)
+returns jsonb
+language plpgsql
+stable
+set search_path to 'public'
+as $function$
+declare
+  v_payers jsonb;
+begin
+  if p_expense.payers is null or jsonb_typeof(p_expense.payers) = 'null' then
+    return null;
+  end if;
+  if jsonb_typeof(p_expense.payers) <> 'array' then
+    raise exception 'The payers must be a list';
+  end if;
+  select jsonb_agg(jsonb_build_object('user_id', (p.value ->> 'user_id')::uuid,
+                                      'amount_paid', trim_scale((p.value ->> 'amount_paid')::numeric)::text)
+                   order by p.ordinality)
+    into v_payers
+  from jsonb_array_elements(p_expense.payers) with ordinality p;
+  if not public._payers_ok(v_payers, p_expense.amount, p_expense.paid_by) then
+    raise exception 'The amounts paid must be positive, from different people, and add up to the total';
+  end if;
+  if coalesce(p_expense.is_pending, false) then
+    raise exception 'A pending expense can have only one payer';
+  end if;
+  if coalesce(p_expense.category, 'general') = 'settlement' then
+    raise exception 'A settlement can have only one payer';
+  end if;
+  return v_payers;
+end;
+$function$;
+
+revoke execute on function public._normalize_payers(public.expenses) from public, anon, authenticated;
+
+-- Who owes whom for one expense with several payers (rule 4). Everyone's position is paid minus
+-- share; debtors pay creditors, largest first on both sides (ties: saved order), until both sides
+-- are used up. Laid end to end, each side covers the same length, so what a debtor pays a creditor
+-- is where their stretches overlap: exact, no rounding.
+-- p_shares: [{user_id, amount_owed}] in split order.
+create or replace function public._multi_payer_debts(p_payers jsonb, p_shares jsonb)
+returns table (debtor_id uuid, creditor_id uuid, amount numeric)
+language sql
+immutable
+set search_path to 'public'
+as $function$
+  with paid as (
+    select (p.value ->> 'user_id')::uuid as user_id, (p.value ->> 'amount_paid')::numeric as amount, p.ordinality as ord
+    from jsonb_array_elements(p_payers) with ordinality p
+  ),
+  share as (
+    select (s.value ->> 'user_id')::uuid as user_id, (s.value ->> 'amount_owed')::numeric as amount, s.ordinality as ord
+    from jsonb_array_elements(p_shares) with ordinality s
+  ),
+  pos as (
+    select coalesce(paid.user_id, share.user_id) as user_id,
+           coalesce(paid.amount, 0) - coalesce(share.amount, 0) as net,
+           paid.ord as paid_ord, share.ord as share_ord
+    from paid full join share on share.user_id = paid.user_id
+  ),
+  creditors as (
+    select user_id, net as len, sum(net) over (order by net desc, paid_ord) as hi from pos where net > 0
+  ),
+  debtors as (
+    select user_id, -net as len, sum(-net) over (order by net, share_ord) as hi from pos where net < 0
+  )
+  select d.user_id, c.user_id, least(d.hi, c.hi) - greatest(d.hi - d.len, c.hi - c.len)
+  from debtors d
+  join creditors c on least(d.hi, c.hi) > greatest(d.hi - d.len, c.hi - c.len);
+$function$;
+
+revoke execute on function public._multi_payer_debts(jsonb, jsonb) from public, anon;
+grant execute on function public._multi_payer_debts(jsonb, jsonb) to authenticated;  -- get_pair_debts is SECURITY INVOKER
+
 -- Activity log writer (20261215180000, specs/activity-log.md).
 -- Settlement: category 'settlement', or a legacy description starting with the money-wings emoji.
 create or replace function public._is_settlement_expense(p_category text, p_description text)
@@ -811,7 +941,7 @@ begin
       if p_old.description is distinct from p_expense.description then
         v_changes := v_changes || 'description'::text;
       end if;
-      if p_old.paid_by is distinct from p_expense.paid_by then
+      if p_old.paid_by is distinct from p_expense.paid_by or p_old.payers is distinct from p_expense.payers then
         v_changes := v_changes || 'payer'::text;
       end if;
       if (select coalesce(jsonb_object_agg(e.key, (e.value)::numeric), '{}'::jsonb)
@@ -826,6 +956,9 @@ begin
       end if;
       if p_old.receipt_path is distinct from p_expense.receipt_path then
         v_changes := v_changes || 'receipt'::text;
+      end if;
+      if p_old.note is distinct from p_expense.note then
+        v_changes := v_changes || 'note'::text;  -- specs/expense-notes.md
       end if;
       if cardinality(v_changes) = 0 then
         return;  -- saved unchanged: nothing to log
@@ -856,6 +989,24 @@ revoke execute on function public._log_expense_activity(text, public.expenses, u
 
 -- SECURITY DEFINER; checks caller, payer and split members are accepted group members.
 -- Expense notifications carry kind 'expense_added' + params (20261209120000).
+-- Trims a note (specs/expense-notes.md rule 2; blank becomes null) and rejects one over 1000 characters.
+create or replace function public._clean_expense_note(p_note text)
+returns text
+language plpgsql
+immutable
+set search_path to 'public'
+as $function$
+declare
+  v_note text := nullif(btrim(p_note, (select string_agg(chr(c), '') from unnest(array[9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279]) c)), '');
+begin
+  if char_length(v_note) > 1000 then
+    raise exception 'Notes can be at most 1000 characters.';
+  end if;
+  return v_note;
+end;
+$function$;
+revoke execute on function public._clean_expense_note(text) from public, anon, authenticated;
+
 create or replace function public.create_expense_with_splits(p_expense jsonb, p_splits jsonb, p_frequency text default null::text)
 returns jsonb
 language plpgsql
@@ -870,6 +1021,7 @@ declare
   v_group_name text;
   v_is_direct boolean;
   v_pending boolean;
+  v_payers jsonb;
 begin
   if auth.uid() is null then
     raise exception 'You need to be signed in';
@@ -880,6 +1032,7 @@ begin
 
   select * into v_new from jsonb_populate_record(null::public.expenses, p_expense);
   perform public._check_expense_input(v_new.amount, p_splits);
+  v_new.note := public._clean_expense_note(v_new.note);  -- specs/expense-notes.md
 
   if not public._is_group_member(v_new.group_id, auth.uid()) then
     raise exception 'You can only add expenses to groups you belong to';
@@ -903,12 +1056,20 @@ begin
   if v_pending and coalesce(v_new.category, 'general') = 'settlement' then
     raise exception 'A settlement can''t be pending';
   end if;
+  v_payers := public._normalize_payers(v_new);  -- specs/multiple-payers.md (20261222140000)
+  if v_payers is not null and p_frequency is not null then
+    raise exception 'An expense with several payers can''t repeat';
+  end if;
+  if exists (select 1 from jsonb_array_elements(coalesce(v_payers, '[]'::jsonb)) p
+             where not public._is_group_member(v_new.group_id, (p ->> 'user_id')::uuid)) then
+    raise exception 'Every payer must be a member of this group';
+  end if;
 
   insert into public.expenses (group_id, paid_by, description, amount, currency, exchange_rate_to_usd, category, receipt_path,
-                               is_pending, quoted_amount)
+                               is_pending, quoted_amount, payers, note)
   values (v_new.group_id, v_new.paid_by, v_new.description, v_new.amount, v_new.currency,
           v_new.exchange_rate_to_usd, coalesce(v_new.category, 'general'), v_new.receipt_path,
-          v_pending, case when v_pending then v_new.amount end)
+          v_pending, case when v_pending then v_new.amount end, v_payers, v_new.note)
   returning * into v_expense;
 
   insert into public.expense_splits (expenses_id, user_id, amount_owed)
@@ -924,11 +1085,12 @@ begin
 
   if p_frequency in ('weekly', 'monthly') then
     insert into public.recurring_expenses
-      (group_id, created_by, paid_by, description, amount, currency, exchange_rate_to_usd, category, splits, frequency, next_run)
+      (group_id, created_by, paid_by, description, amount, currency, exchange_rate_to_usd, category, splits, frequency, next_run, note)
     values
       (v_expense.group_id, auth.uid(), v_expense.paid_by, v_expense.description, v_expense.amount, v_expense.currency,
        v_expense.exchange_rate_to_usd, v_expense.category, p_splits, p_frequency,
-       case p_frequency when 'weekly' then current_date + 7 else (current_date + interval '1 month')::date end);
+       case p_frequency when 'weekly' then current_date + 7 else (current_date + interval '1 month')::date end,
+       v_expense.note);
   end if;
 
   -- Tell everyone who owes a share (except the person adding it). Settlements send their own message.
@@ -988,6 +1150,7 @@ declare
   v_split_total numeric;
   v_old public.expenses;
   v_old_splits jsonb;
+  v_payers jsonb;
 begin
   if auth.uid() is null or not public._can_manage_expense(p_expense_id) then
     raise exception 'Only the person who added it, the person who paid, or the group owner can edit this expense';
@@ -1003,6 +1166,7 @@ begin
   from public.expense_splits sp where sp.expenses_id = p_expense_id;
   select * into v_new from jsonb_populate_record(null::public.expenses, p_expense);
   perform public._check_expense_input(v_new.amount, p_splits);
+  v_new.note := public._clean_expense_note(v_new.note);  -- specs/expense-notes.md
 
   if not public._is_group_member(v_group, v_new.paid_by) then
     raise exception 'The payer must be a member of this group';
@@ -1017,14 +1181,35 @@ begin
     raise exception 'The receipt photo must belong to this group';
   end if;
 
+  -- specs/multiple-payers.md (20261222140000). No `payers` key: an app version that doesn't know
+  -- about several payers. Keep them while they still fit; never drop them silently.
+  if p_expense ? 'payers' then
+    v_new.is_pending := v_old.is_pending;
+    v_new.category := coalesce(v_new.category, v_old.category);
+    v_payers := public._normalize_payers(v_new);
+    if exists (select 1 from jsonb_array_elements(coalesce(v_payers, '[]'::jsonb)) p
+               where not public._is_group_member(v_group, (p ->> 'user_id')::uuid)) then
+      raise exception 'Every payer must be a member of this group';
+    end if;
+  elsif v_old.payers is not null then
+    if v_new.amount is distinct from v_old.amount or v_new.paid_by is distinct from v_old.paid_by
+       or upper(coalesce(v_new.currency, 'USD')) <> upper(coalesce(v_old.currency, 'USD')) then
+      raise exception 'Several people paid for this expense. Update Xpenzes to change its amount, currency or payer.';
+    end if;
+    v_payers := v_old.payers;
+  end if;
+
   update public.expenses set
     paid_by = v_new.paid_by,
+    payers = v_payers,
     description = v_new.description,
     amount = v_new.amount,
     currency = v_new.currency,
     exchange_rate_to_usd = v_new.exchange_rate_to_usd,
     category = coalesce(v_new.category, expenses.category),
     receipt_path = coalesce(v_new.receipt_path, expenses.receipt_path),
+    -- Builds from before notes don't send the key: keep the saved note (20261222120000).
+    note = case when p_expense ? 'note' then v_new.note else expenses.note end,
     -- is_pending is never changed here (finalize_expense does that); while pending, the amount
     -- is the quote (20261214120000).
     quoted_amount = case when expenses.is_pending then v_new.amount else expenses.quoted_amount end
@@ -1870,6 +2055,25 @@ as $$
       and sp.user_id <> e.paid_by
       and coalesce(sp.amount_owed, 0) <> 0
       and not e.is_pending                         -- pending expenses count once finalized (20261214120000)
+      and e.payers is null
+      and (p_group_ids is null or e.group_id = any(p_group_ids))
+
+    union all
+
+    -- Several payers (20261222140000, specs/multiple-payers.md rule 4)
+    select e.group_id,
+           least(d.debtor_id, d.creditor_id),
+           greatest(d.debtor_id, d.creditor_id),
+           case when d.debtor_id < d.creditor_id then 1 else -1 end * d.amount,
+           upper(coalesce(e.currency, 'USD')),
+           case when e.exchange_rate_to_usd > 0 then e.exchange_rate_to_usd
+                else public._fallback_rate_to_usd(e.currency) end
+    from public.expenses e
+    cross join lateral public._multi_payer_debts(e.payers, (
+      select jsonb_agg(jsonb_build_object('user_id', sp.user_id, 'amount_owed', sp.amount_owed) order by sp.id)
+      from public.expense_splits sp where sp.expenses_id = e.id and sp.user_id is not null)) d
+    where e.payers is not null
+      and not e.is_pending
       and (p_group_ids is null or e.group_id = any(p_group_ids))
   ),
   per_code as (
@@ -1949,8 +2153,26 @@ as $$
       and not e.is_pending                         -- 20261214120000
       and p_debtor <> p_creditor
       and coalesce(sp.amount_owed, 0) <> 0
+      and e.payers is null
       and ((e.paid_by = p_creditor and sp.user_id = p_debtor)
         or (e.paid_by = p_debtor and sp.user_id = p_creditor))
+
+    union all
+
+    -- Several payers (20261222140000): listed as paid by whichever of the two is owed.
+    select e.id, e.created_at, e.description, e.category, d.creditor_id,
+           upper(coalesce(e.currency, 'USD')),
+           case when d.creditor_id = p_creditor then d.amount else -d.amount end
+    from public.expenses e
+    cross join lateral public._multi_payer_debts(e.payers, (
+      select jsonb_agg(jsonb_build_object('user_id', sp.user_id, 'amount_owed', sp.amount_owed) order by sp.id)
+      from public.expense_splits sp where sp.expenses_id = e.id and sp.user_id is not null)) d
+    where e.group_id = p_group_id
+      and e.payers is not null
+      and not e.is_pending
+      and p_debtor <> p_creditor
+      and ((d.debtor_id = p_debtor and d.creditor_id = p_creditor)
+        or (d.debtor_id = p_creditor and d.creditor_id = p_debtor))
   ),
   running as (
     select r.*,
@@ -2089,8 +2311,8 @@ begin
 
     v_next := r.next_run;
     while v_next <= current_date loop
-      insert into public.expenses (group_id, paid_by, created_by, description, amount, currency, exchange_rate_to_usd, category)
-      values (r.group_id, r.paid_by, r.created_by, r.description, r.amount, r.currency, v_rate, r.category)
+      insert into public.expenses (group_id, paid_by, created_by, description, amount, currency, exchange_rate_to_usd, category, note)
+      values (r.group_id, r.paid_by, r.created_by, r.description, r.amount, r.currency, v_rate, r.category, r.note)
       returning id into v_expense_id;
 
       insert into public.expense_splits (expenses_id, user_id, amount_owed)
@@ -2305,7 +2527,7 @@ begin
 end;
 $function$;
 
--- Notifies the payer and everyone with a share > 0. Never blocks the comment.
+-- Notifies every payer and everyone with a share > 0. Never blocks the comment.
 create or replace function public.notify_expense_comment()
 returns trigger
 language plpgsql
@@ -2339,6 +2561,8 @@ begin
     for v_user in
       select r.uid from (
         select v_exp.paid_by as uid
+        union
+        select (p ->> 'user_id')::uuid from jsonb_array_elements(coalesce(v_exp.payers, '[]'::jsonb)) p  -- 20261222140000
         union
         select s.user_id from public.expense_splits s
         where s.expenses_id = new.expense_id and s.amount_owed > 0

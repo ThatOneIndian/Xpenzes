@@ -21,10 +21,12 @@ Conventions:
 | `invite.json` | `buildInviteUrl`, `parseInviteCode` | `utils/invite.ts` |
 | `receipt.json` | `parseReceiptText`, `calculateMemberSplits`, `rowsFromOcrLines` | `utils/receiptScanner.ts` |
 | `amountMath.json` | `AmountExpression.evaluate`, `hasOperator` (native only, 2026-11-29) | none (new) |
-| `customSplit.json` | `ExpenseMath.splitRemaining`, `percentSplitRemaining`, % mode `validate` + `splitsForSave` (native only, 2026-11-29) | none (new) |
+| `customSplit.json` | `ExpenseMath.splitRemaining`, `percentSplitRemaining`, % mode `validate` + `splitsForSave` (native only, 2026-11-29); maths in custom shares: `evaluatedShareText`, custom mode `validate` + `splitsForSave` (2026-12-22); shares mode `validate` + `splitsForSave` (2026-12-22) | none (new) |
+| `duplicateExpense.json` | `ExpenseCopy.form`, `ExpenseCopy.keepsPayers` (native only, 2026-12-22, `specs/duplicate-expense.md` rules 3-4) | none (new) |
 | `payLinks.json` | `normalizeHandle`, `displayHandle`, `percentEncode`, `formatAmount`, `noteText`, `buildPayLink` (native only, 2026-12-09) | none (new) |
 | `pendingExpense.json` | `finalizeShares` (native only, 2026-12-14, `specs/pending-expenses.md` rule 5.3) | none (new) |
 | `leaveGroup.json` | `leaveCheck` (native only, 2026-12-15, `specs/leave-group.md` rules 2-4) | none (new) |
 | `groupSummary.json` | `SpendingSummary.compute` (native only, 2026-12-15, `specs/group-summary.md`) | none (new) |
 | `mentions.json` | `MentionText.query`, `insert`, `resolve`, `ranges`, `matches` (native only, 2026-12-15, `specs/reactions-mentions.md` M2-M3) | none (new) |
+| `payers.json` | `Payers.resolve` (native only, 2026-12-22, `specs/multiple-payers.md` rules 2-3) | none (new) |
 | `chatPhoto.json` | `ChatPhoto.uploadSize`, `ChatPhoto.displaySize` (native only, 2026-12-22, `specs/chat-photos.md` rules 2 and 4) | none (new) |

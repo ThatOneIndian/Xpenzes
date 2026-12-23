@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.hoshizora.xpenzes.core.Backend
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.core.money.Money
+import com.hoshizora.xpenzes.feature.addexpense.PayerRow
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import com.hoshizora.xpenzes.feature.balances.BalancesApi
 import com.hoshizora.xpenzes.feature.balances.PairDebt
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -31,7 +33,13 @@ object HomeApi {
         val amount: String? = null,
         val currency: String? = null,
         @SerialName("exchange_rate_to_usd") val rate: String? = null,
-    )
+        val payers: List<PayerRow>? = null,
+    ) {
+        /** multiple-payers.md rule 7: only what this person paid. */
+        fun paidBy(userId: String): MyExpenseActivity.Paid? =
+            (if (payers.isNullOrEmpty()) Money.parse(amount) else PayerRow.parse(payers).firstOrNull { it.userId == userId }?.amount)
+                ?.let { MyExpenseActivity.Paid(it, Currency.of(currency), Money.parse(rate)) }
+    }
     @Serializable private data class ShareExpense(
         val currency: String? = null,
         @SerialName("exchange_rate_to_usd") val rate: String? = null,
@@ -88,8 +96,14 @@ object HomeApi {
     suspend fun activity(userId: String): MyExpenseActivity = coroutineScope {
         val paid = async {
             // pending-expenses.md rule 2: pending expenses aren't counted until finalized.
-            Backend.client.from("expenses").select(Columns.raw("amount::text, currency, exchange_rate_to_usd::text")) {
+            Backend.client.from("expenses").select(Columns.raw("amount::text, currency, exchange_rate_to_usd::text, payers")) {
                 filter { eq("paid_by", userId); eq("is_pending", false) }
+            }.decodeList<PaidRow>()
+        }
+        // Expenses someone else paid most of and the user paid part of (never pending).
+        val paidPart = async {
+            Backend.client.from("expenses").select(Columns.raw("amount::text, currency, exchange_rate_to_usd::text, payers")) {
+                filter { neq("paid_by", userId); filter("payers", FilterOperator.CS, """[{"user_id":"$userId"}]""") }
             }.decodeList<PaidRow>()
         }
         val shares = async {
@@ -99,7 +113,7 @@ object HomeApi {
                 }.decodeList<ShareRow>()
         }
         MyExpenseActivity(
-            paid = paid.await().mapNotNull { r -> Money.parse(r.amount)?.let { MyExpenseActivity.Paid(it, Currency.of(r.currency), Money.parse(r.rate)) } },
+            paid = (paid.await() + paidPart.await()).mapNotNull { it.paidBy(userId) },
             shares = shares.await().mapNotNull { r ->
                 Money.parse(r.amountOwed)?.let {
                     MyExpenseActivity.Share(
@@ -165,6 +179,7 @@ class HomeViewModel : ViewModel() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             try {
+                com.hoshizora.xpenzes.feature.groupdetail.ExpenseDeleteQueue.shared.flush() // undo-delete.md rule 5: balances without it
                 coroutineScope {
                     val name = async { HomeApi.firstName(userId) }
                     val groups = async { HomeApi.hasAcceptedGroups(userId) }

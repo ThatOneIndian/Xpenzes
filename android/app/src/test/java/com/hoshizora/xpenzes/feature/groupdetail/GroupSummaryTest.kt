@@ -2,6 +2,7 @@ package com.hoshizora.xpenzes.feature.groupdetail
 
 import com.hoshizora.xpenzes.Fixtures
 import com.hoshizora.xpenzes.core.money.Currency
+import com.hoshizora.xpenzes.feature.addexpense.ExpensePayer
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -36,6 +37,7 @@ class GroupSummaryFixtureTest {
                     id = e.getValue("id").jsonPrimitive.long, paidBy = e.strOrNull("paidBy"), description = e.strOrNull("description") ?: "",
                     amount = BigDecimal(e.str("amount")), currency = Currency.USD, category = e.strOrNull("category"), receiptPath = null,
                     createdAt = Instant.parse(e.str("createdAt")), isPending = e.getValue("isPending").jsonPrimitive.boolean,
+                    payers = e["payers"]?.jsonArray.orEmpty().map { p -> ExpensePayer(p.jsonArray[0].jsonPrimitive.content, BigDecimal(p.jsonArray[1].jsonPrimitive.content)) },
                 )
             }
             val shares = c.list("shares").map { ExpenseShare(it.getValue("expenseId").jsonPrimitive.long, it.str("userId"), BigDecimal(it.str("amount"))) }

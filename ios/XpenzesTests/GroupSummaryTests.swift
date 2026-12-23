@@ -9,6 +9,7 @@ struct GroupSummaryFixtureTests {
         struct Expense: Decodable {
             let id: Int
             let paidBy: String?
+            let payers: [[String]]?
             let amount: String
             let homeRate: String
             let category: String?
@@ -55,7 +56,8 @@ struct GroupSummaryFixtureTests {
             let expenses = c.expenses.map { e in
                 GroupExpense(id: e.id, paidBy: e.paidBy.map(Self.uuid), description: e.description ?? "",
                              amount: Money.parse(e.amount)!, currency: .usd, category: e.category, receiptPath: nil,
-                             createdAt: Self.date(e.createdAt), isPending: e.isPending)
+                             createdAt: Self.date(e.createdAt), isPending: e.isPending,
+                             payers: (e.payers ?? []).map { ExpensePayer(userID: Self.uuid($0[0]), amount: Money.parse($0[1])!) })
             }
             let shares = c.shares.map { ExpenseShare(expenseID: $0.expenseId, userID: Self.uuid($0.userId), amount: Money.parse($0.amount)!) }
             let summary = SpendingSummary.compute(

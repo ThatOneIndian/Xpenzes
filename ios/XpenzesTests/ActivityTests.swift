@@ -75,10 +75,10 @@ struct ActivityTests {
 
     @Test func editDetailsInOrder() {
         let e = entry("edited", desc: "Team dinner", amount: "80", old: "60", oldCurrency: "USD", oldDesc: "Dinner",
-                      changes: ["receipt", "split", "description", "amount", "payer", "category"])
+                      changes: ["receipt", "split", "description", "amount", "payer", "category", "note"])
         #expect(ActivityLogic.details(e, bundle: en()) == [
             "Amount: $60.00 → $80.00", "Renamed from \"Dinner\"", "Payer changed", "Split changed",
-            "Category changed", "Receipt changed",
+            "Category changed", "Receipt changed", "Note changed",
         ])
         #expect(ActivityLogic.details(entry("edited", amount: "10", currency: "EUR", old: "10", oldCurrency: "USD",
                                             changes: ["amount"]), bundle: en()) == ["Amount: $10.00 → €10.00"])

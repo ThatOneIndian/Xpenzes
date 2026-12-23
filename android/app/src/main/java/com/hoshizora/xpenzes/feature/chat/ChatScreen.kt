@@ -83,6 +83,7 @@ import com.hoshizora.xpenzes.feature.mentions.MentionSuggestions
 import com.hoshizora.xpenzes.feature.mentions.ReactionChips
 import com.hoshizora.xpenzes.feature.mentions.ReactionPickerRow
 import com.hoshizora.xpenzes.feature.mentions.SupabaseMentionDirectoryApi
+import com.hoshizora.xpenzes.feature.mentions.rememberComposerField
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import com.hoshizora.xpenzes.ui.theme.DisplayFont
@@ -408,11 +409,12 @@ private fun Composer(state: ChatUiState, vm: ChatViewModel, onSent: () -> Unit) 
         MentionSuggestions(state.suggestions, vm::pickMention)
         val photo = state.photo
         if (state.editing == null && photo != null) PhotoPreview(photo, vm::removePhoto)
+        val field = rememberComposerField(state.text, state.picks, state.editing?.id, vm::onText)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
             if (state.editing == null) PhotoButton(state.preparingPhoto, vm)
             OutlinedTextField(
-                value = state.text,
-                onValueChange = vm::onText,
+                value = field.value,
+                onValueChange = field.onChange,
                 placeholder = { Text(str(R.string.message), color = XpenzesColors.text.copy(alpha = 0.38f)) },
                 maxLines = 5,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

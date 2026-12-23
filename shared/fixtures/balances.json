@@ -113,6 +113,61 @@
         { "expenses_id": 3, "user_id": "sam", "amount_owed": "20" }, { "expenses_id": 4, "user_id": "sam", "amount_owed": "10" }
       ],
       "expected": [{ "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": null, "amount": "32", "amountUsd": "32", "breakdown": { "EUR": "20", "USD": "10" } }]
+    },
+    {
+      "name": "two payers: whoever paid exactly their share is out of it",
+      "legacy": false,
+      "note": "specs/multiple-payers.md rule 4. Native only (server).",
+      "expenses": [{ "id": 1, "group_id": "g1", "paid_by": "alex", "amount": "12000", "currency": "JPY", "exchange_rate_to_usd": "0.0065",
+        "payers": [{ "user_id": "alex", "amount_paid": "8000" }, { "user_id": "ken", "amount_paid": "4000" }] }],
+      "splits": [{ "expenses_id": 1, "user_id": "alex", "amount_owed": "4000" }, { "expenses_id": 1, "user_id": "ken", "amount_owed": "4000" }, { "expenses_id": 1, "user_id": "mia", "amount_owed": "4000" }],
+      "expected": [{ "groupId": "g1", "debtorId": "mia", "creditorId": "alex", "currency": "JPY", "amount": "4000", "amountUsd": "26" }]
+    },
+    {
+      "name": "two payers, two debtors: largest first, exact to the yen",
+      "legacy": false,
+      "note": "alex +7000, ken +1000; mia -5000, sam -3000.",
+      "expenses": [{ "id": 1, "group_id": "g1", "paid_by": "alex", "amount": "10000", "currency": "JPY", "exchange_rate_to_usd": "0.0065",
+        "payers": [{ "user_id": "ken", "amount_paid": "2000" }, { "user_id": "alex", "amount_paid": "8000" }] }],
+      "splits": [{ "expenses_id": 1, "user_id": "alex", "amount_owed": "1000" }, { "expenses_id": 1, "user_id": "ken", "amount_owed": "1000" }, { "expenses_id": 1, "user_id": "sam", "amount_owed": "3000" }, { "expenses_id": 1, "user_id": "mia", "amount_owed": "5000" }],
+      "expected": [
+        { "groupId": "g1", "debtorId": "mia", "creditorId": "alex", "currency": "JPY", "amount": "5000" },
+        { "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": "JPY", "amount": "2000" },
+        { "groupId": "g1", "debtorId": "sam", "creditorId": "ken", "currency": "JPY", "amount": "1000" }
+      ]
+    },
+    {
+      "name": "equal payers and debtors: ties keep the saved order",
+      "legacy": false,
+      "expenses": [{ "id": 1, "group_id": "g1", "paid_by": "ken", "amount": "10.00", "currency": "USD", "exchange_rate_to_usd": "1",
+        "payers": [{ "user_id": "ken", "amount_paid": "5.00" }, { "user_id": "alex", "amount_paid": "5.00" }] }],
+      "splits": [{ "expenses_id": 1, "user_id": "sam", "amount_owed": "3.34" }, { "expenses_id": 1, "user_id": "mia", "amount_owed": "3.33" }, { "expenses_id": 1, "user_id": "zoe", "amount_owed": "3.33" }],
+      "expected": [
+        { "groupId": "g1", "debtorId": "sam", "creditorId": "ken", "currency": "USD", "amount": "3.34" },
+        { "groupId": "g1", "debtorId": "mia", "creditorId": "ken", "currency": "USD", "amount": "1.66" },
+        { "groupId": "g1", "debtorId": "mia", "creditorId": "alex", "currency": "USD", "amount": "1.67" },
+        { "groupId": "g1", "debtorId": "zoe", "creditorId": "alex", "currency": "USD", "amount": "3.33" }
+      ]
+    },
+    {
+      "name": "a payer who paid less than their share owes the other; nets with a one-payer expense",
+      "legacy": false,
+      "note": "Dinner: sam paid 10 of a 30 share, so owes alex 20. Taxi: alex owes sam 5.",
+      "expenses": [
+        { "id": 1, "group_id": "g1", "paid_by": "alex", "amount": "60", "currency": "USD", "exchange_rate_to_usd": "1",
+          "payers": [{ "user_id": "alex", "amount_paid": "50" }, { "user_id": "sam", "amount_paid": "10" }] },
+        { "id": 2, "group_id": "g1", "paid_by": "sam", "amount": "10", "currency": "USD", "exchange_rate_to_usd": "1" }
+      ],
+      "splits": [{ "expenses_id": 1, "user_id": "alex", "amount_owed": "30" }, { "expenses_id": 1, "user_id": "sam", "amount_owed": "30" }, { "expenses_id": 2, "user_id": "alex", "amount_owed": "5" }, { "expenses_id": 2, "user_id": "sam", "amount_owed": "5" }],
+      "expected": [{ "groupId": "g1", "debtorId": "sam", "creditorId": "alex", "currency": "USD", "amount": "15" }]
+    },
+    {
+      "name": "everyone paid their own share: nobody owes anything",
+      "legacy": false,
+      "expenses": [{ "id": 1, "group_id": "g1", "paid_by": "alex", "amount": "20", "currency": "USD", "exchange_rate_to_usd": "1",
+        "payers": [{ "user_id": "alex", "amount_paid": "10" }, { "user_id": "sam", "amount_paid": "10" }] }],
+      "splits": [{ "expenses_id": 1, "user_id": "alex", "amount_owed": "10" }, { "expenses_id": 1, "user_id": "sam", "amount_owed": "10" }],
+      "expected": []
     }
   ],
   "summarizeForUser": [

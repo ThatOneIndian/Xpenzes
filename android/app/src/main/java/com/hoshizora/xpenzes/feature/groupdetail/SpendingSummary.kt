@@ -106,7 +106,7 @@ data class SpendingSummary(
             for (e in counted) {
                 val value = toHome(e, e.amount)
                 total += value
-                e.paidBy?.let { paid[it] = (paid[it] ?: BigDecimal.ZERO) + value }
+                e.paidAmounts.forEach { p -> paid[p.userId] = (paid[p.userId] ?: BigDecimal.ZERO) + toHome(e, p.amount) }
                 val cat = e.category ?: "general"
                 byCategory[cat] = (byCategory[cat] ?: BigDecimal.ZERO) + value
             }

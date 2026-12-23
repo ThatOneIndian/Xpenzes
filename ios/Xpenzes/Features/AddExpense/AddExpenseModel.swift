@@ -23,12 +23,19 @@ struct ExpenseDraft: Codable, Equatable {
     var customSplits: [String: String] = [:]
     /// Rule 15. Optional so drafts saved before % existed still decode.
     var percentSplits: [String: String]?
+    /// Rule 17. Optional for the same reason.
+    var shareSplits: [String: String]?
     var involvedMembers: [String] = []
     var category = "general"
     var isCategoryPicked = false
     var frequency: ExpenseFrequency = .none
     /// pending-expenses.md rule 1.6. Optional so older drafts still decode.
     var isPending: Bool?
+    /// multiple-payers.md rule 1.5. Optional so older drafts still decode.
+    var severalPayers: Bool?
+    var payerAmounts: [String: String]?
+    /// expense-notes.md rule 5. Optional so older drafts still decode.
+    var note: String?
 
     static func key(_ groupID: UUID) -> String { "@expense_draft_\(groupID.uuidString.lowercased())" }
 
@@ -61,6 +68,9 @@ enum AddExpenseAPI {
         let receiptPath: String?
         let shares: [(userID: UUID, amount: Decimal)]
         var isPending = false
+        /// Two or more payers; empty when `paidBy` paid it all.
+        var payers: [ExpensePayer] = []
+        var note: String? = nil
     }
 
     static func members(groupID: UUID) async throws -> [Member] {
@@ -86,10 +96,12 @@ enum AddExpenseAPI {
             let category: String?
             let receipt_path: String?
             let is_pending: Bool?
+            let payers: [PayerRow]?
+            let note: String?
         }
         struct Share: Decodable { let user_id: UUID; let amount_owed: String? }
         async let rows: [Row] = Backend.client.from("expenses")
-            .select("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path, is_pending")
+            .select("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path, is_pending, payers, note")
             .eq("id", value: id).limit(1).execute().value
         async let shares: [Share] = Backend.client.from("expense_splits")
             .select("user_id, amount_owed::text").eq("expenses_id", value: id).execute().value
@@ -99,7 +111,7 @@ enum AddExpenseAPI {
             rate: Money.parse(row.exchange_rate_to_usd), paidBy: row.paid_by, category: row.category,
             receiptPath: row.receipt_path,
             shares: try await shares.compactMap { s in Money.parse(s.amount_owed).map { (s.user_id, $0) } },
-            isPending: row.is_pending ?? false)
+            isPending: row.is_pending ?? false, payers: PayerRow.parse(row.payers), note: row.note)
     }
 
     /// Money goes over the wire as text; Postgres parses it into numeric exactly.
@@ -115,6 +127,31 @@ enum AddExpenseAPI {
         /// pending-expenses.md rule 1: sent on create only (nil is left out of the JSON); the
         /// server ignores it on update.
         var is_pending: Bool? = nil
+        /// nil: one payer. Always encoded, because a missing key would mean an older app
+        /// (multiple-payers.md rule 12).
+        var payers: [PayerRow]? = nil
+        /// expense-notes.md rule 3: the expense form always sends it, "" clears it. nil (settlements)
+        /// leaves the key out, and the server then keeps the saved note.
+        var note: String? = nil
+
+        enum CodingKeys: String, CodingKey {
+            case group_id, paid_by, description, amount, currency, exchange_rate_to_usd, category, receipt_path, is_pending, payers, note
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(group_id, forKey: .group_id)
+            try c.encode(paid_by, forKey: .paid_by)
+            try c.encode(description, forKey: .description)
+            try c.encode(amount, forKey: .amount)
+            try c.encode(currency, forKey: .currency)
+            try c.encode(exchange_rate_to_usd, forKey: .exchange_rate_to_usd)
+            try c.encode(category, forKey: .category)
+            try c.encodeIfPresent(receipt_path, forKey: .receipt_path)
+            try c.encodeIfPresent(is_pending, forKey: .is_pending)
+            try c.encode(payers, forKey: .payers)
+            try c.encodeIfPresent(note, forKey: .note)
+        }
     }
 
     struct SplitPayload: Encodable {
@@ -146,13 +183,24 @@ enum AddExpenseAPI {
     }
 }
 
+/// specs/expense-notes.md rule 2: same trim set and code-point length as comments; the server repeats both.
+enum ExpenseNote {
+    static let maxLength = 1000
+    static var tooLongMessage: String { String(localized: "Notes can be at most 1000 characters.", bundle: .ui) }
+    static func trimmed(_ text: String) -> String { CommentsLogic.trimmed(text) }
+    static func isTooLong(_ text: String) -> Bool { CommentsLogic.length(text) > maxLength }
+}
+
 @Observable @MainActor
 final class AddExpenseModel {
     let groupID: UUID
     let expenseID: Int?
+    /// "Add again" (specs/duplicate-expense.md): the expense a new one is filled in from.
+    let copyFrom: Int?
     var isEditing: Bool { expenseID != nil }
 
-    private(set) var members: [AddExpenseAPI.Member] = []
+    /// Set by `load`; tests set it directly.
+    var members: [AddExpenseAPI.Member] = []
     private(set) var isLoading = true
     private(set) var isSaving = false
     private(set) var notFound = false
@@ -175,12 +223,18 @@ final class AddExpenseModel {
     private(set) var chargedText = ""
     private(set) var chargedEdited = false
     var paidBy: UUID? { didSet { saveDraft() } }
+    /// multiple-payers.md: "Several people" is chosen, with what each member paid as typed. Such an
+    /// expense can't repeat (rule 6.2).
+    private(set) var severalPayers = false { didSet { saveDraft() } }
+    var payerAmounts: [UUID: String] = [:] { didSet { saveDraft() } }
     var category = "general" { didSet { saveDraft() } }
     private(set) var isCategoryPicked = false
     var involved: Set<UUID> = [] { didSet { saveDraft() } }
     var mode: ExpenseMath.SplitMode = .equal { didSet { saveDraft() } }
     var customAmounts: [UUID: String] = [:] { didSet { saveDraft() } }
     var percentTexts: [UUID: String] = [:] { didSet { saveDraft() } }
+    /// Rule 17: numbers of shares as typed (blank = 1).
+    var shareTexts: [UUID: String] = [:] { didSet { saveDraft() } }
     var taxEnabled = false
     var taxText = ""
     var frequency: ExpenseFrequency = .none { didSet { saveDraft() } }
@@ -188,10 +242,17 @@ final class AddExpenseModel {
     /// while editing (finalizing is its own step).
     var isPending = false {
         didSet {
-            if isPending { frequency = .none }
+            if isPending {
+                frequency = .none
+                severalPayers = false // multiple-payers.md rule 6.1
+            }
             saveDraft()
         }
     }
+
+    /// expense-notes.md: optional free text.
+    var note = "" { didSet { saveDraft() } }
+    var isNoteTooLong: Bool { ExpenseNote.isTooLong(note) }
 
     /// A scanned receipt photo to upload with the expense (rule 9).
     var receiptJPEG: Data?
@@ -217,9 +278,10 @@ final class AddExpenseModel {
     private var existingReceiptPath: String?
     private var draftReady = false
 
-    init(groupID: UUID, expenseID: Int?) {
+    init(groupID: UUID, expenseID: Int?, copyFrom: Int? = nil) {
         self.groupID = groupID
         self.expenseID = expenseID
+        self.copyFrom = copyFrom
     }
 
     func pickCategory(_ id: String) {
@@ -237,6 +299,29 @@ final class AddExpenseModel {
         if involved.contains(member) { involved.remove(member) } else { involved.insert(member) }
     }
 
+    // MARK: Several payers (specs/multiple-payers.md)
+
+    var canHaveSeveralPayers: Bool { members.count > 1 && !isPending }
+
+    func pickPayer(_ id: UUID) {
+        paidBy = id
+        severalPayers = false
+    }
+
+    func pickSeveralPayers() {
+        guard canHaveSeveralPayers else { return }
+        severalPayers = true
+        frequency = .none
+    }
+
+    private var payersByString: [String: String] {
+        Dictionary(uniqueKeysWithValues: payerAmounts.map { ($0.key.uuidString, $0.value) })
+    }
+
+    var payersRemaining: Decimal {
+        Payers.remaining(payersByString, members: memberOrder, total: total, currency: currency)
+    }
+
     var memberOrder: [String] { members.map { $0.id.uuidString } }
     var involvedInOrder: [String] { members.filter { involved.contains($0.id) }.map { $0.id.uuidString } }
     private var customByString: [String: String] {
@@ -246,6 +331,11 @@ final class AddExpenseModel {
         Dictionary(uniqueKeysWithValues: percentTexts.map { ($0.key.uuidString, $0.value) })
     }
 
+    private var sharesByString: [String: String] {
+        Dictionary(uniqueKeysWithValues: shareTexts.map { ($0.key.uuidString, $0.value) })
+    }
+
+    var totalShares: Decimal { ExpenseMath.totalShares(sharesByString, involved: involvedInOrder) }
     var remainingPercent: Decimal { ExpenseMath.remainingPercent(percentByString, involved: involvedInOrder) }
 
     /// Invalid tax counts as none in the preview; saving reports it.
@@ -260,7 +350,7 @@ final class AddExpenseModel {
     /// Rule 14: the custom amounts "Split remaining" would set, or nil when it isn't offered.
     var splitRemainingResult: [UUID: String]? {
         let result: [String: String]? = switch mode {
-        case .equal: nil
+        case .equal, .shares: nil
         case .custom: ExpenseMath.splitRemaining(amountText: amountText, customAmounts: customByString,
                                                  involved: involvedInOrder, currency: currency)
         case .percent: ExpenseMath.percentSplitRemaining(percentByString, involved: involvedInOrder)
@@ -286,8 +376,26 @@ final class AddExpenseModel {
         }
         let rows = ExpenseMath.splitsForSave(memberIDs: memberOrder, involved: Set(involvedInOrder), mode: mode,
                                              customAmounts: customByString, totalUnits: totalUnits, currency: currency,
-                                             percents: percentByString)
+                                             percents: percentByString, shareCounts: sharesByString)
         return Dictionary(uniqueKeysWithValues: rows.compactMap { row in UUID(uuidString: row.id).map { ($0, row.amount) } })
+    }
+
+    /// Rules 13 and 16: an operator key adds its symbol to the focused field.
+    func insert(_ op: AmountOperator, into field: MathField) {
+        switch field {
+        case .amount: amountText += op.symbol
+        case .share(let id): customAmounts[id, default: ""] += op.symbol
+        }
+    }
+
+    /// Rules 13.5 and 16.3: leaving a field replaces a valid expression with its result.
+    func evaluate(_ field: MathField) {
+        switch field {
+        case .amount:
+            if let result = ExpenseMath.evaluatedText(amountText, currency: currency) { amountText = result }
+        case .share(let id):
+            if let result = ExpenseMath.evaluatedShareText(customAmounts[id] ?? "", currency: currency) { customAmounts[id] = result }
+        }
     }
 
     // MARK: Load
@@ -295,7 +403,7 @@ final class AddExpenseModel {
     func load(me: UUID?) async {
         do {
             // specs/group-currency.md rule 4: new expenses start in the group's default (best effort).
-            let groupDefault: Task<Currency?, Never>? = expenseID == nil ? Task { await GroupCurrency.load(groupID: groupID) } : nil
+            let groupDefault: Task<Currency?, Never>? = expenseID == nil && copyFrom == nil ? Task { await GroupCurrency.load(groupID: groupID) } : nil
             members = try await AddExpenseAPI.members(groupID: groupID)
             if let expenseID {
                 guard let existing = try await AddExpenseAPI.expense(id: expenseID) else {
@@ -303,6 +411,12 @@ final class AddExpenseModel {
                     return
                 }
                 apply(existing)
+            } else if let copyFrom {
+                guard let source = try await AddExpenseAPI.expense(id: copyFrom) else {
+                    notFound = true
+                    return
+                }
+                applyCopy(of: source, me: me)
             } else {
                 paidBy = me ?? members.first?.id
                 involved = Set(members.map(\.id))
@@ -334,6 +448,11 @@ final class AddExpenseModel {
         existingReceiptPath = e.receiptPath
         involved = shares.isEmpty ? memberIDs : Set(shares.map(\.userID))
         isPending = e.isPending
+        severalPayers = !e.payers.isEmpty
+        // multiple-payers.md rule 11: former members have no field.
+        payerAmounts = Dictionary(uniqueKeysWithValues: e.payers.filter { memberIDs.contains($0.userID) }
+            .map { ($0.userID, ExpenseMath.text($0.amount, e.currency)) })
+        note = e.note ?? ""
         let factor = ExpenseMath.unitFactor(e.currency)
         let units = shares.map { NSDecimalNumber(decimal: $0.amount * factor).intValue }
         if ExpenseMath.looksEqual(units) {
@@ -345,6 +464,33 @@ final class AddExpenseModel {
         }
     }
 
+    /// specs/duplicate-expense.md rules 2-4. The saved rate, receipt photo and repeat aren't copied,
+    /// and `draftReady` stays off so the group's own draft is left alone (rule 5).
+    func applyCopy(of e: AddExpenseAPI.Existing, me: UUID?) {
+        let factor = ExpenseMath.unitFactor(e.currency)
+        let form = ExpenseCopy.form(
+            payer: e.paidBy?.uuidString,
+            shares: e.shares.map { ($0.userID.uuidString, NSDecimalNumber(decimal: $0.amount * factor).intValue) },
+            members: memberOrder, me: me?.uuidString)
+        isCategoryPicked = true // before the description, so it isn't guessed from it
+        category = e.category ?? "general"
+        description = e.description
+        amountText = ExpenseMath.text(e.amount, e.currency)
+        currency = e.currency
+        paidBy = form.payer.flatMap(UUID.init(uuidString:))
+        involved = Set(form.involved.compactMap(UUID.init(uuidString:)))
+        mode = form.customUnits == nil ? .equal : .custom
+        customAmounts = Dictionary(uniqueKeysWithValues: (form.customUnits ?? [:]).compactMap { id, units in
+            UUID(uuidString: id).map { ($0, ExpenseMath.text(ExpenseMath.decimal(units: units, currency: e.currency), e.currency)) }
+        })
+        isPending = e.isPending
+        if ExpenseCopy.keepsPayers(e.payers.map(\.userID.uuidString), members: memberOrder) {
+            severalPayers = true
+            payerAmounts = Dictionary(uniqueKeysWithValues: e.payers.map { ($0.userID, ExpenseMath.text($0.amount, e.currency)) })
+        }
+        note = e.note ?? ""
+    }
+
     private func restore(_ d: ExpenseDraft) {
         let memberIDs = Set(members.map(\.id))
         description = d.description
@@ -354,12 +500,16 @@ final class AddExpenseModel {
         mode = d.splitMode
         customAmounts = Dictionary(uniqueKeysWithValues: d.customSplits.compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
         percentTexts = Dictionary(uniqueKeysWithValues: (d.percentSplits ?? [:]).compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
+        shareTexts = Dictionary(uniqueKeysWithValues: (d.shareSplits ?? [:]).compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
         let restored = Set(d.involvedMembers.compactMap(UUID.init(uuidString:))).intersection(memberIDs)
         if !restored.isEmpty { involved = restored }
         category = d.category
         isCategoryPicked = d.isCategoryPicked
         frequency = d.frequency
         isPending = d.isPending ?? false
+        severalPayers = d.severalPayers == true && canHaveSeveralPayers
+        payerAmounts = Dictionary(uniqueKeysWithValues: (d.payerAmounts ?? [:]).compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
+        note = d.note ?? ""
     }
 
     /// Rule 10: new expenses only.
@@ -368,9 +518,13 @@ final class AddExpenseModel {
         ExpenseDraft(description: description, amount: amountText, currency: currency.code,
                      paidBy: paidBy?.uuidString, splitMode: mode,
                      customSplits: customByString, percentSplits: percentByString.isEmpty ? nil : percentByString,
+                     shareSplits: sharesByString.isEmpty ? nil : sharesByString,
                      involvedMembers: involvedInOrder,
                      category: category, isCategoryPicked: isCategoryPicked, frequency: frequency,
-                     isPending: isPending ? true : nil)
+                     isPending: isPending ? true : nil,
+                     severalPayers: severalPayers ? true : nil,
+                     payerAmounts: payerAmounts.isEmpty ? nil : payersByString,
+                     note: note.isEmpty ? nil : note)
             .save(groupID)
     }
 
@@ -418,9 +572,29 @@ final class AddExpenseModel {
     func save(today: RatesToUSD, home: Currency) async {
         if let error = ExpenseMath.validate(description: description, amountText: amountText, involved: involvedInOrder,
                                             mode: mode, customAmounts: customByString, currency: currency,
-                                            taxText: taxEnabled ? taxText : nil, percents: percentByString) {
+                                            taxText: taxEnabled ? taxText : nil, percents: percentByString,
+                                            shareCounts: sharesByString) {
             alert = (error.title, error.message)
             return
+        }
+        if isNoteTooLong {
+            alert = (String(localized: "Note", bundle: .ui), ExpenseNote.tooLongMessage)
+            return
+        }
+        // multiple-payers.md rules 2-3: one person's amount alone is an ordinary expense.
+        var mainPayer = paidBy
+        var payerRows: [PayerRow] = []
+        if severalPayers {
+            switch Payers.resolve(payersByString, members: memberOrder, total: total, currency: currency) {
+            case .success(let resolved):
+                mainPayer = UUID(uuidString: resolved.paidBy)
+                payerRows = resolved.payers.compactMap { p in
+                    UUID(uuidString: p.id).map { PayerRow(user_id: $0, amount_paid: ExpenseMath.text(p.amount, currency)) }
+                }
+            case .failure(let problem):
+                alert = (problem.title, problem.message)
+                return
+            }
         }
         let rate: Decimal
         switch rateForSave(home: home, today: today) {
@@ -429,7 +603,7 @@ final class AddExpenseModel {
             alert = (message.title, message.message)
             return
         }
-        guard let paidBy else {
+        guard let mainPayer else {
             alert = ("Missing Info", "Choose who paid.")
             return
         }
@@ -437,7 +611,7 @@ final class AddExpenseModel {
         defer { isSaving = false }
         let splits = ExpenseMath.splitsForSave(memberIDs: memberOrder, involved: Set(involvedInOrder), mode: mode,
                                                customAmounts: customByString, totalUnits: totalUnits, currency: currency,
-                                               percents: percentByString)
+                                               percents: percentByString, shareCounts: sharesByString)
         // Rule 9: upload a new receipt photo first; if that fails, still save the expense.
         var newReceiptPath: String?
         var photoFailed = false
@@ -446,11 +620,13 @@ final class AddExpenseModel {
             catch { photoFailed = true }
         }
         let payload = AddExpenseAPI.ExpensePayload(
-            group_id: groupID, paid_by: paidBy, description: description.trimmingCharacters(in: .whitespacesAndNewlines),
+            group_id: groupID, paid_by: mainPayer, description: description.trimmingCharacters(in: .whitespacesAndNewlines),
             amount: ExpenseMath.text(total, currency), currency: currency.code,
             exchange_rate_to_usd: "\(rate)", category: category,
             receipt_path: newReceiptPath, // nil keeps an edited expense's existing photo (server coalesces)
-            is_pending: !isEditing && isPending ? true : nil)
+            is_pending: !isEditing && isPending ? true : nil,
+            payers: payerRows.isEmpty ? nil : payerRows,
+            note: ExpenseNote.trimmed(note))
         let splitPayload = splits.compactMap { row in
             UUID(uuidString: row.id).map { AddExpenseAPI.SplitPayload(user_id: $0, amount_owed: ExpenseMath.text(row.amount, currency)) }
         }
@@ -458,11 +634,11 @@ final class AddExpenseModel {
             if let expenseID {
                 try await AddExpenseAPI.update(id: expenseID, payload, splits: splitPayload)
             } else {
-                try await AddExpenseAPI.create(payload, splits: splitPayload, frequency: isPending ? .none : frequency)
+                try await AddExpenseAPI.create(payload, splits: splitPayload, frequency: isPending || severalPayers ? .none : frequency)
                 // Stop saving first: a field committing as the screen closes (e.g. the focused
                 // amount) would otherwise write the draft straight back after it's cleared.
                 draftReady = false
-                ExpenseDraft.clear(groupID)
+                if copyFrom == nil { ExpenseDraft.clear(groupID) }
             }
             // An edit that replaced the photo: remove the old one (best effort).
             if isEditing, newReceiptPath != nil, let old = existingReceiptPath { await ReceiptStorage.remove([old]) }
