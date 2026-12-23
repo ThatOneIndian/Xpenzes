@@ -24,6 +24,8 @@ data class ChatMessage(
     val deletedAt: Instant?,
     /** Mentioned user ids (specs/reactions-mentions.md M1). */
     val mentions: List<String> = emptyList(),
+    /** The photo (specs/chat-photos.md); null without one and once deleted. */
+    val photo: ChatPhotoRef? = null,
 ) {
     val isDeleted: Boolean get() = deletedAt != null
 }
@@ -49,6 +51,9 @@ data class PendingMessage(
     val autoRetry: Boolean = true,
     /** Mentioned users, sent with the message (M3). */
     val mentions: List<String> = emptyList(),
+    val photo: ChatPhotoDraft? = null,
+    /** Where the photo was uploaded; a retry after a failed insert reuses the file (chat-photos rule 5). */
+    val uploadedPath: String? = null,
 )
 
 /** Validation for a chat body (rule 2): the shared trim, 1..2000 code points. */

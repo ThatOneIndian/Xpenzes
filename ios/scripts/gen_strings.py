@@ -37,8 +37,8 @@ PLURALS = {
 
 # Permission prompts (Info.plist). Same translations file, keyed by the English text.
 INFOPLIST_KEYS = {
-    'NSCameraUsageDescription': 'Allow Xpenzes to access your camera to scan receipts.',
-    'NSPhotoLibraryUsageDescription': 'The app accesses your photos to let you select receipts to scan.',
+    'NSCameraUsageDescription': 'Allow Xpenzes to access your camera to scan receipts and take photos for group chats.',
+    'NSPhotoLibraryUsageDescription': 'The app accesses your photos to let you select receipts to scan and photos to send.',
 }
 
 

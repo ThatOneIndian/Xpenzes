@@ -21,6 +21,7 @@
     <string name="add_friends_first_to_invite_them_or_share_the_groups_invite">請先新增好友再邀請，或稍後分享群組邀請連結。</string>
     <string name="add_item">新增項目</string>
     <string name="add_payment_method">新增收款方式</string>
+    <string name="add_photo">新增照片</string>
     <string name="add_tax">加入稅金</string>
     <string name="added_by_a_former_member">由前成員新增</string>
     <string name="added_by_n">由%1$s新增</string>
@@ -30,6 +31,7 @@
     <string name="all_time">全部期間</string>
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">你的好友都已在這個群組中，或你還沒有新增好友。</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">請在設定中允許取用相機以拍攝收據。</string>
+    <string name="allow_camera_access_in_settings_to_take_photos">請在設定中允許取用相機以拍照。</string>
     <string name="already_have_an_account_sign_in">已有帳號？登入</string>
     <string name="amount_n_n2">金額：%1$s → %2$s</string>
     <string name="appearance">外觀</string>
@@ -62,6 +64,7 @@
     <string name="choose_a_username">設定使用者名稱</string>
     <string name="choose_photo">選擇照片</string>
     <string name="choose_who_paid">請選擇付款人。</string>
+    <string name="close">關閉</string>
     <string name="code_from_the_email">電子郵件中的驗證碼</string>
     <string name="comments">留言</string>
     <string name="comments_can_be_at_most_1000_characters">留言最多 1000 個字元。</string>
@@ -90,7 +93,9 @@
     <string name="couldnt_load_comments">無法載入留言。</string>
     <string name="couldnt_load_messages">無法載入訊息。</string>
     <string name="couldnt_load_payment_options">無法載入付款選項。</string>
+    <string name="couldnt_load_the_photo_tap_to_retry">無法載入照片。點一下重試。</string>
     <string name="couldnt_load_your_payment_methods">無法載入你的收款方式。</string>
+    <string name="couldnt_open_photo">無法開啟照片</string>
     <string name="couldnt_post_your_comment">無法發佈你的留言。</string>
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">無法連線到伺服器。請檢查網路連線後再試一次。</string>
     <string name="couldnt_read_receipt">無法辨識收據</string>
@@ -331,6 +336,7 @@
     <string name="people_in_your_groups_wont_see_it_in_settle_up_any_more">群組中的人將不會再在結清畫面看到它。</string>
     <string name="percentages_must_be_numbers_from_0_to_100">百分比必須是 0 到 100 之間的數字。</string>
     <string name="permission_denied">沒有權限</string>
+    <string name="photo">照片</string>
     <string name="pin">釘選</string>
     <string name="please_enter_a_description_and_an_amount">請輸入說明和金額。</string>
     <string name="please_enter_a_username">請輸入使用者名稱。</string>
@@ -361,6 +367,7 @@
     <string name="remove_n">移除%1$s</string>
     <string name="remove_n_2">要移除 %1$s 嗎？</string>
     <string name="remove_n_from_the_group">要將%1$s移出群組嗎？</string>
+    <string name="remove_photo">移除照片</string>
     <string name="renamed_from_n">原名稱「%1$s」</string>
     <string name="rent">房租</string>
     <string name="repeating">定期支出</string>
@@ -435,6 +442,7 @@
     <string name="that_code_is_wrong_or_has_expired_check_the_email_or_send_a">驗證碼錯誤或已過期。請檢查電子郵件或重新傳送。</string>
     <string name="that_conversion_looks_off_check_the_charged_amount">換算結果似乎不對，請檢查扣款金額。</string>
     <string name="that_password_is_incorrect">密碼錯誤。</string>
+    <string name="that_photo_couldnt_be_loaded_try_another_one">無法載入這張照片，請換一張試試。</string>
     <string name="the_amounts_paid_dont_add_up_to_the_total_remaining_n">付款金額的總和與總額不符。剩餘：%1$s</string>
     <string name="the_current_link_and_qr_code_will_stop_working">目前的連結和 QR 碼將失效。</string>
     <string name="the_custom_amounts_dont_add_up_to_the_total_remaining_n">自訂金額加總與總額不符。剩餘：%1$s</string>

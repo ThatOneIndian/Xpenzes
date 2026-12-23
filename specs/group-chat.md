@@ -7,6 +7,8 @@ Legacy reference: none
 Every group has a chat for its accepted members, direct "You & X" groups included, so people can
 talk about the trip or the bill without leaving the app.
 
+Photos are in [chat-photos](chat-photos.md), which adds to this spec.
+
 ## Screens & states
 **Entry points**
 - **Group detail**: a "Chat" button in the header (`group_chat_button`) opens the chat. When the
@@ -50,7 +52,8 @@ direct groups, same as group detail).
 ## Behavior
 1. **Who:** accepted members of the group (`_is_group_member`). Pending invitees and people who
    left or were removed can't read or post; their old messages stay, attributed to them.
-2. **Body:** same trim set as expense comments (`expense-comments.md` rule 2: U+0009-U+000D,
+2. **Body** (a message with a photo may have an empty body, [chat-photos](chat-photos.md) rule 3):
+   same trim set as expense comments (`expense-comments.md` rule 2: U+0009-U+000D,
    U+0020, U+0085, U+00A0, U+1680, U+2000-U+200A, U+2028, U+2029, U+202F, U+205F, U+3000, plus
    U+200B, U+200C, U+200D, U+2060, U+FEFF), counted in Unicode code points. After trimming,
    1-2000 characters. Over 2000: Send is disabled and "Messages can be at most 2000
@@ -340,7 +343,8 @@ page merge (reverse, prepend older, dedupe by id, pending replaced by the server
 ## Open questions
 Non-blocking:
 - Sending pushes (needs APNs/FCM credentials; the queue is ready).
-- Attachments, typing indicators, read receipts. (Mentions and reactions: [reactions-mentions](reactions-mentions.md).)
+- Typing indicators, read receipts. (Mentions and reactions: [reactions-mentions](reactions-mentions.md);
+  photos: [chat-photos](chat-photos.md).)
 - Tapping a push to open the chat.
 
 ## Parity checklist

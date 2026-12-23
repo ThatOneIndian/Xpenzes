@@ -7,25 +7,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow Xpenzes to access your camera to scan receipts."
+            "value": "Allow Xpenzes to access your camera to scan receipts and take photos for group chats."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "レシートをスキャンするため、Xpenzesにカメラへのアクセスを許可してください。"
+            "value": "レシートのスキャンとグループチャット用の写真撮影のため、Xpenzesにカメラへのアクセスを許可してください。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "允许 Xpenzes 使用相机以扫描收据。"
+            "value": "允许 Xpenzes 使用相机以扫描收据和拍摄群聊照片。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "允許 Xpenzes 取用相機以掃描收據。"
+            "value": "允許 Xpenzes 取用相機以掃描收據和拍攝群組聊天照片。"
           }
         }
       }
@@ -36,25 +36,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The app accesses your photos to let you select receipts to scan."
+            "value": "The app accesses your photos to let you select receipts to scan and photos to send."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "スキャンするレシートを選べるよう、写真にアクセスします。"
+            "value": "スキャンするレシートや送信する写真を選べるよう、写真にアクセスします。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本应用会访问你的照片，以便你选择要扫描的收据。"
+            "value": "本应用会访问你的照片，以便你选择要扫描的收据和要发送的照片。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "本 App 會取用你的照片，讓你選擇要掃描的收據。"
+            "value": "本 App 會取用你的照片，讓你選擇要掃描的收據和要傳送的照片。"
           }
         }
       }

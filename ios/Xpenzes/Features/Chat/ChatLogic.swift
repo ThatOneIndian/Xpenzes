@@ -17,6 +17,15 @@ struct ChatMessage: Identifiable, Equatable, Sendable, Decodable {
     /// Only `get_group_messages` returns reactions; the model keeps them apart, by message id.
     var reactions: [Reaction]? = nil
 
+    /// The photo (specs/chat-photos.md); all nil without one, once deleted, and from older servers.
+    var photoPath: String? = nil
+    var photoWidth: Int? = nil
+    var photoHeight: Int? = nil
+
+    var photo: ChatPhotoRef? {
+        guard let photoPath, let photoWidth, let photoHeight else { return nil }
+        return ChatPhotoRef(path: photoPath, width: photoWidth, height: photoHeight)
+    }
     var isDeleted: Bool { deletedAt != nil }
     var mentions: [UUID] { mentionIDs ?? [] }
 
@@ -25,6 +34,7 @@ struct ChatMessage: Identifiable, Equatable, Sendable, Decodable {
         case groupID = "group_id", authorID = "author_id", authorName = "author_name"
         case createdAt = "created_at", editedAt = "edited_at", deletedAt = "deleted_at"
         case mentionIDs = "mentions"
+        case photoPath = "photo_path", photoWidth = "photo_width", photoHeight = "photo_height"
     }
 }
 
@@ -55,6 +65,9 @@ struct PendingMessage: Identifiable, Equatable, Sendable {
     var status: Status = .sending
     /// The one automatic retry on network return was used (rule 3).
     var autoRetried = false
+    var photo: ChatPhotoDraft? = nil
+    /// Where the photo was uploaded; a retry after a failed insert reuses the file (chat-photos rule 5).
+    var uploadedPath: String? = nil
 
     var id: UUID { localID }
 }
@@ -86,6 +99,13 @@ enum ChatLogic {
     static func isEmpty(_ text: String) -> Bool { trimmed(text).isEmpty }
     static func isTooLong(_ text: String) -> Bool { length(text) > maxLength }
     static func isValid(_ text: String) -> Bool { let n = length(text); return n >= 1 && n <= maxLength }
+
+    /// The local copy of a server row that just arrived (my own realtime echo).
+    static func isEcho(_ message: ChatMessage, of item: PendingMessage) -> Bool {
+        guard item.status == .sending else { return false }
+        if message.photoPath != nil { return item.uploadedPath == message.photoPath }
+        return item.photo == nil && item.body == message.body
+    }
 
     // MARK: Paging merge (rule 7)
 

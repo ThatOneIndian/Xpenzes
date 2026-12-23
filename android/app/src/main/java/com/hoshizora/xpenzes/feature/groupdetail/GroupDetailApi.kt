@@ -226,6 +226,7 @@ object GroupDetailApi {
     suspend fun deleteGroup(id: String) {
         val paths = Backend.client.postgrest.rpc("delete_group", buildJsonObject { put("p_group_id", id) }).decodeAs<List<String>>()
         if (paths.isNotEmpty()) runCatching { Backend.client.storage.from("receipts").delete(paths) }
+        com.hoshizora.xpenzes.feature.chat.SupabaseChatApi.cleanUpPhotos() // its chat photos (specs/chat-photos.md rule 9)
     }
 
     /** [defaultCurrency] null leaves it unchanged (specs/group-currency.md rule 7). */

@@ -1,4 +1,5 @@
 import Network
+import PhotosUI
 import SwiftUI
 
 /// Unread count capsule ("99+" above 99, hidden at 0), used on the Groups rows and the Chat button.
@@ -45,6 +46,11 @@ struct ChatView: View {
     @State private var isNearTop = false
     @State private var contentHeight: CGFloat = 0
     @FocusState private var composerFocused: Bool
+    @State private var showPhotoPicker = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var showCamera = false
+    @State private var photoAlert: (title: String, message: String)?
+    @State private var openedPhoto: OpenedPhoto?
     let title: String
 
     init(groupID: UUID, title: String, me: UUID) {
@@ -88,6 +94,21 @@ struct ChatView: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text("This can't be undone.") }
         .screenIdentifier("chat_screen")
+        .photosPicker(isPresented: $showPhotoPicker, selection: $photoItem, matching: .images)
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            photoItem = nil // picking the same photo again must count as a change
+            attach {
+                guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
+                return await ChatPhoto.prepare(data)
+            }
+        }
+        .sheet(isPresented: $showCamera) {
+            CameraPicker { image in attach { await ChatPhoto.prepare(image) } }.ignoresSafeArea()
+        }
+        .alert(photoAlert?.title ?? "", isPresented: Binding(
+            get: { photoAlert != nil }, set: { if !$0 { photoAlert = nil } }
+        )) { Button("OK") {} } message: { Text(photoAlert?.message ?? "") }
         .task {
             model.onMarkedRead = { [unread, groupID = model.groupID] in
                 unread.markReadLocally(groupID)
@@ -112,6 +133,14 @@ struct ChatView: View {
             model.deactivate()
             unread.refresh()
             Task { await model.stopLive() }
+        }
+    }
+
+    private func attach(_ prepare: @escaping @Sendable () async -> ChatPhotoDraft?) {
+        Task {
+            if await model.attachPhoto(prepare) { return }
+            photoAlert = (String(localized: "Couldn't Open Photo", bundle: .ui),
+                          String(localized: "That photo couldn't be loaded. Try another one.", bundle: .ui))
         }
     }
 
@@ -157,6 +186,8 @@ struct ChatView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("chat_message_list")
             }
+            // A sheet, not a full-screen cover: the chat stays on screen (live updates, presence).
+            .sheet(item: $openedPhoto) { ChatPhotoViewer(image: $0.image) }
             .scrollPosition($scrollPosition)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .scrollDismissesKeyboard(.interactively)
@@ -252,24 +283,24 @@ struct ChatView: View {
         }
     }
 
-    private func messageRow(_ message: ChatMessage, own: Bool, showName: Bool) -> some View {
+    @ViewBuilder private func messageRow(_ message: ChatMessage, own: Bool, showName: Bool) -> some View {
+        // With a photo the row is a container, so the photo stays a button of its own.
+        messageStack(message, own: own, showName: showName)
+            .accessibilityElement(children: message.photo == nil ? .combine : .contain)
+    }
+
+    private func messageStack(_ message: ChatMessage, own: Bool, showName: Bool) -> some View {
         VStack(alignment: own ? .trailing : .leading, spacing: 3) {
             if showName, let name = model.authorLabel(message) {
                 Text(verbatim: name).font(Theme.body(Theme.FontSize.caption, .semibold))
                     .foregroundStyle(Theme.Colors.textMuted)
             }
-            Group {
-                if message.isDeleted {
-                    Text("Message deleted").italic().foregroundStyle(Theme.Colors.textMuted)
-                } else {
-                    Text(MentionStyle.attributed(message.body, names: model.mentionNames(message), onAccent: own))
-                        .foregroundStyle(own ? Theme.Colors.background : Theme.Colors.text)
+            VStack(alignment: own ? .trailing : .leading, spacing: 4) {
+                if let photo = message.photo {
+                    ChatPhotoView(ref: photo, id: "chat_photo_\(message.id)") { openedPhoto = OpenedPhoto(image: $0) }
                 }
+                if message.photo == nil || !message.body.isEmpty { bubble(message, own: own) }
             }
-            .font(Theme.body())
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(own && !message.isDeleted ? Theme.Colors.accent : Theme.Colors.surface,
-                        in: RoundedRectangle(cornerRadius: Theme.Radius.md))
             .contextMenu {
                 // Reactions on any live message (specs/reactions-mentions.md); Edit / Delete on my own.
                 if !message.isDeleted {
@@ -289,7 +320,21 @@ struct ChatView: View {
             .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
         }
         .frame(maxWidth: .infinity, alignment: own ? .trailing : .leading)
-        .accessibilityElement(children: .combine)
+    }
+
+    private func bubble(_ message: ChatMessage, own: Bool) -> some View {
+        Group {
+            if message.isDeleted {
+                Text("Message deleted").italic().foregroundStyle(Theme.Colors.textMuted)
+            } else {
+                Text(MentionStyle.attributed(message.body, names: model.mentionNames(message), onAccent: own))
+                    .foregroundStyle(own ? Theme.Colors.background : Theme.Colors.text)
+            }
+        }
+        .font(Theme.body())
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(own && !message.isDeleted ? Theme.Colors.accent : Theme.Colors.surface,
+                    in: RoundedRectangle(cornerRadius: Theme.Radius.md))
     }
 
     /// The bubble row, then its reaction chips (separate elements, so each chip stays a button).
@@ -306,9 +351,15 @@ struct ChatView: View {
     private func pendingRow(_ item: PendingMessage) -> some View {
         let failed = item.status != .sending
         return VStack(alignment: .trailing, spacing: 3) {
-            Text(verbatim: item.body).font(Theme.body()).foregroundStyle(Theme.Colors.background)
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(Theme.Colors.accentPending, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+            if let photo = item.photo {
+                let size = ChatPhoto.displaySize(width: photo.width, height: photo.height)
+                LocalPhotoView(draft: photo, width: CGFloat(size.width), height: CGFloat(size.height)).opacity(failed ? 1 : 0.6)
+            }
+            if !item.body.isEmpty {
+                Text(verbatim: item.body).font(Theme.body()).foregroundStyle(Theme.Colors.background)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Theme.Colors.accentPending, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+            }
             Group {
                 if failed { Text("Not sent. Tap to retry.").foregroundStyle(Theme.Colors.danger) } else { Text("Sending…") }
             }
@@ -328,7 +379,9 @@ struct ChatView: View {
         @Bindable var model = model
         return VStack(alignment: .leading, spacing: 6) {
             MentionSuggestionsView(suggestions: model.suggestions) { model.pickMention($0) }
+            if model.editing == nil, let photo = model.draftPhoto { photoPreview(photo) }
             HStack(alignment: .bottom, spacing: 10) {
+                if model.editing == nil { photoMenu }
                 TextField("", text: $model.draft, prompt: Text("Message").foregroundColor(Theme.Colors.textMuted), axis: .vertical)
                     .lineLimit(1...5)
                     .focused($composerFocused)
@@ -357,6 +410,50 @@ struct ChatView: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .background(Theme.Colors.background)
+    }
+
+    private var photoMenu: some View {
+        Menu {
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                Button { takePhoto() } label: { Label("Take photo", systemImage: "camera") }
+                    .accessibilityIdentifier("chat_photo_take")
+            }
+            Button { showPhotoPicker = true } label: { Label("Choose photo", systemImage: "photo.on.rectangle") }
+                .accessibilityIdentifier("chat_photo_choose")
+        } label: {
+            Group {
+                if model.isPreparingPhoto { ProgressView().tint(Theme.Colors.accent) } else { Image(systemName: "photo").font(.title3) }
+            }
+            .frame(width: 32, height: 40)
+        }
+        .disabled(model.isPreparingPhoto)
+        .accessibilityLabel("Add photo")
+        .accessibilityIdentifier("chat_photo_button")
+    }
+
+    private func takePhoto() {
+        switch AVCaptureDeviceAuthorization.status {
+        case .denied, .restricted:
+            photoAlert = (String(localized: "Camera Access Needed", bundle: .ui),
+                          String(localized: "Allow camera access in Settings to take photos.", bundle: .ui))
+        default: showCamera = true
+        }
+    }
+
+    private func photoPreview(_ photo: ChatPhotoDraft) -> some View {
+        LocalPhotoView(draft: photo, width: 72, height: 72)
+            .accessibilityIdentifier("chat_photo_preview")
+            .overlay(alignment: .topTrailing) {
+                Button { model.removePhoto() } label: {
+                    Image(systemName: "xmark.circle.fill").font(.title3)
+                        .symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.6))
+                        .frame(width: 32, height: 32)
+                }
+                .offset(x: 10, y: -10)
+                .accessibilityLabel("Remove photo")
+                .accessibilityIdentifier("chat_photo_remove")
+            }
+            .padding(.top, 6)
     }
 }
 
