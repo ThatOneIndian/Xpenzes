@@ -73,7 +73,7 @@ struct SpendingSummary: Equatable {
         for expense in counted {
             let value = toHome(expense, expense.amount)
             total += value
-            if let payer = expense.paidBy { paid[payer, default: 0] += value }
+            for payer in expense.paidAmounts { paid[payer.userID, default: 0] += toHome(expense, payer.amount) }
             byCategory[expense.category ?? "general", default: 0] += value
             countedByID[expense.id] = expense
         }

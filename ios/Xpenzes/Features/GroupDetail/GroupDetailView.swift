@@ -560,7 +560,8 @@ private struct ExpenseRow: View {
 
     var body: some View {
         let category = ExpenseCategory.of(expense.isSettlement ? "settlement" : expense.category)
-        let payer = expense.paidBy == me ? String(localized: "You", bundle: .ui) : members.first { $0.userID == expense.paidBy }?.firstName ?? String(localized: "Someone", bundle: .ui)
+        let mainPayer = expense.paidBy == me ? String(localized: "You", bundle: .ui) : members.first { $0.userID == expense.paidBy }?.firstName ?? String(localized: "Someone", bundle: .ui)
+        let payer = GroupDetailLogic.payerLabel(expense, mainPayer: mainPayer)
         HStack(spacing: 12) {
             Image(systemName: category.systemImage)
                 .foregroundStyle(category.color)
@@ -623,11 +624,32 @@ private struct ExpenseDetailSheet: View {
         _comments = State(initialValue: CommentsModel(expenseID: expense.id, groupID: model.groupID, me: me))
     }
 
+    private func payersList(_ members: [GroupMember]) -> some View {
+        VStack(spacing: 8) {
+            ForEach(expense.payers, id: \.userID) { payer in
+                HStack {
+                    Text(payer.userID == me ? String(localized: "You", bundle: .ui) : members.first { $0.userID == payer.userID }?.fullName ?? String(localized: "Someone", bundle: .ui))
+                        .foregroundStyle(Theme.Colors.text)
+                    Spacer()
+                    Text(Money.format(payer.amount, expense.currency)).foregroundStyle(Theme.Colors.textMuted)
+                }
+                .font(Theme.body())
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("expense_payer_\(payer.userID.uuidString.lowercased())")
+            }
+        }
+        .padding(14)
+        .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("expense_payers_list")
+    }
+
     var body: some View {
         let members = model.data?.people ?? []
         let category = ExpenseCategory.of(expense.isSettlement ? "settlement" : expense.category)
         let shares = (model.data?.shares ?? []).filter { $0.expenseID == expense.id && $0.amount > 0 }
-        let payer = members.first { $0.userID == expense.paidBy }?.fullName ?? String(localized: "Unknown member", bundle: .ui)
+        let mainPayer = members.first { $0.userID == expense.paidBy }?.fullName ?? String(localized: "Unknown member", bundle: .ui)
+        let payer = GroupDetailLogic.payerLabel(expense, mainPayer: mainPayer)
         let canManage = GroupDetailLogic.canManage(expense, me: me, owner: owner)
 
         NavigationStack {
@@ -661,6 +683,12 @@ private struct ExpenseDetailSheet: View {
                         PrimaryButton(title: "Finalize", id: "finalize_button_\(expense.id)") { showFinalize = true }
                     }
 
+                    // multiple-payers.md: who paid what, then the shares under their own title.
+                    if !expense.payers.isEmpty {
+                        Text("Paid by").font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(Theme.Colors.text)
+                        payersList(members)
+                        Text("Split").font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(Theme.Colors.text)
+                    }
                     if !shares.isEmpty {
                         VStack(spacing: 8) {
                             ForEach(shares, id: \.userID) { share in

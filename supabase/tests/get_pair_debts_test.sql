@@ -41,12 +41,14 @@ begin
     insert into auth.users (id, email)
     select distinct pg_temp.fx_uuid(v_i, n), 'pair-debts-' || v_i || '-' || n || '@example.invalid'
     from (select e ->> 'paid_by' as n from jsonb_array_elements(v_case -> 'expenses') e
-          union select s ->> 'user_id' from jsonb_array_elements(v_case -> 'splits') s) people
+          union select s ->> 'user_id' from jsonb_array_elements(v_case -> 'splits') s
+          union select p ->> 'user_id' from jsonb_array_elements(v_case -> 'expenses') e, jsonb_array_elements(e -> 'payers') p) people
     on conflict do nothing;
     insert into public.profiles (id, full_name)
     select distinct pg_temp.fx_uuid(v_i, n), n
     from (select e ->> 'paid_by' as n from jsonb_array_elements(v_case -> 'expenses') e
-          union select s ->> 'user_id' from jsonb_array_elements(v_case -> 'splits') s) people
+          union select s ->> 'user_id' from jsonb_array_elements(v_case -> 'splits') s
+          union select p ->> 'user_id' from jsonb_array_elements(v_case -> 'expenses') e, jsonb_array_elements(e -> 'payers') p) people
     on conflict do nothing;
 
     -- Groups
@@ -56,11 +58,15 @@ begin
     select g, 'fixture' from unnest(v_groups) g on conflict do nothing;
 
     -- Expenses (ids offset per case) and splits
-    insert into public.expenses (id, group_id, paid_by, description, amount, currency, exchange_rate_to_usd)
+    insert into public.expenses (id, group_id, paid_by, description, amount, currency, exchange_rate_to_usd, payers)
     select 900000000 + v_i * 1000 + (e ->> 'id')::int,
            pg_temp.fx_uuid(v_i, e ->> 'group_id'),
            pg_temp.fx_uuid(v_i, e ->> 'paid_by'),
-           'fixture', (e ->> 'amount')::numeric, e ->> 'currency', (e ->> 'exchange_rate_to_usd')::numeric
+           'fixture', (e ->> 'amount')::numeric, e ->> 'currency', (e ->> 'exchange_rate_to_usd')::numeric,
+           -- specs/multiple-payers.md (20261222140000)
+           (select jsonb_agg(jsonb_build_object('user_id', pg_temp.fx_uuid(v_i, p.value ->> 'user_id'), 'amount_paid', p.value ->> 'amount_paid')
+                             order by p.ordinality)
+            from jsonb_array_elements(e -> 'payers') with ordinality p)
     from jsonb_array_elements(v_case -> 'expenses') e;
     insert into public.expense_splits (expenses_id, user_id, amount_owed)
     select 900000000 + v_i * 1000 + (s ->> 'expenses_id')::int,

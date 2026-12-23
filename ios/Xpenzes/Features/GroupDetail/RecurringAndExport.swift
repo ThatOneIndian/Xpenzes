@@ -44,7 +44,7 @@ enum GroupCSV {
                 String(format: "%04d-%02d-%02d", date.year ?? 0, date.month ?? 0, date.day ?? 0),
                 e.description,
                 ExpenseCategory.of(e.category).label,
-                members.first { $0.userID == e.paidBy }?.fullName ?? "Former member",
+                payers(e, members),
                 ExpenseMath.text(e.amount, e.currency),
                 e.currency.code,
                 "\(rate)",
@@ -53,6 +53,13 @@ enum GroupCSV {
             ] + memberShares
         }
         return CSV.make([header] + rows)
+    }
+
+    /// "Alex Kim", or "Alex Kim 8000 + Ken Ito 4000" (multiple-payers.md rule 8).
+    private static func payers(_ e: GroupExpense, _ members: [GroupMember]) -> String {
+        func name(_ id: UUID?) -> String { members.first { $0.userID == id }?.fullName ?? "Former member" }
+        if e.payers.isEmpty { return name(e.paidBy) }
+        return e.payers.map { "\(name($0.userID)) \(ExpenseMath.text($0.amount, e.currency))" }.joined(separator: " + ")
     }
 
     static func fileName(group: String, date: Date = .now) -> String {

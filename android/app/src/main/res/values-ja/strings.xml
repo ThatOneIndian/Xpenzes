@@ -53,6 +53,7 @@
     <string name="charged_to_card">カードの請求額</string>
     <string name="chat">チャット</string>
     <string name="check_the_amount">金額を確認してください</string>
+    <string name="check_who_paid">支払った人を確認</string>
     <string name="check_your_email_to_confirm_your_account_then_sign_in">メールを確認してアカウントを認証してから、サインインしてください。</string>
     <string name="check_your_new_email_address_to_confirm_the_change">新しいメールアドレスを確認して、変更を完了してください。</string>
     <string name="choose">選択</string>
@@ -309,9 +310,11 @@
     <string name="overpayment_error">支払い超過エラー</string>
     <string name="owed_n">受け取り：%1$s</string>
     <string name="owes_you_n">受け取り %1$s</string>
+    <string name="paid_amounts_must_be_valid_numbers">支払額は有効な数値で入力してください。</string>
     <string name="paid_by">支払った人</string>
     <string name="paid_by_card_enter_the_amount_on_your_statement">カードで支払いましたか？明細の金額を入力してください。</string>
     <string name="paid_by_n_n2">支払い：%1$s · %2$s</string>
+    <string name="paid_in_full">全額支払い済み ✓</string>
     <string name="paid_n_record_it_below_so_your_balance_updates">%1$sさんに支払いましたか？残高に反映されるよう、下で記録してください。</string>
     <string name="paid_n_share_n2">支払い %1$s · 負担 %2$s</string>
     <string name="password">パスワード</string>
@@ -393,6 +396,7 @@
     <string name="settings">設定</string>
     <string name="settlement">精算</string>
     <string name="settlement_failed">精算に失敗しました</string>
+    <string name="several_people">複数人</string>
     <string name="share">共有</string>
     <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">負担額は各自が負担する支出の分です。精算は含まれないため、借りている金額ではありません。</string>
     <string name="shares">口数</string>
@@ -431,6 +435,7 @@
     <string name="that_code_is_wrong_or_has_expired_check_the_email_or_send_a">コードが正しくないか、有効期限が切れています。メールを確認するか、新しいコードを送信してください。</string>
     <string name="that_conversion_looks_off_check_the_charged_amount">換算結果が不自然です。請求額を確認してください。</string>
     <string name="that_password_is_incorrect">パスワードが正しくありません。</string>
+    <string name="the_amounts_paid_dont_add_up_to_the_total_remaining_n">支払額の合計が総額と一致しません。残り：%1$s</string>
     <string name="the_current_link_and_qr_code_will_stop_working">現在のリンクとQRコードは使えなくなります。</string>
     <string name="the_custom_amounts_dont_add_up_to_the_total_remaining_n">カスタム金額の合計が総額と一致しません。残り：%1$s</string>
     <string name="the_expense_was_saved_but_the_receipt_photo_couldnt_be_uploa">支出は保存されましたが、レシート写真をアップロードできませんでした。</string>

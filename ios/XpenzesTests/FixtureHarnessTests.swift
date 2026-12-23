@@ -6,7 +6,7 @@ import Testing
 struct FixtureHarnessTests {
     static let expectedFiles = [
         "amountMath.json", "balances.json", "categories.json", "csv.json", "currency.json", "customSplit.json", "duplicateExpense.json", "groupSummary.json",
-        "invite.json", "leaveGroup.json", "mentions.json", "payLinks.json", "pendingExpense.json", "receipt.json", "splitMath.json",
+        "invite.json", "leaveGroup.json", "mentions.json", "payLinks.json", "payers.json", "pendingExpense.json", "receipt.json", "splitMath.json",
     ]
 
     @Test("every fixture file is bundled")

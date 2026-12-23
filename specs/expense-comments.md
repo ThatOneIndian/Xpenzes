@@ -57,7 +57,7 @@ Comments section in the expense sheet (`expense_comments_section`), under the sp
    "Deleted user". Any other missing/blank name shows the existing "Unknown member".
 9. **Cascades:** deleting an expense (`delete_expense`) or a group (`delete_group`, or
    `delete_my_account` removing an empty group) deletes its comments (FK cascade).
-10. **Notifications:** on a new comment, the expense's payer and everyone with a split share > 0
+10. **Notifications:** on a new comment, every payer of the expense and everyone with a split share > 0
     get a notification, except the author, people who are no longer accepted members of the
     group, and deleted accounts; each person at most once. Editing a comment does not notify. A
     notification failure never blocks the comment.

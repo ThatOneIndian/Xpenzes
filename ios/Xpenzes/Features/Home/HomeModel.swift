@@ -37,7 +37,14 @@ enum HomeAPI {
     /// Expenses the user paid and the user's shares. RLS limits both to accepted groups.
     /// Money is selected as text (`::text`) so it never passes through Double.
     static func activity(userID: UUID) async throws -> MyExpenseActivity {
-        struct PaidRow: Decodable { let amount: String?; let currency: String?; let exchange_rate_to_usd: String? }
+        struct PaidRow: Decodable {
+            let amount: String?; let currency: String?; let exchange_rate_to_usd: String?; let payers: [PayerRow]?
+            /// multiple-payers.md rule 7: only what this person paid.
+            func paid(by user: UUID) -> Decimal? {
+                let several = PayerRow.parse(payers)
+                return several.isEmpty ? Money.parse(amount) : several.first { $0.userID == user }?.amount
+            }
+        }
         struct ShareRow: Decodable {
             struct Expense: Decodable {
                 let currency: String?
@@ -51,8 +58,13 @@ enum HomeAPI {
         }
         // pending-expenses.md rule 2: pending expenses aren't counted until finalized.
         async let paidRows: [PaidRow] = Backend.client.from("expenses")
-            .select("amount::text, currency, exchange_rate_to_usd::text").eq("paid_by", value: userID)
+            .select("amount::text, currency, exchange_rate_to_usd::text, payers").eq("paid_by", value: userID)
             .eq("is_pending", value: false)
+            .execute().value
+        // Expenses someone else paid most of and the user paid part of (never pending).
+        async let paidPartRows: [PaidRow] = Backend.client.from("expenses")
+            .select("amount::text, currency, exchange_rate_to_usd::text, payers").neq("paid_by", value: userID)
+            .contains("payers", value: "[{\"user_id\":\"\(userID.uuidString.lowercased())\"}]")
             .execute().value
         async let shareRows: [ShareRow] = Backend.client.from("expense_splits")
             .select("amount_owed::text, expenses!inner(currency, exchange_rate_to_usd::text, category, description, created_at)")
@@ -61,8 +73,8 @@ enum HomeAPI {
             .execute().value
 
         var activity = MyExpenseActivity()
-        activity.paid = try await paidRows.compactMap { row in
-            Money.parse(row.amount).map {
+        activity.paid = try await (paidRows + paidPartRows).compactMap { row in
+            row.paid(by: userID).map {
                 .init(amount: $0, currency: Currency(code: row.currency), rateToUSD: Money.parse(row.exchange_rate_to_usd))
             }
         }

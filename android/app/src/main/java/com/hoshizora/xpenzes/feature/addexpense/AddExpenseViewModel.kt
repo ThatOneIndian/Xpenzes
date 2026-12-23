@@ -60,6 +60,9 @@ data class ExpenseDraft(
     val shareSplits: Map<String, String> = emptyMap(),
     /** pending-expenses.md rule 1.6. */
     val isPending: Boolean = false,
+    /** multiple-payers.md rule 1.5. */
+    val severalPayers: Boolean = false,
+    val payerAmounts: Map<String, String> = emptyMap(),
     /** expense-notes.md rule 5. */
     val note: String = "",
 ) {
@@ -114,9 +117,15 @@ data class AddExpenseUiState(
     val chargedEdited: Boolean = false,
     /** pending-expenses.md rule 1: "Final amount not known yet". */
     val pending: Boolean = false,
+    /** multiple-payers.md: "Several people" is chosen, with what each member paid as typed. */
+    val severalPayers: Boolean = false,
+    val payerAmounts: Map<String, String> = emptyMap(),
     /** expense-notes.md: optional free text. */
     val note: String = "",
 ) {
+    /** multiple-payers.md rules 1 and 6.1. */
+    val canHaveSeveralPayers get() = members.size > 1 && !pending
+    val payersRemaining: BigDecimal get() = Payers.remaining(payerAmounts, memberIds, total, currency)
     val noteTooLong: Boolean get() = ExpenseNote.isTooLong(note)
     val memberIds get() = members.map { it.id }
     val involvedInOrder get() = memberIds.filter { it in involved }
@@ -179,6 +188,7 @@ class AddExpenseViewModel(
         val category: String? = null,
         @SerialName("receipt_path") val receiptPath: String? = null,
         @SerialName("is_pending") val isPending: Boolean? = null,
+        val payers: List<PayerRow>? = null,
         val note: String? = null,
     )
     @Serializable private data class ShareRow(@SerialName("user_id") val userId: String, @SerialName("amount_owed") val amount: String? = null)
@@ -189,6 +199,8 @@ class AddExpenseViewModel(
         @SerialName("receipt_path") val receiptPath: String? = null,
         /** pending-expenses.md rule 1: set on create only; the server ignores it on update. */
         @SerialName("is_pending") val isPending: Boolean? = null,
+        /** Always sent: null says "one payer"; a missing key would mean an older app (multiple-payers.md rule 12). */
+        val payers: List<PayerRow>? = null,
         /** expense-notes.md rule 3: always sent, "" clears it. (Without the key the server keeps the saved note.) */
         val note: String,
     )
@@ -216,7 +228,14 @@ class AddExpenseViewModel(
     fun onCharged(v: String) {
         if (ExpenseMath.isUnsignedNumberInput(v)) _state.update { it.copy(charged = v, chargedEdited = v.isNotBlank()) }
     }
-    fun onPayer(id: String) = update { it.copy(paidBy = id) }
+    fun onPayer(id: String) = update { it.copy(paidBy = id, severalPayers = false) }
+    /** An expense with several payers can't repeat (multiple-payers.md rule 6.2). */
+    fun onSeveralPayers() = update {
+        if (it.canHaveSeveralPayers) it.copy(severalPayers = true, frequency = ExpenseFrequency.NONE) else it
+    }
+    fun onPayerAmount(id: String, v: String) {
+        if (ExpenseMath.isUnsignedNumberInput(v)) update { it.copy(payerAmounts = it.payerAmounts + (id to v)) }
+    }
     fun onCategory(id: String) = update { it.copy(category = id, categoryPicked = true) }
     fun toggle(id: String) = update { it.copy(involved = if (id in it.involved) it.involved - id else it.involved + id) }
     fun onMode(m: SplitMode) = update { it.copy(mode = m) }
@@ -244,7 +263,9 @@ class AddExpenseViewModel(
     fun onFrequency(f: ExpenseFrequency) = update { it.copy(frequency = f) }
     /** A pending expense can't repeat; the switch can't change while editing (pending rule 1, 4). */
     fun onPending(on: Boolean) {
-        if (!isEditing) update { it.copy(pending = on, frequency = if (on) ExpenseFrequency.NONE else it.frequency) }
+        if (!isEditing) update {
+            it.copy(pending = on, frequency = if (on) ExpenseFrequency.NONE else it.frequency, severalPayers = it.severalPayers && !on)
+        }
     }
     fun onNote(v: String) = update { it.copy(note = v) }
     fun dismissAlert() = _state.update { it.copy(alert = null, saved = it.savedWithNotice) }
@@ -282,7 +303,7 @@ class AddExpenseViewModel(
     /** The expense and its shares, or null when it can't be loaded. */
     private suspend fun fetch(id: Long): Pair<ExpenseRow, List<ShareRow>>? = coroutineScope {
         val expense = async {
-            Backend.client.from("expenses").select(Columns.raw("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path, is_pending, note")) {
+            Backend.client.from("expenses").select(Columns.raw("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path, is_pending, payers, note")) {
                 filter { eq("id", id) }; limit(1)
             }.decodeList<ExpenseRow>().firstOrNull()
         }
@@ -307,6 +328,7 @@ class AddExpenseViewModel(
         val owed = shares.mapNotNull { s -> Money.parse(s.amount)?.takeIf { it.signum() > 0 && s.userId in ids }?.let { s.userId to it } }
         val units = owed.map { it.second.movePointRight(currency.decimals).toLong() }
         val equal = ExpenseMath.looksEqual(units)
+        val payers = PayerRow.parse(e.payers)
         _state.update {
             it.copy(
                 description = e.description ?: "", amount = ExpenseMath.text(amount, currency), currency = currency,
@@ -315,6 +337,9 @@ class AddExpenseViewModel(
                 mode = if (equal) SplitMode.EQUAL else SplitMode.CUSTOM,
                 custom = if (equal) emptyMap() else owed.associate { (u, a) -> u to ExpenseMath.text(a, currency) },
                 pending = e.isPending == true,
+                severalPayers = payers.isNotEmpty(),
+                // multiple-payers.md rule 11: former members have no field.
+                payerAmounts = payers.filter { p -> p.userId in ids }.associate { p -> p.userId to ExpenseMath.text(p.amount, currency) },
                 note = e.note ?: "",
             )
         }
@@ -331,7 +356,7 @@ class AddExpenseViewModel(
             description = e.description ?: "", amount = amount, currency = Currency.of(e.currency), paidBy = e.paidBy,
             category = e.category ?: "general", pending = e.isPending == true,
             shares = shares.mapNotNull { s -> Money.parse(s.amount)?.let { s.userId to it } },
-            note = e.note ?: "",
+            note = e.note ?: "", payers = PayerRow.parse(e.payers),
         )
         _state.update { ExpenseCopy.fill(it, source, me) }
     }
@@ -346,6 +371,8 @@ class AddExpenseViewModel(
                 involved = d.involvedMembers.filter { it in ids }.toSet().ifEmpty { s.involved },
                 category = d.category, categoryPicked = d.isCategoryPicked, frequency = d.frequency,
                 pending = d.isPending,
+                severalPayers = d.severalPayers && !d.isPending && members.size > 1,
+                payerAmounts = d.payerAmounts,
                 note = d.note,
             )
         }
@@ -357,7 +384,8 @@ class AddExpenseViewModel(
         val s = _state.value
         ExpenseDraft.save(getApplication(), groupId, ExpenseDraft(s.description, s.amount, s.currency.code, s.paidBy, s.mode,
             s.custom, s.involvedInOrder, s.category, s.categoryPicked, s.frequency, percentSplits = s.percents, shareSplits = s.shareCounts,
-            isPending = s.pending, note = s.note))
+            isPending = s.pending, severalPayers = s.severalPayers, payerAmounts = s.payerAmounts,
+            note = s.note))
     }
 
     /** Rule 6: today's rate (edit keeps the saved rate if the currency is unchanged). */
@@ -375,11 +403,17 @@ class AddExpenseViewModel(
             _state.update { it.copy(alert = str(R.string.note) to str(R.string.notes_can_be_at_most_1000_characters)) }
             return
         }
+        // multiple-payers.md rules 2-3: one person's amount alone is an ordinary expense.
+        val paid = if (s.severalPayers) Payers.resolve(s.payerAmounts, s.memberIds, s.total, s.currency) else null
+        paid?.let { Payers.alert(it, s.currency) }?.let { alert ->
+            _state.update { it.copy(alert = alert) }
+            return
+        }
         val rate = ChargedAmount.rateForSave(s, rate(today, s.currency), home, today) ?: run {
             _state.update { it.copy(alert = ChargedAmount.OFF_TITLE to ChargedAmount.OFF_MESSAGE) }
             return
         }
-        val payer = s.paidBy ?: run { _state.update { it.copy(alert = str(R.string.missing_info) to str(R.string.choose_who_paid)) }; return }
+        val payer = (paid as? Payers.Ok)?.paidBy ?: s.paidBy ?: run { _state.update { it.copy(alert = str(R.string.missing_info) to str(R.string.choose_who_paid)) }; return }
         val splits = ExpenseMath.splitsForSave(s.memberIds, s.involvedInOrder.toSet(), s.mode, s.custom, s.totalUnits, s.currency, s.percents, s.shareCounts)
             .map { (id, amount) -> SplitPayload(id, ExpenseMath.text(amount, s.currency)) }
         _state.update { it.copy(saving = true) }
@@ -393,6 +427,7 @@ class AddExpenseViewModel(
             // A null receipt_path keeps an edited expense's existing photo (the server coalesces).
             val payload = ExpensePayload(groupId, payer, s.description.trim(), ExpenseMath.text(s.total, s.currency), s.currency.code,
                 rate.toPlainString(), s.category, newPath, isPending = if (!isEditing && s.pending) true else null,
+                payers = (paid as? Payers.Ok)?.payers?.takeIf { it.isNotEmpty() }?.map { PayerRow(it.userId, ExpenseMath.text(it.amount, s.currency)) },
                 note = ExpenseNote.trim(s.note))
             try {
                 val json = Json { encodeDefaults = true }
@@ -406,7 +441,7 @@ class AddExpenseViewModel(
                     Backend.client.postgrest.rpc("create_expense_with_splits", buildJsonObject {
                         put("p_expense", json.encodeToJsonElement(payload))
                         put("p_splits", json.encodeToJsonElement(splits))
-                        put("p_frequency", if (s.pending || s.frequency == ExpenseFrequency.NONE) null else s.frequency.name.lowercase())
+                        put("p_frequency", if (s.pending || s.severalPayers || s.frequency == ExpenseFrequency.NONE) null else s.frequency.name.lowercase())
                     })
                     // A field losing focus as the screen closes must not write the draft back.
                     draftReady = false

@@ -529,7 +529,7 @@ private fun ExpenseRow(e: GroupExpense, members: List<GroupMember>, me: String?,
         }
         Column(Modifier.weight(1f)) {
             Text(e.description, color = XpenzesColors.text, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(str(R.string.n_paid_n2, payer, dateFormat.format(e.createdAt)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+            Text(str(R.string.n_paid_n2, GroupDetailLogic.payerLabel(e, payer), dateFormat.format(e.createdAt)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
             if (e.isPending) Text(str(R.string.not_in_balances_yet), color = XpenzesColors.warning, style = MaterialTheme.typography.labelSmall)
         }
         if (e.receiptPath != null) Text("📎", fontSize = 12.sp)
@@ -571,7 +571,7 @@ private fun ExpenseSheet(e: GroupExpense, groupId: String, data: GroupDetailData
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.imePadding().padding(horizontal = 20.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState())) {
             Text("${category.emoji} ${category.label}", color = category.color, style = MaterialTheme.typography.bodySmall)
             Text(e.description, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text)
-            Text(str(R.string.paid_by_n_n2, members.firstOrNull { it.userId == e.paidBy }?.fullName ?: str(R.string.unknown_member), dateFormat.format(e.createdAt)),
+            Text(str(R.string.paid_by_n_n2, GroupDetailLogic.payerLabel(e, members.firstOrNull { it.userId == e.paidBy }?.fullName ?: str(R.string.unknown_member)), dateFormat.format(e.createdAt)),
                 color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
             GroupDetailLogic.addedByText(e, members, me)?.let {
                 Text(it, color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
@@ -588,6 +588,19 @@ private fun ExpenseSheet(e: GroupExpense, groupId: String, data: GroupDetailData
                     modifier = Modifier.testTag("expense_quoted_text"))
             }
             if (e.isPending && canManage) PrimaryButton(str(R.string.finalize), "finalize_button_${e.id}", onFinalize)
+            // multiple-payers.md: who paid what, then the shares under their own title.
+            if (e.payers.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("expense_payers_list")) {
+                    Text(str(R.string.paid_by), color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
+                    e.payers.forEach { p ->
+                        Row(Modifier.testTag("expense_payer_${p.userId}")) {
+                            Text(if (p.userId == me) str(R.string.you) else members.firstOrNull { it.userId == p.userId }?.fullName ?: str(R.string.someone), color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                            Text(Money.format(p.amount, e.currency), color = XpenzesColors.textMuted)
+                        }
+                    }
+                }
+                Text(str(R.string.split), color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
+            }
             shares.forEach { s ->
                 Row {
                     Text(if (s.userId == me) str(R.string.you) else members.firstOrNull { it.userId == s.userId }?.fullName ?: str(R.string.someone), color = XpenzesColors.text, modifier = Modifier.weight(1f))

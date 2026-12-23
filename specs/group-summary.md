@@ -43,7 +43,8 @@ with their share?".
 3. **Total** = sum of the counted expenses' converted amounts. **Count** = number of counted
    expenses.
 4. **Per person:**
-   1. Paid = sum of converted amounts of counted expenses they paid (`paid_by`).
+   1. Paid = sum of converted amounts of counted expenses they paid (`paid_by`; with several
+      payers, only their own part: `multiple-payers.md` rule 7).
    2. Share = sum of their converted `expense_splits.amount_owed` in counted expenses.
    3. Paid, share, the total and each category are each summed at full precision, then rounded
       half away from zero to the home currency's minor unit. Difference = rounded paid −

@@ -141,6 +141,7 @@ optional note (`expense-notes.md`).
        and no Split remaining.
     5. Only the amounts are saved, so editing opens in Custom (or Equal) with those amounts, like
        rule 15.5. New-expense drafts keep the mode and the numbers.
+- **Several people paying**: the "Paid by" picker's last entry; see [multiple-payers](multiple-payers.md).
 
 ## Data
 `group_members` (accepted) + `profiles`, `expenses`, `expense_splits`, storage `receipts`;

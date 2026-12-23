@@ -2245,6 +2245,29 @@
         }
       }
     },
+    "Check Who Paid": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払った人を確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请检查付款人"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請檢查付款人"
+          }
+        }
+      }
+    },
     "Check the Amount": {
       "extractionState": "manual",
       "localizations": {
@@ -7144,6 +7167,29 @@
         }
       }
     },
+    "Paid amounts must be valid numbers.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払額は有効な数値で入力してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "付款金额必须是有效数字。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "付款金額必須是有效數字。"
+          }
+        }
+      }
+    },
     "Paid by": {
       "extractionState": "manual",
       "localizations": {
@@ -7209,6 +7255,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "用卡片付款？請輸入帳單上的金額。"
+          }
+        }
+      }
+    },
+    "Paid in full ✓": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全額支払い済み ✓"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已全额支付 ✓"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已全額支付 ✓"
           }
         }
       }
@@ -8915,6 +8984,29 @@
         }
       }
     },
+    "Several people": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複数人"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "多人"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "多人"
+          }
+        }
+      }
+    },
     "Share": {
       "extractionState": "manual",
       "localizations": {
@@ -9762,6 +9854,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法載入這張照片，請換一張試試。"
+          }
+        }
+      }
+    },
+    "The amounts paid don't add up to the total. Remaining: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払額の合計が総額と一致しません。残り：%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "付款金额的总和与总额不符。剩余：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "付款金額的總和與總額不符。剩餘：%@"
           }
         }
       }

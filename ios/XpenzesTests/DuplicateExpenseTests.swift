@@ -12,6 +12,8 @@ struct DuplicateExpenseTests {
             let name: String; let payer: String?; let shares: [Share]; let members: [String]; let me: String?; let expected: Expected
         }
         let form: [Case]
+        struct PayersCase: Decodable { let name: String; let payers: [String]; let members: [String]; let expected: Bool }
+        let keepsPayers: [PayersCase]
     }
 
     @Test("rules 3-4: duplicateExpense.json")
@@ -19,6 +21,13 @@ struct DuplicateExpenseTests {
         for c in try Fixtures.decode(File.self, from: "duplicateExpense.json").form {
             let got = ExpenseCopy.form(payer: c.payer, shares: c.shares.map { ($0.id, $0.units) }, members: c.members, me: c.me)
             #expect(got == .init(payer: c.expected.payer, involved: c.expected.involved, customUnits: c.expected.customUnits), "\(c.name)")
+        }
+    }
+
+    @Test("rule 3: keepsPayers in duplicateExpense.json")
+    func keepsPayersFixture() throws {
+        for c in try Fixtures.decode(File.self, from: "duplicateExpense.json").keepsPayers {
+            #expect(ExpenseCopy.keepsPayers(c.payers, members: c.members) == c.expected, "\(c.name)")
         }
     }
 
@@ -58,6 +67,17 @@ struct DuplicateExpenseTests {
         #expect(copy(original).note.isEmpty)
         original.note = "Booking 1234"
         #expect(copy(original).note == "Booking 1234")
+    }
+
+    @Test("rule 3: several payers are copied with their amounts, or just the main payer once one has left") @MainActor
+    func copiesPayers() {
+        var original = source("1000", .jpy, [(a, "500"), (b, "500")])
+        original.payers = [.init(userID: a, amount: 400), .init(userID: b, amount: 600)]
+        let both = copy(original)
+        #expect(both.severalPayers && both.payerAmounts == [a: "400", b: "600"] && both.payersRemaining == 0)
+        original.payers = [.init(userID: UUID(), amount: 400), .init(userID: b, amount: 600)]
+        let left = copy(original)
+        #expect(!left.severalPayers && left.payerAmounts.isEmpty && left.paidBy == b)
     }
 
     @Test("rule 2: a pending expense copies as pending, and the switch can be turned off") @MainActor
