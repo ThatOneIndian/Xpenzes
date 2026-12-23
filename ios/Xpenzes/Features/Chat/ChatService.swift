@@ -13,6 +13,11 @@ struct ChatService: Sendable {
     var setMuted: @Sendable (_ groupID: UUID, _ muted: Bool) async throws -> Bool
     var setOpen: @Sendable (_ groupID: UUID, _ open: Bool) async throws -> Void
     var profileName: @Sendable (_ userID: UUID) async throws -> String?
+    // Photos (specs/chat-photos.md); fakes that don't send any keep these defaults.
+    var uploadPhoto: @Sendable (_ path: String, _ jpeg: Data) async throws -> Void = { _, _ in }
+    var sendPhoto: @Sendable (_ groupID: UUID, _ body: String, _ mentions: [UUID], _ photo: ChatPhotoRef) async throws -> ChatMessage
+        = { _, _, _, _ in throw CancellationError() }
+    var cleanUpPhotos: @Sendable () async -> Void = {}
 
     static let live = ChatService(
         page: { try await ChatAPI.page(groupID: $0, beforeID: $1, limit: $2) },
@@ -23,11 +28,14 @@ struct ChatService: Sendable {
         markRead: { try await ChatAPI.markRead(groupID: $0) },
         setMuted: { try await ChatAPI.setMuted(groupID: $0, muted: $1) },
         setOpen: { try await ChatAPI.setOpen(groupID: $0, open: $1) },
-        profileName: { try await ChatAPI.profileName(userID: $0) })
+        profileName: { try await ChatAPI.profileName(userID: $0) },
+        uploadPhoto: { try await ChatAPI.uploadPhoto(path: $0, jpeg: $1) },
+        sendPhoto: { try await ChatAPI.sendPhoto(groupID: $0, body: $1, mentions: $2, photo: $3) },
+        cleanUpPhotos: { await ChatAPI.cleanUpPhotos() })
 }
 
 enum ChatAPI {
-    static let select = "id, group_id, author_id, body, mentions, created_at, edited_at, deleted_at"
+    static let select = "id, group_id, author_id, body, mentions, created_at, edited_at, deleted_at, photo_path, photo_width, photo_height"
 
     static func page(groupID: UUID, beforeID: Int?, limit: Int) async throws -> [ChatMessage] {
         struct Params: Encodable, Sendable { let p_group_id: UUID; let p_before_id: Int?; let p_limit: Int }
@@ -39,6 +47,43 @@ enum ChatAPI {
         struct New: Encodable { let group_id: UUID; let body: String; let mentions: [UUID] }
         return try await Backend.client.from("group_messages")
             .insert(New(group_id: groupID, body: body, mentions: mentions)).select(select).single().execute().value
+    }
+
+    static func uploadPhoto(path: String, jpeg: Data) async throws {
+        try await Backend.client.storage.from(ChatPhoto.bucket)
+            .upload(path, data: jpeg, options: FileOptions(contentType: "image/jpeg"))
+    }
+
+    static func downloadPhoto(path: String) async throws -> Data {
+        try await Backend.client.storage.from(ChatPhoto.bucket).download(path: path)
+    }
+
+    static func sendPhoto(groupID: UUID, body: String, mentions: [UUID], photo: ChatPhotoRef) async throws -> ChatMessage {
+        struct New: Encodable {
+            let group_id: UUID, body: String, mentions: [UUID], photo_path: String, photo_width: Int, photo_height: Int
+        }
+        let row = New(group_id: groupID, body: body, mentions: mentions,
+                      photo_path: photo.path, photo_width: photo.width, photo_height: photo.height)
+        do {
+            return try await Backend.client.from("group_messages").insert(row).select(select).single().execute().value
+        } catch let error as PostgrestError where error.code == "23505" {
+            // An earlier try did arrive (its answer got lost): that message is this one.
+            return try await Backend.client.from("group_messages").select(select)
+                .eq("photo_path", value: photo.path).single().execute().value
+        }
+    }
+
+    /// Rule 9: removes the files of messages and groups I deleted, then their notes. Best effort;
+    /// what fails is noted on the server and tried again the next time.
+    static func cleanUpPhotos() async {
+        struct Row: Decodable { let path: String }
+        do {
+            let rows: [Row] = try await Backend.client.from("chat_photo_deletions").select("path").limit(200).execute().value
+            let paths = rows.map(\.path)
+            guard !paths.isEmpty else { return }
+            _ = try await Backend.client.storage.from(ChatPhoto.bucket).remove(paths: paths)
+            try await Backend.client.from("chat_photo_deletions").delete().in("path", values: paths).execute()
+        } catch {}
     }
 
     static func edit(id: Int, body: String, mentions: [UUID]) async throws -> ChatMessage {

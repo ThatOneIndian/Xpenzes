@@ -2,6 +2,7 @@ package com.hoshizora.xpenzes.feature.chat
 
 import com.hoshizora.xpenzes.core.AppScope
 import com.hoshizora.xpenzes.core.Backend
+import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
@@ -10,6 +11,8 @@ import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
+import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -22,6 +25,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.JsonArray
@@ -46,12 +50,19 @@ internal data class MessageDto(
     @SerialName("deleted_at") val deletedAt: String? = null,
     val mentions: List<String>? = null,
     val reactions: List<Reaction>? = null,
+    @SerialName("photo_path") val photoPath: String? = null,
+    @SerialName("photo_width") val photoWidth: Int? = null,
+    @SerialName("photo_height") val photoHeight: Int? = null,
 ) {
     fun toMessage() = ChatMessage(
         id, groupId, authorId, body, ChatTime.parse(createdAt),
         editedAt?.let(ChatTime::parse), deletedAt?.let(ChatTime::parse), mentions.orEmpty(),
+        photoRef(photoPath, photoWidth, photoHeight),
     )
 }
+
+internal fun photoRef(path: String?, width: Int?, height: Int?): ChatPhotoRef? =
+    if (path != null && width != null && height != null) ChatPhotoRef(path, width, height) else null
 
 @Serializable
 internal data class UnreadDto(
@@ -64,6 +75,13 @@ internal data class UnreadDto(
 }
 
 @Serializable private data class NewMessage(@SerialName("group_id") val groupId: String, val body: String, val mentions: List<String>)
+@Serializable private data class NewPhotoMessage(
+    @SerialName("group_id") val groupId: String, val body: String, val mentions: List<String>,
+    @SerialName("photo_path") val photoPath: String,
+    @SerialName("photo_width") val photoWidth: Int,
+    @SerialName("photo_height") val photoHeight: Int,
+)
+@Serializable private data class PhotoDeletion(val path: String)
 @Serializable private data class MessageChange(val body: String, val mentions: List<String>)
 @Serializable private data class ProfileName(@SerialName("full_name") val fullName: String? = null)
 
@@ -83,11 +101,19 @@ interface ChatApi {
     /** With mentions (specs/reactions-mentions.md); fakes that don't care keep the two-argument calls. */
     suspend fun send(groupId: String, body: String, mentions: List<String>): ChatMessage = send(groupId, body)
     suspend fun edit(messageId: Long, body: String, mentions: List<String>): ChatMessage = edit(messageId, body)
+
+    // Photos (specs/chat-photos.md); fakes that don't send any keep these defaults.
+    suspend fun uploadPhoto(path: String, jpeg: ByteArray) {}
+    suspend fun sendPhoto(groupId: String, body: String, mentions: List<String>, photo: ChatPhotoRef): ChatMessage =
+        throw UnsupportedOperationException("sendPhoto")
+
+    /** Rule 9: removes the files of messages and groups I deleted. Best effort, never throws (except cancellation). */
+    suspend fun cleanUpPhotos() {}
 }
 
 /** specs/group-chat.md "Client calls", exactly. */
 object SupabaseChatApi : ChatApi {
-    private const val SELECT = "id, group_id, author_id, body, mentions, created_at, edited_at, deleted_at"
+    private const val SELECT = "id, group_id, author_id, body, mentions, created_at, edited_at, deleted_at, photo_path, photo_width, photo_height"
     private val pg get() = Backend.client.postgrest
 
     override suspend fun page(groupId: String, beforeId: Long?, limit: Int): List<ChatRow> =
@@ -106,6 +132,34 @@ object SupabaseChatApi : ChatApi {
     override suspend fun send(groupId: String, body: String, mentions: List<String>): ChatMessage =
         Backend.client.from("group_messages").insert(NewMessage(groupId, body, mentions)) { select(Columns.raw(SELECT)) }
             .decodeSingle<MessageDto>().toMessage()
+
+    override suspend fun uploadPhoto(path: String, jpeg: ByteArray) {
+        Backend.client.storage.from(ChatPhoto.BUCKET).upload(path, jpeg) { contentType = io.ktor.http.ContentType.Image.JPEG }
+    }
+
+    override suspend fun sendPhoto(groupId: String, body: String, mentions: List<String>, photo: ChatPhotoRef): ChatMessage {
+        val table = Backend.client.from("group_messages")
+        return try {
+            table.insert(NewPhotoMessage(groupId, body, mentions, photo.path, photo.width, photo.height)) { select(Columns.raw(SELECT)) }
+                .decodeSingle<MessageDto>().toMessage()
+        } catch (e: PostgrestRestException) {
+            if (e.code != "23505") throw e
+            // An earlier try did arrive (its answer got lost): that message is this one.
+            table.select(Columns.raw(SELECT)) { filter { eq("photo_path", photo.path) } }.decodeSingle<MessageDto>().toMessage()
+        }
+    }
+
+    override suspend fun cleanUpPhotos() {
+        try {
+            val table = Backend.client.from("chat_photo_deletions")
+            val paths = table.select(Columns.list("path")) { limit(200) }.decodeList<PhotoDeletion>().map { it.path }
+            if (paths.isEmpty()) return
+            Backend.client.storage.from(ChatPhoto.BUCKET).delete(paths)
+            table.delete { filter { isIn("path", paths) } }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e // anything else is tried again the next time
+        }
+    }
 
     override suspend fun edit(messageId: Long, body: String, mentions: List<String>): ChatMessage =
         Backend.client.from("group_messages").update(MessageChange(body, mentions)) {
@@ -205,6 +259,7 @@ internal object RealtimeRecords {
             editedAt = text("edited_at")?.let(ChatTime::parse),
             deletedAt = text("deleted_at")?.let(ChatTime::parse),
             mentions = (record["mentions"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty(),
+            photo = photoRef(text("photo_path"), (record["photo_width"] as? JsonPrimitive)?.intOrNull, (record["photo_height"] as? JsonPrimitive)?.intOrNull),
         )
     }.getOrNull()
 }

@@ -8,7 +8,8 @@ Record an expense in a group and split it between members.
 
 ## Inputs
 Description, amount, currency, payer (default: me), category, who is involved, split mode
-(equal / % / shares / custom), optional tax %, repeat (none / weekly / monthly), optional receipt scan.
+(equal / % / shares / custom), optional tax %, repeat (none / weekly / monthly), optional receipt scan,
+optional note (`expense-notes.md`).
 
 ## Behavior
 1. Validation, in order, each with its own message:
@@ -140,6 +141,7 @@ Description, amount, currency, payer (default: me), category, who is involved, s
        and no Split remaining.
     5. Only the amounts are saved, so editing opens in Custom (or Equal) with those amounts, like
        rule 15.5. New-expense drafts keep the mode and the numbers.
+- **Several people paying**: the "Paid by" picker's last entry; see [multiple-payers](multiple-payers.md).
 
 ## Data
 `group_members` (accepted) + `profiles`, `expenses`, `expense_splits`, storage `receipts`;

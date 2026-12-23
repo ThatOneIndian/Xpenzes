@@ -1279,6 +1279,29 @@
         }
       }
     },
+    "Add a note (optional)": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモを追加（任意）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加备注（可选）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增備註（選填）"
+          }
+        }
+      }
+    },
     "Add again": {
       "extractionState": "manual",
       "localizations": {
@@ -1459,6 +1482,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "新增收款方式"
+          }
+        }
+      }
+    },
+    "Add photo": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真を追加"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加照片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增照片"
           }
         }
       }
@@ -1666,6 +1712,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "請在設定中允許取用相機以拍攝收據。"
+          }
+        }
+      }
+    },
+    "Allow camera access in Settings to take photos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真を撮るには、設定でカメラへのアクセスを許可してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在设置中允许访问相机以拍照。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請在設定中允許取用相機以拍照。"
           }
         }
       }
@@ -2222,6 +2291,29 @@
         }
       }
     },
+    "Check Who Paid": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払った人を確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请检查付款人"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請檢查付款人"
+          }
+        }
+      }
+    },
     "Check the Amount": {
       "extractionState": "manual",
       "localizations": {
@@ -2402,6 +2494,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "選擇照片"
+          }
+        }
+      }
+    },
+    "Close": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "閉じる"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉"
           }
         }
       }
@@ -3115,6 +3230,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法載入付款選項。"
+          }
+        }
+      }
+    },
+    "Couldn't load the photo. Tap to retry.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真を読み込めませんでした。タップして再試行。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载照片。轻点重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法載入照片。點一下重試。"
           }
         }
       }
@@ -6776,6 +6914,75 @@
         }
       }
     },
+    "Note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备注"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "備註"
+          }
+        }
+      }
+    },
+    "Note changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモを変更"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备注已更改"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "備註已變更"
+          }
+        }
+      }
+    },
+    "Notes can be at most 1000 characters.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモは1000文字までです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备注最多 1000 个字符。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "備註最多 1000 個字元。"
+          }
+        }
+      }
+    },
     "Nothing Found": {
       "extractionState": "manual",
       "localizations": {
@@ -7052,6 +7259,29 @@
         }
       }
     },
+    "Paid amounts must be valid numbers.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払額は有効な数値で入力してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "付款金额必须是有效数字。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "付款金額必須是有效數字。"
+          }
+        }
+      }
+    },
     "Paid by": {
       "extractionState": "manual",
       "localizations": {
@@ -7117,6 +7347,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "用卡片付款？請輸入帳單上的金額。"
+          }
+        }
+      }
+    },
+    "Paid in full ✓": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全額支払い済み ✓"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已全额支付 ✓"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已全額支付 ✓"
           }
         }
       }
@@ -7439,6 +7692,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "沒有權限"
+          }
+        }
+      }
+    },
+    "Photo": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片"
           }
         }
       }
@@ -8060,6 +8336,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "移除成員"
+          }
+        }
+      }
+    },
+    "Remove photo": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真を削除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除照片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除照片"
           }
         }
       }
@@ -8819,6 +9118,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "結清失敗"
+          }
+        }
+      }
+    },
+    "Several people": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複数人"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "多人"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "多人"
           }
         }
       }
@@ -9670,6 +9992,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法載入這張照片，請換一張試試。"
+          }
+        }
+      }
+    },
+    "The amounts paid don't add up to the total. Remaining: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払額の合計が総額と一致しません。残り：%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "付款金额的总和与总额不符。剩余：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "付款金額的總和與總額不符。剩餘：%@"
           }
         }
       }

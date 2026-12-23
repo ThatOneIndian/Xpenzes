@@ -12,12 +12,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +38,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -50,9 +56,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
@@ -172,7 +180,8 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
                     modifier = Modifier.testTag("charged_amount_hint"))
             }
 
-            PayerPicker(s, userId, vm::onPayer)
+            PayerPicker(s, userId, vm::onPayer, vm::onSeveralPayers)
+            if (s.severalPayers) PayerAmounts(s, userId, vm::onPayerAmount)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("category_picker")) {
                 ExpenseCategory.ALL.forEach { c ->
                     val on = s.category == c.id
@@ -187,7 +196,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
                 else if (focusedShare?.memberId == id) focusedShare = null
             }
 
-            if (!vm.isEditing && !s.pending) {
+            if (!vm.isEditing && !s.pending && !s.severalPayers) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("repeat_picker")) {
                     ExpenseFrequency.entries.forEach { f ->
                         val on = s.frequency == f
@@ -197,6 +206,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
                     }
                 }
             }
+            NoteField(s, vm::onNote)
             PrimaryButton(if (vm.isEditing) str(R.string.save_changes) else str(R.string.add_expense_2), "save_expense_button", { vm.save(prefs.rates, prefs.homeCurrency) }, isLoading = s.saving)
             Spacer(Modifier.height(24.dp))
         }
@@ -219,6 +229,38 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
         confirmButton = { TextButton(onClick = onDone, modifier = Modifier.testTag("expense_not_found_ok_button")) { Text(str(R.string.ok)) } })
 }
 
+/** specs/expense-notes.md */
+@Composable
+private fun NoteField(s: AddExpenseUiState, onNote: (String) -> Unit) {
+    // Rule 10: the field follows its cursor above the keyboard by itself, but not the message under it.
+    val section = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(s.noteTooLong, focused, keyboard) { if (s.noteTooLong && focused) section.bringIntoView() }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.bringIntoViewRequester(section)) {
+        OutlinedTextField(
+            value = s.note,
+            onValueChange = onNote,
+            placeholder = { Text(str(R.string.add_a_note_optional), color = XpenzesColors.text.copy(alpha = 0.38f)) },
+            minLines = 2,
+            maxLines = 6,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            textStyle = MaterialTheme.typography.bodyLarge,
+            shape = RoundedCornerShape(Radii.md),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = XpenzesColors.fill, unfocusedContainerColor = XpenzesColors.fill,
+                focusedBorderColor = XpenzesColors.accent, unfocusedBorderColor = XpenzesColors.border,
+                focusedTextColor = XpenzesColors.text, unfocusedTextColor = XpenzesColors.text, cursorColor = XpenzesColors.accent,
+            ),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.testTag("expense_note_field"),
+        )
+        if (s.noteTooLong) {
+            Text(str(R.string.notes_can_be_at_most_1000_characters), color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag("expense_note_error"))
+        }
+    }
+}
+
 @Composable
 private fun CurrencyPicker(current: Currency, onPick: (Currency) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -233,18 +275,49 @@ private fun CurrencyPicker(current: Currency, onPick: (Currency) -> Unit) {
 }
 
 @Composable
-private fun PayerPicker(s: AddExpenseUiState, me: String?, onPick: (String) -> Unit) {
+private fun PayerPicker(s: AddExpenseUiState, me: String?, onPick: (String) -> Unit, onSeveral: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     fun name(id: String?) = if (id == me) str(R.string.you) else s.members.firstOrNull { it.id == id }?.fullName ?: str(R.string.choose)
     Box {
         Row(Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).clickable { open = true }
             .padding(14.dp).testTag("payer_picker")) {
             Text(str(R.string.paid_by), color = XpenzesColors.textMuted, modifier = Modifier.weight(1f))
-            Text(name(s.paidBy), color = XpenzesColors.text)
+            Text(if (s.severalPayers) str(R.string.several_people) else name(s.paidBy), color = XpenzesColors.text)
         }
         DropdownMenu(modifier = Modifier.exposeTestTags(), expanded = open, onDismissRequest = { open = false }) {
             s.members.forEach { m -> DropdownMenuItem(text = { Text(name(m.id)) }, onClick = { onPick(m.id); open = false }) }
+            if (s.canHaveSeveralPayers) {
+                DropdownMenuItem(text = { Text(str(R.string.several_people)) }, onClick = { onSeveral(); open = false },
+                    modifier = Modifier.testTag("payer_several"))
+            }
         }
+    }
+}
+
+/** multiple-payers.md rule 1: what each member paid, tax included. */
+@Composable
+private fun PayerAmounts(s: AddExpenseUiState, me: String?, onAmount: (String, String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        s.members.forEach { m ->
+            val text = s.payerAmounts[m.id].orEmpty()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).padding(12.dp)) {
+                Text(if (m.id == me) str(R.string.you) else m.fullName, color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                BasicTextField(
+                    value = text, onValueChange = { onAmount(m.id, it) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = if (s.currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal),
+                    textStyle = TextStyle(color = XpenzesColors.text, textAlign = TextAlign.End),
+                    cursorBrush = SolidColor(XpenzesColors.accent),
+                    decorationBox = { inner -> Box(contentAlignment = Alignment.CenterEnd) { if (text.isEmpty()) Text("0", color = XpenzesColors.textMuted); inner() } },
+                    modifier = Modifier.width(120.dp).background(XpenzesColors.fill, RoundedCornerShape(Radii.sm)).padding(8.dp)
+                        .testTag("payer_amount_field_${m.id}"),
+                )
+            }
+        }
+        val left = s.payersRemaining
+        Text(if (left.signum() == 0) str(R.string.paid_in_full) else str(R.string.remaining_n, Money.format(left, s.currency)),
+            color = if (left.signum() == 0) XpenzesColors.success else XpenzesColors.warning, fontWeight = FontWeight.Medium,
+            modifier = Modifier.testTag("payers_remaining_text"))
     }
 }
 

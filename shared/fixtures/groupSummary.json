@@ -67,6 +67,13 @@
     ],
     "shares": [{"expenseId": 1, "userId": "a", "amount": "15.00"}],
     "expected": {"total": "0.00", "count": 0, "pendingCount": 0, "people": [{"id": "a", "paid": "0.00", "share": "0.00", "net": "0.00", "former": false}, {"id": "b", "paid": "0.00", "share": "0.00", "net": "0.00", "former": false}], "categories": []}
+  },
+  { "name": "several payers: each counts what they paid", "homeDecimals": 2, "since": null, "members": ["a", "b", "c"],
+    "expenses": [
+      {"id": 1, "paidBy": "a", "payers": [["a", "80.00"], ["b", "40.00"]], "amount": "120.00", "homeRate": "0.5", "category": "food", "description": "Dinner", "createdAt": "2026-12-02T10:00:00Z", "isPending": false}
+    ],
+    "shares": [{"expenseId": 1, "userId": "a", "amount": "40.00"}, {"expenseId": 1, "userId": "b", "amount": "40.00"}, {"expenseId": 1, "userId": "c", "amount": "40.00"}],
+    "expected": {"total": "60.00", "count": 1, "pendingCount": 0, "people": [{"id": "a", "paid": "40.00", "share": "20.00", "net": "20.00", "former": false}, {"id": "b", "paid": "20.00", "share": "20.00", "net": "0.00", "former": false}, {"id": "c", "paid": "0.00", "share": "20.00", "net": "-20.00", "former": false}], "categories": [{"id": "food", "amount": "60.00"}]}
   }
  ]
 }

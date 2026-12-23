@@ -1,5 +1,5 @@
 {
-  "_doc": "specs/duplicate-expense.md rules 3-4. form(payer, saved shares in minor units, the group's members now in member order, me) -> who paid, who is involved (member order) and their custom amounts in minor units, or null for an equal split.",
+  "_doc": "specs/duplicate-expense.md rules 3-4. form(payer, saved shares in minor units, the group's members now in member order, me) -> who paid, who is involved (member order) and their custom amounts in minor units, or null for an equal split. keepsPayers(ids of the saved payers, the group's members now) -> whether a copy keeps several payers with their amounts (rule 3); otherwise it has the one payer from form.",
   "form": [
     {
       "name": "equal split stays equal",
@@ -316,6 +316,54 @@
         ],
         "customUnits": null
       }
+    }
+  ],
+  "keepsPayers": [
+    {
+      "name": "two payers, both still members",
+      "payers": [
+        "a",
+        "b"
+      ],
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "expected": true
+    },
+    {
+      "name": "the main payer left",
+      "payers": [
+        "a",
+        "b"
+      ],
+      "members": [
+        "b",
+        "c"
+      ],
+      "expected": false
+    },
+    {
+      "name": "another payer left",
+      "payers": [
+        "a",
+        "b"
+      ],
+      "members": [
+        "a",
+        "c"
+      ],
+      "expected": false
+    },
+    {
+      "name": "one payer",
+      "payers": [],
+      "members": [
+        "a",
+        "b"
+      ],
+      "expected": false
     }
   ]
 }

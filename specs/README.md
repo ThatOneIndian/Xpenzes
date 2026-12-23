@@ -37,5 +37,8 @@ Build order (each is one vertical slice, iOS then Android):
 | 25 | [archive-group](archive-group.md) | none | ☑ | ☑ |
 | 26 | [balance-widget](balance-widget.md) | none | ☑ | ☑ |
 | 27 | [duplicate-expense](duplicate-expense.md) ("Add again") | none | ☑ | ☑ |
+| 28 | [expense-notes](expense-notes.md) | none | ◐ built, not walked | ◐ built, not walked |
+| 29 | [multiple-payers](multiple-payers.md) | none | ◐ built, not walked | ◐ built, not walked |
+| 30 | [chat-photos](chat-photos.md) | none | ◐ built, not walked | ◐ built, not walked |
 
 Legacy paths are relative to `legacy-expo/`.

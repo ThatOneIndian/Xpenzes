@@ -16,13 +16,15 @@ already filled in from an earlier one, to change what's different and save.
 1. **Who and what.** Every member of the group sees Add again, also on expenses they can't edit:
    it only creates a new expense. Not offered on settlements.
 2. **What's copied**: description, amount, currency, category (kept as is, not guessed again),
-   payer (rule 3), split (rule 4), and the "Final amount not known yet" switch when the original is
+   payer (rule 3), split (rule 4), note (`expense-notes.md`), and the "Final amount not known yet" switch when the original is
    still pending (it can be turned off, as this is a new expense).
    - The amount is the saved total, tax included, so "Add tax" starts off (same as editing).
    - **Not copied**: the date (it's added now), the exchange rate and charged amount (today's rate,
      `add-expense.md` rule 6), the receipt photo, repeat, comments, and the old quote of a finalized
      expense. The group's default currency doesn't apply: the copy keeps the original's currency.
-3. **Payer**: the original payer; if they are no longer a member, me.
+3. **Payer**: the original payer; if they are no longer a member, me. Several payers
+   (`multiple-payers.md`) are copied with their amounts; if any of them has left, only the main payer
+   is, by the same rule.
 4. **Split**, read from the saved shares as in `add-expense.md` rules 11 and 15.5:
    1. The people with a share above 0 who are still members are involved. Members who joined later are
       not. If none of them is left, everyone is involved, equally.

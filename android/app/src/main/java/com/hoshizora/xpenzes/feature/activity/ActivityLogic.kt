@@ -70,6 +70,7 @@ object ActivityLogic {
         if ("split" in c) lines += str(R.string.split_changed)
         if ("category" in c) lines += str(R.string.category_changed)
         if ("receipt" in c) lines += str(R.string.receipt_changed)
+        if ("note" in c) lines += str(R.string.note_changed)
         return lines
     }
 

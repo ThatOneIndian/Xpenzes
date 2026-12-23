@@ -11,6 +11,7 @@
     <string name="activity">动态</string>
     <string name="add">添加</string>
     <string name="add_a_comment">添加评论</string>
+    <string name="add_a_note_optional">添加备注（可选）</string>
     <string name="add_again">再次添加</string>
     <string name="add_at_least_one_item">请至少添加一个项目。</string>
     <string name="add_expense">添加支出</string>
@@ -20,6 +21,7 @@
     <string name="add_friends_first_to_invite_them_or_share_the_groups_invite">请先添加好友再邀请，或稍后分享群组邀请链接。</string>
     <string name="add_item">添加项目</string>
     <string name="add_payment_method">添加收款方式</string>
+    <string name="add_photo">添加照片</string>
     <string name="add_tax">添加税费</string>
     <string name="added_by_a_former_member">由前成员添加</string>
     <string name="added_by_n">由%1$s添加</string>
@@ -29,6 +31,7 @@
     <string name="all_time">全部时间</string>
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">你的好友都已在此群组中，或你还没有添加好友。</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">请在设置中允许访问相机以拍摄收据。</string>
+    <string name="allow_camera_access_in_settings_to_take_photos">请在设置中允许访问相机以拍照。</string>
     <string name="already_have_an_account_sign_in">已有账号？登录</string>
     <string name="amount_n_n2">金额：%1$s → %2$s</string>
     <string name="appearance">外观</string>
@@ -52,6 +55,7 @@
     <string name="charged_to_card">卡片扣款金额</string>
     <string name="chat">聊天</string>
     <string name="check_the_amount">请检查金额</string>
+    <string name="check_who_paid">请检查付款人</string>
     <string name="check_your_email_to_confirm_your_account_then_sign_in">请查收邮件确认账号，然后登录。</string>
     <string name="check_your_new_email_address_to_confirm_the_change">请查收新邮箱中的邮件以确认更改。</string>
     <string name="choose">选择</string>
@@ -60,6 +64,7 @@
     <string name="choose_a_username">设置用户名</string>
     <string name="choose_photo">选择照片</string>
     <string name="choose_who_paid">请选择付款人。</string>
+    <string name="close">关闭</string>
     <string name="code_from_the_email">邮件中的验证码</string>
     <string name="comments">评论</string>
     <string name="comments_can_be_at_most_1000_characters">评论最多 1000 个字符。</string>
@@ -88,7 +93,9 @@
     <string name="couldnt_load_comments">无法加载评论。</string>
     <string name="couldnt_load_messages">无法加载消息。</string>
     <string name="couldnt_load_payment_options">无法加载付款选项。</string>
+    <string name="couldnt_load_the_photo_tap_to_retry">无法加载照片。轻点重试。</string>
     <string name="couldnt_load_your_payment_methods">无法加载你的收款方式。</string>
+    <string name="couldnt_open_photo">无法打开照片</string>
     <string name="couldnt_post_your_comment">无法发布你的评论。</string>
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">无法连接服务器。请检查网络连接后重试。</string>
     <string name="couldnt_read_receipt">无法识别收据</string>
@@ -293,6 +300,9 @@
     <string name="not_selected_text">未选择</string>
     <string name="not_sent_tap_to_retry">未发送。轻点重试。</string>
     <string name="not_set">未设置</string>
+    <string name="note">备注</string>
+    <string name="note_changed">备注已更改</string>
+    <string name="notes_can_be_at_most_1000_characters">备注最多 1000 个字符。</string>
     <string name="nothing_found">未找到内容</string>
     <string name="nothing_to_export">没有可导出的内容</string>
     <string name="notice">提示</string>
@@ -305,9 +315,11 @@
     <string name="overpayment_error">超额付款</string>
     <string name="owed_n">应收：%1$s</string>
     <string name="owes_you_n">欠你 %1$s</string>
+    <string name="paid_amounts_must_be_valid_numbers">付款金额必须是有效数字。</string>
     <string name="paid_by">付款人</string>
     <string name="paid_by_card_enter_the_amount_on_your_statement">用卡支付？请输入账单上的金额。</string>
     <string name="paid_by_n_n2">付款人：%1$s · %2$s</string>
+    <string name="paid_in_full">已全额支付 ✓</string>
     <string name="paid_n_record_it_below_so_your_balance_updates">已向%1$s付款？请在下方记录，这样你的余额才会更新。</string>
     <string name="paid_n_share_n2">已付 %1$s · 分摊 %2$s</string>
     <string name="password">密码</string>
@@ -324,6 +336,7 @@
     <string name="people_in_your_groups_wont_see_it_in_settle_up_any_more">群组里的人将不会再在结算页面看到它。</string>
     <string name="percentages_must_be_numbers_from_0_to_100">百分比必须是 0 到 100 之间的数字。</string>
     <string name="permission_denied">没有权限</string>
+    <string name="photo">照片</string>
     <string name="pin">置顶</string>
     <string name="please_enter_a_description_and_an_amount">请输入描述和金额。</string>
     <string name="please_enter_a_username">请输入用户名。</string>
@@ -354,6 +367,7 @@
     <string name="remove_n">移除%1$s</string>
     <string name="remove_n_2">要移除 %1$s 吗？</string>
     <string name="remove_n_from_the_group">将%1$s移出群组？</string>
+    <string name="remove_photo">移除照片</string>
     <string name="renamed_from_n">原名称“%1$s”</string>
     <string name="rent">房租</string>
     <string name="repeating">定期支出</string>
@@ -389,6 +403,7 @@
     <string name="settings">设置</string>
     <string name="settlement">结算</string>
     <string name="settlement_failed">结算失败</string>
+    <string name="several_people">多人</string>
     <string name="share">分享</string>
     <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">分摊额是每个人应承担的支出部分。不含结清，因此这不是任何人的欠款。</string>
     <string name="shares">份数</string>
@@ -427,6 +442,8 @@
     <string name="that_code_is_wrong_or_has_expired_check_the_email_or_send_a">验证码错误或已过期。请检查邮件或重新发送。</string>
     <string name="that_conversion_looks_off_check_the_charged_amount">换算结果似乎不对，请检查扣款金额。</string>
     <string name="that_password_is_incorrect">密码错误。</string>
+    <string name="that_photo_couldnt_be_loaded_try_another_one">无法加载该照片，请换一张试试。</string>
+    <string name="the_amounts_paid_dont_add_up_to_the_total_remaining_n">付款金额的总和与总额不符。剩余：%1$s</string>
     <string name="the_current_link_and_qr_code_will_stop_working">当前链接和二维码将失效。</string>
     <string name="the_custom_amounts_dont_add_up_to_the_total_remaining_n">自定义金额之和与总额不符。剩余：%1$s</string>
     <string name="the_expense_was_saved_but_the_receipt_photo_couldnt_be_uploa">支出已保存，但收据照片上传失败。</string>

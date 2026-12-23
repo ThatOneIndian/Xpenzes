@@ -1,6 +1,12 @@
 package com.hoshizora.xpenzes.feature.chat
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,6 +72,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -74,12 +83,14 @@ import com.hoshizora.xpenzes.feature.mentions.MentionSuggestions
 import com.hoshizora.xpenzes.feature.mentions.ReactionChips
 import com.hoshizora.xpenzes.feature.mentions.ReactionPickerRow
 import com.hoshizora.xpenzes.feature.mentions.SupabaseMentionDirectoryApi
+import com.hoshizora.xpenzes.feature.mentions.rememberComposerField
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import com.hoshizora.xpenzes.ui.theme.DisplayFont
 import com.hoshizora.xpenzes.ui.theme.Radii
 import com.hoshizora.xpenzes.ui.theme.XpenzesColors
 import kotlinx.coroutines.flow.filter
+import java.io.File
 import java.time.LocalDate
 
 /** Group chat (specs/group-chat.md). [title] is the group's display name, same as group detail. */
@@ -101,6 +112,7 @@ fun ChatScreen(groupId: String, title: String, userId: String?, onBack: () -> Un
 @Composable
 private fun ChatContent(state: ChatUiState, title: String, me: String?, onBack: () -> Unit, vm: ChatViewModel) {
     var pendingDelete by remember { mutableStateOf<ChatMessage?>(null) }
+    var openedPhoto by remember { mutableStateOf<Bitmap?>(null) }
     val listState = rememberLazyListState()
     // Set by the composer when I send: scroll to my message even if I had scrolled up.
     var stickToBottom by remember { mutableStateOf(true) }
@@ -124,7 +136,8 @@ private fun ChatContent(state: ChatUiState, title: String, me: String?, onBack: 
                         Text(str(R.string.no_messages_yet_say_hello), color = XpenzesColors.textMuted, textAlign = TextAlign.Center,
                             modifier = Modifier.align(Alignment.Center).padding(24.dp).testTag("chat_empty"))
                     } else {
-                        MessageList(state, me, listState, stickToBottom, { stickToBottom = it }, vm, onDelete = { pendingDelete = it })
+                        MessageList(state, me, listState, stickToBottom, { stickToBottom = it }, vm, onDelete = { pendingDelete = it },
+                            onOpenPhoto = { openedPhoto = it })
                     }
                 }
             }
@@ -139,6 +152,7 @@ private fun ChatContent(state: ChatUiState, title: String, me: String?, onBack: 
         }
     }
 
+    openedPhoto?.let { ChatPhotoViewer(it) { openedPhoto = null } }
     pendingDelete?.let { m ->
         AlertDialog(
             modifier = Modifier.exposeTestTags(),
@@ -188,7 +202,7 @@ private val BellOff: ImageVector by lazy {
 @Composable
 private fun MessageList(
     state: ChatUiState, me: String?, listState: LazyListState, stick: Boolean, setStick: (Boolean) -> Unit,
-    vm: ChatViewModel, onDelete: (ChatMessage) -> Unit,
+    vm: ChatViewModel, onDelete: (ChatMessage) -> Unit, onOpenPhoto: (Bitmap) -> Unit,
 ) {
     val items = remember(state.messages, state.pending, me) { ChatDisplay.build(state.messages, state.pending, me) }
     val today = remember(items) { LocalDate.now() } // re-read when the list changes, e.g. after midnight
@@ -265,7 +279,7 @@ private fun MessageList(
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag(item.testTag),
                 )
                 is ChatItem.Message -> MessageRow(item, state.names[item.message.authorId], onEdit = vm::startEdit, onDelete = onDelete,
-                    state = state, me = me, vm = vm)
+                    state = state, me = me, vm = vm, onOpenPhoto = onOpenPhoto)
                 is ChatItem.Local -> LocalRow(item, onRetry = { vm.retry(item.pending.localId) })
             }
         }
@@ -291,7 +305,7 @@ private fun LoadOlderRow(failed: Boolean, onRetry: () -> Unit) {
 @Composable
 private fun MessageRow(
     item: ChatItem.Message, author: AuthorName?, onEdit: (ChatMessage) -> Unit, onDelete: (ChatMessage) -> Unit,
-    state: ChatUiState, me: String?, vm: ChatViewModel,
+    state: ChatUiState, me: String?, vm: ChatViewModel, onOpenPhoto: (Bitmap) -> Unit,
 ) {
     val m = item.message
     var menu by remember { mutableStateOf(false) }
@@ -317,7 +331,11 @@ private fun MessageRow(
                 if (!item.mine && item.showName && name != null) {
                     Text(name, color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
                 }
-                Bubble(item.mine) {
+                m.photo?.let { photo ->
+                    ChatPhotoImage(photo, "chat_photo_${m.id}", onOpen = onOpenPhoto, onLongPress = { menu = true })
+                    if (m.body.isNotEmpty()) Spacer(Modifier.size(4.dp))
+                }
+                if (m.photo == null || m.body.isNotEmpty()) Bubble(item.mine) {
                     if (m.isDeleted) Text(str(R.string.message_deleted), color = XpenzesColors.textMuted, fontStyle = FontStyle.Italic)
                     else Text(MentionStyle.annotated(m.body, state.directory.names(m.mentions), onAccent = item.mine), color = XpenzesColors.text)
                 }
@@ -364,7 +382,12 @@ private fun LocalRow(item: ChatItem.Local, onRetry: () -> Unit) {
                 .then(if (failed) Modifier.clickable(onClick = onRetry) else Modifier)
                 .testTag(item.testTag),
         ) {
-            Bubble(mine = true) { Text(item.pending.body, color = XpenzesColors.text.copy(alpha = if (failed) 1f else 0.7f)) }
+            item.pending.photo?.let { photo ->
+                val size = ChatPhoto.displaySize(photo.width, photo.height)
+                LocalPhotoImage(photo, Modifier.size(size.width.dp, size.height.dp).alpha(if (failed) 1f else 0.6f))
+                if (item.pending.body.isNotEmpty()) Spacer(Modifier.size(4.dp))
+            }
+            if (item.pending.body.isNotEmpty()) Bubble(mine = true) { Text(item.pending.body, color = XpenzesColors.text.copy(alpha = if (failed) 1f else 0.7f)) }
             Text(if (failed) str(R.string.not_sent_tap_to_retry) else str(R.string.sending),
                 color = if (failed) XpenzesColors.danger else XpenzesColors.textMuted,
                 style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
@@ -384,10 +407,14 @@ private fun Composer(state: ChatUiState, vm: ChatViewModel, onSent: () -> Unit) 
             else -> null
         }
         MentionSuggestions(state.suggestions, vm::pickMention)
+        val photo = state.photo
+        if (state.editing == null && photo != null) PhotoPreview(photo, vm::removePhoto)
+        val field = rememberComposerField(state.text, state.picks, state.editing?.id, vm::onText)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+            if (state.editing == null) PhotoButton(state.preparingPhoto, vm)
             OutlinedTextField(
-                value = state.text,
-                onValueChange = vm::onText,
+                value = field.value,
+                onValueChange = field.onChange,
                 placeholder = { Text(str(R.string.message), color = XpenzesColors.text.copy(alpha = 0.38f)) },
                 maxLines = 5,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -410,5 +437,61 @@ private fun Composer(state: ChatUiState, vm: ChatViewModel, onSent: () -> Unit) 
         }
         // Under the field (group-chat.md, Composer).
         error?.let { Text(it, color = XpenzesColors.danger, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("chat_composer_error")) }
+    }
+}
+
+/** The picked photo above the field, with its remove button (specs/chat-photos.md). */
+@Composable
+private fun PhotoPreview(photo: ChatPhotoDraft, onRemove: () -> Unit) {
+    Box(Modifier.size(80.dp)) {
+        LocalPhotoImage(photo, Modifier.align(Alignment.BottomStart).size(72.dp).testTag("chat_photo_preview"))
+        IconButton(
+            onClick = onRemove,
+            modifier = Modifier.align(Alignment.TopEnd).size(28.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape).testTag("chat_photo_remove"),
+        ) { Icon(Icons.Filled.Close, contentDescription = str(R.string.remove_photo), tint = Color.White, modifier = Modifier.size(16.dp)) }
+    }
+}
+
+/** "Add photo": the camera or the system photo picker (specs/chat-photos.md). */
+@Composable
+private fun PhotoButton(preparing: Boolean, vm: ChatViewModel) {
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    var alert by remember { mutableStateOf<Pair<String, String>?>(null) }
+    fun attach(uri: android.net.Uri) {
+        val app = context.applicationContext
+        vm.attachPhoto(read = { ChatPhotoReader.read(app, uri) },
+            onFailed = { alert = str(R.string.couldnt_open_photo) to str(R.string.that_photo_couldnt_be_loaded_try_another_one) })
+    }
+
+    val hasCamera = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
+    val cameraUri = remember {
+        val file = File(File(context.cacheDir, "camera").apply { mkdirs() }, "chat.jpg")
+        FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    }
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(::attach) }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) attach(cameraUri) }
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) takePhoto.launch(cameraUri)
+        else alert = str(R.string.camera_access_needed) to str(R.string.allow_camera_access_in_settings_to_take_photos)
+    }
+
+    Box {
+        IconButton(onClick = { menu = true }, enabled = !preparing, modifier = Modifier.testTag("chat_photo_button")) {
+            if (preparing) CircularProgressIndicator(color = XpenzesColors.accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+            else Icon(PhotoIcon, contentDescription = str(R.string.add_photo), tint = XpenzesColors.accent)
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.exposeTestTags()) {
+            if (hasCamera) DropdownMenuItem(text = { Text(str(R.string.take_photo)) }, modifier = Modifier.testTag("chat_photo_take"),
+                onClick = { menu = false; askCamera.launch(Manifest.permission.CAMERA) })
+            DropdownMenuItem(text = { Text(str(R.string.choose_photo)) }, modifier = Modifier.testTag("chat_photo_choose"),
+                onClick = { menu = false; pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+        }
+    }
+    alert?.let { (title, message) ->
+        AlertDialog(
+            onDismissRequest = { alert = null }, title = { Text(title) }, text = { Text(message) },
+            confirmButton = { TextButton(onClick = { alert = null }) { Text(str(R.string.ok)) } },
+        )
     }
 }

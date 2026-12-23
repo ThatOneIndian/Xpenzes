@@ -9,6 +9,7 @@ struct AddExpenseView: View {
     @FocusState private var mathField: MathField?
     /// The member whose percentage or number of shares is focused: plain numbers, so no operator bar.
     @FocusState private var plainField: UUID?
+    @FocusState private var noteFocused: Bool
 
     init(groupID: UUID, expenseID: Int?, copyFrom: Int? = nil) {
         _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID, copyFrom: copyFrom))
@@ -66,6 +67,13 @@ struct AddExpenseView: View {
                     guard !Task.isCancelled else { return }
                     withAnimation { proxy.scrollTo(MathField.share(id), anchor: .center) }
                 }
+                // expense-notes.md rule 10: SwiftUI doesn't follow the caret as a multi-line field grows,
+                // so keep the end of the note section (text and message) just above the keyboard.
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    revealNote(proxy)
+                }
+                .onChange(of: noteFocused) { revealNote(proxy) }
+                .onChange(of: model.note) { revealNote(proxy) }
         }
     }
 
@@ -73,6 +81,14 @@ struct AddExpenseView: View {
     private var focusedMember: UUID? {
         if case .share(let id) = mathField { return id }
         return plainField
+    }
+
+    private func revealNote(_ proxy: ScrollViewProxy) {
+        guard noteFocused else { return }
+        // Next turn of the run loop: the field has its new height by then.
+        Task { @MainActor in
+            withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("note_section", anchor: .bottom) }
+        }
     }
 
     private var formScroll: some View {
@@ -120,13 +136,15 @@ struct AddExpenseView: View {
                 payerAndCategory
                 splitSection
 
-                if !model.isEditing && !model.isPending {
+                if !model.isEditing && !model.isPending && !model.severalPayers {
                     Picker("Repeat", selection: $model.frequency) {
                         ForEach(ExpenseFrequency.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("repeat_picker")
                 }
+
+                noteSection.id("note_section")
 
                 PrimaryButton(title: model.isEditing ? "Save changes" : "Add expense", id: "save_expense_button",
                               isLoading: model.isSaving) {
@@ -190,6 +208,30 @@ struct AddExpenseView: View {
         }
     }
 
+    /// specs/expense-notes.md
+    private var noteSection: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 6) {
+            TextField("", text: $model.note,
+                      prompt: Text("Add a note (optional)").foregroundStyle(Theme.Colors.text.opacity(0.38)), axis: .vertical)
+                .lineLimit(2...6)
+                .focused($noteFocused)
+                .textInputAutocapitalization(.sentences)
+                .font(Theme.body(Theme.FontSize.bodyLarge))
+                .foregroundStyle(Theme.Colors.text)
+                .padding(.horizontal, 16).padding(.vertical, 14)
+                .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.md).stroke(Theme.Colors.border, lineWidth: 1))
+                .accessibilityLabel("Note")
+                .accessibilityIdentifier("expense_note_field")
+            if model.isNoteTooLong {
+                Text(ExpenseNote.tooLongMessage)
+                    .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.danger)
+                    .accessibilityIdentifier("expense_note_error")
+            }
+        }
+    }
+
     // Rule 2: the entered amount is the subtotal before tax.
     private var taxSection: some View {
         @Bindable var model = model
@@ -243,7 +285,11 @@ struct AddExpenseView: View {
         VStack(alignment: .leading, spacing: 10) {
             Menu {
                 ForEach(model.members) { m in
-                    Button(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.fullName) { model.paidBy = m.id }
+                    Button(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.fullName) { model.pickPayer(m.id) }
+                }
+                if model.canHaveSeveralPayers {
+                    Button("Several people") { model.pickSeveralPayers() }
+                        .accessibilityIdentifier("payer_several")
                 }
             } label: {
                 HStack {
@@ -255,6 +301,7 @@ struct AddExpenseView: View {
                 .padding(14).background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
             }
             .accessibilityIdentifier("payer_picker")
+            if model.severalPayers { payerAmounts }
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -275,7 +322,36 @@ struct AddExpenseView: View {
         }
     }
 
+    /// multiple-payers.md rule 1: what each member paid, tax included.
+    private var payerAmounts: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(model.members) { m in
+                HStack(spacing: 12) {
+                    Text(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.fullName).foregroundStyle(Theme.Colors.text)
+                    Spacer()
+                    TextField("0", text: Binding(
+                        get: { model.payerAmounts[m.id] ?? "" },
+                        set: { model.payerAmounts[m.id] = $0 }))
+                        .keyboardType(model.currency.decimals == 0 ? .numberPad : .decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 120)
+                        .padding(8).background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
+                        .foregroundStyle(Theme.Colors.text)
+                        .accessibilityIdentifier("payer_amount_field_\(m.id.uuidString.lowercased())")
+                }
+                .padding(12)
+                .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+            }
+            let left = model.payersRemaining
+            Text(left == 0 ? "Paid in full ✓" : "Remaining: \(Money.format(left, model.currency))")
+                .font(Theme.body(Theme.FontSize.small, .medium))
+                .foregroundStyle(left == 0 ? Theme.Colors.success : Theme.Colors.warning)
+                .accessibilityIdentifier("payers_remaining_text")
+        }
+    }
+
     private var payerName: String {
+        if model.severalPayers { return String(localized: "Several people", bundle: .ui) }
         guard let paidBy = model.paidBy else { return String(localized: "Choose", bundle: .ui) }
         if paidBy == session.userID { return String(localized: "You", bundle: .ui) }
         return model.members.first { $0.id == paidBy }?.fullName ?? String(localized: "Someone", bundle: .ui)

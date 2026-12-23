@@ -11,6 +11,11 @@ enum ExpenseCopy {
         let customUnits: [String: Int]?
     }
 
+    /// Rule 3: several payers are kept only while all of them are still members.
+    static func keepsPayers(_ payers: [String], members: [String]) -> Bool {
+        payers.count > 1 && payers.allSatisfy(members.contains)
+    }
+
     static func form(payer: String?, shares: [(id: String, units: Int)], members: [String], me: String?) -> Form {
         let copiedPayer = payer.flatMap { members.contains($0) ? $0 : nil } ?? me ?? members.first
         let owed = shares.filter { $0.units > 0 }

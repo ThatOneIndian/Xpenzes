@@ -11,6 +11,7 @@
     <string name="activity">アクティビティ</string>
     <string name="add">追加</string>
     <string name="add_a_comment">コメントを追加</string>
+    <string name="add_a_note_optional">メモを追加（任意）</string>
     <string name="add_again">もう一度追加</string>
     <string name="add_at_least_one_item">品目を1つ以上追加してください。</string>
     <string name="add_expense">支出を追加</string>
@@ -20,6 +21,7 @@
     <string name="add_friends_first_to_invite_them_or_share_the_groups_invite">招待するには先に友達を追加するか、あとでグループの招待リンクを共有してください。</string>
     <string name="add_item">品目を追加</string>
     <string name="add_payment_method">支払い方法を追加</string>
+    <string name="add_photo">写真を追加</string>
     <string name="add_tax">税を追加</string>
     <string name="added_by_a_former_member">元メンバーが追加</string>
     <string name="added_by_n">%1$sさんが追加</string>
@@ -29,6 +31,7 @@
     <string name="all_time">全期間</string>
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">友達全員がすでにこのグループにいるか、まだ友達がいません。</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">レシートを撮影するには、設定でカメラへのアクセスを許可してください。</string>
+    <string name="allow_camera_access_in_settings_to_take_photos">写真を撮るには、設定でカメラへのアクセスを許可してください。</string>
     <string name="already_have_an_account_sign_in">アカウントをお持ちの方はサインイン</string>
     <string name="amount_n_n2">金額：%1$s → %2$s</string>
     <string name="appearance">外観</string>
@@ -52,6 +55,7 @@
     <string name="charged_to_card">カードの請求額</string>
     <string name="chat">チャット</string>
     <string name="check_the_amount">金額を確認してください</string>
+    <string name="check_who_paid">支払った人を確認</string>
     <string name="check_your_email_to_confirm_your_account_then_sign_in">メールを確認してアカウントを認証してから、サインインしてください。</string>
     <string name="check_your_new_email_address_to_confirm_the_change">新しいメールアドレスを確認して、変更を完了してください。</string>
     <string name="choose">選択</string>
@@ -60,6 +64,7 @@
     <string name="choose_a_username">ユーザー名を決める</string>
     <string name="choose_photo">写真を選択</string>
     <string name="choose_who_paid">支払った人を選んでください。</string>
+    <string name="close">閉じる</string>
     <string name="code_from_the_email">メールに記載のコード</string>
     <string name="comments">コメント</string>
     <string name="comments_can_be_at_most_1000_characters">コメントは1000文字までです。</string>
@@ -88,7 +93,9 @@
     <string name="couldnt_load_comments">コメントを読み込めませんでした。</string>
     <string name="couldnt_load_messages">メッセージを読み込めませんでした。</string>
     <string name="couldnt_load_payment_options">支払いオプションを読み込めませんでした。</string>
+    <string name="couldnt_load_the_photo_tap_to_retry">写真を読み込めませんでした。タップして再試行。</string>
     <string name="couldnt_load_your_payment_methods">支払い方法を読み込めませんでした。</string>
+    <string name="couldnt_open_photo">写真を開けませんでした</string>
     <string name="couldnt_post_your_comment">コメントを投稿できませんでした。</string>
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">サーバーに接続できませんでした。接続を確認してもう一度お試しください。</string>
     <string name="couldnt_read_receipt">レシートを読み取れませんでした</string>
@@ -293,6 +300,9 @@
     <string name="not_selected_text">未選択</string>
     <string name="not_sent_tap_to_retry">送信されませんでした。タップして再試行。</string>
     <string name="not_set">未設定</string>
+    <string name="note">メモ</string>
+    <string name="note_changed">メモを変更</string>
+    <string name="notes_can_be_at_most_1000_characters">メモは1000文字までです。</string>
     <string name="nothing_found">何も見つかりませんでした</string>
     <string name="nothing_to_export">書き出す内容がありません</string>
     <string name="notice">お知らせ</string>
@@ -305,9 +315,11 @@
     <string name="overpayment_error">支払い超過エラー</string>
     <string name="owed_n">受け取り：%1$s</string>
     <string name="owes_you_n">受け取り %1$s</string>
+    <string name="paid_amounts_must_be_valid_numbers">支払額は有効な数値で入力してください。</string>
     <string name="paid_by">支払った人</string>
     <string name="paid_by_card_enter_the_amount_on_your_statement">カードで支払いましたか？明細の金額を入力してください。</string>
     <string name="paid_by_n_n2">支払い：%1$s · %2$s</string>
+    <string name="paid_in_full">全額支払い済み ✓</string>
     <string name="paid_n_record_it_below_so_your_balance_updates">%1$sさんに支払いましたか？残高に反映されるよう、下で記録してください。</string>
     <string name="paid_n_share_n2">支払い %1$s · 負担 %2$s</string>
     <string name="password">パスワード</string>
@@ -324,6 +336,7 @@
     <string name="people_in_your_groups_wont_see_it_in_settle_up_any_more">グループのメンバーには、精算画面に表示されなくなります。</string>
     <string name="percentages_must_be_numbers_from_0_to_100">パーセンテージは0〜100の数値で入力してください。</string>
     <string name="permission_denied">権限がありません</string>
+    <string name="photo">写真</string>
     <string name="pin">ピン留め</string>
     <string name="please_enter_a_description_and_an_amount">説明と金額を入力してください。</string>
     <string name="please_enter_a_username">ユーザー名を入力してください。</string>
@@ -354,6 +367,7 @@
     <string name="remove_n">%1$sさんを削除</string>
     <string name="remove_n_2">%1$sを削除しますか？</string>
     <string name="remove_n_from_the_group">%1$sさんをグループから削除しますか？</string>
+    <string name="remove_photo">写真を削除</string>
     <string name="renamed_from_n">「%1$s」から名前を変更</string>
     <string name="rent">家賃</string>
     <string name="repeating">定期支出</string>
@@ -389,6 +403,7 @@
     <string name="settings">設定</string>
     <string name="settlement">精算</string>
     <string name="settlement_failed">精算に失敗しました</string>
+    <string name="several_people">複数人</string>
     <string name="share">共有</string>
     <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">負担額は各自が負担する支出の分です。精算は含まれないため、借りている金額ではありません。</string>
     <string name="shares">口数</string>
@@ -427,6 +442,8 @@
     <string name="that_code_is_wrong_or_has_expired_check_the_email_or_send_a">コードが正しくないか、有効期限が切れています。メールを確認するか、新しいコードを送信してください。</string>
     <string name="that_conversion_looks_off_check_the_charged_amount">換算結果が不自然です。請求額を確認してください。</string>
     <string name="that_password_is_incorrect">パスワードが正しくありません。</string>
+    <string name="that_photo_couldnt_be_loaded_try_another_one">その写真を読み込めませんでした。別の写真をお試しください。</string>
+    <string name="the_amounts_paid_dont_add_up_to_the_total_remaining_n">支払額の合計が総額と一致しません。残り：%1$s</string>
     <string name="the_current_link_and_qr_code_will_stop_working">現在のリンクとQRコードは使えなくなります。</string>
     <string name="the_custom_amounts_dont_add_up_to_the_total_remaining_n">カスタム金額の合計が総額と一致しません。残り：%1$s</string>
     <string name="the_expense_was_saved_but_the_receipt_photo_couldnt_be_uploa">支出は保存されましたが、レシート写真をアップロードできませんでした。</string>

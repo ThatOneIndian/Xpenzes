@@ -75,6 +75,7 @@ asking around.
    - `split`: `Split changed` (any person's share added, removed or different)
    - `category`: `Category changed`
    - `receipt`: `Receipt changed`
+   - `note`: `Note changed` (never the text; `expense-notes.md`)
    Saving an edit that changes none of these writes no entry.
 6. **Icons** (iOS / Android, material-icons-core only): added `plus.circle` / `Add`; edited
    `pencil` / `Edit`; deleted `trash` / `Delete`; finalized `checkmark.seal` / `CheckCircle`;
