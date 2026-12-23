@@ -3,7 +3,9 @@
 catalog queries, so its statements are not in dependency order and its triggers are comments).
 Every statement is stored in a temp table and executed in a loop, each in its own subtransaction,
 until a pass makes no progress; whatever still fails is printed and the script errors out.
-The commented-out triggers of the snapshot's Triggers section are added as statements."""
+The commented-out triggers of the snapshot's Triggers section are added as statements.
+With --data (supabase/local/backend.sh) the rows migrations insert into storage.buckets and
+notification_strings are replayed too; the snapshot holds no data."""
 import re, sys
 
 def split(sql):
@@ -36,7 +38,9 @@ def split(sql):
     if s: out.append(s)
     return out
 
-src = open(sys.argv[1], encoding='utf-8').read()
+data = '--data' in sys.argv
+files = [a for a in sys.argv[1:] if a != '--data']
+src = open(files[0], encoding='utf-8').read()
 stmts = split(src)
 # A trigger comment may continue over several "--" lines (e.g. a long WHEN clause).
 stmts += [a + ' ' + re.sub(r'\n--\s+', ' ', b) for a, b in re.findall(
@@ -79,7 +83,7 @@ $do$;''')
 # migrations given after the snapshot path (in order). Ones naming objects that no longer exist
 # are skipped.
 grants = []
-for f in sys.argv[2:]:
+for f in files[1:]:
     for st in split(open(f, encoding='utf-8').read()):
         if re.match(r'(grant|revoke)\s', st, re.I):
             grants.append(st)
@@ -94,3 +98,9 @@ begin
   end loop;
 end
 $do$;''')
+
+if data:
+    for f in files[1:]:
+        for st in split(open(f, encoding='utf-8').read()):
+            if re.match(r'(insert into|update|delete from)\s+(storage\.buckets|public\.notification_strings)\b', st, re.I):
+                print(st + ';')

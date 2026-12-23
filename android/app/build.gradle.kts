@@ -65,6 +65,21 @@ android {
             applicationIdSuffix = ".dev"
             resValue("string", "app_name", "Xpenzes Dev")
         }
+        // Debug build against the local test backend (supabase/local/README.md) with made-up accounts.
+        // Its own app ID, so it sits beside "Xpenzes Dev" and leaves that sign-in alone. The address
+        // and key are fixed here and never read from local.properties: 10.0.2.2 is this computer as
+        // the emulator sees it, and the key is the one every local Supabase uses, not a secret.
+        create("local") {
+            initWith(getByName("debug"))
+            matchingFallbacks += "debug"
+            applicationIdSuffix = ".local"
+            resValue("string", "app_name", "Xpenzes Local")
+            buildConfigField("String", "SUPABASE_URL", "\"http://10.0.2.2:54321\"")
+            buildConfigField(
+                "String", "SUPABASE_PUBLISHABLE_KEY",
+                "\"sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH\"",
+            )
+        }
         release {
             if (uploadStoreFile.isNotEmpty()) signingConfig = signingConfigs.getByName("upload")
             isMinifyEnabled = false
@@ -137,6 +152,10 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
 }
+
+// google-services.json has no entry for the ".local" app ID, and the local backend sends no pushes, so
+// the local build goes without Firebase, like a build without the file.
+tasks.matching { it.name == "processLocalGoogleServices" }.configureEach { enabled = false }
 
 // A release bundle without the upload key would be rejected by Play; fail early and say why.
 tasks.matching { it.name == "bundleRelease" || it.name == "assembleRelease" }.configureEach {

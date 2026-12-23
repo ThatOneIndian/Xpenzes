@@ -36,6 +36,9 @@ $ADB -s emulator-5556 exec-out screencap -p > screenshots/<name>.png
 $ADB -s emulator-5556 shell uiautomator dump /sdcard/ui.xml && $ADB -s emulator-5556 exec-out cat /sdcard/ui.xml
 ```
 
+Signed-in tests: `./gradlew assembleLocal` makes "Xpenzes Local" (`com.hoshizora.xpenzes.local`), an
+emulator app on the local test backend with made-up accounts (`../supabase/local/README.md`).
+
 ## Conventions
 
 - Architecture: `ViewModel` + `StateFlow`, one per screen. Composables stay dumb.
