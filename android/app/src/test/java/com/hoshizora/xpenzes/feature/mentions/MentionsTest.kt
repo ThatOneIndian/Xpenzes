@@ -111,6 +111,15 @@ class ReactionsMentionsLogicTest {
         assertEquals("Sam", list[0].firstName)
     }
 
+    /** Someone who is mentioned sees their own name highlighted, but is never offered it. */
+    @Test fun aMentionOfMeIsHighlighted() {
+        val dir = MentionDirectory.of(listOf(Triple("me", "John Doe", null), Triple("a", "Sam Lee", null)), "me")
+        assertEquals(listOf("John", "Sam"), dir.names(listOf("me", "a", "gone")))
+        assertTrue(dir.suggestions("@j").isEmpty())
+        assertTrue(dir.picks(listOf("me")).isEmpty())
+        assertNull(MentionDirectory.of(listOf(Triple("me", null, null)), "me").self)
+    }
+
     @Test fun suggestionsFollowTheTrailingQuery() {
         val sam = MentionCandidate("s", "Sam Lee", null); val kai = MentionCandidate("k", "Kai Sato", "kai")
         assertEquals(listOf(sam, kai), MentionText.suggestions("hi @s", listOf(sam, kai)))

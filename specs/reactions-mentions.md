@@ -35,9 +35,11 @@ P5/P8 (push), `localization.md` rules 10-11 and 15 (kind + params, server-render
   (`mention_suggestion_<userId>`) shows the full name, and the `@username` in secondary text
   when there is one. At most 5 rows; hidden when nothing matches.
 - Picking a row replaces the typed `@query` with `@<first name> ` (first word of the full
-  name, then a space) and remembers that user as mentioned.
+  name, then a space), puts the cursor after that space so typing carries on from there, and
+  remembers that user as mentioned.
 - In the comment / bubble body, each `@<first name>` of a mentioned user is drawn in the accent
-  colour, semibold. Other `@words` are plain text.
+  colour, semibold. This includes me: a mention of me is highlighted on my own screen too, even
+  though I'm never offered as a suggestion (M2). Other `@words` are plain text.
 
 ## Behavior
 
