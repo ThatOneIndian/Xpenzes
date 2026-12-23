@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.hoshizora.xpenzes.core.AppScope
 import com.hoshizora.xpenzes.core.AppearanceStore
 import com.hoshizora.xpenzes.core.l10n.AppStrings
 import com.hoshizora.xpenzes.core.l10n.LanguageStore
@@ -20,9 +21,11 @@ import com.hoshizora.xpenzes.feature.groups.InviteViewModel
 import com.hoshizora.xpenzes.feature.notifications.NotificationBadgeViewModel
 import com.hoshizora.xpenzes.feature.notifications.PushRoute
 import com.hoshizora.xpenzes.feature.notifications.PushRouter
+import com.hoshizora.xpenzes.feature.widget.BalanceWidget
 import com.hoshizora.xpenzes.ui.AppRoot
 import com.hoshizora.xpenzes.ui.theme.XpenzesColors
 import com.hoshizora.xpenzes.ui.theme.XpenzesTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val session: SessionViewModel by viewModels()
@@ -45,6 +48,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleDeepLink(intent)
+        // Recreated on a language change: redraw the widget in it (specs/balance-widget.md rule 7).
+        BalanceWidget.render(this)
 
         // Debug-only hook for UI checks of signed-in screens without a backend account.
         val forceSignedIn = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_UI_TEST_SIGNED_IN, false)
@@ -52,6 +57,14 @@ class MainActivity : ComponentActivity() {
             XpenzesTheme {
                 AppRoot(session, prefs, invites, badge, forceSignedIn)
             }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // specs/balance-widget.md rule 3.2.
+        if (!isChangingConfigurations && session.route.value == AppRoute.Main) {
+            AppScope.launch { BalanceWidget.refresh(applicationContext) }
         }
     }
 
@@ -66,6 +79,8 @@ class MainActivity : ComponentActivity() {
         // A tapped push (specs/notifications.md P5): opened once the main tabs show.
         PushRoute.from(intent)?.let { PushRouter.received(it); return }
         val url = intent?.dataString ?: return
+        // A tap on the balance widget (specs/balance-widget.md rule 8).
+        if (url == BalanceWidget.HOME_URL) { PushRouter.received(PushRoute.Home); return }
         val code = Invite.code(url)
         if (code != null) invites.received(code) else session.handleLink(url)
     }

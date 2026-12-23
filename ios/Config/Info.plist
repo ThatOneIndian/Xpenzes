@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.hoshizora.xpenzes.app.balance-refresh</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Xpenzes</string>
 	<key>CFBundleURLTypes</key>
@@ -55,6 +59,10 @@
 		<string>CormorantGaramond-LightItalic.ttf</string>
 		<string>CormorantGaramond-Regular.ttf</string>
 		<string>CormorantGaramond-SemiBold.ttf</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict>
