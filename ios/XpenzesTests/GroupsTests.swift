@@ -47,6 +47,36 @@ struct GroupPinsTests {
     }
 }
 
+/// specs/archive-group.md
+@Suite("Archived groups")
+struct GroupArchiveTests {
+    func group(_ n: Int) -> GroupSummary {
+        GroupSummary(id: UUID(uuidString: "00000000-0000-0000-0000-00000000000\(n)")!, name: "G\(n)", isDirect: false)
+    }
+
+    @Test("rules 6, 7: archived groups leave the main list, ignore pins and keep list order")
+    func sections() {
+        let groups = [group(1), group(2), group(3), group(4), group(5)]
+        let s = GroupArchive.sections(groups, pins: [group(4).id, group(3).id], archived: [group(4).id, group(2).id])
+        #expect(s.active.map(\.name) == ["G3", "G1", "G5"])
+        #expect(s.archived.map(\.name) == ["G2", "G4"])
+    }
+
+    @Test("rule 6: unarchiving brings a pinned group back to the top")
+    func pinSurvives() {
+        let groups = [group(1), group(2)]
+        #expect(GroupArchive.sections(groups, pins: [group(2).id], archived: []).active.map(\.name) == ["G2", "G1"])
+    }
+
+    @Test("nothing archived, everything archived, and a group I'm no longer in")
+    func edges() {
+        let groups = [group(1), group(2)]
+        #expect(GroupArchive.sections(groups, pins: [], archived: []).archived.isEmpty)
+        #expect(GroupArchive.sections(groups, pins: [], archived: Set(groups.map(\.id))).active.isEmpty)
+        #expect(GroupArchive.sections(groups, pins: [], archived: [group(9).id]).active == groups)
+    }
+}
+
 @MainActor
 @Suite("Invite routing")
 struct AppRouterTests {

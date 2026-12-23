@@ -152,9 +152,12 @@ enum AddExpenseAPI {
 final class AddExpenseModel {
     let groupID: UUID
     let expenseID: Int?
+    /// "Add again" (specs/duplicate-expense.md): the expense a new one is filled in from.
+    let copyFrom: Int?
     var isEditing: Bool { expenseID != nil }
 
-    private(set) var members: [AddExpenseAPI.Member] = []
+    /// Set by `load`; tests set it directly.
+    var members: [AddExpenseAPI.Member] = []
     private(set) var isLoading = true
     private(set) var isSaving = false
     private(set) var notFound = false
@@ -221,9 +224,10 @@ final class AddExpenseModel {
     private var existingReceiptPath: String?
     private var draftReady = false
 
-    init(groupID: UUID, expenseID: Int?) {
+    init(groupID: UUID, expenseID: Int?, copyFrom: Int? = nil) {
         self.groupID = groupID
         self.expenseID = expenseID
+        self.copyFrom = copyFrom
     }
 
     func pickCategory(_ id: String) {
@@ -322,7 +326,7 @@ final class AddExpenseModel {
     func load(me: UUID?) async {
         do {
             // specs/group-currency.md rule 4: new expenses start in the group's default (best effort).
-            let groupDefault: Task<Currency?, Never>? = expenseID == nil ? Task { await GroupCurrency.load(groupID: groupID) } : nil
+            let groupDefault: Task<Currency?, Never>? = expenseID == nil && copyFrom == nil ? Task { await GroupCurrency.load(groupID: groupID) } : nil
             members = try await AddExpenseAPI.members(groupID: groupID)
             if let expenseID {
                 guard let existing = try await AddExpenseAPI.expense(id: expenseID) else {
@@ -330,6 +334,12 @@ final class AddExpenseModel {
                     return
                 }
                 apply(existing)
+            } else if let copyFrom {
+                guard let source = try await AddExpenseAPI.expense(id: copyFrom) else {
+                    notFound = true
+                    return
+                }
+                applyCopy(of: source, me: me)
             } else {
                 paidBy = me ?? members.first?.id
                 involved = Set(members.map(\.id))
@@ -370,6 +380,28 @@ final class AddExpenseModel {
             mode = .custom
             customAmounts = Dictionary(uniqueKeysWithValues: shares.map { ($0.userID, ExpenseMath.text($0.amount, e.currency)) })
         }
+    }
+
+    /// specs/duplicate-expense.md rules 2-4. The saved rate, receipt photo and repeat aren't copied,
+    /// and `draftReady` stays off so the group's own draft is left alone (rule 5).
+    func applyCopy(of e: AddExpenseAPI.Existing, me: UUID?) {
+        let factor = ExpenseMath.unitFactor(e.currency)
+        let form = ExpenseCopy.form(
+            payer: e.paidBy?.uuidString,
+            shares: e.shares.map { ($0.userID.uuidString, NSDecimalNumber(decimal: $0.amount * factor).intValue) },
+            members: memberOrder, me: me?.uuidString)
+        isCategoryPicked = true // before the description, so it isn't guessed from it
+        category = e.category ?? "general"
+        description = e.description
+        amountText = ExpenseMath.text(e.amount, e.currency)
+        currency = e.currency
+        paidBy = form.payer.flatMap(UUID.init(uuidString:))
+        involved = Set(form.involved.compactMap(UUID.init(uuidString:)))
+        mode = form.customUnits == nil ? .equal : .custom
+        customAmounts = Dictionary(uniqueKeysWithValues: (form.customUnits ?? [:]).compactMap { id, units in
+            UUID(uuidString: id).map { ($0, ExpenseMath.text(ExpenseMath.decimal(units: units, currency: e.currency), e.currency)) }
+        })
+        isPending = e.isPending
     }
 
     private func restore(_ d: ExpenseDraft) {
@@ -492,7 +524,7 @@ final class AddExpenseModel {
                 // Stop saving first: a field committing as the screen closes (e.g. the focused
                 // amount) would otherwise write the draft straight back after it's cleared.
                 draftReady = false
-                ExpenseDraft.clear(groupID)
+                if copyFrom == nil { ExpenseDraft.clear(groupID) }
             }
             // An edit that replaced the photo: remove the old one (best effort).
             if isEditing, newReceiptPath != nil, let old = existingReceiptPath { await ReceiptStorage.remove([old]) }

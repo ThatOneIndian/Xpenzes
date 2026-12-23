@@ -21,8 +21,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHARED = os.path.join(ROOT, '..', 'shared', 'i18n', 'strings.json')
 CATALOG = os.path.join(ROOT, 'Xpenzes', 'Resources', 'Localizable.xcstrings')
 INFOPLIST = os.path.join(ROOT, 'Xpenzes', 'Resources', 'InfoPlist.xcstrings')
-STRINGSDATA = os.path.join(ROOT, 'build', 'Build', 'Intermediates.noindex', 'Xpenzes.build',
-                           'Debug-iphonesimulator', 'Xpenzes.build', 'Objects-normal', '*', '*.stringsdata')
+# The app and the widget extension share one catalog.
+STRINGSDATA = [os.path.join(ROOT, 'build', 'Build', 'Intermediates.noindex', 'Xpenzes.build',
+                            'Debug-iphonesimulator', f'{target}.build', 'Objects-normal', '*', '*.stringsdata')
+               for target in ('Xpenzes', 'XpenzesWidget')]
 LANGS = ['ja', 'zh-Hans', 'zh-Hant']
 SPEC = re.compile(r'%%|%(?:\d+\$)?(@|lld|ld|d)')
 
@@ -67,8 +69,9 @@ def to_ios(text, kinds):
 
 
 def extracted_keys():
-    files = glob.glob(STRINGSDATA)
-    if not files:
+    found = [glob.glob(pattern) for pattern in STRINGSDATA]
+    files = sum(found, [])
+    if not all(found):
         sys.exit('No .stringsdata found. Build the app first (see the top of this file).')
     keys = set()
     for path in files:

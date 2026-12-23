@@ -7,6 +7,8 @@ enum GroupsRoute: Hashable {
     case createGroup
     case join(code: String)
     case addExpense(groupID: UUID, expenseID: Int?)
+    /// "Add again" (specs/duplicate-expense.md): a new expense filled in from `expenseID`.
+    case copyExpense(groupID: UUID, expenseID: Int)
     case chat(groupID: UUID, title: String)
 }
 

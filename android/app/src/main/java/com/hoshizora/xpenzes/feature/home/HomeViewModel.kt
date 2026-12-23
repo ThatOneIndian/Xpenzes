@@ -165,6 +165,7 @@ class HomeViewModel : ViewModel() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             try {
+                com.hoshizora.xpenzes.feature.groupdetail.ExpenseDeleteQueue.shared.flush() // undo-delete.md rule 5: balances without it
                 coroutineScope {
                     val name = async { HomeApi.firstName(userId) }
                     val groups = async { HomeApi.hasAcceptedGroups(userId) }

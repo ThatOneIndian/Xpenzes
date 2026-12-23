@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -33,6 +34,6 @@ fun ChatUnreadBadge(count: Int, tag: String, modifier: Modifier = Modifier) {
             .background(XpenzesColors.danger, CircleShape).padding(horizontal = 6.dp)
             .testTag(tag).clearAndSetSemantics { contentDescription = label },
     ) {
-        Text(text, color = XpenzesColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }

@@ -49,7 +49,9 @@ emulator app on the local test backend with made-up accounts (`../supabase/local
 - Tests: JUnit. Fixture tests load `../shared/fixtures/*.json` and must all pass. Read money
   fields with `jsonPrimitive.content`, then `BigDecimal`. Never via `Double`.
 - Money: `BigDecimal` or `Long` minor units only.
-- Design: mirror `../shared/design/tokens.json` in `ui/theme/`. Dark theme only.
+- Design: mirror `../shared/design/tokens.json` in `ui/theme/`. Light and dark (`specs/appearance.md`): use
+  `XpenzesColors` where the color is drawn (never stored in a top-level `val`), never a fixed color,
+  and check new screens in both.
 - Every tappable element gets a `Modifier.testTag` from the feature spec.
 - `applicationId` is `com.hoshizora.xpenzes`.
 - Release builds must be signed with the existing upload key (kept outside git). Downloaded

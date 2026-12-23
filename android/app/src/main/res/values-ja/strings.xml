@@ -11,6 +11,7 @@
     <string name="activity">アクティビティ</string>
     <string name="add">追加</string>
     <string name="add_a_comment">コメントを追加</string>
+    <string name="add_again">もう一度追加</string>
     <string name="add_at_least_one_item">品目を1つ以上追加してください。</string>
     <string name="add_expense">支出を追加</string>
     <string name="add_expense_2">支出を追加</string>
@@ -30,6 +31,9 @@
     <string name="allow_camera_access_in_settings_to_photograph_receipts">レシートを撮影するには、設定でカメラへのアクセスを許可してください。</string>
     <string name="already_have_an_account_sign_in">アカウントをお持ちの方はサインイン</string>
     <string name="amount_n_n2">金額：%1$s → %2$s</string>
+    <string name="appearance">外観</string>
+    <string name="archive_group">グループをアーカイブ</string>
+    <string name="archived_n">アーカイブ済み（%1$s）</string>
     <string name="assign_at_least_one_item_to_someone">品目を1つ以上、誰かに割り当ててください。</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">割り勘するには、グループメンバーを1人以上含めてください。</string>
     <string name="at_least_one_person_needs_a_share_above_0">少なくとも1人の口数を0より大きくしてください。</string>
@@ -99,6 +103,7 @@
     <string name="custom">カスタム</string>
     <string name="custom_amounts_cant_be_negative">カスタム金額にマイナスは使えません。</string>
     <string name="custom_amounts_must_be_valid_numbers">カスタム金額には有効な数値を入力してください。</string>
+    <string name="dark">ダーク</string>
     <string name="decline">拒否</string>
     <string name="default_currency">既定の通貨</string>
     <string name="delete">削除</string>
@@ -143,6 +148,7 @@
     <string name="equal">均等</string>
     <string name="error">エラー</string>
     <string name="everyone_is_square_no_open_debts">全員精算済みです！未払いはありません。✓</string>
+    <string name="expense_deleted">支出を削除しました</string>
     <string name="expense_finalized">支出が確定しました</string>
     <string name="expenses">支出</string>
     <string name="export">書き出す</string>
@@ -195,6 +201,7 @@
     <string name="leave">退出</string>
     <string name="leave_group">グループを退出</string>
     <string name="leave_n">%1$sを退出しますか？</string>
+    <string name="light">ライト</string>
     <string name="link_expired">リンクの有効期限切れ</string>
     <string name="load_more">さらに読み込む</string>
     <string name="loading_earlier_messages">以前のメッセージを読み込み中…</string>
@@ -293,6 +300,7 @@
     <string name="ok">OK</string>
     <string name="only_the_two_people_in_this_debt_can_settle_it">この貸し借りを精算できるのは当事者の2人だけです。</string>
     <string name="open_n">%1$sを開く</string>
+    <string name="open_xpenzes_to_see_your_balance">Xpenzesを開くと残高が表示されます。</string>
     <string name="or">または</string>
     <string name="overpayment_error">支払い超過エラー</string>
     <string name="owed_n">受け取り：%1$s</string>
@@ -307,6 +315,7 @@
     <string name="passwords_dont_match">パスワードが一致しません</string>
     <string name="pay_n_with">%1$sさんへの支払い方法</string>
     <string name="payer_changed">支払った人を変更</string>
+    <string name="payment_deleted">支払いを削除しました</string>
     <string name="payment_received">支払いを受け取りました</string>
     <string name="payment_reminder">支払いのリマインド</string>
     <string name="paypal_me_link_name">PayPal.me のリンク名</string>
@@ -460,7 +469,9 @@
     <string name="type_or_paste_receipt_text">レシートの文字を入力または貼り付け</string>
     <string name="type_the_email_address_on_your_account_exactly">アカウントのメールアドレスを正確に入力してください。</string>
     <string name="type_your_email_to_continue">続けるにはメールアドレスを入力してください。</string>
+    <string name="unarchive_group">アーカイブを解除</string>
     <string name="unbalanced_split">割り勘が合いません</string>
+    <string name="undo">元に戻す</string>
     <string name="unknown">不明</string>
     <string name="unknown_group">不明なグループ</string>
     <string name="unknown_member">不明なメンバー</string>
@@ -470,6 +481,7 @@
     <string name="unpin">ピン留めを外す</string>
     <string name="update">お知らせ</string>
     <string name="update_error">更新エラー</string>
+    <string name="updated_n">%1$sに更新</string>
     <string name="use_only_letters_and_numbers">英数字のみ使用できます。</string>
     <string name="use_only_letters_numbers_and">英数字、- と _ のみ使用できます。</string>
     <string name="use_these_amounts">この金額を使う</string>
@@ -507,6 +519,7 @@
     <string name="you_owe_n">%1$sさんへの支払い</string>
     <string name="you_owe_n_2">支払い %1$s</string>
     <string name="you_wont_be_able_to_sign_in_with_n_any_more">今後%1$sでサインインできなくなります。</string>
+    <string name="youll_have_a_few_seconds_to_undo">数秒以内なら元に戻せます。</string>
     <string name="youll_no_longer_see_this_groups_expenses_or_chat_your_past_e">このグループの支出やチャットは表示されなくなります。過去の支出はグループに残ります。</string>
     <string name="your_account_has_been_deleted_sorry_to_see_you_go">アカウントを削除しました。ご利用ありがとうございました。</string>
     <string name="your_current_password_is_incorrect">現在のパスワードが正しくありません。</string>

@@ -97,6 +97,7 @@ struct FriendsView: View {
                 .screenIdentifier("friend_row_\(friend.id.uuidString.lowercased())")
                 .swipeActions {
                     Button("Remove", role: .destructive) { toRemove = friend }
+                        .tint(Theme.Colors.danger)
                         .accessibilityIdentifier("friend_remove_button_\(friend.id.uuidString.lowercased())")
                 }
             }
