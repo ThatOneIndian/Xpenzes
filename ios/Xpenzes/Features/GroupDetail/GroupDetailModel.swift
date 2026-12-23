@@ -36,6 +36,7 @@ final class GroupDetailModel {
     }
 
     func load() async {
+        await loadArchived()
         do {
             let fresh = try await GroupDetailAPI.load(groupID: groupID)
             loaded = fresh
@@ -200,6 +201,30 @@ final class GroupDetailModel {
             if pins.ids.contains(groupID) { pins.toggle(groupID) }
         }
         UserDefaults.standard.removeObject(forKey: "@expense_draft_\(groupID.uuidString.lowercased())")
+    }
+
+    // MARK: Archive (specs/archive-group.md)
+
+    /// nil until it has been read; the button stays hidden (rule 9).
+    private(set) var isArchived: Bool?
+    private(set) var savingArchived = false
+
+    private func loadArchived() async {
+        guard !savingArchived, let ids = try? await GroupArchiveAPI.archivedIDs(), !savingArchived else { return }
+        isArchived = ids.contains(groupID)
+    }
+
+    /// Rule 3. True when saved.
+    func setArchived(_ archived: Bool) async -> Bool {
+        guard !savingArchived else { return false }
+        savingArchived = true
+        defer { savingArchived = false }
+        let ok = await perform {
+            if archived { try await GroupArchiveAPI.archive(groupID: groupID) }
+            else { try await GroupArchiveAPI.unarchive(groupID: groupID) }
+        }
+        if ok { isArchived = archived }
+        return ok
     }
 
     // MARK: Leave (specs/leave-group.md)

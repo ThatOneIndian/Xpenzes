@@ -31,6 +31,8 @@
     <string name="already_have_an_account_sign_in">アカウントをお持ちの方はサインイン</string>
     <string name="amount_n_n2">金額：%1$s → %2$s</string>
     <string name="appearance">外観</string>
+    <string name="archive_group">グループをアーカイブ</string>
+    <string name="archived_n">アーカイブ済み（%1$s）</string>
     <string name="assign_at_least_one_item_to_someone">品目を1つ以上、誰かに割り当ててください。</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">割り勘するには、グループメンバーを1人以上含めてください。</string>
     <string name="at_least_one_person_needs_a_share_above_0">少なくとも1人の口数を0より大きくしてください。</string>
@@ -465,6 +467,7 @@
     <string name="type_or_paste_receipt_text">レシートの文字を入力または貼り付け</string>
     <string name="type_the_email_address_on_your_account_exactly">アカウントのメールアドレスを正確に入力してください。</string>
     <string name="type_your_email_to_continue">続けるにはメールアドレスを入力してください。</string>
+    <string name="unarchive_group">アーカイブを解除</string>
     <string name="unbalanced_split">割り勘が合いません</string>
     <string name="undo">元に戻す</string>
     <string name="unknown">不明</string>
