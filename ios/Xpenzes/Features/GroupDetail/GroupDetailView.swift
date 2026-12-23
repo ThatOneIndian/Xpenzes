@@ -653,7 +653,7 @@ private struct ExpenseDetailSheet: View {
         let canManage = GroupDetailLogic.canManage(expense, me: me, owner: owner)
 
         NavigationStack {
-            ScrollView {
+            ScrollViewReader { scroll in ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Label(category.label, systemImage: category.systemImage).foregroundStyle(category.color)
                         .font(Theme.body(Theme.FontSize.small, .medium))
@@ -736,7 +736,7 @@ private struct ExpenseDetailSheet: View {
                         if let receiptError { MessageText(text: receiptError, kind: .error) }
                     }
 
-                    CommentsSection(model: comments, me: me)
+                    CommentsSection(model: comments, me: me, scroll: scroll)
 
                     if canManage || !expense.isSettlement {
                         HStack(spacing: 20) {
@@ -767,7 +767,7 @@ private struct ExpenseDetailSheet: View {
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            } }
             .screenBackground()
             .scrollDismissesKeyboard(.interactively)
             // Subscribe first so nothing between the load and the subscription is missed; the channel
