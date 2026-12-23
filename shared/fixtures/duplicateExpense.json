@@ -1,0 +1,369 @@
+{
+  "_doc": "specs/duplicate-expense.md rules 3-4. form(payer, saved shares in minor units, the group's members now in member order, me) -> who paid, who is involved (member order) and their custom amounts in minor units, or null for an equal split. keepsPayers(ids of the saved payers, the group's members now) -> whether a copy keeps several payers with their amounts (rule 3); otherwise it has the one payer from form.",
+  "form": [
+    {
+      "name": "equal split stays equal",
+      "payer": "b",
+      "shares": [
+        {
+          "id": "a",
+          "units": 334
+        },
+        {
+          "id": "b",
+          "units": 333
+        },
+        {
+          "id": "c",
+          "units": 333
+        }
+      ],
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "me": "a",
+      "expected": {
+        "payer": "b",
+        "involved": [
+          "a",
+          "b",
+          "c"
+        ],
+        "customUnits": null
+      }
+    },
+    {
+      "name": "custom split keeps its amounts",
+      "payer": "a",
+      "shares": [
+        {
+          "id": "a",
+          "units": 6000
+        },
+        {
+          "id": "b",
+          "units": 3000
+        },
+        {
+          "id": "c",
+          "units": 3000
+        }
+      ],
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "me": "b",
+      "expected": {
+        "payer": "a",
+        "involved": [
+          "a",
+          "b",
+          "c"
+        ],
+        "customUnits": {
+          "a": 6000,
+          "b": 3000,
+          "c": 3000
+        }
+      }
+    },
+    {
+      "name": "someone at 0 stays out",
+      "payer": "a",
+      "shares": [
+        {
+          "id": "a",
+          "units": 500
+        },
+        {
+          "id": "b",
+          "units": 500
+        },
+        {
+          "id": "c",
+          "units": 0
+        }
+      ],
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "me": "a",
+      "expected": {
+        "payer": "a",
+        "involved": [
+          "a",
+          "b"
+        ],
+        "customUnits": null
+      }
+    },
+    {
+      "name": "shares out of order come back in member order",
+      "payer": "a",
+      "shares": [
+        {
+          "id": "c",
+          "units": 700
+        },
+        {
+          "id": "a",
+          "units": 300
+        }
+      ],
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "me": "a",
+      "expected": {
+        "payer": "a",
+        "involved": [
+          "a",
+          "c"
+        ],
+        "customUnits": {
+          "a": 300,
+          "c": 700
+        }
+      }
+    },
+    {
+      "name": "someone who joined later is not included",
+      "payer": "a",
+      "shares": [
+        {
+          "id": "a",
+          "units": 500
+        },
+        {
+          "id": "b",
+          "units": 500
+        }
+      ],
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "me": "c",
+      "expected": {
+        "payer": "a",
+        "involved": [
+          "a",
+          "b"
+        ],
+        "customUnits": null
+      }
+    },
+    {
+      "name": "payer who left becomes me",
+      "payer": "x",
+      "shares": [
+        {
+          "id": "x",
+          "units": 334
+        },
+        {
+          "id": "a",
+          "units": 333
+        },
+        {
+          "id": "b",
+          "units": 333
+        }
+      ],
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "me": "b",
+      "expected": {
+        "payer": "b",
+        "involved": [
+          "a",
+          "b"
+        ],
+        "customUnits": null
+      }
+    },
+    {
+      "name": "payer unknown becomes me",
+      "payer": null,
+      "shares": [
+        {
+          "id": "a",
+          "units": 500
+        },
+        {
+          "id": "b",
+          "units": 500
+        }
+      ],
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "me": "c",
+      "expected": {
+        "payer": "c",
+        "involved": [
+          "a",
+          "b"
+        ],
+        "customUnits": null
+      }
+    },
+    {
+      "name": "custom split without the person who left stays custom",
+      "payer": "a",
+      "shares": [
+        {
+          "id": "x",
+          "units": 5000
+        },
+        {
+          "id": "a",
+          "units": 2500
+        },
+        {
+          "id": "b",
+          "units": 2500
+        }
+      ],
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "me": "a",
+      "expected": {
+        "payer": "a",
+        "involved": [
+          "a",
+          "b"
+        ],
+        "customUnits": {
+          "a": 2500,
+          "b": 2500
+        }
+      }
+    },
+    {
+      "name": "nobody from the split is left: everyone, equal",
+      "payer": "x",
+      "shares": [
+        {
+          "id": "x",
+          "units": 700
+        },
+        {
+          "id": "y",
+          "units": 300
+        }
+      ],
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "me": "a",
+      "expected": {
+        "payer": "a",
+        "involved": [
+          "a",
+          "b",
+          "c"
+        ],
+        "customUnits": null
+      }
+    },
+    {
+      "name": "one person owes it all",
+      "payer": "a",
+      "shares": [
+        {
+          "id": "a",
+          "units": 0
+        },
+        {
+          "id": "b",
+          "units": 1000
+        },
+        {
+          "id": "c",
+          "units": 0
+        }
+      ],
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "me": "a",
+      "expected": {
+        "payer": "a",
+        "involved": [
+          "b"
+        ],
+        "customUnits": null
+      }
+    }
+  ],
+  "keepsPayers": [
+    {
+      "name": "two payers, both still members",
+      "payers": [
+        "a",
+        "b"
+      ],
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "expected": true
+    },
+    {
+      "name": "the main payer left",
+      "payers": [
+        "a",
+        "b"
+      ],
+      "members": [
+        "b",
+        "c"
+      ],
+      "expected": false
+    },
+    {
+      "name": "another payer left",
+      "payers": [
+        "a",
+        "b"
+      ],
+      "members": [
+        "a",
+        "c"
+      ],
+      "expected": false
+    },
+    {
+      "name": "one payer",
+      "payers": [],
+      "members": [
+        "a",
+        "b"
+      ],
+      "expected": false
+    }
+  ]
+}

@@ -36,6 +36,7 @@ what was ordered, why the split is uneven. Everyone in the group sees it on the 
 9. Adding or changing a note sends no notification of its own.
 10. While typing in the field, the line being typed and the over-the-limit message stay visible above
     the keyboard.
+11. "Add again" (`duplicate-expense.md`) copies the note into the new expense's form.
 
 ## Data
 Migration `supabase/migrations/20261222120000_expense_note.sql`; test

@@ -172,4 +172,19 @@ struct ExpenseDraftTests {
         ExpenseDraft.clear(group, defaults: defaults)
         #expect(ExpenseDraft.load(group, defaults: defaults) == nil)
     }
+
+    @Test("rule 17.5: a draft keeps shares mode and the numbers; drafts from before still load")
+    func sharesDraft() throws {
+        let defaults = UserDefaults(suiteName: "draft-\(UUID())")!
+        let group = UUID()
+        var draft = ExpenseDraft()
+        draft.splitMode = .shares
+        draft.shareSplits = ["x": "2"]
+        draft.save(group, defaults: defaults)
+        #expect(ExpenseDraft.load(group, defaults: defaults) == draft)
+        var old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(ExpenseDraft())) as? [String: Any])
+        old["shareSplits"] = nil
+        defaults.set(try JSONSerialization.data(withJSONObject: old), forKey: ExpenseDraft.key(group))
+        #expect(ExpenseDraft.load(group, defaults: defaults) == ExpenseDraft())
+    }
 }

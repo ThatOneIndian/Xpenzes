@@ -183,7 +183,7 @@ struct NotificationsView: View {
         NavigationStack {
             List {
                 if let error { MessageText(text: error, kind: .error).listRowBackground(Color.clear) }
-                Section("Friend requests") {
+                Section(header: Text("Friend requests").foregroundStyle(Theme.Colors.textMuted)) {
                     if inbox.friendRequests.isEmpty { empty("No pending friend requests.") }
                     ForEach(inbox.friendRequests) { r in
                         row(title: r.name, subtitle: "wants to be friends", systemImage: "person.crop.circle.badge.plus") {
@@ -193,7 +193,7 @@ struct NotificationsView: View {
                         }
                     }
                 }
-                Section("Group invites") {
+                Section(header: Text("Group invites").foregroundStyle(Theme.Colors.textMuted)) {
                     if inbox.groupInvites.isEmpty { empty("No pending group invites.") }
                     ForEach(inbox.groupInvites) { i in
                         row(title: i.groupName, subtitle: "invited you to join", systemImage: "person.3") {
@@ -203,7 +203,7 @@ struct NotificationsView: View {
                         }
                     }
                 }
-                Section("Recent activity") {
+                Section(header: Text("Recent activity").foregroundStyle(Theme.Colors.textMuted)) {
                     if inbox.items.isEmpty { empty("No recent activity.") }
                     ForEach(inbox.items) { item in
                         row(title: item.title, subtitle: item.text, systemImage: item.systemImage,

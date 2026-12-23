@@ -197,6 +197,13 @@ enum GroupDetailAPI {
         if let path, !path.isEmpty { _ = try? await Backend.client.storage.from("receipts").remove(paths: [path]) }
     }
 
+    /// undo-delete.md rule 8. False also when I can't see it any more (no longer a member).
+    static func expenseExists(id: Int) async throws -> Bool {
+        struct Row: Decodable { let id: Int }
+        let rows: [Row] = try await Backend.client.from("expenses").select("id").eq("id", value: id).execute().value
+        return !rows.isEmpty
+    }
+
     /// Rule 3: owner only; removes the returned receipt photos (best effort).
     static func deleteGroup(id: UUID) async throws {
         let paths: [String] = try await Backend.client.rpc("delete_group", params: ["p_group_id": id]).execute().value

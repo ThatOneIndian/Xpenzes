@@ -144,6 +144,7 @@ object GroupDetailApi {
     )
     @Serializable private data class ShareRow(@SerialName("expenses_id") val expenseId: Long, @SerialName("user_id") val userId: String,
                                               @SerialName("amount_owed") val amountOwed: String? = null)
+    @Serializable private data class IdRow(val id: Long)
     @Serializable private data class UserRow(@SerialName("user_id") val userId: String)
     @Serializable private data class NewMember(@SerialName("group_id") val groupId: String, @SerialName("user_id") val userId: String, val status: String)
     @Serializable private data class GroupUpdate(val name: String, val description: String?)
@@ -212,6 +213,10 @@ object GroupDetailApi {
         val path = result.takeIf { it != JsonNull }?.jsonPrimitive?.content
         if (!path.isNullOrEmpty()) runCatching { Backend.client.storage.from("receipts").delete(path) }
     }
+
+    /** undo-delete.md rule 8. False also when I can't see it any more (no longer a member). */
+    suspend fun expenseExists(id: Long): Boolean =
+        Backend.client.from("expenses").select(Columns.list("id")) { filter { eq("id", id) } }.decodeList<IdRow>().isNotEmpty()
 
     /** leave-group.md rule 5: what `leave_group` said. */
     suspend fun leave(groupId: String): LeaveGroupLogic.Outcome =

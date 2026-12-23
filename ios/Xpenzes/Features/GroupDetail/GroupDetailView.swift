@@ -6,6 +6,7 @@ struct GroupDetailView: View {
     @Environment(PrefsStore.self) private var prefs
     @Environment(AppRouter.self) private var router
     @Environment(ChatUnreadStore.self) private var chatUnread
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: GroupDetailModel
     private let initialName: String?
 
@@ -87,15 +88,19 @@ struct GroupDetailView: View {
                 chatUnread.refresh()
                 if model.phase == .loaded { Task { await model.load(); await model.loadFriendLinks(me: me) } }
             }
-            .onDisappear { Task { await model.stopLive() } }
+            .onDisappear {
+                Task { await model.stopLive() }
+                finishDeletes()
+            }
+            .onChange(of: scenePhase) { _, phase in if phase == .background { finishDeletes() } }
             .refreshable {
                 await model.load()
                 await model.loadFriendLinks(me: me)
             }
             .sheet(item: $selectedExpense) { expense in
-                ExpenseDetailSheet(expense: expense, model: model, me: me, owner: info?.createdBy) {
-                    router.groupsPath.append(.addExpense(groupID: model.groupID, expenseID: expense.id))
-                }
+                ExpenseDetailSheet(expense: expense, model: model, me: me, owner: info?.createdBy,
+                                   onEdit: { router.groupsPath.append(.addExpense(groupID: model.groupID, expenseID: expense.id)) },
+                                   onAddAgain: { router.groupsPath.append(.copyExpense(groupID: model.groupID, expenseID: expense.id)) })
             }
             .sheet(isPresented: $showInviteFriends) { InviteFriendsSheet(model: model) }
             .sheet(item: $cardMember) { MemberPayCardSheet(member: $0) }
@@ -136,6 +141,17 @@ struct GroupDetailView: View {
                 Button("OK") { model.actionError = nil }
             } message: { Text(model.actionError ?? "") }
             .screenIdentifier("group_detail_screen")
+    }
+
+    /// undo-delete.md rule 5: leaving the screen or the app runs a waiting delete now. The
+    /// background task keeps the app alive until the request is done.
+    private func finishDeletes() {
+        guard model.balancesUpdating else { return }
+        let time = BackgroundTime(name: "delete-expense")
+        Task {
+            await model.finishDeletes()
+            time.end()
+        }
     }
 
     /// P13: shows the waiting expense once the list is loaded. Not in the list (deleted since) or
@@ -219,25 +235,60 @@ struct GroupDetailView: View {
                         Text(description).font(Theme.body()).foregroundStyle(Theme.Colors.textMuted)
                     }
                     membersSection(data)
+                    // undo-delete.md: these still include the expense until its delete is done.
                     balancesSection(data)
+                        .opacity(model.balancesUpdating ? 0.4 : 1)
+                        .disabled(model.balancesUpdating)
                     RecurringSection(groupID: model.groupID, items: $recurring)
                     expensesSection(data)
-                    if !isDirect { leaveButton(data) }
+                    if !isDirect {
+                        VStack(spacing: 4) {
+                            if let archived = model.isArchived { archiveButton(archived: archived) }
+                            leaveButton(data)
+                        }
+                        .padding(.top, 12)
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 96)
             }
 
-            NavigationLink(value: GroupsRoute.addExpense(groupID: model.groupID, expenseID: nil)) {
-                Label("Add expense", systemImage: "plus")
-                    .font(Theme.body(Theme.FontSize.body, .semibold))
-                    .foregroundStyle(Theme.Colors.background)
-                    .padding(.horizontal, 20).padding(.vertical, 14)
-                    .background(Theme.Colors.accent, in: Capsule())
+            VStack(alignment: .trailing, spacing: 12) {
+                if let undoable = model.undoable {
+                    UndoDeleteBar(waiting: undoable) { model.undoDelete() }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                NavigationLink(value: GroupsRoute.addExpense(groupID: model.groupID, expenseID: nil)) {
+                    Label("Add expense", systemImage: "plus")
+                        .font(Theme.body(Theme.FontSize.body, .semibold))
+                        .foregroundStyle(Theme.Colors.background)
+                        .padding(.horizontal, 20).padding(.vertical, 14)
+                        .background(Theme.Colors.accent, in: Capsule())
+                }
+                .accessibilityIdentifier("add_expense_button")
             }
-            .accessibilityIdentifier("add_expense_button")
             .padding(20)
+            .animation(.default, value: model.undoable)
         }
+    }
+
+    // MARK: Archive (specs/archive-group.md)
+
+    private func archiveButton(archived: Bool) -> some View {
+        Button {
+            Task { if await model.setArchived(!archived), !archived { router.backToGroups() } }
+        } label: {
+            HStack(spacing: 8) {
+                if model.savingArchived { ProgressView().tint(Theme.Colors.accent) }
+                if archived { Label("Unarchive group", systemImage: "tray.and.arrow.up") }
+                else { Label("Archive group", systemImage: "archivebox") }
+            }
+            .font(Theme.body(Theme.FontSize.body, .semibold))
+            .foregroundStyle(Theme.Colors.accent)
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .disabled(model.savingArchived)
+        .accessibilityIdentifier(archived ? "unarchive_group_button" : "archive_group_button")
     }
 
     // MARK: Leave (specs/leave-group.md)
@@ -262,8 +313,7 @@ struct GroupDetailView: View {
             .foregroundStyle(Theme.Colors.danger)
             .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .disabled(model.leaving)
-        .padding(.top, 12)
+        .disabled(model.leaving || model.balancesUpdating)
         .accessibilityIdentifier("leave_group_button")
     }
 
@@ -555,6 +605,7 @@ private struct ExpenseDetailSheet: View {
     let me: UUID?
     let owner: UUID?
     let onEdit: () -> Void
+    let onAddAgain: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
     @State private var receiptURL: URL?
@@ -562,12 +613,14 @@ private struct ExpenseDetailSheet: View {
     @State private var comments: CommentsModel
     @State private var showFinalize = false
 
-    init(expense: GroupExpense, model: GroupDetailModel, me: UUID?, owner: UUID?, onEdit: @escaping () -> Void) {
+    init(expense: GroupExpense, model: GroupDetailModel, me: UUID?, owner: UUID?, onEdit: @escaping () -> Void,
+         onAddAgain: @escaping () -> Void) {
         self.expense = expense
         self.model = model
         self.me = me
         self.owner = owner
         self.onEdit = onEdit
+        self.onAddAgain = onAddAgain
         _comments = State(initialValue: CommentsModel(expenseID: expense.id, groupID: model.groupID, me: me))
     }
 
@@ -685,18 +738,28 @@ private struct ExpenseDetailSheet: View {
 
                     CommentsSection(model: comments, me: me)
 
-                    if canManage {
-                        HStack(spacing: 12) {
-                            if !expense.isSettlement {
+                    if canManage || !expense.isSettlement {
+                        HStack(spacing: 20) {
+                            if canManage && !expense.isSettlement {
                                 Button {
                                     dismiss()
                                     onEdit()
                                 } label: { Label("Edit", systemImage: "pencil") }
                                     .accessibilityIdentifier("expense_edit_button")
                             }
+                            // specs/duplicate-expense.md rule 1: for every member, not only who may edit.
+                            if !expense.isSettlement {
+                                Button {
+                                    dismiss()
+                                    onAddAgain()
+                                } label: { Label("Add again", systemImage: "plus.square.on.square") }
+                                    .accessibilityIdentifier("expense_add_again_button")
+                            }
                             Spacer()
-                            Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
-                                .accessibilityIdentifier("expense_delete_button")
+                            if canManage {
+                                Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash").foregroundStyle(Theme.Colors.danger) }
+                                    .accessibilityIdentifier("expense_delete_button")
+                            }
                         }
                         .font(Theme.body(Theme.FontSize.body, .medium))
                         .padding(.top, 8)
@@ -728,9 +791,10 @@ private struct ExpenseDetailSheet: View {
             }
             .confirmationDialog("Delete this expense?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
-                    Task { await model.deleteExpense(expense); dismiss() }
+                    dismiss()
+                    model.deleteExpense(expense)
                 }
-            } message: { Text("This can't be undone.") }
+            } message: { Text("You'll have a few seconds to undo.") }
         }
         .presentationDetents([.medium, .large])
     }
@@ -823,7 +887,7 @@ private struct InviteLinkSheet: View {
                     }
                     .buttonStyle(.bordered)
                     if isOwner {
-                        Button("Reset link", role: .destructive) { confirmReset = true }
+                        Button(role: .destructive) { confirmReset = true } label: { Text("Reset link").foregroundStyle(Theme.Colors.danger) }
                             .accessibilityIdentifier("invite_reset_button")
                     }
                 } else {
@@ -874,7 +938,7 @@ private struct EditGroupSheet: View {
                             saving = false
                         }
                     }
-                    Button("Delete group", role: .destructive) { confirmDelete = true }
+                    Button(role: .destructive) { confirmDelete = true } label: { Text("Delete group").foregroundStyle(Theme.Colors.danger) }
                         .padding(.top, 24)
                         .accessibilityIdentifier("group_delete_button")
                 }

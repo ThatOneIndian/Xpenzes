@@ -65,5 +65,6 @@ extension RootView {
         .environment(AppRouter())
         .environment(NotificationBadge())
         .environment(ChatUnreadStore())
-        .preferredColorScheme(.dark)
+        .environment(LanguageStore.shared)
+        .environment(AppearanceStore.shared)
 }

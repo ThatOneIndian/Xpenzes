@@ -62,6 +62,7 @@ Record one expense that two or more people paid for together, with what each of 
 10. **"Added by"** is hidden when the person who added it is one of the payers.
 11. **Editing.** Payers who are no longer members are left out of the form, so the amounts no longer
     add up and must be entered again.
+    "Add again" copies the payers unless one has left (`duplicate-expense.md` rule 3).
 12. **Older app versions (Beta 6 and before)** don't know about payers.
     1. They show the main payer only, with correct balances. "Total you've paid", "Balance by
        currency" and "Who paid what" there count the whole amount for the main payer.
@@ -115,4 +116,4 @@ paid exactly his share, isn't involved), and rule 6 leaves out pending and repea
 - [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
 - [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
 - [ ] Screenshots of both attached to the PR
-- [ ] Migration applied to production
+- [x] Migration applied to production (2026-12-22)

@@ -103,12 +103,14 @@ struct ReactionService: Sendable {
 struct MentionDirectory: Equatable, Sendable {
     var isDirect: Bool
     var candidates: [MentionCandidate]
+    /// Me: never offered as a suggestion, but others can mention me and that is highlighted.
+    var me: MentionCandidate? = nil
 
     static let empty = MentionDirectory(isDirect: true, candidates: [])
 
-    /// First names to highlight for the given mentioned ids (unknown ids are skipped).
+    /// First names to highlight for the given mentioned ids, mine included (unknown ids are skipped).
     func names(for ids: [UUID]) -> [String] {
-        ids.compactMap { id in candidates.first { $0.userID == id }?.firstName }
+        ids.compactMap { id in (id == me?.userID ? me : candidates.first { $0.userID == id })?.firstName }
     }
 
     func picks(for ids: [UUID]) -> [MentionPick] {
@@ -133,7 +135,13 @@ enum MentionsAPI {
         let isDirect = try await group.is_direct ?? false
         let rows = try await members
         if isDirect { return MentionDirectory(isDirect: true, candidates: []) }
-        return MentionDirectory(isDirect: false, candidates: candidates(rows.map { ($0.user_id, $0.profiles?.full_name, $0.profiles?.username) }, me: me))
+        return groupDirectory(rows.map { ($0.user_id, $0.profiles?.full_name, $0.profiles?.username) }, me: me)
+    }
+
+    /// The directory of a normal group from its accepted members, me included.
+    static func groupDirectory(_ rows: [(UUID, String?, String?)], me: UUID?) -> MentionDirectory {
+        MentionDirectory(isDirect: false, candidates: candidates(rows, me: me),
+                         me: candidates(rows.filter { $0.0 == me }, me: nil).first)
     }
 
     static func candidates(_ rows: [(UUID, String?, String?)], me: UUID?) -> [MentionCandidate] {
