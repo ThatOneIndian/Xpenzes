@@ -6,16 +6,20 @@ struct AddExpenseView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: AddExpenseModel
     @State private var showScanner = false
-    @FocusState private var amountFocused: Bool
+    @FocusState private var mathField: MathField?
+    /// The member whose percentage or number of shares is focused: plain numbers, so no operator bar.
+    @FocusState private var plainField: UUID?
 
-    init(groupID: UUID, expenseID: Int?) {
-        _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID))
+    init(groupID: UUID, expenseID: Int?, copyFrom: Int? = nil) {
+        _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID, copyFrom: copyFrom))
     }
 
     var body: some View {
         @Bindable var model = model
         Group {
-            if model.isLoading {
+            if model.notFound {
+                notFoundMessage
+            } else if model.isLoading {
                 ProgressView().tint(Theme.Colors.accent)
             } else {
                 form
@@ -35,13 +39,43 @@ struct AddExpenseView: View {
                 if model.savedWithNotice { dismiss() }
             }
         } message: { Text(model.alert?.message ?? "") }
-        .alert("Not Found", isPresented: .constant(model.notFound)) {
-            Button("OK") { dismiss() }
-        } message: { Text("This expense could not be loaded.") }
         .screenIdentifier("add_expense_screen")
     }
 
+    /// Rule 11. Part of the screen, not an alert: opened from the expense sheet, the alert never showed
+    /// and the spinner stayed up (probably because the sheet was still closing).
+    private var notFoundMessage: some View {
+        VStack(spacing: 16) {
+            Text("Not Found").font(Theme.display(28, .semibold)).foregroundStyle(Theme.Colors.text)
+            Text("This expense could not be loaded.")
+                .font(Theme.body()).foregroundStyle(Theme.Colors.textMuted).multilineTextAlignment(.center)
+            PrimaryButton(title: "OK", id: "expense_not_found_ok_button", isLoading: false) { dismiss() }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
     private var form: some View {
+        ScrollViewReader { proxy in
+            formScroll
+                // Rules 15-17: the bar above the keyboard can cover the field just tapped, so once the
+                // keyboard is up bring that member's row to the middle of the screen.
+                .task(id: focusedMember) {
+                    guard let id = focusedMember else { return }
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard !Task.isCancelled else { return }
+                    withAnimation { proxy.scrollTo(MathField.share(id), anchor: .center) }
+                }
+        }
+    }
+
+    /// The member whose split field (custom amount, percentage or shares) is focused.
+    private var focusedMember: UUID? {
+        if case .share(let id) = mathField { return id }
+        return plainField
+    }
+
+    private var formScroll: some View {
         @Bindable var model = model
         return ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -66,7 +100,7 @@ struct AddExpenseView: View {
                     .accessibilityIdentifier("currency_picker")
                     XTextField(placeholder: model.currency.decimals == 0 ? "0" : "0.00", text: $model.amountText,
                                id: "expense_amount_field", keyboard: model.currency.decimals == 0 ? .numberPad : .decimalPad)
-                        .focused($amountFocused)
+                        .focused($mathField, equals: .amount)
                 }
                 // Rule 13: live result while the amount is an expression (nothing while it's incomplete).
                 if AmountExpression.hasOperator(model.amountText),
@@ -108,16 +142,16 @@ struct AddExpenseView: View {
             // Rule 13.1: the number pads have no operator keys. Real key-sized buttons (44 pt tall):
             // plain toolbar buttons were too small to notice on an iPhone 15 (beta feedback).
             ToolbarItem(placement: .keyboard) {
-                if amountFocused {
+                if let mathField {
                     HStack(spacing: 8) {
                         ForEach(AmountOperator.allCases, id: \.self) { op in
-                            Button { model.amountText += op.symbol } label: {
+                            Button { model.insert(op, into: mathField) } label: {
                                 Text(op.symbol)
                                     .font(.system(size: 24, weight: .semibold))
                                     .foregroundStyle(Theme.Colors.text)
                                     .frame(width: 56, height: 44)
                                     // Opaque (fill over surface): nothing behind the bar shows through a key.
-                                    .background(Color(hex: 0x2A2C45), in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
+                                    .background(Color(light: 0xE4E6F0, dark: 0x2A2C45), in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -135,11 +169,9 @@ struct AddExpenseView: View {
                 }
             }
         }
-        .onChange(of: amountFocused) { _, focused in
-            // Rule 13: leaving the field replaces a valid expression with its result.
-            if !focused, let result = ExpenseMath.evaluatedText(model.amountText, currency: model.currency) {
-                model.amountText = result
-            }
+        .onChange(of: mathField) { left, _ in
+            // Rules 13 and 16: leaving the field replaces a valid expression with its result.
+            if let left { model.evaluate(left) }
         }
     }
 
@@ -249,25 +281,62 @@ struct AddExpenseView: View {
         return model.members.first { $0.id == paidBy }?.fullName ?? String(localized: "Someone", bundle: .ui)
     }
 
+    private func modeLabel(_ mode: ExpenseMath.SplitMode) -> LocalizedStringKey {
+        switch mode {
+        case .equal: "Equal"
+        case .percent: "%"
+        case .shares: "Shares"
+        case .custom: "Custom"
+        }
+    }
+
+    /// Rule 16: one member's custom amount, with the live result while it's an expression.
+    private func customShareField(_ id: UUID) -> some View {
+        let text = model.customAmounts[id] ?? ""
+        return VStack(alignment: .trailing, spacing: 4) {
+            TextField("0", text: Binding(
+                get: { model.customAmounts[id] ?? "" },
+                set: { model.customAmounts[id] = $0 }))
+                .keyboardType(model.currency.decimals == 0 ? .numberPad : .decimalPad)
+                .multilineTextAlignment(.trailing)
+                .focused($mathField, equals: .share(id))
+                .frame(width: 120)
+                .padding(8).background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
+                .foregroundStyle(Theme.Colors.text)
+                .accessibilityIdentifier("custom_amount_field_\(id.uuidString.lowercased())")
+            if AmountExpression.hasOperator(text),
+               let value = ExpenseMath.amount(text, currency: model.currency), value >= 0 {
+                Text("= \(Money.format(value, model.currency))")
+                    .font(Theme.body(Theme.FontSize.small, .medium))
+                    .foregroundStyle(Theme.Colors.textMuted)
+                    .accessibilityIdentifier("custom_amount_preview_\(id.uuidString.lowercased())")
+            }
+        }
+    }
+
     private var splitSection: some View {
         @Bindable var model = model
         let preview = model.previewShares
         return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Split").font(Theme.body(Theme.FontSize.title, .semibold)).foregroundStyle(Theme.Colors.text)
-                Spacer()
-                // Two buttons (not a segmented Picker) so each mode has its own accessibility ID.
-                HStack(spacing: 4) {
-                    ForEach([ExpenseMath.SplitMode.equal, .percent, .custom], id: \.self) { mode in
-                        let on = model.mode == mode
-                        Button(mode == .equal ? "Equal" : mode == .percent ? "%" : "Custom") { model.mode = mode }
+            Text("Split").font(Theme.body(Theme.FontSize.title, .semibold)).foregroundStyle(Theme.Colors.text)
+            // Buttons (not a segmented Picker) so each mode has its own accessibility ID. On their own
+            // line: four modes don't fit beside the title on a small phone.
+            HStack(spacing: 4) {
+                ForEach([ExpenseMath.SplitMode.equal, .percent, .shares, .custom], id: \.self) { mode in
+                    let on = model.mode == mode
+                    Button { model.mode = mode } label: {
+                        Text(modeLabel(mode))
                             .font(Theme.body(Theme.FontSize.small, .semibold))
+                            .lineLimit(1).minimumScaleFactor(0.7)
                             .foregroundStyle(on ? Theme.Colors.background : Theme.Colors.text)
-                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .padding(.horizontal, 6).padding(.vertical, 8)
+                            .frame(maxWidth: .infinity)
                             .background(on ? Theme.Colors.accent : Theme.Colors.fill, in: Capsule())
-                            .accessibilityIdentifier("split_mode_\(mode.rawValue)")
-                            .accessibilityAddTraits(on ? .isSelected : [])
+                            .contentShape(Capsule())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("split_mode_\(mode.rawValue)")
+                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
             ForEach(model.members) { m in
@@ -281,15 +350,7 @@ struct AddExpenseView: View {
                     Text(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.fullName).foregroundStyle(Theme.Colors.text)
                     Spacer()
                     if model.mode == .custom && on {
-                        TextField("0", text: Binding(
-                            get: { model.customAmounts[m.id] ?? "" },
-                            set: { model.customAmounts[m.id] = $0 }))
-                            .keyboardType(model.currency.decimals == 0 ? .numberPad : .decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: 90)
-                            .padding(8).background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
-                            .foregroundStyle(Theme.Colors.text)
-                            .accessibilityIdentifier("custom_amount_field_\(m.id.uuidString.lowercased())")
+                        customShareField(m.id)
                     } else if model.mode == .percent && on {
                         // Rule 15: the percentage, with the share it makes (tax included) beside it.
                         Text(PendingLogic.amountText(preview[m.id] ?? 0, model.currency, pending: model.isPending))
@@ -301,10 +362,29 @@ struct AddExpenseView: View {
                                 set: { model.percentTexts[m.id] = $0 }))
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
+                                .focused($plainField, equals: m.id)
                                 .accessibilityIdentifier("percent_field_\(m.id.uuidString.lowercased())")
                             Text("%").foregroundStyle(Theme.Colors.textMuted)
                         }
                         .frame(width: 80)
+                        .padding(8).background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
+                        .foregroundStyle(Theme.Colors.text)
+                    } else if model.mode == .shares && on {
+                        // Rule 17: the number of shares (blank = 1), with the amount it makes beside it.
+                        Text(PendingLogic.amountText(preview[m.id] ?? 0, model.currency, pending: model.isPending))
+                            .font(Theme.body(Theme.FontSize.small))
+                            .foregroundStyle(Theme.Colors.textMuted)
+                        HStack(spacing: 2) {
+                            Text("×").foregroundStyle(Theme.Colors.textMuted)
+                            TextField("1", text: Binding(
+                                get: { model.shareTexts[m.id] ?? "" },
+                                set: { model.shareTexts[m.id] = $0 }))
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                                .focused($plainField, equals: m.id)
+                                .accessibilityIdentifier("shares_field_\(m.id.uuidString.lowercased())")
+                        }
+                        .frame(width: 64)
                         .padding(8).background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
                         .foregroundStyle(Theme.Colors.text)
                     } else {
@@ -314,8 +394,14 @@ struct AddExpenseView: View {
                 }
                 .padding(12)
                 .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                .id(MathField.share(m.id))
             }
-            if model.mode != .equal {
+            if model.mode == .shares {
+                Text("Total shares: \(ExpenseMath.percentText(model.totalShares))")
+                    .font(Theme.body(Theme.FontSize.small, .medium))
+                    .foregroundStyle(Theme.Colors.textMuted)
+                    .accessibilityIdentifier("total_shares_text")
+            } else if model.mode != .equal {
                 let isPercent = model.mode == .percent
                 let left = isPercent ? model.remainingPercent : model.remaining
                 HStack {
@@ -333,16 +419,22 @@ struct AddExpenseView: View {
                             .accessibilityIdentifier("split_remaining_button")
                     }
                 }
-                if model.taxEnabled {
-                    Text("Shares scale with tax so they add up to the total.")
-                        .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
-                }
+            }
+            if model.mode != .equal && model.taxEnabled {
+                Text("Shares scale with tax so they add up to the total.")
+                    .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
             }
         }
     }
 }
 
-/// The operator keys shown above the keyboard while the amount is focused (rule 13).
+/// The fields that accept maths (rules 13 and 16).
+enum MathField: Hashable {
+    case amount
+    case share(UUID)
+}
+
+/// The operator keys shown above the keyboard while the amount or a custom share is focused (rules 13, 16).
 enum AmountOperator: String, CaseIterable {
     case plus, minus, times, divide
 

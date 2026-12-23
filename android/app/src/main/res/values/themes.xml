@@ -1,6 +1,6 @@
 <resources>
-    <!-- Dark only, like the legacy app. -->
-    <style name="Theme.Xpenzes" parent="android:Theme.Material.NoActionBar">
+    <!-- Light here, dark in values-night (specs/appearance.md). -->
+    <style name="Theme.Xpenzes" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

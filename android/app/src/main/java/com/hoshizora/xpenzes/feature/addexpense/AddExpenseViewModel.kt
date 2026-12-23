@@ -55,6 +55,8 @@ data class ExpenseDraft(
     val frequency: ExpenseFrequency = ExpenseFrequency.NONE,
     /** Rule 15. */
     val percentSplits: Map<String, String> = emptyMap(),
+    /** Rule 17. */
+    val shareSplits: Map<String, String> = emptyMap(),
     /** pending-expenses.md rule 1.6. */
     val isPending: Boolean = false,
 ) {
@@ -88,6 +90,8 @@ data class AddExpenseUiState(
     val mode: SplitMode = SplitMode.EQUAL,
     val custom: Map<String, String> = emptyMap(),
     val percents: Map<String, String> = emptyMap(),
+    /** Rule 17: numbers of shares as typed (blank = 1). */
+    val shareCounts: Map<String, String> = emptyMap(),
     val taxEnabled: Boolean = false,
     val tax: String = "",
     val frequency: ExpenseFrequency = ExpenseFrequency.NONE,
@@ -111,17 +115,24 @@ data class AddExpenseUiState(
     /** Rule 14: the custom amounts "Split remaining" would set, or null when it isn't offered. */
     val splitRemainingResult: Map<String, String>?
         get() = when (mode) {
-            SplitMode.EQUAL -> null
+            SplitMode.EQUAL, SplitMode.SHARES -> null
             SplitMode.CUSTOM -> ExpenseMath.splitRemaining(amount, custom, involvedInOrder, currency)
             SplitMode.PERCENT -> ExpenseMath.percentSplitRemaining(percents, involvedInOrder)
         }
+    val totalShares: BigDecimal get() = ExpenseMath.totalShares(shareCounts, involvedInOrder)
     val remainingPercent: BigDecimal get() = ExpenseMath.remainingPercent(percents, involvedInOrder)
     val preview: Map<String, BigDecimal> get() =
         (if (mode == SplitMode.PERCENT) ExpenseMath.percentPreview(percents, involvedInOrder, totalUnits, currency) else null)
-            ?: ExpenseMath.splitsForSave(memberIds, involvedInOrder.toSet(), mode, custom, totalUnits, currency, percents).toMap()
+            ?: ExpenseMath.splitsForSave(memberIds, involvedInOrder.toSet(), mode, custom, totalUnits, currency, percents, shareCounts).toMap()
 }
 
-class AddExpenseViewModel(app: Application, private val groupId: String, private val expenseId: Long?) : AndroidViewModel(app) {
+class AddExpenseViewModel(
+    app: Application,
+    private val groupId: String,
+    private val expenseId: Long?,
+    /** "Add again" (specs/duplicate-expense.md): the expense a new one is filled in from. */
+    private val copyFrom: Long? = null,
+) : AndroidViewModel(app) {
     val isEditing = expenseId != null
     private val _state = MutableStateFlow(AddExpenseUiState())
     val state: StateFlow<AddExpenseUiState> = _state.asStateFlow()
@@ -194,10 +205,17 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     fun toggle(id: String) = update { it.copy(involved = if (id in it.involved) it.involved - id else it.involved + id) }
     fun onMode(m: SplitMode) = update { it.copy(mode = m) }
     fun onCustom(id: String, v: String) {
-        if (ExpenseMath.isUnsignedNumberInput(v)) update { it.copy(custom = it.custom + (id to v)) }
+        if (ExpenseMath.isShareInput(v)) update { it.copy(custom = it.custom + (id to v)) }
+    }
+    /** Rule 16.3: a valid expression becomes its result when the share loses focus. */
+    fun onCustomFocusLost(id: String) = update { s ->
+        ExpenseMath.evaluatedShareText(s.custom[id].orEmpty(), s.currency)?.let { s.copy(custom = s.custom + (id to it)) } ?: s
     }
     fun onPercent(id: String, v: String) {
         if (ExpenseMath.isUnsignedNumberInput(v)) update { it.copy(percents = it.percents + (id to v)) }
+    }
+    fun onShareCount(id: String, v: String) {
+        if (ExpenseMath.isUnsignedNumberInput(v)) update { it.copy(shareCounts = it.shareCounts + (id to v)) }
     }
     fun splitRemaining() = update { s ->
         val result = s.splitRemainingResult ?: return@update s
@@ -215,15 +233,18 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     fun dismissAlert() = _state.update { it.copy(alert = null, saved = it.savedWithNotice) }
 
     fun load(me: String?) {
+        // A copy has no draft to come back to: don't refill it over what's been typed.
+        if (copyFrom != null && !_state.value.loading) return
         viewModelScope.launch {
             try {
                 // specs/group-currency.md rule 4: new expenses start in the group's default (best effort).
-                val groupDefault = if (expenseId == null) async { GroupCurrency.load(groupId) } else null
+                val groupDefault = if (expenseId == null && copyFrom == null) async { GroupCurrency.load(groupId) } else null
                 val members = Backend.client.from("group_members").select(Columns.raw("user_id, profiles(full_name)")) {
                     filter { eq("group_id", groupId); eq("status", "accepted") }
                 }.decodeList<MemberRow>().map { ExpenseMember(it.userId, it.profiles?.fullName?.trim()?.takeIf(String::isNotEmpty) ?: str(R.string.unknown_user)) }
                 _state.update { it.copy(members = members) }
                 if (expenseId != null) loadForEdit(expenseId, members)
+                else if (copyFrom != null) loadCopy(copyFrom, members, me)
                 else {
                     val draft = ExpenseDraft.load(getApplication(), groupId)
                     _state.update { it.copy(paidBy = me ?: members.firstOrNull()?.id, involved = members.map { m -> m.id }.toSet()) }
@@ -241,8 +262,8 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         }
     }
 
-    /** Rule 11: "Not Found" if the expense can't be loaded. */
-    private suspend fun loadForEdit(id: Long, members: List<ExpenseMember>) = coroutineScope {
+    /** The expense and its shares, or null when it can't be loaded. */
+    private suspend fun fetch(id: Long): Pair<ExpenseRow, List<ShareRow>>? = coroutineScope {
         val expense = async {
             Backend.client.from("expenses").select(Columns.raw("description, amount::text, currency, exchange_rate_to_usd::text, paid_by, category, receipt_path, is_pending")) {
                 filter { eq("id", id) }; limit(1)
@@ -251,14 +272,22 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         val shares = async {
             Backend.client.from("expense_splits").select(Columns.raw("user_id, amount_owed::text")) { filter { eq("expenses_id", id) } }.decodeList<ShareRow>()
         }
-        val e = expense.await()
+        val rows = shares.await()
+        expense.await()?.let { it to rows }
+    }
+
+    /** Rule 11: "Not Found" if the expense can't be loaded. */
+    private suspend fun loadForEdit(id: Long, members: List<ExpenseMember>) {
+        val found = fetch(id)
+        val e = found?.first
+        val shares = found?.second.orEmpty()
         val amount = Money.parse(e?.amount)
-        if (e == null || amount == null) { _state.update { it.copy(notFound = true) }; return@coroutineScope }
+        if (e == null || amount == null) { _state.update { it.copy(notFound = true) }; return }
         val currency = Currency.of(e.currency)
         Money.parse(e.rate)?.let { savedRate = currency to it }
         existingReceiptPath = e.receiptPath
         val ids = members.map { it.id }.toSet()
-        val owed = shares.await().mapNotNull { s -> Money.parse(s.amount)?.takeIf { it.signum() > 0 && s.userId in ids }?.let { s.userId to it } }
+        val owed = shares.mapNotNull { s -> Money.parse(s.amount)?.takeIf { it.signum() > 0 && s.userId in ids }?.let { s.userId to it } }
         val units = owed.map { it.second.movePointRight(currency.decimals).toLong() }
         val equal = ExpenseMath.looksEqual(units)
         _state.update {
@@ -273,13 +302,28 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         }
     }
 
+    /** specs/duplicate-expense.md. [draftReady] stays off, so the group's own draft is left alone (rule 5). */
+    private suspend fun loadCopy(id: Long, members: List<ExpenseMember>, me: String?) {
+        val found = fetch(id)
+        val e = found?.first
+        val shares = found?.second.orEmpty()
+        val amount = Money.parse(e?.amount)
+        if (e == null || amount == null) { _state.update { it.copy(notFound = true) }; return }
+        val source = ExpenseCopy.Source(
+            description = e.description ?: "", amount = amount, currency = Currency.of(e.currency), paidBy = e.paidBy,
+            category = e.category ?: "general", pending = e.isPending == true,
+            shares = shares.mapNotNull { s -> Money.parse(s.amount)?.let { s.userId to it } },
+        )
+        _state.update { ExpenseCopy.fill(it, source, me) }
+    }
+
     private fun restore(d: ExpenseDraft, members: List<ExpenseMember>) {
         val ids = members.map { it.id }.toSet()
         _state.update { s ->
             s.copy(
                 description = d.description, amount = d.amount, currency = Currency.of(d.currency),
                 paidBy = d.paidBy?.takeIf { it in ids } ?: s.paidBy, mode = d.splitMode, custom = d.customSplits,
-                percents = d.percentSplits,
+                percents = d.percentSplits, shareCounts = d.shareSplits,
                 involved = d.involvedMembers.filter { it in ids }.toSet().ifEmpty { s.involved },
                 category = d.category, categoryPicked = d.isCategoryPicked, frequency = d.frequency,
                 pending = d.isPending,
@@ -292,7 +336,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
         if (!draftReady || isEditing) return
         val s = _state.value
         ExpenseDraft.save(getApplication(), groupId, ExpenseDraft(s.description, s.amount, s.currency.code, s.paidBy, s.mode,
-            s.custom, s.involvedInOrder, s.category, s.categoryPicked, s.frequency, percentSplits = s.percents,
+            s.custom, s.involvedInOrder, s.category, s.categoryPicked, s.frequency, percentSplits = s.percents, shareSplits = s.shareCounts,
             isPending = s.pending))
     }
 
@@ -303,7 +347,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     fun save(today: RatesToUsd, home: Currency) {
         val s = _state.value
         ExpenseMath.validate(s.description, s.amount, s.involvedInOrder, s.mode, s.custom, s.currency,
-            taxText = if (s.taxEnabled) s.tax else null, percents = s.percents)?.let {
+            taxText = if (s.taxEnabled) s.tax else null, percents = s.percents, shareCounts = s.shareCounts)?.let {
             _state.update { st -> st.copy(alert = it.title to it.message) }
             return
         }
@@ -312,7 +356,7 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
             return
         }
         val payer = s.paidBy ?: run { _state.update { it.copy(alert = str(R.string.missing_info) to str(R.string.choose_who_paid)) }; return }
-        val splits = ExpenseMath.splitsForSave(s.memberIds, s.involvedInOrder.toSet(), s.mode, s.custom, s.totalUnits, s.currency, s.percents)
+        val splits = ExpenseMath.splitsForSave(s.memberIds, s.involvedInOrder.toSet(), s.mode, s.custom, s.totalUnits, s.currency, s.percents, s.shareCounts)
             .map { (id, amount) -> SplitPayload(id, ExpenseMath.text(amount, s.currency)) }
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
@@ -339,7 +383,9 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
                         put("p_splits", json.encodeToJsonElement(splits))
                         put("p_frequency", if (s.pending || s.frequency == ExpenseFrequency.NONE) null else s.frequency.name.lowercase())
                     })
-                    ExpenseDraft.clear(getApplication(), groupId)
+                    // A field losing focus as the screen closes must not write the draft back.
+                    draftReady = false
+                    if (copyFrom == null) ExpenseDraft.clear(getApplication(), groupId)
                 }
                 // An edit that replaced the photo: remove the old one (best effort).
                 if (isEditing && newPath != null) existingReceiptPath?.let { ReceiptStorage.remove(listOf(it)) }

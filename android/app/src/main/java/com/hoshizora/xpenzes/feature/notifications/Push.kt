@@ -37,6 +37,8 @@ import java.util.UUID
 /** Where a tapped push opens (specs/notifications.md P5, P13). */
 sealed interface PushRoute {
     data object Notifications : PushRoute
+    /** A tap on the balance widget (specs/balance-widget.md rule 8); never sent by a push. */
+    data object Home : PushRoute
     data class Chat(val groupId: String) : PushRoute
     /** A comment push, before its notification row has been read (P13); see [resolve]. */
     data class Comment(val notificationId: Long, val groupId: String) : PushRoute

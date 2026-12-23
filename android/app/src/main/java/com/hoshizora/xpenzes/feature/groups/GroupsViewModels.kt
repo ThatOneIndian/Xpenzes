@@ -52,6 +52,8 @@ data class GroupsUiState(
     val debts: List<PairDebt> = emptyList(),
     val pins: List<String> = emptyList(),
     val refreshing: Boolean = false,
+    /** archive-group.md */
+    val archivedIds: Set<String> = emptySet(),
 ) {
     sealed interface Phase {
         data object Loading : Phase
@@ -59,7 +61,7 @@ data class GroupsUiState(
         data class Failed(val message: String) : Phase
     }
 
-    val sortedGroups: List<GroupSummary> get() = GroupPins.sorted(groups, pins)
+    val sections: GroupArchive.Sections get() = GroupArchive.sections(groups, pins, archivedIds)
 }
 
 class GroupsViewModel(app: Application) : AndroidViewModel(app) {
@@ -70,10 +72,16 @@ class GroupsViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(pins = GroupPins(getApplication(), userId).ids, refreshing = pullToRefresh) }
         viewModelScope.launch {
             try {
+                com.hoshizora.xpenzes.feature.groupdetail.ExpenseDeleteQueue.shared.flush() // undo-delete.md rule 5: balances without it
                 coroutineScope {
                     val groups = async { GroupsApi.myGroups(userId) }
                     val debts = async { BalancesApi.pairDebts() }
-                    _state.update { it.copy(phase = GroupsUiState.Phase.Loaded, groups = groups.await(), debts = debts.await(), refreshing = false) }
+                    // Best effort (archive-group.md rule 9): if it can't be read, keep what we last knew.
+                    val archived = async { runCatching { GroupArchiveApi.archivedIds() }.getOrNull() }
+                    val (g, d, a) = Triple(groups.await(), debts.await(), archived.await())
+                    _state.update {
+                        it.copy(phase = GroupsUiState.Phase.Loaded, groups = g, debts = d, archivedIds = a ?: it.archivedIds, refreshing = false)
+                    }
                 }
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e

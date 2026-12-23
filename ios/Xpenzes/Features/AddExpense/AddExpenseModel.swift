@@ -23,6 +23,8 @@ struct ExpenseDraft: Codable, Equatable {
     var customSplits: [String: String] = [:]
     /// Rule 15. Optional so drafts saved before % existed still decode.
     var percentSplits: [String: String]?
+    /// Rule 17. Optional for the same reason.
+    var shareSplits: [String: String]?
     var involvedMembers: [String] = []
     var category = "general"
     var isCategoryPicked = false
@@ -150,9 +152,12 @@ enum AddExpenseAPI {
 final class AddExpenseModel {
     let groupID: UUID
     let expenseID: Int?
+    /// "Add again" (specs/duplicate-expense.md): the expense a new one is filled in from.
+    let copyFrom: Int?
     var isEditing: Bool { expenseID != nil }
 
-    private(set) var members: [AddExpenseAPI.Member] = []
+    /// Set by `load`; tests set it directly.
+    var members: [AddExpenseAPI.Member] = []
     private(set) var isLoading = true
     private(set) var isSaving = false
     private(set) var notFound = false
@@ -181,6 +186,8 @@ final class AddExpenseModel {
     var mode: ExpenseMath.SplitMode = .equal { didSet { saveDraft() } }
     var customAmounts: [UUID: String] = [:] { didSet { saveDraft() } }
     var percentTexts: [UUID: String] = [:] { didSet { saveDraft() } }
+    /// Rule 17: numbers of shares as typed (blank = 1).
+    var shareTexts: [UUID: String] = [:] { didSet { saveDraft() } }
     var taxEnabled = false
     var taxText = ""
     var frequency: ExpenseFrequency = .none { didSet { saveDraft() } }
@@ -217,9 +224,10 @@ final class AddExpenseModel {
     private var existingReceiptPath: String?
     private var draftReady = false
 
-    init(groupID: UUID, expenseID: Int?) {
+    init(groupID: UUID, expenseID: Int?, copyFrom: Int? = nil) {
         self.groupID = groupID
         self.expenseID = expenseID
+        self.copyFrom = copyFrom
     }
 
     func pickCategory(_ id: String) {
@@ -246,6 +254,11 @@ final class AddExpenseModel {
         Dictionary(uniqueKeysWithValues: percentTexts.map { ($0.key.uuidString, $0.value) })
     }
 
+    private var sharesByString: [String: String] {
+        Dictionary(uniqueKeysWithValues: shareTexts.map { ($0.key.uuidString, $0.value) })
+    }
+
+    var totalShares: Decimal { ExpenseMath.totalShares(sharesByString, involved: involvedInOrder) }
     var remainingPercent: Decimal { ExpenseMath.remainingPercent(percentByString, involved: involvedInOrder) }
 
     /// Invalid tax counts as none in the preview; saving reports it.
@@ -260,7 +273,7 @@ final class AddExpenseModel {
     /// Rule 14: the custom amounts "Split remaining" would set, or nil when it isn't offered.
     var splitRemainingResult: [UUID: String]? {
         let result: [String: String]? = switch mode {
-        case .equal: nil
+        case .equal, .shares: nil
         case .custom: ExpenseMath.splitRemaining(amountText: amountText, customAmounts: customByString,
                                                  involved: involvedInOrder, currency: currency)
         case .percent: ExpenseMath.percentSplitRemaining(percentByString, involved: involvedInOrder)
@@ -286,8 +299,26 @@ final class AddExpenseModel {
         }
         let rows = ExpenseMath.splitsForSave(memberIDs: memberOrder, involved: Set(involvedInOrder), mode: mode,
                                              customAmounts: customByString, totalUnits: totalUnits, currency: currency,
-                                             percents: percentByString)
+                                             percents: percentByString, shareCounts: sharesByString)
         return Dictionary(uniqueKeysWithValues: rows.compactMap { row in UUID(uuidString: row.id).map { ($0, row.amount) } })
+    }
+
+    /// Rules 13 and 16: an operator key adds its symbol to the focused field.
+    func insert(_ op: AmountOperator, into field: MathField) {
+        switch field {
+        case .amount: amountText += op.symbol
+        case .share(let id): customAmounts[id, default: ""] += op.symbol
+        }
+    }
+
+    /// Rules 13.5 and 16.3: leaving a field replaces a valid expression with its result.
+    func evaluate(_ field: MathField) {
+        switch field {
+        case .amount:
+            if let result = ExpenseMath.evaluatedText(amountText, currency: currency) { amountText = result }
+        case .share(let id):
+            if let result = ExpenseMath.evaluatedShareText(customAmounts[id] ?? "", currency: currency) { customAmounts[id] = result }
+        }
     }
 
     // MARK: Load
@@ -295,7 +326,7 @@ final class AddExpenseModel {
     func load(me: UUID?) async {
         do {
             // specs/group-currency.md rule 4: new expenses start in the group's default (best effort).
-            let groupDefault: Task<Currency?, Never>? = expenseID == nil ? Task { await GroupCurrency.load(groupID: groupID) } : nil
+            let groupDefault: Task<Currency?, Never>? = expenseID == nil && copyFrom == nil ? Task { await GroupCurrency.load(groupID: groupID) } : nil
             members = try await AddExpenseAPI.members(groupID: groupID)
             if let expenseID {
                 guard let existing = try await AddExpenseAPI.expense(id: expenseID) else {
@@ -303,6 +334,12 @@ final class AddExpenseModel {
                     return
                 }
                 apply(existing)
+            } else if let copyFrom {
+                guard let source = try await AddExpenseAPI.expense(id: copyFrom) else {
+                    notFound = true
+                    return
+                }
+                applyCopy(of: source, me: me)
             } else {
                 paidBy = me ?? members.first?.id
                 involved = Set(members.map(\.id))
@@ -345,6 +382,28 @@ final class AddExpenseModel {
         }
     }
 
+    /// specs/duplicate-expense.md rules 2-4. The saved rate, receipt photo and repeat aren't copied,
+    /// and `draftReady` stays off so the group's own draft is left alone (rule 5).
+    func applyCopy(of e: AddExpenseAPI.Existing, me: UUID?) {
+        let factor = ExpenseMath.unitFactor(e.currency)
+        let form = ExpenseCopy.form(
+            payer: e.paidBy?.uuidString,
+            shares: e.shares.map { ($0.userID.uuidString, NSDecimalNumber(decimal: $0.amount * factor).intValue) },
+            members: memberOrder, me: me?.uuidString)
+        isCategoryPicked = true // before the description, so it isn't guessed from it
+        category = e.category ?? "general"
+        description = e.description
+        amountText = ExpenseMath.text(e.amount, e.currency)
+        currency = e.currency
+        paidBy = form.payer.flatMap(UUID.init(uuidString:))
+        involved = Set(form.involved.compactMap(UUID.init(uuidString:)))
+        mode = form.customUnits == nil ? .equal : .custom
+        customAmounts = Dictionary(uniqueKeysWithValues: (form.customUnits ?? [:]).compactMap { id, units in
+            UUID(uuidString: id).map { ($0, ExpenseMath.text(ExpenseMath.decimal(units: units, currency: e.currency), e.currency)) }
+        })
+        isPending = e.isPending
+    }
+
     private func restore(_ d: ExpenseDraft) {
         let memberIDs = Set(members.map(\.id))
         description = d.description
@@ -354,6 +413,7 @@ final class AddExpenseModel {
         mode = d.splitMode
         customAmounts = Dictionary(uniqueKeysWithValues: d.customSplits.compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
         percentTexts = Dictionary(uniqueKeysWithValues: (d.percentSplits ?? [:]).compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
+        shareTexts = Dictionary(uniqueKeysWithValues: (d.shareSplits ?? [:]).compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
         let restored = Set(d.involvedMembers.compactMap(UUID.init(uuidString:))).intersection(memberIDs)
         if !restored.isEmpty { involved = restored }
         category = d.category
@@ -368,6 +428,7 @@ final class AddExpenseModel {
         ExpenseDraft(description: description, amount: amountText, currency: currency.code,
                      paidBy: paidBy?.uuidString, splitMode: mode,
                      customSplits: customByString, percentSplits: percentByString.isEmpty ? nil : percentByString,
+                     shareSplits: sharesByString.isEmpty ? nil : sharesByString,
                      involvedMembers: involvedInOrder,
                      category: category, isCategoryPicked: isCategoryPicked, frequency: frequency,
                      isPending: isPending ? true : nil)
@@ -418,7 +479,8 @@ final class AddExpenseModel {
     func save(today: RatesToUSD, home: Currency) async {
         if let error = ExpenseMath.validate(description: description, amountText: amountText, involved: involvedInOrder,
                                             mode: mode, customAmounts: customByString, currency: currency,
-                                            taxText: taxEnabled ? taxText : nil, percents: percentByString) {
+                                            taxText: taxEnabled ? taxText : nil, percents: percentByString,
+                                            shareCounts: sharesByString) {
             alert = (error.title, error.message)
             return
         }
@@ -437,7 +499,7 @@ final class AddExpenseModel {
         defer { isSaving = false }
         let splits = ExpenseMath.splitsForSave(memberIDs: memberOrder, involved: Set(involvedInOrder), mode: mode,
                                                customAmounts: customByString, totalUnits: totalUnits, currency: currency,
-                                               percents: percentByString)
+                                               percents: percentByString, shareCounts: sharesByString)
         // Rule 9: upload a new receipt photo first; if that fails, still save the expense.
         var newReceiptPath: String?
         var photoFailed = false
@@ -462,7 +524,7 @@ final class AddExpenseModel {
                 // Stop saving first: a field committing as the screen closes (e.g. the focused
                 // amount) would otherwise write the draft straight back after it's cleared.
                 draftReady = false
-                ExpenseDraft.clear(groupID)
+                if copyFrom == nil { ExpenseDraft.clear(groupID) }
             }
             // An edit that replaced the photo: remove the old one (best effort).
             if isEditing, newReceiptPath != nil, let old = existingReceiptPath { await ReceiptStorage.remove([old]) }
