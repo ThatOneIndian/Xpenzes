@@ -8,7 +8,11 @@ final class GroupDetailModel {
 
     let groupID: UUID
     private(set) var phase: Phase = .loading
-    private(set) var data: GroupDetailData?
+    /// As loaded; `data` is what the screen shows.
+    private var loaded: GroupDetailData?
+    /// Without expenses whose delete is waiting or done (specs/undo-delete.md).
+    var data: GroupDetailData? { loaded?.hiding(deletes.hidden) }
+    private let deletes: ExpenseDeleteQueue
     var query = ""
     var categoryFilter: String?
     /// Shown as an alert.
@@ -22,8 +26,9 @@ final class GroupDetailModel {
     private var channel: RealtimeChannelV2?
     private var listeners: [Task<Void, Never>] = []
 
-    init(groupID: UUID) {
+    init(groupID: UUID, deletes: ExpenseDeleteQueue? = nil) {
         self.groupID = groupID
+        self.deletes = deletes ?? .shared
     }
 
     var visibleExpenses: [GroupExpense] {
@@ -32,7 +37,10 @@ final class GroupDetailModel {
 
     func load() async {
         do {
-            data = try await GroupDetailAPI.load(groupID: groupID)
+            let fresh = try await GroupDetailAPI.load(groupID: groupID)
+            loaded = fresh
+            // undo-delete.md rule 8: already gone on the server.
+            if let undoable, !fresh.expenses.contains(where: { $0.id == undoable.expenseID }) { deletes.dropWaiting() }
             phase = .loaded
         } catch is CancellationError {
             return
@@ -73,7 +81,7 @@ final class GroupDetailModel {
                 for await action in deletes {
                     guard let self else { return }
                     let id = action.oldRecord["id"]?.intValue
-                    if let id, self.data?.expenses.contains(where: { $0.id == id }) == true { self.refreshSoon() }
+                    if let id, self.loaded?.expenses.contains(where: { $0.id == id }) == true { self.refreshSoon() }
                 }
             },
             Task { [weak self] in for await _ in members { self?.refreshSoon() } },
@@ -104,9 +112,22 @@ final class GroupDetailModel {
         }
     }
 
-    func deleteExpense(_ expense: GroupExpense) async {
-        if await perform({ try await GroupDetailAPI.deleteExpense(id: expense.id) }) { await load() }
+    /// The delete that can still be undone here (specs/undo-delete.md).
+    var undoable: ExpenseDeleteQueue.Waiting? { deletes.waiting?.groupID == groupID ? deletes.waiting : nil }
+    /// The server's balances still include an expense that is being deleted.
+    var balancesUpdating: Bool { deletes.isBusy(groupID: groupID) }
+
+    /// Hides it now; the delete runs when the undo time is over.
+    func deleteExpense(_ expense: GroupExpense) {
+        deletes.hold(.init(expenseID: expense.id, groupID: groupID, isSettlement: expense.isSettlement),
+                     window: ExpenseDeleteQueue.window) { [weak self] error in
+            if let error { self?.actionError = AuthAPIError.from(error).userMessage }
+            await self?.load()
+        }
     }
+
+    func undoDelete() { deletes.undo() }
+    func finishDeletes() async { await deletes.flush() }
 
     func loadFriendLinks(me: UUID?) async {
         guard let me else { return }
@@ -144,7 +165,7 @@ final class GroupDetailModel {
     func resetInvite() async {
         var code: String?
         if await perform({ code = try await GroupDetailAPI.resetInvite(groupID: groupID) }), let code {
-            data?.info.inviteCode = code
+            loaded?.info.inviteCode = code
         }
     }
 
@@ -159,14 +180,15 @@ final class GroupDetailModel {
                                             defaultCurrency: defaultCurrency)
         }
         if ok {
-            data?.info.name = name
-            data?.info.description = description.nilIfBlank
+            loaded?.info.name = name
+            loaded?.info.description = description.nilIfBlank
         }
         return ok
     }
 
     /// Rule 3: also clears this group's pin and local expense draft.
     func deleteGroup(userID: UUID?) async -> Bool {
+        await finishDeletes()
         let ok = await perform { try await GroupDetailAPI.deleteGroup(id: groupID) }
         if ok { forgetGroupLocally(userID: userID) }
         return ok
@@ -196,6 +218,7 @@ final class GroupDetailModel {
     func leave(userID: UUID?) async -> Bool {
         leaving = true
         defer { leaving = false }
+        await finishDeletes()
         do {
             switch try await LeaveGroupAPI.leave(groupID: groupID) {
             case .left:

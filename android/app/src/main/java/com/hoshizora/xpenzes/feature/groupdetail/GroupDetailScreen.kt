@@ -58,6 +58,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -134,6 +135,10 @@ fun GroupDetailScreen(
     }
     val data = state.data
     val me = userId
+    // specs/undo-delete.md
+    FinishDeletesOnStop(vm::finishDeletes)
+    val undoWindow = undoWindowMillis()
+    val balancesUpdating = state.deletes.isBusy(groupId)
     var showJoinHint by rememberSaveable { mutableStateOf(justJoined) }
     LaunchedEffect(me) { vm.loadFriendLinks(me) }
     val isOwner = data?.info?.createdBy != null && data.info.createdBy == me
@@ -247,7 +252,8 @@ fun GroupDetailScreen(
                         )
                     }
                     item {
-                        Balances(data, me, prefs) { d ->
+                        // undo-delete.md: these still include the expense until its delete is done.
+                        Balances(data, me, prefs, enabled = !balancesUpdating) { d ->
                             // Rule 2: only the two people in the debt.
                             if (d.debtorId == me || d.creditorId == me) settling = d else notInvolved = true
                         }
@@ -268,7 +274,7 @@ fun GroupDetailScreen(
                                     null -> {}
                                 }
                             },
-                            enabled = !state.leaving,
+                            enabled = !state.leaving && !balancesUpdating,
                             modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp).testTag("leave_group_button"),
                         ) {
                             if (state.leaving) CircularProgressIndicator(color = XpenzesColors.danger, strokeWidth = 2.dp,
@@ -279,18 +285,22 @@ fun GroupDetailScreen(
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { onAddExpense(groupId, null) },
-            containerColor = XpenzesColors.accent, contentColor = XpenzesColors.background,
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text(str(R.string.add_expense_2), fontWeight = FontWeight.SemiBold) },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp).testTag("add_expense_button"),
-        )
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)) {
+            state.deletes.waiting?.takeIf { it.groupId == groupId }?.let { UndoDeleteBar(it, onUndo = vm::undoDelete) }
+            ExtendedFloatingActionButton(
+                onClick = { onAddExpense(groupId, null) },
+                containerColor = XpenzesColors.accent, contentColor = XpenzesColors.background,
+                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                text = { Text(str(R.string.add_expense_2), fontWeight = FontWeight.SemiBold) },
+                modifier = Modifier.testTag("add_expense_button"),
+            )
+        }
     }
 
     selected?.let { e ->
         ExpenseSheet(e, groupId, data, me, onDismiss = { selected = null }, onEdit = { selected = null; onAddExpense(groupId, e.id) },
-            onDelete = { vm.deleteExpense(e); selected = null }, onFinalize = { selected = null; finalizing = e })
+            onDelete = { vm.deleteExpense(e, undoWindow); selected = null }, onFinalize = { selected = null; finalizing = e })
     }
     finalizing?.let { e ->
         if (data != null) FinalizeSheet(e, data, me, prefs, onDismiss = { finalizing = null },
@@ -423,8 +433,8 @@ private fun MemberFriendControl(
 }
 
 @Composable
-private fun Balances(data: GroupDetailData, me: String?, prefs: Prefs, onTap: (com.hoshizora.xpenzes.feature.balances.PairDebt) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Balances(data: GroupDetailData, me: String?, prefs: Prefs, enabled: Boolean, onTap: (com.hoshizora.xpenzes.feature.balances.PairDebt) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.alpha(if (enabled) 1f else 0.4f)) {
         SectionTitle(str(R.string.balances))
         if (data.debts.isEmpty() && data.expenses.none { it.isPending }) Text(str(R.string.everyone_is_square_no_open_debts), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
         data.debts.forEach { d ->
@@ -441,7 +451,7 @@ private fun Balances(data: GroupDetailData, me: String?, prefs: Prefs, onTap: (c
                 modifier = Modifier.fillMaxWidth()
                     .background(XpenzesColors.surface, RoundedCornerShape(Radii.md))
                     .border(1.dp, if (involved) XpenzesColors.accent.copy(alpha = 0.4f) else XpenzesColors.border, RoundedCornerShape(Radii.md))
-                    .clickable { onTap(d) }
+                    .clickable(enabled = enabled) { onTap(d) }
                     .padding(14.dp)
                     .testTag("debt_row_${d.debtorId}_${d.creditorId}"),
             ) {
@@ -580,7 +590,7 @@ private fun ExpenseSheet(e: GroupExpense, groupId: String, data: GroupDetailData
     }
     if (confirmDelete) AlertDialog(modifier = Modifier.exposeTestTags(), 
         onDismissRequest = { confirmDelete = false },
-        title = { Text(str(R.string.delete_this_expense)) }, text = { Text(str(R.string.this_cant_be_undone_2)) },
+        title = { Text(str(R.string.delete_this_expense)) }, text = { Text(str(R.string.youll_have_a_few_seconds_to_undo)) },
         confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text(str(R.string.delete), color = XpenzesColors.danger) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(str(R.string.cancel)) } },
     )

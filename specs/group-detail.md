@@ -38,7 +38,8 @@ Everything about one group: balances, expenses, members, invites and group setti
    2026-11-27 count the payer as the creator. Recurring runs are created by the person who set
    up the recurring expense. When the creator isn't the payer, the expense sheet shows
    "Added by <first name>" (`expense_added_by_text`).
-2. Delete expense: confirm, call `delete_expense`, then delete the returned receipt photo
+2. Delete expense: confirm, show Undo for a few seconds (`undo-delete.md`), then call
+   `delete_expense` and delete the returned receipt photo
    from storage (best effort).
 3. Delete group: owner only, confirm, call `delete_group`, remove returned receipt photos,
    clear this group's local draft and pin, go back to Groups.
