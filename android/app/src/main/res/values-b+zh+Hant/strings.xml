@@ -30,8 +30,10 @@
     <string name="allow_camera_access_in_settings_to_photograph_receipts">請在設定中允許取用相機以拍攝收據。</string>
     <string name="already_have_an_account_sign_in">已有帳號？登入</string>
     <string name="amount_n_n2">金額：%1$s → %2$s</string>
+    <string name="appearance">外觀</string>
     <string name="assign_at_least_one_item_to_someone">請至少將一個項目分配給某人。</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">分攤帳單至少需要包含一位群組成員。</string>
+    <string name="at_least_one_person_needs_a_share_above_0">至少一人的份數必須大於 0。</string>
     <string name="back">返回</string>
     <string name="balance_by_currency">依貨幣顯示餘額</string>
     <string name="balances">餘額</string>
@@ -98,6 +100,7 @@
     <string name="custom">自訂</string>
     <string name="custom_amounts_cant_be_negative">自訂金額不能為負數。</string>
     <string name="custom_amounts_must_be_valid_numbers">自訂金額必須是有效數字。</string>
+    <string name="dark">深色</string>
     <string name="decline">拒絕</string>
     <string name="default_currency">預設貨幣</string>
     <string name="delete">刪除</string>
@@ -179,6 +182,7 @@
     <string name="incorrect_password">密碼錯誤</string>
     <string name="invalid_amount">金額無效</string>
     <string name="invalid_percentage">百分比無效</string>
+    <string name="invalid_shares">份數無效</string>
     <string name="invalid_tax">稅率無效</string>
     <string name="invite">邀請</string>
     <string name="invite_friends">邀請好友</string>
@@ -194,6 +198,7 @@
     <string name="leave">退出</string>
     <string name="leave_group">退出群組</string>
     <string name="leave_n">要退出%1$s嗎？</string>
+    <string name="light">淺色</string>
     <string name="link_expired">連結已過期</string>
     <string name="load_more">載入更多</string>
     <string name="loading_earlier_messages">正在載入較早的訊息…</string>
@@ -382,6 +387,8 @@
     <string name="settlement_failed">結清失敗</string>
     <string name="share">分享</string>
     <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">分攤額是每個人應負擔的支出部分。不含結清，因此這不是任何人的欠款。</string>
+    <string name="shares">份數</string>
+    <string name="shares_must_be_numbers_from_0_to_1000">份數必須是 0 到 1000 之間的數字。</string>
     <string name="shares_scale_with_tax_so_they_add_up_to_the_total">每人分攤額會隨稅金按比例調整，使總和等於總額。</string>
     <string name="shopping">購物</string>
     <string name="show_all">顯示全部</string>
@@ -447,6 +454,7 @@
     <string name="too_short">太短</string>
     <string name="total">總計</string>
     <string name="total_n">總計 %1$s</string>
+    <string name="total_shares_n">總份數：%1$s</string>
     <string name="total_spent">總支出</string>
     <string name="total_with_tax_n">含稅總計：%1$s</string>
     <string name="total_youve_paid">你已支付的總額</string>

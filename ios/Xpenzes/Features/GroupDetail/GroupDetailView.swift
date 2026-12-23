@@ -680,7 +680,7 @@ private struct ExpenseDetailSheet: View {
                                     .accessibilityIdentifier("expense_edit_button")
                             }
                             Spacer()
-                            Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
+                            Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash").foregroundStyle(Theme.Colors.danger) }
                                 .accessibilityIdentifier("expense_delete_button")
                         }
                         .font(Theme.body(Theme.FontSize.body, .medium))
@@ -809,7 +809,7 @@ private struct InviteLinkSheet: View {
                     }
                     .buttonStyle(.bordered)
                     if isOwner {
-                        Button("Reset link", role: .destructive) { confirmReset = true }
+                        Button(role: .destructive) { confirmReset = true } label: { Text("Reset link").foregroundStyle(Theme.Colors.danger) }
                             .accessibilityIdentifier("invite_reset_button")
                     }
                 } else {
@@ -860,7 +860,7 @@ private struct EditGroupSheet: View {
                             saving = false
                         }
                     }
-                    Button("Delete group", role: .destructive) { confirmDelete = true }
+                    Button(role: .destructive) { confirmDelete = true } label: { Text("Delete group").foregroundStyle(Theme.Colors.danger) }
                         .padding(.top, 24)
                         .accessibilityIdentifier("group_delete_button")
                 }

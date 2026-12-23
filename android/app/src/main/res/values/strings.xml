@@ -31,8 +31,10 @@
     <string name="allow_camera_access_in_settings_to_photograph_receipts">Allow camera access in Settings to photograph receipts.</string>
     <string name="already_have_an_account_sign_in">Already have an account? Sign In</string>
     <string name="amount_n_n2">Amount: %1$s → %2$s</string>
+    <string name="appearance">Appearance</string>
     <string name="assign_at_least_one_item_to_someone">Assign at least one item to someone.</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">At least one group member must be included to split the bill.</string>
+    <string name="at_least_one_person_needs_a_share_above_0">At least one person needs a share above 0.</string>
     <string name="back">Back</string>
     <string name="balance_by_currency">Balance by currency</string>
     <string name="balances">Balances</string>
@@ -99,6 +101,7 @@
     <string name="custom">Custom</string>
     <string name="custom_amounts_cant_be_negative">Custom amounts can\'t be negative.</string>
     <string name="custom_amounts_must_be_valid_numbers">Custom amounts must be valid numbers.</string>
+    <string name="dark">Dark</string>
     <string name="decline">Decline</string>
     <string name="default_currency">Default currency</string>
     <string name="delete">Delete</string>
@@ -180,6 +183,7 @@
     <string name="incorrect_password">Incorrect Password</string>
     <string name="invalid_amount">Invalid Amount</string>
     <string name="invalid_percentage">Invalid Percentage</string>
+    <string name="invalid_shares">Invalid Shares</string>
     <string name="invalid_tax">Invalid Tax</string>
     <string name="invite">Invite</string>
     <string name="invite_friends">Invite friends</string>
@@ -195,6 +199,7 @@
     <string name="leave">Leave</string>
     <string name="leave_group">Leave group</string>
     <string name="leave_n">Leave %1$s?</string>
+    <string name="light">Light</string>
     <string name="link_expired">Link expired</string>
     <string name="load_more">Load more</string>
     <string name="loading_earlier_messages">Loading earlier messages…</string>
@@ -385,6 +390,8 @@
     <string name="settlement_failed">Settlement Failed</string>
     <string name="share">Share</string>
     <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">Share is each person\'s part of the spending. Settle-ups aren\'t counted, so this isn\'t what anyone owes.</string>
+    <string name="shares">Shares</string>
+    <string name="shares_must_be_numbers_from_0_to_1000">Shares must be numbers from 0 to 1000.</string>
     <string name="shares_scale_with_tax_so_they_add_up_to_the_total">Shares scale with tax so they add up to the total.</string>
     <string name="shopping">Shopping</string>
     <string name="show_all">Show all</string>
@@ -450,6 +457,7 @@
     <string name="too_short">Too Short</string>
     <string name="total">Total</string>
     <string name="total_n">Total %1$s</string>
+    <string name="total_shares_n">Total shares: %1$s</string>
     <string name="total_spent">Total spent</string>
     <string name="total_with_tax_n">Total with tax: %1$s</string>
     <string name="total_youve_paid">Total you\'ve paid</string>

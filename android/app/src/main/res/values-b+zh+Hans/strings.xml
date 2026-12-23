@@ -30,8 +30,10 @@
     <string name="allow_camera_access_in_settings_to_photograph_receipts">请在设置中允许访问相机以拍摄收据。</string>
     <string name="already_have_an_account_sign_in">已有账号？登录</string>
     <string name="amount_n_n2">金额：%1$s → %2$s</string>
+    <string name="appearance">外观</string>
     <string name="assign_at_least_one_item_to_someone">请至少将一个项目分配给某人。</string>
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">分摊账单至少需要包含一位群组成员。</string>
+    <string name="at_least_one_person_needs_a_share_above_0">至少一人的份数必须大于 0。</string>
     <string name="back">返回</string>
     <string name="balance_by_currency">按货币显示余额</string>
     <string name="balances">余额</string>
@@ -98,6 +100,7 @@
     <string name="custom">自定义</string>
     <string name="custom_amounts_cant_be_negative">自定义金额不能为负数。</string>
     <string name="custom_amounts_must_be_valid_numbers">自定义金额必须是有效数字。</string>
+    <string name="dark">深色</string>
     <string name="decline">拒绝</string>
     <string name="default_currency">默认货币</string>
     <string name="delete">删除</string>
@@ -179,6 +182,7 @@
     <string name="incorrect_password">密码错误</string>
     <string name="invalid_amount">金额无效</string>
     <string name="invalid_percentage">百分比无效</string>
+    <string name="invalid_shares">份数无效</string>
     <string name="invalid_tax">税率无效</string>
     <string name="invite">邀请</string>
     <string name="invite_friends">邀请好友</string>
@@ -194,6 +198,7 @@
     <string name="leave">退出</string>
     <string name="leave_group">退出群组</string>
     <string name="leave_n">退出%1$s？</string>
+    <string name="light">浅色</string>
     <string name="link_expired">链接已过期</string>
     <string name="load_more">加载更多</string>
     <string name="loading_earlier_messages">正在加载更早的消息…</string>
@@ -382,6 +387,8 @@
     <string name="settlement_failed">结算失败</string>
     <string name="share">分享</string>
     <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">分摊额是每个人应承担的支出部分。不含结清，因此这不是任何人的欠款。</string>
+    <string name="shares">份数</string>
+    <string name="shares_must_be_numbers_from_0_to_1000">份数必须是 0 到 1000 之间的数字。</string>
     <string name="shares_scale_with_tax_so_they_add_up_to_the_total">各人份额会随税费按比例调整，使总和等于总额。</string>
     <string name="shopping">购物</string>
     <string name="show_all">显示全部</string>
@@ -447,6 +454,7 @@
     <string name="too_short">太短</string>
     <string name="total">总计</string>
     <string name="total_n">总计 %1$s</string>
+    <string name="total_shares_n">总份数：%1$s</string>
     <string name="total_spent">总支出</string>
     <string name="total_with_tax_n">含税总计：%1$s</string>
     <string name="total_youve_paid">你已支付的总额</string>

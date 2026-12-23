@@ -15,7 +15,7 @@ wired up, the theme, and fixture tests passing. No features yet.
 - Display name: `Xpenzes`
 - URL scheme: `hoshizora-xpenzes` (auth callback `hoshizora-xpenzes://auth/callback`,
   invites `hoshizora-xpenzes://join/<code>`)
-- Portrait only, dark appearance only, background `#0b0c1a`
+- Portrait only, light and dark appearance (`appearance.md`; dark only until Beta 7), dark background `#0b0c1a`
 - Android `versionCode` > 3. iOS build number above the last EAS build
   (check App Store Connect / `eas build:list`).
 - Icons and splash: reuse `legacy-expo/assets/` (`icon.png`, `adaptive-icon.png`,
