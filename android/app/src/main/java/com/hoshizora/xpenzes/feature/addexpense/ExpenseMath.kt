@@ -18,8 +18,13 @@ object ExpenseMath {
 
     private val UNSIGNED_INPUT = Regex("[0-9.,]*")
 
+    private val SHARE_INPUT = Regex("(?![-−])[0-9.,+−*×/÷() -]*")
+
+    /** Rule 16: a custom share accepts maths too, but no leading minus (a share can't be negative). */
+    fun isShareInput(text: String): Boolean = SHARE_INPUT.matches(text)
+
     /**
-     * Keystrokes the share, %, tax and charged fields accept: digits and "." / ",". Android's
+     * Keystrokes the %, tax and charged fields accept: digits and "." / ",". Android's
      * decimal keyboard has a "-" key; iOS's decimal pad doesn't, and none of these can be negative.
      */
     fun isUnsignedNumberInput(text: String): Boolean = UNSIGNED_INPUT.matches(text)
@@ -99,9 +104,8 @@ object ExpenseMath {
         }
     }
 
-    /** Subtotal minus entered custom amounts (blank = 0). */
     /**
-     * The amount field's value (rule 13): a plain number as typed, or an expression's result rounded
+     * The value of the amount field (rule 13) or a custom share (rule 16): a plain number as typed, or an expression's result rounded
      * to the currency's minor unit (what the field shows once it loses focus).
      */
     fun amount(text: String, currency: Currency): BigDecimal? =
@@ -112,8 +116,13 @@ object ExpenseMath {
     fun evaluatedText(text: String, currency: Currency): String? =
         if (!AmountExpression.hasOperator(text)) null else amount(text, currency)?.takeIf { it.signum() > 0 }?.let { text(it, currency) }
 
+    /** Rule 16.3: like [evaluatedText] for a custom share, where a result of 0 is fine. */
+    fun evaluatedShareText(text: String, currency: Currency): String? =
+        if (!AmountExpression.hasOperator(text)) null else amount(text, currency)?.takeIf { it.signum() >= 0 }?.let { text(it, currency) }
+
+    /** Subtotal minus entered custom amounts (blank = 0). */
     fun remaining(amountText: String, custom: Map<String, String>, involved: List<String>, currency: Currency): BigDecimal =
-        (amount(amountText, currency) ?: BigDecimal.ZERO) - involved.fold(BigDecimal.ZERO) { acc, id -> acc + (Money.parseInput(custom[id]) ?: BigDecimal.ZERO) }
+        (amount(amountText, currency) ?: BigDecimal.ZERO) - involved.fold(BigDecimal.ZERO) { acc, id -> acc + (amount(custom[id].orEmpty(), currency) ?: BigDecimal.ZERO) }
 
     /**
      * Rule 14, "Split remaining" in custom mode: what's left of the subtotal (whole minor units) goes
@@ -128,7 +137,7 @@ object ExpenseMath {
         for (id in involved) {
             val raw = custom[id]?.trim().orEmpty()
             if (raw.isEmpty()) continue
-            entered[id] = Money.parseInput(raw)?.takeIf { it.signum() >= 0 } ?: return null
+            entered[id] = amount(raw, currency)?.takeIf { it.signum() >= 0 } ?: return null
         }
         val left = entered.values.fold(amount) { acc, v -> acc - v }
         val units = left.movePointRight(currency.decimals).setScale(0, RoundingMode.DOWN).toLong()
@@ -209,7 +218,7 @@ object ExpenseMath {
         if (involved.isEmpty()) return ValidationError.NoMembers
         if (mode == SplitMode.CUSTOM) {
             val nonBlank = involved.mapNotNull { custom[it]?.takeIf { t -> t.isNotBlank() } }
-            val entered = nonBlank.map { Money.parseInput(it) ?: return ValidationError.InvalidShare }
+            val entered = nonBlank.map { amount(it, currency) ?: return ValidationError.InvalidShare }
             if (entered.any { it.signum() < 0 }) return ValidationError.NegativeShare
             val left = remaining(amountText, custom, involved, currency)
             // Nothing entered can't be split, even when the total is within the 0.01 tolerance.
@@ -229,7 +238,7 @@ object ExpenseMath {
         val inOrder = memberIds.filter { it in involved }
         val units = when (mode) {
             SplitMode.EQUAL -> equalShares(totalUnits, inOrder)
-            SplitMode.CUSTOM -> splitUnitsByWeight(totalUnits, inOrder.map { it to (Money.parseInput(custom[it]) ?: BigDecimal.ZERO) })
+            SplitMode.CUSTOM -> splitUnitsByWeight(totalUnits, inOrder.map { it to (amount(custom[it].orEmpty(), currency) ?: BigDecimal.ZERO) })
             // Rule 15.3: the percentages are weights, so shares always sum to the total (tax included).
             SplitMode.PERCENT -> splitUnitsByWeight(totalUnits, inOrder.map { it to (Money.parseInput(percents[it]) ?: BigDecimal.ZERO) })
         }

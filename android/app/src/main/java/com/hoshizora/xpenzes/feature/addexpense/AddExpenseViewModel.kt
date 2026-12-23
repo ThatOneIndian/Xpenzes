@@ -194,7 +194,11 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
     fun toggle(id: String) = update { it.copy(involved = if (id in it.involved) it.involved - id else it.involved + id) }
     fun onMode(m: SplitMode) = update { it.copy(mode = m) }
     fun onCustom(id: String, v: String) {
-        if (ExpenseMath.isUnsignedNumberInput(v)) update { it.copy(custom = it.custom + (id to v)) }
+        if (ExpenseMath.isShareInput(v)) update { it.copy(custom = it.custom + (id to v)) }
+    }
+    /** Rule 16.3: a valid expression becomes its result when the share loses focus. */
+    fun onCustomFocusLost(id: String) = update { s ->
+        ExpenseMath.evaluatedShareText(s.custom[id].orEmpty(), s.currency)?.let { s.copy(custom = s.custom + (id to it)) } ?: s
     }
     fun onPercent(id: String, v: String) {
         if (ExpenseMath.isUnsignedNumberInput(v)) update { it.copy(percents = it.percents + (id to v)) }
@@ -339,6 +343,8 @@ class AddExpenseViewModel(app: Application, private val groupId: String, private
                         put("p_splits", json.encodeToJsonElement(splits))
                         put("p_frequency", if (s.pending || s.frequency == ExpenseFrequency.NONE) null else s.frequency.name.lowercase())
                     })
+                    // A field losing focus as the screen closes must not write the draft back.
+                    draftReady = false
                     ExpenseDraft.clear(getApplication(), groupId)
                 }
                 // An edit that replaced the photo: remove the old one (best effort).
