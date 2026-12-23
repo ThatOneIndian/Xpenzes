@@ -40,8 +40,8 @@ widget, 3×2 cells by default, totals side by side.
 8. **Tap** opens the app on Home (`hoshizora-xpenzes://home`). Signed out, it opens Sign in.
 9. **Privacy:** iOS hides the amounts while the phone is locked (`privacySensitive`; Today View and
    StandBy can show widgets then). Android offers the widget for the home screen only.
-10. **Look:** the dark app colors on both platforms. Once light mode is merged, the widget follows
-    the phone's light/dark setting, not the choice made in the app (the widget can't read it). iOS uses Outfit; Android widgets can't load
+10. **Look:** the app's light and dark colors (`appearance.md`). The widget follows the phone's
+    light/dark setting, not the choice made in the app (the widget can't read it). iOS uses Outfit; Android widgets can't load
     bundled fonts, so the system font is used. Labels and amounts shrink to fit rather than being cut off, also when the
     Android widget is made narrower.
 

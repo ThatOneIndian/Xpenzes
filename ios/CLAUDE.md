@@ -49,7 +49,8 @@ Pipe `xcodebuild` output to a log and grep it; it is very long. Gate commits on 
 - Acceptance flows: XCUITest in `XpenzesUITests/`, driven by accessibility IDs.
 - Money: `Decimal` or `Int` minor units only.
 - Design: `Theme.swift` mirrors `../shared/design/tokens.json`. Fonts: `Theme.body(size, weight)`
-  (Outfit) and `Theme.display(size, weight)` (Cormorant Garamond). Dark mode only.
+  (Outfit) and `Theme.display(size, weight)` (Cormorant Garamond). Light and dark (`specs/appearance.md`): use
+  `Theme.Colors`, never a fixed color, and check new screens in both.
 - Every tappable element gets an `.accessibilityIdentifier` from the feature spec.
 - Localization (`specs/localization.md`): SwiftUI literals (`Text("…")`, `Button("…")`) are
   localized automatically; components take `LocalizedStringKey`. Text built in code uses

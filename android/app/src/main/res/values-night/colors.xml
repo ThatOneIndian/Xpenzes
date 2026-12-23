@@ -1,0 +1,8 @@
+<resources>
+    <color name="background">#0B0C1A</color>
+    <color name="widget_background">#0B0C1A</color>
+    <color name="widget_text">#FFFFFF</color>
+    <color name="widget_text_muted">#99FFFFFF</color>
+    <color name="widget_success">#34C759</color>
+    <color name="widget_danger">#FF3B30</color>
+</resources>

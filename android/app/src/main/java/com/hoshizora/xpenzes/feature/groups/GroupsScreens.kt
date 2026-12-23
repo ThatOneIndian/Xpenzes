@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,6 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
@@ -38,6 +41,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -103,6 +109,8 @@ fun GroupsScreen(
         chatUnread.start(userId)
         onPauseOrDispose { }
     }
+    var showArchived by rememberSaveable { mutableStateOf(false) }
+    val sections = state.sections
     val summary = userId?.let { BalanceSummary.summarize(state.debts, it, prefs.converter::value) }
 
     Box(Modifier.fillMaxSize().testTag("groups_screen")) {
@@ -135,7 +143,7 @@ fun GroupsScreen(
                                 Text(str(R.string.you_arent_in_any_groups_yet_create_one), color = XpenzesColors.textMuted,
                                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 40.dp).testTag("groups_empty"))
                             }
-                            items(state.sortedGroups, key = { it.id }) { group ->
+                            items(sections.active, key = { it.id }) { group ->
                                 GroupRow(
                                     group = group,
                                     net = summary?.netByGroup?.get(group.id) ?: BigDecimal.ZERO,
@@ -145,6 +153,22 @@ fun GroupsScreen(
                                     onOpen = { onOpenGroup(group) },
                                     onPin = { userId?.let { vm.togglePin(group.id, it) } },
                                 )
+                            }
+                            if (sections.archived.isNotEmpty()) {
+                                item(key = "archived_groups_toggle") {
+                                    ArchivedToggle(sections.archived.size, showArchived) { showArchived = !showArchived }
+                                }
+                                if (showArchived) items(sections.archived, key = { it.id }) { group ->
+                                    GroupRow(
+                                        group = group,
+                                        net = summary?.netByGroup?.get(group.id) ?: BigDecimal.ZERO,
+                                        currency = prefs.homeCurrency,
+                                        pinned = false,
+                                        unread = unread[group.id]?.unreadCount ?: 0,
+                                        onOpen = { onOpenGroup(group) },
+                                        onPin = null,
+                                    )
+                                }
                             }
                         }
                     }
@@ -162,8 +186,22 @@ fun GroupsScreen(
     }
 }
 
+/** archive-group.md: shows or hides the archived groups. */
 @Composable
-private fun GroupRow(group: GroupSummary, net: BigDecimal, currency: Currency, pinned: Boolean, unread: Int, onOpen: () -> Unit, onPin: () -> Unit) {
+private fun ArchivedToggle(count: Int, expanded: Boolean, onToggle: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onToggle).testTag("archived_groups_toggle"),
+    ) {
+        Text(str(R.string.archived_n, count), color = XpenzesColors.textMuted, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null,
+            tint = XpenzesColors.textMuted)
+    }
+}
+
+/** [onPin] null hides the pin button (archived groups). */
+@Composable
+private fun GroupRow(group: GroupSummary, net: BigDecimal, currency: Currency, pinned: Boolean, unread: Int, onOpen: () -> Unit, onPin: (() -> Unit)?) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -184,7 +222,7 @@ private fun GroupRow(group: GroupSummary, net: BigDecimal, currency: Currency, p
             Text(str(R.string.owed_n, Money.format(net.max(BigDecimal.ZERO), currency)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
             Text(str(R.string.to_pay_n, Money.format(net.negate().max(BigDecimal.ZERO), currency)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
         }
-        IconButton(onClick = onPin, modifier = Modifier.testTag("group_pin_button_${group.id}").semantics { contentDescription = if (pinned) str(R.string.unpin) else str(R.string.pin) }) {
+        if (onPin != null) IconButton(onClick = onPin, modifier = Modifier.testTag("group_pin_button_${group.id}").semantics { contentDescription = if (pinned) str(R.string.unpin) else str(R.string.pin) }) {
             Icon(if (pinned) Icons.Filled.Star else Icons.Outlined.Star, contentDescription = null,
                 tint = if (pinned) XpenzesColors.accent else XpenzesColors.textMuted)
         }
