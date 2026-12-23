@@ -26,8 +26,9 @@ other two. These accounts exist only here, so an agent may type them into the lo
 
 ## Schema: which branch?
 
-`start` loads the working tree's `supabase/schema.sql` the first time and then keeps the database.
-After switching branches or changing a migration, rebuild it (wipes the data, and signs the apps out):
+`start` loads the working tree's `supabase/schema.sql` the first time. After that it keeps the database
+and only adds migrations it doesn't have yet, so run it again after switching to a newer branch. If a
+migration was edited, or you want clean data, rebuild (wipes the data, and signs the apps out):
 
 ```bash
 supabase/local/backend.sh reset                                   # working tree, uncommitted changes included
@@ -35,7 +36,10 @@ supabase/local/backend.sh reset origin/main origin/branch-a ...   # main plus th
 ```
 
 The second form reads git refs without checking anything out (`git fetch` first), so one backend can
-serve several unmerged features at once.
+serve several unmerged features at once. It needs a real git checkout, not an exported folder.
+
+An app newer than the database fails on the missing columns, for example "Not sent. Tap to retry." in
+the chat. An older app on a newer database is fine.
 
 There is one backend per machine. Threads testing at the same time share it: don't `reset` while another
 one is using it.

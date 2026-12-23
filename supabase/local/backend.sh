@@ -1,6 +1,7 @@
 #!/bin/bash
 # Local test backend: a throwaway Supabase on this machine with made-up accounts. See README.md.
-#   backend.sh start                start it (creates it from the working tree the first time)
+#   backend.sh start                start it. Creates it from the working tree the first time; later adds
+#                                   the working tree's migrations it doesn't have yet, keeping the data
 #   backend.sh reset [ref...]       wipe and rebuild. No ref: the working tree. With refs: the schema of
 #                                   the first, plus the migrations the others add (git refs, not checked out)
 #   backend.sh check                sign in as the test accounts and exercise the API
@@ -12,7 +13,7 @@ REPO=$(cd "$HERE/../.." && pwd)
 HOME_DIR=${XPENZES_LOCAL_DIR:-$HOME/.xpenzes-local}
 export API=http://127.0.0.1:54321
 DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
-MARKER=$HOME_DIR/.loaded
+MARKER=$HOME_DIR/.loaded          # names of the migrations the database has
 PASSWORD=local-test-pass
 
 die() { echo "backend.sh: $*" >&2; exit 1; }
@@ -34,6 +35,20 @@ add_user() { # id email
   curl -sS --fail-with-body --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null \
     "$API/auth/v1/admin/users" -H "apikey: $SECRET" -H 'Content-Type: application/json' \
     -d "{\"id\":\"$1\",\"email\":\"$2\",\"password\":\"$PASSWORD\",\"email_confirm\":true}"
+}
+
+apply() { # migration.sql
+  echo "  + $(basename "$1")"
+  # Same address replacement as in load().
+  sed 's#https://[a-z]*\.supabase\.co#http://127.0.0.1:9#g' "$1" | sql -1 -f - >/dev/null &&
+    basename "$1" >>"$MARKER"
+}
+
+catch_up() {
+  for m in "$REPO"/supabase/migrations/*.sql; do
+    grep -qxF "$(basename "$m")" "$MARKER" || apply "$m" || die "$(basename "$m") did not apply; run: backend.sh reset"
+  done
+  sql -c "notify pgrst, 'reload schema'"
 }
 
 load() { # [ref...]
@@ -58,11 +73,11 @@ load() { # [ref...]
   python3 "$REPO/supabase/tests/local/load_schema.py" --data "$WORK/base/supabase/schema.sql" \
     "$WORK"/base/supabase/migrations/*.sql | sed 's#https://[a-z]*\.supabase\.co#http://127.0.0.1:9#g' >"$WORK/schema.sql"
   sql -f "$WORK/schema.sql" >/dev/null
+  : >"$MARKER.new"
+  for m in "$WORK"/base/supabase/migrations/*.sql; do basename "$m" >>"$MARKER.new"; done
   for m in "$WORK"/extra/*.sql; do
     [ -e "$m" ] || continue
-    echo "  + $(basename "$m")"
-    sed 's#https://[a-z]*\.supabase\.co#http://127.0.0.1:9#g' "$m" >"$WORK/one.sql"
-    sql -f "$WORK/one.sql" >/dev/null
+    MARKER=$MARKER.new apply "$m"
   done
 
   SECRET=$(key SECRET_KEY)
@@ -71,7 +86,7 @@ load() { # [ref...]
   add_user cccccccc-0000-4000-8000-000000000003 casey@local.test
   sql -f "$HERE/seed.sql"
   sql -c "notify pgrst, 'reload schema'"
-  touch "$MARKER"
+  mv "$MARKER.new" "$MARKER"
 }
 
 summary() {
@@ -82,7 +97,9 @@ summary() {
 case "${1:-}" in
   start)
     start
-    [ -e "$MARKER" ] || load
+    if [ -s "$MARKER" ]; then catch_up
+    elif [ -e "$MARKER" ]; then die "this database is from an older version of the script; run: backend.sh reset"
+    else load; fi
     summary ;;
   reset)
     shift
@@ -96,5 +113,5 @@ case "${1:-}" in
     PUBLISHABLE_KEY=$(key PUBLISHABLE_KEY) PASSWORD=$PASSWORD python3 "$HERE/check.py" ;;
   status) cli status ;;
   stop) cli stop ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
