@@ -72,7 +72,13 @@ struct AddExpenseView: View {
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                     revealNote(proxy)
                 }
-                .onChange(of: noteFocused) { revealNote(proxy) }
+                // The "Done" bar settles after the keyboard and covered the field's corner, so once more then.
+                .task(id: noteFocused) {
+                    revealNote(proxy)
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard !Task.isCancelled else { return }
+                    revealNote(proxy)
+                }
                 .onChange(of: model.note) { revealNote(proxy) }
         }
     }

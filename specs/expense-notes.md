@@ -35,7 +35,8 @@ what was ordered, why the split is uneven. Everyone in the group sees it on the 
    5), never the text. Builds without that line show just "A edited "Dinner"".
 9. Adding or changing a note sends no notification of its own.
 10. While typing in the field, the line being typed and the over-the-limit message stay visible above
-    the keyboard.
+    the keyboard. Tapping the field moves only the form: the title stays in place, and nothing above the
+    keyboard covers the field.
 11. "Add again" (`duplicate-expense.md`) copies the note into the new expense's form.
 
 ## Data
@@ -88,7 +89,7 @@ Non-blocking:
 
 ## Parity checklist
 - [x] Backend: migration + `schema.sql` + SQL test (local run passes 2026-12-22); applied to live 2026-12-22 (owner approved)
-- [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
-- [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
+- [x] iOS implemented, unit tests pass, acceptance flow passes on simulator (2026-12-23/24; step 8 by SQL test only)
+- [x] Android implemented, unit tests pass, acceptance flow passes on emulator (2026-12-23/24; step 8 by SQL test only)
 - [ ] Screenshots of both attached to the PR
 - [x] Strings added to `shared/i18n/strings.json`
