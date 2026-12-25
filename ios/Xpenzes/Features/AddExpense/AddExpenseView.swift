@@ -10,6 +10,7 @@ struct AddExpenseView: View {
     /// The member whose percentage or number of shares is focused: plain numbers, so no operator bar.
     @FocusState private var plainField: UUID?
     @FocusState private var noteFocused: Bool
+    private static let doneBarHeight: CGFloat = 60
 
     init(groupID: UUID, expenseID: Int?, copyFrom: Int? = nil) {
         _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID, copyFrom: copyFrom))
@@ -72,13 +73,7 @@ struct AddExpenseView: View {
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                     revealNote(proxy)
                 }
-                // The "Done" bar settles after the keyboard and covered the field's corner, so once more then.
-                .task(id: noteFocused) {
-                    revealNote(proxy)
-                    try? await Task.sleep(for: .milliseconds(350))
-                    guard !Task.isCancelled else { return }
-                    revealNote(proxy)
-                }
+                .onChange(of: noteFocused) { revealNote(proxy) }
                 .onChange(of: model.note) { revealNote(proxy) }
         }
     }
@@ -150,7 +145,11 @@ struct AddExpenseView: View {
                     .accessibilityIdentifier("repeat_picker")
                 }
 
-                noteSection.id("note_section")
+                // The scroll target reaches below the note by the height of the "Done" bar: when the note opens
+                // the keyboard, the scroll view stops at the keyboard's edge and the bar floats over the field.
+                // The negative padding takes the space back, so the layout doesn't change.
+                noteSection
+                    .padding(.bottom, Self.doneBarHeight).id("note_section").padding(.bottom, -Self.doneBarHeight)
 
                 PrimaryButton(title: model.isEditing ? "Save changes" : "Add expense", id: "save_expense_button",
                               isLoading: model.isSaving) {
