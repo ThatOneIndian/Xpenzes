@@ -6,6 +6,8 @@ struct CommentsSection: View {
     let me: UUID?
     /// The sheet's scroll view, to keep the composer above the keyboard.
     let scroll: ScrollViewProxy
+    /// Changes whenever the sheet's content or the space above the keyboard changed size.
+    let layoutChange: Int
     @State private var commentToDelete: ExpenseComment?
     @FocusState private var composerFocused: Bool
 
@@ -16,13 +18,13 @@ struct CommentsSection: View {
             composer
                 .id(Self.composerID)
                 // SwiftUI only keeps the caret visible, so the suggestions, Send and messages ended up
-                // behind the keyboard: follow the whole composer as it grows.
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in revealComposer() }
+                // behind the keyboard, and it scrolls only once: a sheet that resizes, or comments that
+                // load, after that could hide the field too. So follow the composer on every layout change.
+                .onChange(of: layoutChange) { revealComposer() }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                     revealComposer()
                 }
                 .onChange(of: composerFocused) { revealComposer() }
-                .onChange(of: model.comments.count) { revealComposer() }
         }
         .confirmationDialog("Delete this comment?", isPresented: Binding(
             get: { commentToDelete != nil }, set: { if !$0 { commentToDelete = nil } }
@@ -144,5 +146,16 @@ struct CommentsSection: View {
                 MessageText(text: message, kind: .error, id: "expense_comment_error")
             }
         }
+    }
+}
+
+/// What can move the composer behind the keyboard: the content's height and the height left to show it.
+struct CommentsLayout: Equatable, Sendable {
+    var contentHeight: CGFloat
+    var visibleHeight: CGFloat
+
+    /// More room is left alone, so dragging the keyboard away doesn't fight the user's scroll.
+    func needsReveal(after old: CommentsLayout) -> Bool {
+        contentHeight != old.contentHeight || visibleHeight < old.visibleHeight
     }
 }
