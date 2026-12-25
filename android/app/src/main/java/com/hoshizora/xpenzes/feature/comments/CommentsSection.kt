@@ -191,7 +191,7 @@ private fun Composer(
     LaunchedEffect(focused, keyboard, height, state.comments.size) {
         if (!focused) return@LaunchedEffect
         withFrameNanos {} // the new sizes are laid out by the next frame
-        expandSheet()
+        if (keyboard > 0) expandSheet() // Back closes the keyboard but keeps focus; the sheet may then stay half open
         requester.bringIntoView()
     }
     val field = rememberComposerField(state.text, state.picks, state.editing?.id, onText)

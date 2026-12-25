@@ -21,7 +21,8 @@ Comments section in the expense sheet (`expense_comments_section`), under the sp
   trimmed text is empty, over 1000 characters, or a send is in flight. While the field is focused,
   the whole composer (@mention suggestions, field, Send / Save, Cancel and any message) stays
   visible above the keyboard, also as it grows and after a send. On Android the sheet opens fully for
-  that, because a half-open sheet leaves its lower part behind the keyboard.
+  that, because a half-open sheet leaves its lower part behind the keyboard. With the keyboard closed,
+  a new comment doesn't change the sheet's height.
 - **Expense row** in the group's expense list: a speech-bubble icon plus the number when the
   count is above 0 (`expense_comment_count_<expense_id>`); hidden when 0. Accessibility label
   "{1} comments" (plural).
