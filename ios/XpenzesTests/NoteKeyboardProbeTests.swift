@@ -7,7 +7,7 @@ import UIKit
 @MainActor final class ProbeLog { static var lines: [String] = []; static var start = Date()
     static func add(_ s: String) { lines.append(String(format: "%.2f ", Date().timeIntervalSince(start)) + s) } }
 
-enum ProbeVariant: String, CaseIterable, Sendable { case current, late, noAnimation, center, safeArea }
+enum ProbeVariant: String, CaseIterable, Sendable { case current, late, noAnimation, center, safeArea, noToolbar }
 
 struct ProbeForm: View {
     let variant: ProbeVariant
@@ -29,7 +29,7 @@ struct ProbeForm: View {
                 }
                 .safeAreaPadding(.bottom, variant == .safeArea && focused ? 60 : 0)
                 .scrollDismissesKeyboard(.interactively)
-                .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") {} } }
+                .toolbar { ToolbarItemGroup(placement: .keyboard) { if variant != .noToolbar { Spacer(); Button("Done") {} } } }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                     ProbeLog.add("didShow focused=\(focused)")
                     reveal(proxy)
