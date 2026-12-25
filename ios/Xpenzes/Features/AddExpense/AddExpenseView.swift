@@ -145,11 +145,7 @@ struct AddExpenseView: View {
                     .accessibilityIdentifier("repeat_picker")
                 }
 
-                // The scroll target reaches below the note by the height of the "Done" bar: when the note opens
-                // the keyboard, the scroll view stops at the keyboard's edge and the bar floats over the field.
-                // The negative padding takes the space back, so the layout doesn't change.
-                noteSection
-                    .padding(.bottom, Self.doneBarHeight).id("note_section").padding(.bottom, -Self.doneBarHeight)
+                noteSection.id("note_section")
 
                 PrimaryButton(title: model.isEditing ? "Save changes" : "Add expense", id: "save_expense_button",
                               isLoading: model.isSaving) {
@@ -160,6 +156,9 @@ struct AddExpenseView: View {
             .font(Theme.body())
             .padding(20)
         }
+        // When the note opens the keyboard, the scroll view's bottom edge is the keyboard's, and the "Done" bar
+        // floats over the field. Reserve its height, so the system's scrolling and revealNote both stop above it.
+        .safeAreaPadding(.bottom, noteFocused ? Self.doneBarHeight : 0)
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             // Rule 13.1: the number pads have no operator keys. Real key-sized buttons (44 pt tall):

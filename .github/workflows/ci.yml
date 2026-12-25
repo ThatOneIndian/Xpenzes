@@ -41,11 +41,7 @@ jobs:
             -project Xpenzes.xcodeproj -scheme Xpenzes \
             -destination "id=$SIM_UDID" \
             -derivedDataPath build \
-            -only-testing:XpenzesTests/NoteKeyboardProbeTests -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=NO
-      - name: TEMPORARY probe output
-        if: always()
-        run: xcrun xcresulttool get test-results tests --path build/Logs/Test/*.xcresult | python3 -c 'import sys; print(sys.stdin.read().replace(chr(92)+"n", chr(10)))'
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
