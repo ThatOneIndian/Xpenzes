@@ -42,9 +42,9 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Allow $(PRODUCT_NAME) to access your camera to scan receipts.</string>
+	<string>Allow $(PRODUCT_NAME) to access your camera to scan receipts and take photos for group chats.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>The app accesses your photos to let you select receipts to scan.</string>
+	<string>The app accesses your photos to let you select receipts to scan and photos to send.</string>
 	<key>SupabasePublishableKey</key>
 	<string>$(SUPABASE_PUBLISHABLE_KEY)</string>
 	<key>SupabaseURL</key>

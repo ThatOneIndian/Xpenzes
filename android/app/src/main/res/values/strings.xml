@@ -22,6 +22,7 @@
     <string name="add_friends_first_to_invite_them_or_share_the_groups_invite">Add friends first to invite them, or share the group\'s invite link later.</string>
     <string name="add_item">Add item</string>
     <string name="add_payment_method">Add payment method</string>
+    <string name="add_photo">Add photo</string>
     <string name="add_tax">Add tax</string>
     <string name="added_by_a_former_member">Added by a former member</string>
     <string name="added_by_n">Added by %1$s</string>
@@ -31,6 +32,7 @@
     <string name="all_time">All time</string>
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">All your friends are already in this group, or you haven\'t added any yet.</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">Allow camera access in Settings to photograph receipts.</string>
+    <string name="allow_camera_access_in_settings_to_take_photos">Allow camera access in Settings to take photos.</string>
     <string name="already_have_an_account_sign_in">Already have an account? Sign In</string>
     <string name="amount_n_n2">Amount: %1$s → %2$s</string>
     <string name="appearance">Appearance</string>
@@ -63,6 +65,7 @@
     <string name="choose_a_username">Choose a username</string>
     <string name="choose_photo">Choose photo</string>
     <string name="choose_who_paid">Choose who paid.</string>
+    <string name="close">Close</string>
     <string name="code_from_the_email">Code from the email</string>
     <string name="comments">Comments</string>
     <string name="comments_can_be_at_most_1000_characters">Comments can be at most 1000 characters.</string>
@@ -91,7 +94,9 @@
     <string name="couldnt_load_comments">Couldn\'t load comments.</string>
     <string name="couldnt_load_messages">Couldn\'t load messages.</string>
     <string name="couldnt_load_payment_options">Couldn\'t load payment options.</string>
+    <string name="couldnt_load_the_photo_tap_to_retry">Couldn\'t load the photo. Tap to retry.</string>
     <string name="couldnt_load_your_payment_methods">Couldn\'t load your payment methods.</string>
+    <string name="couldnt_open_photo">Couldn\'t Open Photo</string>
     <string name="couldnt_post_your_comment">Couldn\'t post your comment.</string>
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">Couldn\'t reach the server. Check your connection and try again.</string>
     <string name="couldnt_read_receipt">Couldn\'t Read Receipt</string>
@@ -334,6 +339,7 @@
     <string name="people_in_your_groups_wont_see_it_in_settle_up_any_more">People in your groups won\'t see it in Settle Up any more.</string>
     <string name="percentages_must_be_numbers_from_0_to_100">Percentages must be numbers from 0 to 100.</string>
     <string name="permission_denied">Permission Denied</string>
+    <string name="photo">Photo</string>
     <string name="pin">Pin</string>
     <string name="please_enter_a_description_and_an_amount">Please enter a description and an amount.</string>
     <string name="please_enter_a_username">Please enter a username.</string>
@@ -364,6 +370,7 @@
     <string name="remove_n">Remove %1$s</string>
     <string name="remove_n_2">Remove %1$s?</string>
     <string name="remove_n_from_the_group">Remove %1$s from the group?</string>
+    <string name="remove_photo">Remove photo</string>
     <string name="renamed_from_n">Renamed from \"%1$s\"</string>
     <string name="rent">Rent</string>
     <string name="repeating">Repeating</string>
@@ -438,6 +445,7 @@
     <string name="that_code_is_wrong_or_has_expired_check_the_email_or_send_a">That code is wrong or has expired. Check the email or send a new one.</string>
     <string name="that_conversion_looks_off_check_the_charged_amount">That conversion looks off. Check the charged amount.</string>
     <string name="that_password_is_incorrect">That password is incorrect.</string>
+    <string name="that_photo_couldnt_be_loaded_try_another_one">That photo couldn\'t be loaded. Try another one.</string>
     <string name="the_amounts_paid_dont_add_up_to_the_total_remaining_n">The amounts paid don\'t add up to the total. Remaining: %1$s</string>
     <string name="the_current_link_and_qr_code_will_stop_working">The current link and QR code will stop working.</string>
     <string name="the_custom_amounts_dont_add_up_to_the_total_remaining_n">The custom amounts don\'t add up to the total. Remaining: %1$s</string>
