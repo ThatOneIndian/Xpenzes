@@ -69,8 +69,8 @@ and the photo handling of [receipt-scan](receipt-scan.md). Rules there apply unl
 
 ## Data
 Migration `supabase/migrations/20261222130000_chat_photos.sql`; test
-`supabase/tests/chat_photos_test.sql`. **Not applied to production yet; apply it before this app
-version ships** (the apps ask for the new columns when sending and editing).
+`supabase/tests/chat_photos_test.sql`. Applied to production on 2026-12-22, which the
+apps need: they ask for the new columns when sending and editing.
 
 - **Bucket `chat-photos`:** private, 5 MB, `image/jpeg`. Path `<group_id>/<author_id>/<uuid>.jpg`,
   all lowercase. Policies: insert into my own folder of a group I'm an accepted member of; select
