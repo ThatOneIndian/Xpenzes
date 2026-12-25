@@ -113,7 +113,8 @@ None. Decided while building, easy to change later: rule 4 settles inside one ex
 paid exactly his share, isn't involved), and rule 6 leaves out pending and repeating expenses.
 
 ## Parity checklist
-- [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
-- [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
+- [x] iOS implemented, unit tests pass, acceptance flow passes on simulator (steps 1-7, 2026-12-25, local test backend)
+- [x] Android implemented, unit tests pass, acceptance flow passes on emulator (steps 1-7, 2026-12-25, local test backend)
+- [ ] Step 8 walked on a Beta 6 build
 - [ ] Screenshots of both attached to the PR
 - [x] Migration applied to production (2026-12-22)
