@@ -48,6 +48,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -566,8 +568,9 @@ private fun ExpenseSheet(e: GroupExpense, groupId: String, data: GroupDetailData
                 .onSuccess { receipt = it }.onFailure { receiptError = str(R.string.could_not_load_the_receipt_photo) }
         }
     }
+    val sheetState = rememberModalBottomSheetState()
 
-    ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
+    ModalBottomSheet(modifier = Modifier.exposeTestTags(), sheetState = sheetState, onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.imePadding().padding(horizontal = 20.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState())) {
             Text("${category.emoji} ${category.label}", color = category.color, style = MaterialTheme.typography.bodySmall)
             Text(e.description, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text)
@@ -614,7 +617,7 @@ private fun ExpenseSheet(e: GroupExpense, groupId: String, data: GroupDetailData
                     SelectionContainer { Text(note, color = XpenzesColors.text, modifier = Modifier.testTag("expense_note_text")) }
                 }
             }
-            CommentsSection(e.id, me, groupId)
+            CommentsSection(e.id, me, groupId, expandSheet = { if (sheetState.targetValue != SheetValue.Expanded) sheetState.expand() })
             if (e.receiptPath != null) {
                 receipt?.let { Image(it.asImageBitmap(), contentDescription = str(R.string.receipt), modifier = Modifier.fillMaxWidth().testTag("receipt_image")) }
                     ?: LinkButton(str(R.string.view_receipt), "view_receipt_button", { loadReceipt = true })

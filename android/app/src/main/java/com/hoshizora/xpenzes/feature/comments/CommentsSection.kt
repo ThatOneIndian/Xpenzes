@@ -70,7 +70,11 @@ import com.hoshizora.xpenzes.ui.theme.XpenzesColors
  * realtime channel is left when the sheet closes (a sheet is not a navigation destination).
  */
 @Composable
-fun CommentsSection(expenseId: Long, me: String?, groupId: String? = null, modifier: Modifier = Modifier) {
+fun CommentsSection(
+    expenseId: Long, me: String?, groupId: String? = null, modifier: Modifier = Modifier,
+    /** Opens the sheet fully; scrolling can't lift the composer out of a half-open sheet's hidden part. */
+    expandSheet: suspend () -> Unit = {},
+) {
     val store = remember(expenseId) { ViewModelStore() }
     DisposableEffect(store) { onDispose { store.clear() } }
     val vm = remember(store) {
@@ -80,7 +84,7 @@ fun CommentsSection(expenseId: Long, me: String?, groupId: String? = null, modif
     }
     val state by vm.state.collectAsStateWithLifecycle()
     CommentsContent(state, me, vm::load, vm::onText, vm::submit, vm::startEdit, vm::cancelEdit, vm::delete, modifier,
-        onReact = vm::toggleReaction, onPickMention = vm::pickMention)
+        onReact = vm::toggleReaction, onPickMention = vm::pickMention, expandSheet = expandSheet)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -92,6 +96,7 @@ internal fun CommentsContent(
     modifier: Modifier = Modifier,
     onReact: (ExpenseComment, ReactionEmoji) -> Unit = { _, _ -> },
     onPickMention: (MentionCandidate) -> Unit = {},
+    expandSheet: suspend () -> Unit = {},
 ) {
     var pendingDelete by remember { mutableStateOf<ExpenseComment?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier.fillMaxWidth().testTag("expense_comments_section")) {
@@ -118,7 +123,7 @@ internal fun CommentsContent(
                     }
                 }
         }
-        Composer(state, onText, onSubmit, onCancelEdit, onPickMention)
+        Composer(state, onText, onSubmit, onCancelEdit, onPickMention, expandSheet)
     }
     pendingDelete?.let { c ->
         AlertDialog(
@@ -176,7 +181,7 @@ private fun CommentRowView(
 @Composable
 private fun Composer(
     state: CommentsUiState, onText: (String) -> Unit, onSubmit: () -> Unit, onCancelEdit: () -> Unit,
-    onPickMention: (MentionCandidate) -> Unit,
+    onPickMention: (MentionCandidate) -> Unit, expandSheet: suspend () -> Unit,
 ) {
     // Keeps the suggestions, field and Send above the keyboard: the field alone only follows its cursor.
     val requester = remember { BringIntoViewRequester() }
@@ -186,6 +191,7 @@ private fun Composer(
     LaunchedEffect(focused, keyboard, height, state.comments.size) {
         if (!focused) return@LaunchedEffect
         withFrameNanos {} // the new sizes are laid out by the next frame
+        expandSheet()
         requester.bringIntoView()
     }
     val field = rememberComposerField(state.text, state.picks, state.editing?.id, onText)
