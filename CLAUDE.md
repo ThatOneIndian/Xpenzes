@@ -84,6 +84,9 @@ comes back and every ❌ is fixed:
 
 - Legacy tests (also validate the shared fixtures): `cd legacy-expo && npm test`
 - iOS / Android: see `ios/CLAUDE.md` and `android/CLAUDE.md`.
+- Local test backend with made-up accounts, for signed-in tests on a simulator or emulator:
+  `supabase/local/backend.sh start`. Accounts, builds and limits: `supabase/local/README.md`. Use it
+  instead of signing test builds in on the live backend.
 
 ## Where things stand
 

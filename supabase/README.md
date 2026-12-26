@@ -71,6 +71,11 @@ replace the rolled-back run against production before applying. Four older tests
 snapshot because they assert behavior later migrations changed (`delete_group_own_receipts_only`,
 `remove_jpy_rate_guard`, `rls_tighten`, `security_hardening`); the other 13 pass.
 
+## Local test backend
+
+`local/backend.sh start` runs a full Supabase (Auth, PostgREST, Realtime, Storage) on this machine with
+made-up accounts, no Docker needed: see [local/README.md](local/README.md).
+
 ## Known issues to fix (found while capturing the schema)
 
 1. **RLS is wide open on core tables.** Any signed-in user can read every expense, split,

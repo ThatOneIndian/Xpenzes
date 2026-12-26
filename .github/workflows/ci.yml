@@ -65,7 +65,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Test, lint, assemble
         # local.properties is absent, so BuildConfig gets empty Supabase values. Fine for CI.
-        run: ./gradlew test lint assembleDebug --console=plain
+        run: ./gradlew test lint assembleDebug assembleLocal --console=plain
+      - name: Keep the local test backend app (supabase/local/README.md)
+        uses: actions/upload-artifact@v7
+        with:
+          name: xpenzes-local-apk
+          path: android/app/build/outputs/apk/local/app-local.apk
+          retention-days: 7
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

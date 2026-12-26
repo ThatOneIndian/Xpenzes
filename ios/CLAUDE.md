@@ -35,6 +35,9 @@ xcrun simctl io $SIM screenshot screenshots/<name>.png
 xcrun simctl openurl $SIM "hoshizora-xpenzes://join/test"
 ```
 
+Signed-in tests: `ios/scripts/local-app.sh` makes "Xpenzes Local" (`com.hoshizora.xpenzes.app.local`),
+a simulator app on the local test backend with made-up accounts (`../supabase/local/README.md`).
+
 Pipe `xcodebuild` output to a log and grep it; it is very long. Gate commits on its exit code.
 
 ## Conventions

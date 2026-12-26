@@ -1,0 +1,36 @@
+# Local test backend (supabase/local/README.md). backend.sh copies this to ~/.xpenzes-local, outside
+# the repo, because the CLI keeps a separate database per git branch. Never linked to production.
+project_id = "xpenzes-local"
+
+[api]
+port = 54321        # android/app/build.gradle.kts and ios/scripts/build-local.sh use this port
+
+[db]
+port = 54322
+major_version = 17
+
+[auth]
+site_url = "hoshizora-xpenzes://auth/callback"
+additional_redirect_urls = ["hoshizora-xpenzes://auth/reset"]
+
+[auth.rate_limit]
+sign_in_sign_ups = 1000
+token_refresh = 1000
+
+[auth.email]
+enable_confirmations = false
+
+[studio]
+enabled = false
+
+[local_smtp]
+enabled = false
+
+[analytics]
+enabled = false
+
+[edge_runtime]
+enabled = false     # no send-push: the local backend never sends a push
+
+[experimental.stack]
+enabled = true      # native runtime: no Docker needed
