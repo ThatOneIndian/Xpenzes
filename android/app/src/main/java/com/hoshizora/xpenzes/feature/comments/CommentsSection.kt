@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -26,20 +28,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -58,14 +65,17 @@ import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import com.hoshizora.xpenzes.ui.theme.Radii
 import com.hoshizora.xpenzes.ui.theme.XpenzesColors
-import kotlinx.coroutines.launch
 
 /**
  * Comments in the expense sheet (specs/expense-comments.md). The ViewModel gets its own store so the
  * realtime channel is left when the sheet closes (a sheet is not a navigation destination).
  */
 @Composable
-fun CommentsSection(expenseId: Long, me: String?, groupId: String? = null, modifier: Modifier = Modifier) {
+fun CommentsSection(
+    expenseId: Long, me: String?, groupId: String? = null, modifier: Modifier = Modifier,
+    /** Opens the sheet fully; scrolling can't lift the composer out of a half-open sheet's hidden part. */
+    expandSheet: suspend () -> Unit = {},
+) {
     val store = remember(expenseId) { ViewModelStore() }
     DisposableEffect(store) { onDispose { store.clear() } }
     val vm = remember(store) {
@@ -74,8 +84,12 @@ fun CommentsSection(expenseId: Long, me: String?, groupId: String? = null, modif
         })[CommentsViewModel::class.java]
     }
     val state by vm.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(vm) {
+        vm.onResume()
+        onPauseOrDispose { }
+    }
     CommentsContent(state, me, vm::load, vm::onText, vm::submit, vm::startEdit, vm::cancelEdit, vm::delete, modifier,
-        onReact = vm::toggleReaction, onPickMention = vm::pickMention)
+        onReact = vm::toggleReaction, onPickMention = vm::pickMention, expandSheet = expandSheet)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -87,6 +101,7 @@ internal fun CommentsContent(
     modifier: Modifier = Modifier,
     onReact: (ExpenseComment, ReactionEmoji) -> Unit = { _, _ -> },
     onPickMention: (MentionCandidate) -> Unit = {},
+    expandSheet: suspend () -> Unit = {},
 ) {
     var pendingDelete by remember { mutableStateOf<ExpenseComment?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier.fillMaxWidth().testTag("expense_comments_section")) {
@@ -113,8 +128,7 @@ internal fun CommentsContent(
                     }
                 }
         }
-        MentionSuggestions(state.suggestions, onPickMention)
-        Composer(state, onText, onSubmit, onCancelEdit)
+        Composer(state, onText, onSubmit, onCancelEdit, onPickMention, expandSheet)
     }
     pendingDelete?.let { c ->
         AlertDialog(
@@ -170,11 +184,24 @@ private fun CommentRowView(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Composer(state: CommentsUiState, onText: (String) -> Unit, onSubmit: () -> Unit, onCancelEdit: () -> Unit) {
+private fun Composer(
+    state: CommentsUiState, onText: (String) -> Unit, onSubmit: () -> Unit, onCancelEdit: () -> Unit,
+    onPickMention: (MentionCandidate) -> Unit, expandSheet: suspend () -> Unit,
+) {
+    // Keeps the suggestions, field and Send above the keyboard: the field alone only follows its cursor.
     val requester = remember { BringIntoViewRequester() }
-    val scope = rememberCoroutineScope()
+    var focused by remember { mutableStateOf(false) }
+    var height by remember { mutableIntStateOf(0) }
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(focused, keyboard, height, state.comments.size) {
+        if (!focused) return@LaunchedEffect
+        withFrameNanos {} // the new sizes are laid out by the next frame
+        if (keyboard > 0) expandSheet() // Back closes the keyboard but keeps focus; the sheet may then stay half open
+        requester.bringIntoView()
+    }
     val field = rememberComposerField(state.text, state.picks, state.editing?.id, onText)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.bringIntoViewRequester(requester).onSizeChanged { height = it.height }) {
+        MentionSuggestions(state.suggestions, onPickMention)
         OutlinedTextField(
             value = field.value,
             onValueChange = field.onChange,
@@ -188,9 +215,8 @@ private fun Composer(state: CommentsUiState, onText: (String) -> Unit, onSubmit:
                 focusedBorderColor = XpenzesColors.accent, unfocusedBorderColor = XpenzesColors.border,
                 focusedTextColor = XpenzesColors.text, unfocusedTextColor = XpenzesColors.text, cursorColor = XpenzesColors.accent,
             ),
-            // Keep the field visible above the keyboard inside the scrolling sheet.
-            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(requester)
-                .onFocusEvent { if (it.isFocused) scope.launch { requester.bringIntoView() } }
+            modifier = Modifier.fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused }
                 .testTag("expense_comment_field"),
         )
         if (state.tooLong) {

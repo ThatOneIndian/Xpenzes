@@ -10,6 +10,7 @@ struct AddExpenseView: View {
     /// The member whose percentage or number of shares is focused: plain numbers, so no operator bar.
     @FocusState private var plainField: UUID?
     @FocusState private var noteFocused: Bool
+    private static let doneBarHeight: CGFloat = 60
 
     init(groupID: UUID, expenseID: Int?, copyFrom: Int? = nil) {
         _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID, copyFrom: copyFrom))
@@ -155,6 +156,9 @@ struct AddExpenseView: View {
             .font(Theme.body())
             .padding(20)
         }
+        // When the note opens the keyboard, the scroll view's bottom edge is the keyboard's, and the "Done" bar
+        // floats over the field. Reserve its height, so the system's scrolling and revealNote both stop above it.
+        .safeAreaPadding(.bottom, noteFocused ? Self.doneBarHeight : 0)
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             // Rule 13.1: the number pads have no operator keys. Real key-sized buttons (44 pt tall):

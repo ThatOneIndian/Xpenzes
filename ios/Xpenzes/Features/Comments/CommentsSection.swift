@@ -4,6 +4,10 @@ import SwiftUI
 struct CommentsSection: View {
     let model: CommentsModel
     let me: UUID?
+    /// The sheet's scroll view, to keep the composer above the keyboard.
+    let scroll: ScrollViewProxy
+    /// Changes whenever the sheet's content or the space above the keyboard changed size.
+    let layoutChange: Int
     @State private var commentToDelete: ExpenseComment?
     @FocusState private var composerFocused: Bool
 
@@ -12,6 +16,15 @@ struct CommentsSection: View {
             Text("Comments").font(Theme.body(Theme.FontSize.title, .semibold)).foregroundStyle(Theme.Colors.text)
             content
             composer
+                .id(Self.composerID)
+                // SwiftUI only keeps the caret visible, so the suggestions, Send and messages ended up
+                // behind the keyboard, and it scrolls only once: a sheet that resizes, or comments that
+                // load, after that could hide the field too. So follow the composer on every layout change.
+                .onChange(of: layoutChange) { revealComposer() }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    revealComposer()
+                }
+                .onChange(of: composerFocused) { revealComposer() }
         }
         .confirmationDialog("Delete this comment?", isPresented: Binding(
             get: { commentToDelete != nil }, set: { if !$0 { commentToDelete = nil } }
@@ -21,6 +34,16 @@ struct CommentsSection: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text("This can't be undone.") }
         .screenIdentifier("expense_comments_section")
+    }
+
+    private static let composerID = "expense_comment_composer"
+
+    private func revealComposer() {
+        guard composerFocused else { return }
+        // Next turn of the run loop: the composer has its new height by then.
+        Task { @MainActor in
+            withAnimation(.easeOut(duration: 0.15)) { scroll.scrollTo(Self.composerID, anchor: .bottom) }
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -123,5 +146,16 @@ struct CommentsSection: View {
                 MessageText(text: message, kind: .error, id: "expense_comment_error")
             }
         }
+    }
+}
+
+/// What can move the composer behind the keyboard: the content's height and the height left to show it.
+struct CommentsLayout: Equatable, Sendable {
+    var contentHeight: CGFloat
+    var visibleHeight: CGFloat
+
+    /// More room is left alone, so dragging the keyboard away doesn't fight the user's scroll.
+    func needsReveal(after old: CommentsLayout) -> Bool {
+        contentHeight != old.contentHeight || visibleHeight < old.visibleHeight
     }
 }

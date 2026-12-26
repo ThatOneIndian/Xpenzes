@@ -84,6 +84,7 @@ import com.hoshizora.xpenzes.feature.mentions.ReactionChips
 import com.hoshizora.xpenzes.feature.mentions.ReactionPickerRow
 import com.hoshizora.xpenzes.feature.mentions.SupabaseMentionDirectoryApi
 import com.hoshizora.xpenzes.feature.mentions.rememberComposerField
+import com.hoshizora.xpenzes.ui.components.KeepWindowStill
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import com.hoshizora.xpenzes.ui.theme.DisplayFont
@@ -106,6 +107,7 @@ fun ChatScreen(groupId: String, title: String, userId: String?, onBack: () -> Un
         vm.onResume()
         onPauseOrDispose { vm.onPause() }
     }
+    KeepWindowStill()
     ChatContent(state, title, userId, onBack, vm)
 }
 

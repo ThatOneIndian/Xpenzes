@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hoshizora.xpenzes.core.AppScope
 import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.onJoined
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import com.hoshizora.xpenzes.feature.groups.FriendProfile
@@ -141,6 +142,7 @@ class GroupDetailViewModel(
             table = "group_members"
             filter("group_id", FilterOperator.EQ, groupId)
         }.onEach { refreshSoon() }.launchIn(viewModelScope)
+        ch.onJoined(viewModelScope, skipFirst = true) { refreshSoon() }
         channel = ch
         viewModelScope.launch { runCatching { ch.subscribe() } }
     }

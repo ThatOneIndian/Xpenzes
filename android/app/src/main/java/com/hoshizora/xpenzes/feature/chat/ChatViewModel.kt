@@ -113,13 +113,14 @@ class ChatViewModel(
     private var confirmedMuted = false
     private val muteLock = Mutex()
     private var loadJob: Job? = null
+    private var catchUpJob: Job? = null
     private var retryJob: Job? = null
     private val deleting = mutableSetOf<Long>()
     /** The newest photo being sent; later messages wait for it, so they arrive after it (chat-photos rule 5). */
     private var photoJob: Job? = null
 
     init {
-        stopLive = live.messages(viewModelScope, groupId, ::onLive)
+        stopLive = live.messages(viewModelScope, groupId, ::onLive, onJoined = ::catchUp)
         stopReactions = live.reactions(viewModelScope, groupId) { id, r, added -> applyReaction(id, r, added) }
         online.distinctUntilChanged().onEach(::onOnline).launchIn(viewModelScope)
         load()
@@ -199,6 +200,33 @@ class ChatViewModel(
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
                 _state.update { it.copy(phase = ChatUiState.Phase.Error) }
+            }
+        }
+    }
+
+    /** What realtime missed while the app was in the background or reconnecting (rule 8). Keeps what is shown if it fails. */
+    private fun catchUp() {
+        catchUpJob?.cancel()
+        catchUpJob = viewModelScope.launch {
+            loadJob?.join()
+            if (!firstPageLoaded) return@launch
+            try {
+                val page = api.page(groupId, null)
+                val shown = _state.value.messages.mapTo(HashSet()) { it.id }
+                _state.update { s ->
+                    val newest = page.map { it.message }
+                    val merged = ChatMerge.catchUp(s.messages, newest)
+                    s.copy(
+                        messages = merged ?: ChatMerge.mergePage(emptyList(), newest),
+                        names = s.names + page.authors(),
+                        hasMore = if (merged == null) true else s.hasMore,
+                        olderFailed = if (merged == null) false else s.olderFailed,
+                        reactions = s.reactions + page.reactionMap(),
+                    ).withValidEdit()
+                }
+                if (visible && page.any { it.message.id !in shown && it.message.authorId != me && !it.message.isDeleted }) markRead()
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
             }
         }
     }
@@ -481,7 +509,10 @@ class ChatViewModel(
                 delay(heartbeatMs)
             }
         }
-        if (firstPageLoaded) markRead() // back from the background
+        if (firstPageLoaded) { // back from the background
+            markRead()
+            catchUp()
+        }
     }
 
     /** The chat left the screen or the app went to the background. */

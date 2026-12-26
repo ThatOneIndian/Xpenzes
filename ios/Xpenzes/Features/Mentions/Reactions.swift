@@ -197,6 +197,8 @@ struct ReactionPickerMenuSection: View {
             }
         }
         .controlGroupStyle(.palette)
+        // A palette keeps its menu open by default; picking an emoji closes it (Screens & states).
+        .menuActionDismissBehavior(.enabled)
     }
 }
 

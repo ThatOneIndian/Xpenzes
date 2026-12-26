@@ -135,8 +135,8 @@ object BalanceWidget {
     }
 
     /**
-     * While the app is in the background supabase-kt forgets the loaded session and reloads it only
-     * when the app is opened again, so an update that runs in between loads it itself.
+     * An update can start the app's process, so the saved session may still be loading (or its
+     * first load may have been stopped): wait for it, and load it here if nothing else is.
      */
     private suspend fun signedInUserId(): String? {
         val auth = Backend.client.auth

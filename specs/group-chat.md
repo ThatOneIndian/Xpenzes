@@ -48,6 +48,7 @@ direct groups, same as group detail).
 - **Composer**: text field (`chat_composer_field`, placeholder "Message", grows to about 5 lines)
   and "Send" (`chat_send`), disabled while the trimmed text is empty or over 2000 characters.
   Errors under the field (`chat_composer_error`): too long, rate limit, couldn't update / delete.
+  With the keyboard open the field sits right above it, and the header stays in place.
 
 ## Behavior
 1. **Who:** accepted members of the group (`_is_group_member`). Pending invitees and people who
@@ -86,7 +87,9 @@ direct groups, same as group detail).
 8. **Live:** while the chat is open, inserts and updates (edits, soft deletes) from anyone appear
    without refreshing (realtime, see Data). A new message (from anyone, including the user's own
    from another device) while the user is scrolled up does not yank the scroll position; at the
-   bottom it scrolls to show it.
+   bottom it scrolls to show it. Events are missed while the app is in the background, so
+   returning to an open chat, and every (re)connection of the live channel, fetches the newest
+   page and merges it (new, edited and deleted). The connection takes seconds to come back.
 9. **Unread:** a message counts as unread for me when it is in one of my groups, someone else
    wrote it, it isn't deleted, and it is newer than my `last_read_at` for that group (never
    opened = everything counts). Own messages never count. Counts come from

@@ -44,6 +44,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.onJoined
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import com.hoshizora.xpenzes.ui.components.MessageText
 import com.hoshizora.xpenzes.ui.theme.DisplayFont
@@ -68,6 +69,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Duration
@@ -168,6 +170,7 @@ class NotificationBadgeViewModel : ViewModel() {
     private var userId: String? = null
     private var channel: RealtimeChannel? = null
     private var listener: Job? = null
+    private var joins: Job? = null
 
     fun start(me: String?) {
         if (me == userId) return
@@ -179,6 +182,7 @@ class NotificationBadgeViewModel : ViewModel() {
         listener = ch.postgresChangeFlow<PostgresAction>(schema = "public") {
             table = "notifications"; filter("user_id", FilterOperator.EQ, me)
         }.onEach { refresh() }.launchIn(viewModelScope)
+        joins = Job().also { ch.onJoined(viewModelScope + it) { refresh() } }
         channel = ch
         viewModelScope.launch { runCatching { ch.subscribe() } }
     }
@@ -192,6 +196,7 @@ class NotificationBadgeViewModel : ViewModel() {
 
     fun stop() {
         listener?.cancel(); listener = null
+        joins?.cancel(); joins = null
         channel?.let { ch -> com.hoshizora.xpenzes.core.AppScope.launch { runCatching { Backend.client.realtime.removeChannel(ch) } } }
         channel = null; userId = null; _unread.value = 0
     }

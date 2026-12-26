@@ -18,7 +18,11 @@ Comments section in the expense sheet (`expense_comments_section`), under the sp
   "{1} h ago" under 24 h, "{1} d ago" under 7 days, then the localized medium date: "Dec 8, 2026" / "2026年12月8日", the locale's yMMMd pattern), "(edited)" after the time when `edited_at` is not null, and the body.
 - **Composer**, always at the bottom of the section: text field with placeholder "Add a comment"
   (`expense_comment_field`) and a "Send" button (`expense_comment_send`), disabled while the
-  trimmed text is empty, over 1000 characters, or a send is in flight.
+  trimmed text is empty, over 1000 characters, or a send is in flight. While the field is focused,
+  the whole composer (@mention suggestions, field, Send / Save, Cancel and any message) stays
+  visible above the keyboard, also as it grows and after a send. On Android the sheet opens fully for
+  that, because a half-open sheet leaves its lower part behind the keyboard. With the keyboard closed,
+  a new comment doesn't change the sheet's height.
 - **Expense row** in the group's expense list: a speech-bubble icon plus the number when the
   count is above 0 (`expense_comment_count_<expense_id>`); hidden when 0. Accessibility label
   "{1} comments" (plural).
@@ -51,6 +55,8 @@ Comments section in the expense sheet (`expense_comments_section`), under the sp
    comment." Deleting a comment also deletes the notifications it created.
 7. **Live:** while the sheet is open, inserts, updates and deletes from others appear without
    refreshing (realtime, see Data). The expense list's counts refresh live too.
+   Returning to the app with the sheet open, and every (re)connection of the live channel, reloads
+   the comments (events are missed in the background and until the connection is back).
 8. **Deleted author:** their comments stay. `delete_my_account` anonymizes the profile
    (`full_name = 'Deleted user'`, `username` null) and never deletes the profile row, so the
    client maps a missing author, or a `full_name` of exactly 'Deleted user', to the localized

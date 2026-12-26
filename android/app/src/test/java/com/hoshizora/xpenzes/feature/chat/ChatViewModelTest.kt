@@ -97,9 +97,10 @@ private class FakeChatApi : ChatApi {
 
 private class FakeChatLive : ChatLive {
     var onMessage: (ChatMessage) -> Unit = {}
+    var onJoined: () -> Unit = {}
     var stopped = false
-    override fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit): () -> Unit {
-        this.onMessage = onMessage
+    override fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit, onJoined: () -> Unit): () -> Unit {
+        this.onMessage = onMessage; this.onJoined = onJoined
         return { stopped = true }
     }
     override fun unreadChanges(scope: CoroutineScope, userId: String, onChange: () -> Unit): () -> Unit = {}
@@ -122,6 +123,44 @@ class ChatViewModelTest {
 
     private fun seed(n: Int, author: String = "bob") { for (i in 1..n) api.server += msg(i.toLong(), author) }
     private fun failure(code: String? = null): Throwable = if (code == null) RuntimeException("offline") else mockk<PostgrestRestException> { every { this@mockk.code } returns code; every { message } returns "x" }
+
+    // Back from the background (rule 8)
+
+    @Test fun returningToTheChatShowsWhatWasMissed() {
+        seed(3)
+        val vm = vm()
+        vm.onResume(); vm.onText("half typed"); vm.onPause()
+        api.server += msg(4, "bob")
+        api.server[0] = api.server[0].copy(body = "", deletedAt = Instant.EPOCH.plusSeconds(9))
+        vm.onResume()
+        assertEquals(listOf(1L, 2L, 3L, 4L), vm.state.value.messages.map { it.id })
+        assertTrue(vm.state.value.messages.first().isDeleted)
+        assertEquals("half typed", vm.state.value.text)
+        vm.onPause()
+    }
+
+    @Test fun aMessageSentWhileReconnectingShowsOnceReconnected() {
+        seed(1)
+        val vm = vm()
+        vm.onResume(); vm.onPause(); vm.onResume()
+        api.server += msg(2, "bob") // after the catch-up on return, before the connection is back
+        val reads = api.markReads
+        live.onJoined()
+        assertEquals(listOf(1L, 2L), vm.state.value.messages.map { it.id })
+        assertEquals(reads + 1, api.markReads)
+        vm.onPause()
+    }
+
+    @Test fun returningAfterMoreThanAPageLeavesNoHole() {
+        seed(3)
+        val vm = vm()
+        vm.onResume(); vm.onPause()
+        for (i in 4..80) api.server += msg(i.toLong(), "bob")
+        vm.onResume()
+        assertEquals((31L..80L).toList(), vm.state.value.messages.map { it.id })
+        assertTrue(vm.state.value.hasMore)
+        vm.onPause()
+    }
 
     // Paging
 

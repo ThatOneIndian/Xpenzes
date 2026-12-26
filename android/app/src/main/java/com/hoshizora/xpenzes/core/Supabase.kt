@@ -5,6 +5,7 @@ import com.hoshizora.xpenzes.BuildConfig
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.FlowType
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.functions.Functions
 import io.github.jan.supabase.postgrest.Postgrest
@@ -35,12 +36,13 @@ object Backend {
                 scheme = URL_SCHEME
                 host = "auth"
                 defaultRedirectUrl = AUTH_CALLBACK_URL
+                enableLifecycleCallbacks = false // SessionLifecycle does this without dropping the session
                 sessionManager = KeystoreSessionManager(appContext)
             }
             install(Postgrest)
             install(Realtime)
             install(Storage)
             install(Functions)
-        }
+        }.also { SessionLifecycle.attach(it.auth) }
     }
 }
