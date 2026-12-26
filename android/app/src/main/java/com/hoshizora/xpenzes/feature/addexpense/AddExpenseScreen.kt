@@ -48,13 +48,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -439,7 +442,19 @@ private fun CustomShareField(id: String, text: String, currency: Currency, vm: A
     // The field can go away while focused (mode or member switched off): take the operator bar with it.
     val currentOnFocus by rememberUpdatedState(onFocus)
     DisposableEffect(id) { onDispose { currentOnFocus(id, null) } }
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // Rule 16.2: the field follows its cursor above the operator bar by itself, but not the result under it.
+    val section = remember { BringIntoViewRequester() }
+    var height by remember { mutableIntStateOf(0) }
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(focused, keyboard, height) {
+        if (!focused) return@LaunchedEffect
+        withFrameNanos {} // the new sizes are laid out by the next frame
+        section.bringIntoView()
+    }
+    Column(
+        horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.bringIntoViewRequester(section).onSizeChanged { height = it.height },
+    ) {
         BasicTextField(
             value = field, onValueChange = ::type, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = if (currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal),
