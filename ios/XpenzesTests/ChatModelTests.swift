@@ -17,6 +17,9 @@ struct ChatModelTests {
         var failPage = false, failSend: Error?, failEdit = false, failDelete = false, failMute = false
         var holdOlderPage = false, holdSend = false, holdProfile = false, holdEdit = false, holdMute = false
         var failProfile = false
+        /// The group is gone: every chat call answers like the server does.
+        var gone = false
+        private func check() throws { if gone { throw ChatModelTests.noAccess } }
         var mutedOnServer = false
         private(set) var pageCalls: [Int?] = []
         private(set) var sendBodies: [String] = []
@@ -47,6 +50,7 @@ struct ChatModelTests {
                     pageCalls.append(before)
                     if before != nil && holdOlderPage { await hold() }
                     if failPage { throw Boom() }
+                    try check()
                     var rows = server.sorted { ChatLogic.areInOrder($1, $0) }
                     if let before, let anchor = server.first(where: { $0.id == before }) {
                         rows = rows.filter { ChatLogic.areInOrder($0, anchor) }
@@ -58,6 +62,7 @@ struct ChatModelTests {
                     sendBodies.append(body)
                     if holdSend { await hold() }
                     if let failSend { throw failSend }
+                    try check()
                     nextID += 1
                     let m = T.msg(nextID, by: T.ana, at: .now, body: body)
                     server.append(m)
@@ -76,7 +81,7 @@ struct ChatModelTests {
                     return ChatMessage(id: id, groupID: T.group, authorID: old.authorID, body: "", createdAt: old.createdAt, editedAt: nil, deletedAt: .now)
                 },
                 unread: { [self] in [ChatUnreadRow(groupID: T.group, unreadCount: 3, muted: mutedOnServer, lastMessageAt: nil)] },
-                markRead: { [self] _ in markReadCalls += 1 },
+                markRead: { [self] _ in markReadCalls += 1; try check() },
                 setMuted: { [self] _, muted in
                     note { _muteCalls += 1 }
                     if holdMute { await hold() }
@@ -84,7 +89,7 @@ struct ChatModelTests {
                     mutedOnServer = muted
                     return muted
                 },
-                setOpen: { [self] _, open in note { _openCalls.append(open) } },
+                setOpen: { [self] _, open in note { _openCalls.append(open) }; try check() },
                 profileName: { [self] id in
                     note { _profileCalls.append(id) }
                     if holdProfile { await hold() }
@@ -96,6 +101,60 @@ struct ChatModelTests {
 
     func model(_ fake: Fake, clock: ChatClock = .live) -> ChatModel {
         ChatModel(groupID: T.group, me: T.ana, service: fake.service, presenceInterval: .seconds(30), clock: clock)
+    }
+
+    nonisolated static let noAccess = PostgrestError(code: "42501", message: "You can only use chats of your groups")
+
+    // MARK: The group is gone (rule 20)
+
+    @Test func deletingTheGroupClosesItsChatOnly() async {
+        let fake = Fake(); fake.append(1); let m = model(fake)
+        await m.load()
+        m.draft = "half typed"
+        m.groupDeleted(UUID())
+        #expect(m.closed == nil && m.draft == "half typed")
+        m.groupDeleted(T.group)
+        #expect(m.closed == .deleted && m.draft.isEmpty)
+        m.draft = "more"
+        #expect(!m.canSend)
+        await m.send()
+        #expect(fake.sendBodies.isEmpty)
+    }
+
+    @Test func aSendIntoAGoneGroupClosesTheChat() async {
+        let fake = Fake(); let m = model(fake)
+        await m.load()
+        fake.gone = true
+        m.draft = "hello?"
+        await m.send()
+        #expect(m.closed == .noAccess && m.pending.isEmpty && m.actionError == nil)
+        m.groupDeleted(T.group)              // the realtime event came later: now the reason is known
+        #expect(m.closed == .deleted)
+    }
+
+    @Test func theHeartbeatNoticesAMissedDeletionAndStops() async {
+        let fake = Fake(); let time = ManualClock()
+        let m = model(fake, clock: time.clock)
+        await m.load()
+        let beat = Task { await m.runPresence() }
+        #expect(await Wait.until { time.waiterCount == 1 })
+        fake.gone = true
+        time.advance(by: .seconds(30))
+        await beat.value                     // returns by itself
+        #expect(m.closed == .noAccess && fake.openCalls.count == 2)
+    }
+
+    @Test func openingTheChatOfAGoneGroupSaysSoInsteadOfOfferingRetry() async {
+        let fake = Fake(); fake.gone = true; let m = model(fake)
+        await m.load()
+        #expect(m.closed == .noAccess && m.phase != .failed)
+    }
+
+    @Test func otherErrorsDoNotCloseTheChat() async {
+        #expect(!ChatLogic.isNoAccess(Fake.Boom()))
+        #expect(!ChatLogic.isNoAccess(PostgrestError(code: "42501", message: "permission denied for function get_group_messages")))
+        #expect(!ChatLogic.isNoAccess(PostgrestError(code: "GC429", message: "You're sending messages too fast")))
+        #expect(ChatLogic.isNoAccess(Self.noAccess))
     }
 
     // MARK: First page and paging

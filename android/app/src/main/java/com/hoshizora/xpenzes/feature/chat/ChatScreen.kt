@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -96,7 +97,7 @@ import java.time.LocalDate
 
 /** Group chat (specs/group-chat.md). [title] is the group's display name, same as group detail. */
 @Composable
-fun ChatScreen(groupId: String, title: String, userId: String?, onBack: () -> Unit) {
+fun ChatScreen(groupId: String, title: String, userId: String?, onBack: () -> Unit, onGroupGone: () -> Unit) {
     val context: Context = LocalContext.current.applicationContext
     val vm: ChatViewModel = viewModel(key = "chat-$groupId") {
         ChatViewModel(groupId, userId, online = ChatConnectivity.online(context), directoryApi = SupabaseMentionDirectoryApi)
@@ -108,7 +109,27 @@ fun ChatScreen(groupId: String, title: String, userId: String?, onBack: () -> Un
         onPauseOrDispose { vm.onPause() }
     }
     KeepWindowStill()
-    ChatContent(state, title, userId, onBack, vm)
+    val closed = state.closed
+    if (closed == null) ChatContent(state, title, userId, onBack, vm) else ClosedNotice(closed, title, onGroupGone)
+}
+
+/** Rule 20. The group screen behind the chat is gone too, so every way out leads to the groups list. */
+@Composable
+private fun ClosedNotice(reason: ChatClosed, title: String, onLeave: () -> Unit) {
+    BackHandler(onBack = onLeave)
+    Column(Modifier.fillMaxSize().testTag("chat_screen")) {
+        TopBar(title, onLeave)
+        Column(
+            Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                str(if (reason == ChatClosed.Deleted) R.string.this_group_was_deleted else R.string.this_group_was_deleted_or_youre_no_longer_in_it),
+                color = XpenzesColors.text, textAlign = TextAlign.Center, modifier = Modifier.testTag("chat_closed"),
+            )
+            LinkButton(str(R.string.back_to_groups), "chat_closed_back", onLeave)
+        }
+    }
 }
 
 @Composable
@@ -120,7 +141,7 @@ private fun ChatContent(state: ChatUiState, title: String, me: String?, onBack: 
     var stickToBottom by remember { mutableStateOf(true) }
 
     Column(Modifier.fillMaxSize().imePadding().testTag("chat_screen")) {
-        TopBar(title, state.muted, onBack, vm::toggleMute)
+        TopBar(title, onBack) { MuteButton(state.muted, vm::toggleMute) }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (state.phase) {
                 ChatUiState.Phase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -172,20 +193,25 @@ private fun ChatContent(state: ChatUiState, title: String, me: String?, onBack: 
 }
 
 @Composable
-private fun TopBar(title: String, muted: Boolean, onBack: () -> Unit, onToggleMute: () -> Unit) {
+private fun TopBar(title: String, onBack: () -> Unit, action: @Composable () -> Unit = {}) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
         IconButton(onClick = onBack, modifier = Modifier.testTag("back_button")) {
             Icon(Icons.Filled.ArrowBack, contentDescription = str(R.string.back), tint = XpenzesColors.text)
         }
         Text(title, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = XpenzesColors.text,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        IconButton(
-            onClick = onToggleMute,
-            modifier = Modifier.testTag("chat_mute_toggle").semantics { contentDescription = if (muted) str(R.string.unmute) else str(R.string.mute) },
-        ) {
-            Icon(if (muted) BellOff else Icons.Filled.Notifications, contentDescription = null,
-                tint = if (muted) XpenzesColors.textMuted else XpenzesColors.accent)
-        }
+        action()
+    }
+}
+
+@Composable
+private fun MuteButton(muted: Boolean, onToggle: () -> Unit) {
+    IconButton(
+        onClick = onToggle,
+        modifier = Modifier.testTag("chat_mute_toggle").semantics { contentDescription = if (muted) str(R.string.unmute) else str(R.string.mute) },
+    ) {
+        Icon(if (muted) BellOff else Icons.Filled.Notifications, contentDescription = null,
+            tint = if (muted) XpenzesColors.textMuted else XpenzesColors.accent)
     }
 }
 

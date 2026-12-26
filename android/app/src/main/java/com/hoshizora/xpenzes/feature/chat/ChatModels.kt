@@ -65,11 +65,20 @@ object ChatValidation {
 object ChatErrors {
     const val RATE_LIMIT_CODE = "GC429"
 
-    /** The only server error the app branches on (rule 4). */
+    /** Rule 4. */
     fun isRateLimit(code: String?): Boolean = code == RATE_LIMIT_CODE
 
     fun isRateLimit(e: Throwable): Boolean =
         e is io.github.jan.supabase.postgrest.exception.PostgrestRestException && isRateLimit(e.code)
+
+    /**
+     * The chat calls answer 42501 "You can only ..." to a signed-in user who isn't an accepted member,
+     * also when the group no longer exists (rule 20). Other 42501s (a lost session) say something else.
+     */
+    fun isNoAccess(code: String?, message: String?): Boolean = code == "42501" && message?.startsWith("You can only") == true
+
+    fun isNoAccess(e: Throwable): Boolean =
+        e is io.github.jan.supabase.postgrest.exception.PostgrestRestException && isNoAccess(e.code, e.error)
 }
 
 /** Page, edit and realtime merging (rules 7, 8). Lists are oldest first. */

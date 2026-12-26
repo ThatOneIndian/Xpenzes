@@ -224,6 +224,13 @@ enum ChatLogic {
         return .other
     }
 
+    /// The chat calls answer 42501 "You can only ..." to a signed-in user who isn't an accepted member,
+    /// also when the group no longer exists (rule 20). Other 42501s (a lost session) say something else.
+    static func isNoAccess(_ error: Error) -> Bool {
+        guard let error = error as? PostgrestError else { return false }
+        return error.code == "42501" && error.message.hasPrefix("You can only")
+    }
+
     static func rateLimitMessage() -> String {
         String(localized: "You're sending messages too fast. Wait a moment and try again.", bundle: .ui)
     }

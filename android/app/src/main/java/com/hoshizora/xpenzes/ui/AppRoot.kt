@@ -352,6 +352,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                         title = entry.arguments?.getString("name").orEmpty(),
                         userId = userId,
                         onBack = { navController.popBackStack() },
+                        onGroupGone = { navController.navigate("groups/list") { popUpTo("groups/list") { inclusive = true } } },
                     )
                 }
             }
