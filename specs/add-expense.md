@@ -211,5 +211,6 @@ RPCs `create_expense_with_splits`, `update_expense_with_splits`, `get_extra_unit
 - [x] iOS: splitMath.json + acceptance numbers 1/2/3/5 + validation order + drafts tested
 - [x] Android: the same tests pass
 - [x] Rule 17 (shares): fixtures pass on both; step 10 walked on simulator and emulator 2026-12-22, except saving a three-person split
+- [x] Rule 18 (turns): extraUnits.json passes on both; walked on simulator and emulator with a three-person group on the local backend 2026-12-26
 - [ ] Acceptance flow on devices with a real group (needs accounts)
 - [x] Spec updated
