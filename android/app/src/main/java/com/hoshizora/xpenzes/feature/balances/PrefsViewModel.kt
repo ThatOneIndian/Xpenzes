@@ -66,11 +66,13 @@ class PrefsViewModel(app: Application) : AndroidViewModel(app) {
                 filter { eq("id", userId) }
             }.decodeSingleOrNull<HomeRow>()
         }.getOrNull()
-        // Unreadable (offline): keep the last known one.
-        val home = if (row != null) Currency.of(row.homeCurrency) else _prefs.value.homeCurrency
-        _prefs.update { it.copy(homeCurrency = home) }
         val fresh = rates.await()
-        _prefs.update { it.copy(rates = fresh, loadedFor = userId) }
+        // Currency and rates change together: a new currency at old rates shows wrong totals.
+        _prefs.update {
+            // Unreadable (offline): keep the last known currency.
+            val home = if (row != null) Currency.of(row.homeCurrency) else it.homeCurrency
+            it.copy(homeCurrency = home, rates = fresh, loadedFor = userId)
+        }
         if (row != null) save(userId)
     }
 

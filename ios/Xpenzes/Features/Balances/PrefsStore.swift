@@ -36,11 +36,11 @@ final class PrefsStore {
         let row: Row? = try? await Backend.client.from("profiles")
             .select("home_currency").eq("id", value: userID).single()
             .execute().value
-        guard !Task.isCancelled else { return } // signed out meanwhile
-        // Unreadable (offline): keep the last known one.
-        if let row { homeCurrency = Currency(code: row.home_currency) }
         let fresh = await ratesTask
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return } // signed out meanwhile
+        // Currency and rates change together: a new currency at old rates shows wrong totals.
+        // Unreadable (offline): keep the last known currency.
+        if let row { homeCurrency = Currency(code: row.home_currency) }
         rates = fresh
         loadedFor = userID
         if row != nil { save(userID: userID) }
