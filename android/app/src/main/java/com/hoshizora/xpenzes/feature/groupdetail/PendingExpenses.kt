@@ -18,6 +18,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.core.money.RatesToUsd
 import com.hoshizora.xpenzes.feature.addexpense.ChargedAmount
 import com.hoshizora.xpenzes.feature.addexpense.ExpenseMath
+import com.hoshizora.xpenzes.feature.addexpense.ExtraUnits
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import com.hoshizora.xpenzes.feature.balances.PairDebt
 import com.hoshizora.xpenzes.feature.balances.Prefs
@@ -119,6 +121,7 @@ data class FinalizeForm(
     val amount: String = ExpenseMath.text(expense.amount, expense.currency),
     val charged: String = "",
     val chargedEdited: Boolean = false,
+    val extraUnits: ExtraUnits = ExtraUnits(),
 ) {
     val currency: Currency get() = expense.currency
     /** Rule 5.1: the final amount (an expression's result), or null when it isn't a positive number. */
@@ -128,7 +131,8 @@ data class FinalizeForm(
 
     /** Rule 5.3. */
     val newShares: Map<String, BigDecimal> get() {
-        val units = ExpenseMath.finalizeShares(oldShares.map { (id, a) -> id to a.movePointRight(currency.decimals).toLong() }, finalTotalUnits)
+        val units = ExpenseMath.finalizeShares(oldShares.map { (id, a) -> id to a.movePointRight(currency.decimals).toLong() }, finalTotalUnits,
+            extraUnits.turnOrder(oldShares.map { it.first }, currency))
         return oldShares.associate { (id, _) -> id to ExpenseMath.decimal(units[id] ?: 0L, currency) }
     }
 
@@ -195,6 +199,7 @@ fun PendingNote(note: PendingLogic.PairNote, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FinalizeSheet(
+    groupId: String,
     expense: GroupExpense,
     data: GroupDetailData,
     me: String?,
@@ -204,6 +209,10 @@ fun FinalizeSheet(
     onFinalized: () -> Unit,
 ) {
     var form by remember(expense.id) { mutableStateOf(FinalizeForm.of(expense, data.shares, data.members.map { it.userId })) }
+    LaunchedEffect(expense.id) {
+        val extras = ExtraUnits.load(groupId, excluding = expense.id)
+        form = form.copy(extraUnits = extras)
+    }
     var saving by remember { mutableStateOf(false) }
     var alert by remember { mutableStateOf<Pair<String, String>?>(null) }
     val scope = rememberCoroutineScope()

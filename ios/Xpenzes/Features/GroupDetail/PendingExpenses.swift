@@ -85,6 +85,8 @@ final class FinalizeModel {
     /// Every split row of the expense (zeros too), in member order.
     let oldShares: [(id: UUID, amount: Decimal)]
 
+    /// add-expense.md rule 18; the sheet loads it.
+    var extraUnits = ExtraUnits()
     var amountText: String
     private(set) var chargedText = ""
     private(set) var chargedEdited = false
@@ -120,7 +122,8 @@ final class FinalizeModel {
     var newShares: [UUID: Decimal] {
         let factor = ExpenseMath.unitFactor(currency)
         let old = oldShares.map { (id: $0.id.uuidString, units: NSDecimalNumber(decimal: $0.amount * factor).intValue) }
-        let units = ExpenseMath.finalizeShares(old, finalTotalUnits: finalTotalUnits)
+        let units = ExpenseMath.finalizeShares(old, finalTotalUnits: finalTotalUnits,
+                                               turnOrder: extraUnits.turnOrder(old.map(\.id), currency: currency))
         return Dictionary(uniqueKeysWithValues: oldShares.map { ($0.id, ExpenseMath.decimal(units: units[$0.id.uuidString] ?? 0, currency: currency)) })
     }
 
@@ -185,14 +188,16 @@ struct FinalizeExpenseSheet: View {
     @Environment(PrefsStore.self) private var prefs
     @Environment(\.dismiss) private var dismiss
     @State private var model: FinalizeModel
+    let groupID: UUID
     let members: [GroupMember]
     let me: UUID?
     let onEditSplit: () -> Void
     let onFinalized: () -> Void
 
-    init(expense: GroupExpense, shares: [ExpenseShare], members: [GroupMember], me: UUID?,
+    init(groupID: UUID, expense: GroupExpense, shares: [ExpenseShare], members: [GroupMember], me: UUID?,
          onEditSplit: @escaping () -> Void, onFinalized: @escaping () -> Void) {
         _model = State(initialValue: FinalizeModel(expense: expense, shares: shares, memberOrder: members.map(\.userID)))
+        self.groupID = groupID
         self.members = members
         self.me = me
         self.onEditSplit = onEditSplit
@@ -287,6 +292,7 @@ struct FinalizeExpenseSheet: View {
             .navigationTitle("Finalize \(model.expense.description)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } } }
+            .task { model.extraUnits = await ExtraUnits.load(groupID: groupID, excluding: model.expense.id) }
             .onChange(of: model.done) { _, done in
                 if done {
                     dismiss()

@@ -195,9 +195,10 @@ enum ReceiptLogic {
     }
 
     /// Shared items split equally among their assignees; tax + tip spread proportionally to item
-    /// spend (or equally); leftover minor units go to the largest remainders (ties: earlier
-    /// member) so shares sum to the rounded total. Unassigned items are ignored.
-    static func split(items: [ReceiptItem], tax: Decimal, tip: Decimal, distribution: ExtraDistribution, currency: Currency) -> Split {
+    /// spend (or equally); leftover minor units go to the largest remainders (ties:
+    /// `turnOrder`, else first assigned) so shares sum to the rounded total. Unassigned items are ignored.
+    static func split(items: [ReceiptItem], tax: Decimal, tip: Decimal, distribution: ExtraDistribution, currency: Currency,
+                      turnOrder: [String] = []) -> Split {
         var order: [String] = []
         var itemTotals: [String: Decimal] = [:]
         for item in items where !item.assigned.isEmpty {
@@ -227,8 +228,10 @@ enum ReceiptLogic {
             return (id, floored, raw - floored)
         }
         var remainder = targetUnits - entries.reduce(Decimal(0)) { $0 + $1.units }
+        let turns = entries.map { turnOrder.firstIndex(of: $0.id) ?? -1 }
         let byFraction = entries.indices.sorted { a, b in
-            entries[a].fraction != entries[b].fraction ? entries[a].fraction > entries[b].fraction : a < b
+            if entries[a].fraction != entries[b].fraction { return entries[a].fraction > entries[b].fraction }
+            return turns[a] != turns[b] ? turns[a] < turns[b] : a < b
         }
         for i in byFraction where remainder > 0 {
             entries[i].units += 1

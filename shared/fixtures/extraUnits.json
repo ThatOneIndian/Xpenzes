@@ -1,0 +1,30 @@
+{
+  "function": "ExtraUnits.turnOrder + equalShares / splitUnitsByWeight / finalizeShares",
+  "description": "Who takes the extra minor units of an uneven split (specs/add-expense.md rule 18). members are in group member order; extra is how many units each member has paid above (+) or below (-) their exact share so far, as get_extra_units returns it (missing = 0). turnOrder: lowest extra first, ties in member order. splits: one new expense among involved; mode equal, or shares with the numbers of shares as weights. finalize: oldShares of a pending expense re-split at finalTotalUnits.",
+  "turnOrder": [
+    { "name": "nothing yet: member order", "members": ["a", "b", "c"], "extra": {}, "expected": ["a", "b", "c"] },
+    { "name": "a paid the last extra cent", "members": ["a", "b", "c"], "extra": { "a": "0.666667", "b": "-0.333333", "c": "-0.333333" }, "expected": ["b", "c", "a"] },
+    { "name": "furthest behind first", "members": ["a", "b", "c"], "extra": { "a": "0.333333", "b": "0.333333", "c": "-0.666667" }, "expected": ["c", "a", "b"] },
+    { "name": "a full round is even again", "members": ["a", "b", "c"], "extra": { "a": "0.000000", "b": "0.000000", "c": "0.000000" }, "expected": ["a", "b", "c"] },
+    { "name": "a new member counts as 0", "members": ["a", "b", "new"], "extra": { "a": "2.5", "b": "-2.5" }, "expected": ["b", "new", "a"] },
+    { "name": "compared as numbers, not text", "members": ["a", "b"], "extra": { "a": "-9.5", "b": "-10.5" }, "expected": ["b", "a"] }
+  ],
+  "splits": [
+    { "name": "10.00 three ways, first time", "members": ["a", "b", "c"], "involved": ["a", "b", "c"], "extra": {}, "mode": "equal", "totalUnits": 1000, "expected": { "a": 334, "b": 333, "c": 333 } },
+    { "name": "10.00 three ways, b's turn", "members": ["a", "b", "c"], "involved": ["a", "b", "c"], "extra": { "a": "0.666667", "b": "-0.333333", "c": "-0.333333" }, "mode": "equal", "totalUnits": 1000, "expected": { "a": 333, "b": 334, "c": 333 } },
+    { "name": "two extra units go to the two furthest behind", "members": ["a", "b", "c"], "involved": ["a", "b", "c"], "extra": { "a": "0.666667", "b": "-0.333333", "c": "-0.333333" }, "mode": "equal", "totalUnits": 1001, "expected": { "a": 333, "b": 334, "c": 334 } },
+    { "name": "someone not involved can't take it", "members": ["a", "b", "c"], "involved": ["a", "c"], "extra": { "b": "-3", "a": "1", "c": "2" }, "mode": "equal", "totalUnits": 1001, "expected": { "a": 501, "b": 0, "c": 500 } },
+    { "name": "even split ignores the turn", "members": ["a", "b"], "involved": ["a", "b"], "extra": { "a": "-5", "b": "5" }, "mode": "equal", "totalUnits": 1000, "expected": { "a": 500, "b": 500 } },
+    { "name": "shares: the tie between b and c goes to c", "members": ["a", "b", "c"], "involved": ["a", "b", "c"], "extra": { "b": "0.5", "c": "-0.5" }, "mode": "shares", "weights": { "a": "2", "b": "1", "c": "1" }, "totalUnits": 1002, "expected": { "a": 501, "b": 250, "c": 251 } },
+    { "name": "shares: the larger remainder still wins over the turn", "members": ["a", "b"], "involved": ["a", "b"], "extra": { "a": "9", "b": "-9" }, "mode": "shares", "weights": { "a": "2", "b": "1" }, "totalUnits": 1001, "expected": { "a": 667, "b": 334 } }
+  ],
+  "finalize": [
+    { "name": "new total: by turn", "members": ["a", "b", "c"], "extra": { "a": "0.666667", "b": "-0.333333", "c": "-0.333333" }, "oldShares": { "a": 4000, "b": 4000, "c": 4000 }, "finalTotalUnits": 13201, "expected": { "a": 4400, "b": 4401, "c": 4400 } },
+    { "name": "same total: shares stay as they were", "members": ["a", "b", "c"], "extra": { "a": "0.666667", "b": "-0.333333", "c": "-0.333333" }, "oldShares": { "a": 4001, "b": 4000, "c": 4000 }, "finalTotalUnits": 12001, "expected": { "a": 4001, "b": 4000, "c": 4000 } }
+  ],
+  "savedEqual": [
+    { "name": "same people and total: kept", "saved": { "a": 333, "b": 334, "c": 333 }, "involved": ["a", "b", "c"], "totalUnits": 1000, "expected": { "a": 333, "b": 334, "c": 333 } },
+    { "name": "new total: split again", "saved": { "a": 333, "b": 334, "c": 333 }, "involved": ["a", "b", "c"], "totalUnits": 1001, "expected": { "a": 334, "b": 334, "c": 333 } },
+    { "name": "other people: split again", "saved": { "a": 333, "b": 334, "c": 333 }, "involved": ["b", "c"], "totalUnits": 1000, "expected": { "b": 500, "c": 500 } }
+  ]
+}

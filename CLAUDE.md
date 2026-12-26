@@ -68,7 +68,8 @@ comes back and every ❌ is fixed:
 - **Money is never Double/Float.** Swift `Decimal` or integer minor units; Kotlin `BigDecimal`
   or `Long` minor units. JPY and TWD have 0 decimal places, USD/EUR/GBP have 2.
 - Splits must sum exactly to the total. Leftover units go to the largest fractional remainders;
-  ties go to the earlier member in list order (see `shared/fixtures/splitMath.json`).
+  ties go to whoever is next in turn (`specs/add-expense.md` rule 18), else the earlier member in list
+  order (see `shared/fixtures/splitMath.json`, `extraUnits.json`).
 - Expense writes go through the RPCs (`create_expense_with_splits`,
   `update_expense_with_splits`, `delete_expense`), never direct table inserts.
 - Same accessibility identifiers on both platforms, snake_case

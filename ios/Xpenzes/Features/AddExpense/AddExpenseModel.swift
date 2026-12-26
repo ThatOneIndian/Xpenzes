@@ -81,6 +81,7 @@ enum AddExpenseAPI {
         }
         let rows: [Row] = try await Backend.client.from("group_members")
             .select("user_id, profiles(full_name)").eq("group_id", value: groupID).eq("status", value: "accepted")
+            .order("id", ascending: true) // the group's member order
             .execute().value
         return rows.map { Member(id: $0.user_id, fullName: $0.profiles?.full_name?.nilIfBlank ?? String(localized: "Unknown User", bundle: .ui)) }
     }
@@ -201,6 +202,9 @@ final class AddExpenseModel {
 
     /// Set by `load`; tests set it directly.
     var members: [AddExpenseAPI.Member] = []
+    /// Rule 18: who takes the extra units next, and the edited expense's own equal shares.
+    var extraUnits = ExtraUnits()
+    private var savedEqual: SavedEqualShares?
     private(set) var isLoading = true
     private(set) var isSaving = false
     private(set) var notFound = false
@@ -324,6 +328,11 @@ final class AddExpenseModel {
 
     var memberOrder: [String] { members.map { $0.id.uuidString } }
     var involvedInOrder: [String] { members.filter { involved.contains($0.id) }.map { $0.id.uuidString } }
+    var turnOrder: [String] { extraUnits.turnOrder(memberOrder, currency: currency) }
+    private var involvedInTurn: [String] {
+        let ids = Set(involvedInOrder)
+        return turnOrder.filter(ids.contains)
+    }
     private var customByString: [String: String] {
         Dictionary(uniqueKeysWithValues: customAmounts.map { ($0.key.uuidString, $0.value) })
     }
@@ -352,8 +361,8 @@ final class AddExpenseModel {
         let result: [String: String]? = switch mode {
         case .equal, .shares: nil
         case .custom: ExpenseMath.splitRemaining(amountText: amountText, customAmounts: customByString,
-                                                 involved: involvedInOrder, currency: currency)
-        case .percent: ExpenseMath.percentSplitRemaining(percentByString, involved: involvedInOrder)
+                                                 involved: involvedInTurn, currency: currency)
+        case .percent: ExpenseMath.percentSplitRemaining(percentByString, involved: involvedInTurn)
         }
         guard let result else { return nil }
         return Dictionary(uniqueKeysWithValues: result.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } })
@@ -374,10 +383,14 @@ final class AddExpenseModel {
                                                                          totalUnits: totalUnits, currency: currency) {
             return Dictionary(uniqueKeysWithValues: partial.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } })
         }
-        let rows = ExpenseMath.splitsForSave(memberIDs: memberOrder, involved: Set(involvedInOrder), mode: mode,
-                                             customAmounts: customByString, totalUnits: totalUnits, currency: currency,
-                                             percents: percentByString, shareCounts: sharesByString)
-        return Dictionary(uniqueKeysWithValues: rows.compactMap { row in UUID(uuidString: row.id).map { ($0, row.amount) } })
+        return Dictionary(uniqueKeysWithValues: splitsForSave.compactMap { row in UUID(uuidString: row.id).map { ($0, row.amount) } })
+    }
+
+    private var splitsForSave: [(id: String, amount: Decimal)] {
+        ExpenseMath.splitsForSave(memberIDs: memberOrder, involved: Set(involvedInOrder), mode: mode,
+                                  customAmounts: customByString, totalUnits: totalUnits, currency: currency,
+                                  percents: percentByString, shareCounts: sharesByString,
+                                  turnOrder: turnOrder, savedEqual: savedEqual)
     }
 
     /// Rules 13 and 16: an operator key adds its symbol to the focused field.
@@ -404,7 +417,9 @@ final class AddExpenseModel {
         do {
             // specs/group-currency.md rule 4: new expenses start in the group's default (best effort).
             let groupDefault: Task<Currency?, Never>? = expenseID == nil && copyFrom == nil ? Task { await GroupCurrency.load(groupID: groupID) } : nil
+            async let extras = ExtraUnits.load(groupID: groupID, excluding: expenseID)
             members = try await AddExpenseAPI.members(groupID: groupID)
+            extraUnits = await extras
             if let expenseID {
                 guard let existing = try await AddExpenseAPI.expense(id: expenseID) else {
                     notFound = true
@@ -435,7 +450,7 @@ final class AddExpenseModel {
         }
     }
 
-    private func apply(_ e: AddExpenseAPI.Existing) {
+    func apply(_ e: AddExpenseAPI.Existing) {
         let memberIDs = Set(members.map(\.id))
         let shares = e.shares.filter { $0.amount > 0 && memberIDs.contains($0.userID) }
         description = e.description
@@ -458,6 +473,8 @@ final class AddExpenseModel {
         if ExpenseMath.looksEqual(units) {
             mode = .equal
             customAmounts = [:]
+            savedEqual = SavedEqualShares(currency: e.currency, units: Dictionary(
+                zip(shares.map(\.userID.uuidString), units), uniquingKeysWith: { a, _ in a }))
         } else {
             mode = .custom
             customAmounts = Dictionary(uniqueKeysWithValues: shares.map { ($0.userID, ExpenseMath.text($0.amount, e.currency)) })
@@ -609,9 +626,7 @@ final class AddExpenseModel {
         }
         isSaving = true
         defer { isSaving = false }
-        let splits = ExpenseMath.splitsForSave(memberIDs: memberOrder, involved: Set(involvedInOrder), mode: mode,
-                                               customAmounts: customByString, totalUnits: totalUnits, currency: currency,
-                                               percents: percentByString, shareCounts: sharesByString)
+        let splits = splitsForSave
         // Rule 9: upload a new receipt photo first; if that fails, still save the expense.
         var newReceiptPath: String?
         var photoFailed = false

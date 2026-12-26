@@ -69,7 +69,7 @@ object ExpenseMath {
 
     fun decimal(units: Long, currency: Currency): BigDecimal = BigDecimal(units).movePointLeft(currency.decimals)
 
-    /** Rule 3: base share each; the first `remainder` involved members (list order) get one more. */
+    /** Rule 3: base share each; the first `remainder` of [involved] (in turn order, rule 18) get one more. */
     fun equalShares(totalUnits: Long, involved: List<String>): Map<String, Long> {
         if (involved.isEmpty()) return emptyMap()
         val base = totalUnits / involved.size
@@ -129,7 +129,7 @@ object ExpenseMath {
     /**
      * Rule 14, "Split remaining" in custom mode: what's left of the subtotal (whole minor units) goes
      * evenly to the involved members with a blank amount, or, when nobody is blank, on top of
-     * everyone involved. Odd units go to the earlier members (rule 3). Returns the custom texts it
+     * everyone involved. Odd units go to the first of [involved] (rule 3). Returns the custom texts it
      * sets, or null when the button isn't offered.
      */
     fun splitRemaining(amountText: String, custom: Map<String, String>, involved: List<String>, currency: Currency): Map<String, String>? {
@@ -254,13 +254,18 @@ object ExpenseMath {
         return null
     }
 
-    /** Rule 5: a split row for every member, in member order; not involved = 0. */
+    /**
+     * Rule 5: a split row for every member, in member order; not involved = 0. Extra units go by
+     * [turnOrder] (rule 18; member order without it); [savedEqual] is kept while it still fits.
+     */
     fun splitsForSave(memberIds: List<String>, involved: Set<String>, mode: SplitMode, custom: Map<String, String>,
                       totalUnits: Long, currency: Currency, percents: Map<String, String> = emptyMap(),
-                      shareCounts: Map<String, String> = emptyMap()): List<Pair<String, BigDecimal>> {
-        val inOrder = memberIds.filter { it in involved }
+                      shareCounts: Map<String, String> = emptyMap(), turnOrder: List<String> = memberIds,
+                      savedEqual: SavedEqualShares? = null): List<Pair<String, BigDecimal>> {
+        val inOrder = turnOrder.filter { it in involved }
         val units = when (mode) {
-            SplitMode.EQUAL -> equalShares(totalUnits, inOrder)
+            SplitMode.EQUAL -> savedEqual?.takeIf { it.matches(inOrder.toSet(), totalUnits, currency) }?.units
+                ?: equalShares(totalUnits, inOrder)
             SplitMode.CUSTOM -> splitUnitsByWeight(totalUnits, inOrder.map { it to (amount(custom[it].orEmpty(), currency) ?: BigDecimal.ZERO) })
             // Rule 15.3: the percentages are weights, so shares always sum to the total (tax included).
             SplitMode.PERCENT -> splitUnitsByWeight(totalUnits, inOrder.map { it to (Money.parseInput(percents[it]) ?: BigDecimal.ZERO) })
@@ -277,12 +282,15 @@ object ExpenseMath {
     /**
      * specs/pending-expenses.md rule 5.3 (shared/fixtures/pendingExpense.json): shares when a pending
      * expense is finalized at [finalTotalUnits]. Non-zero shares within one unit of each other were an
-     * equal split, so split equally again (leftover units to the earlier members); otherwise the old
-     * shares are the weights. Members at 0 stay at 0.
+     * equal split, so split equally again (unchanged when the total is); otherwise the old shares are
+     * the weights. Members at 0 stay at 0. Extra units go by [turnOrder] (add-expense.md rule 18).
      */
-    fun finalizeShares(oldShares: List<Pair<String, Long>>, finalTotalUnits: Long): Map<String, Long> {
-        val involved = oldShares.filter { it.second > 0 }
-        val shares = if (looksEqual(involved.map { it.second })) equalShares(finalTotalUnits, involved.map { it.first })
+    fun finalizeShares(oldShares: List<Pair<String, Long>>, finalTotalUnits: Long,
+                       turnOrder: List<String> = oldShares.map { it.first }): Map<String, Long> {
+        val old = oldShares.toMap()
+        val involved = turnOrder.mapNotNull { id -> old[id]?.takeIf { it > 0 }?.let { id to it } }
+        val shares = if (involved.sumOf { it.second } == finalTotalUnits) old
+            else if (looksEqual(involved.map { it.second })) equalShares(finalTotalUnits, involved.map { it.first })
             else splitUnitsByWeight(finalTotalUnits, involved.map { it.first to BigDecimal(it.second) })
         return oldShares.associate { (id, _) -> id to (shares[id] ?: 0L) }
     }

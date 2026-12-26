@@ -28,7 +28,7 @@ expense.
    Item prices, tax and tip that aren't a positive number count as 0 (never negative).
 7. Shares (`calculateMemberSplits`): shared items split equally among their assignees;
    tax and tip spread proportionally to item spend (or equally if chosen); leftover minor
-   units distributed so shares sum exactly; unassigned items are ignored.
+   units go to the largest remainders, ties by turn (`add-expense.md` rule 18), so shares sum exactly; unassigned items are ignored.
 8. Result fills Add Expense: total, currency, custom split amounts, description = merchant,
    category guessed from the merchant, and the photo to upload with the expense.
 

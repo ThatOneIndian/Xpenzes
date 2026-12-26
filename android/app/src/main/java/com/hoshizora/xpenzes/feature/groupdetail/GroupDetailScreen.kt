@@ -324,7 +324,7 @@ fun GroupDetailScreen(
             onDelete = { vm.deleteExpense(e, undoWindow); selected = null }, onFinalize = { selected = null; finalizing = e })
     }
     finalizing?.let { e ->
-        if (data != null) FinalizeSheet(e, data, me, prefs, onDismiss = { finalizing = null },
+        if (data != null) FinalizeSheet(groupId, e, data, me, prefs, onDismiss = { finalizing = null },
             onEditSplit = { finalizing = null; onAddExpense(groupId, e.id) },
             onFinalized = { finalizing = null; vm.load() })
     }

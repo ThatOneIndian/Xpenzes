@@ -28,9 +28,9 @@ optional note (`expense-notes.md`).
    subtotal before tax: total units = round((amount × (1 + tax% / 100)) × factor), half away
    from zero (verified in legacy). Custom amounts are entered pre-tax and checked against the
    subtotal.
-3. **Equal**: base share = floor(total / n); the first `remainder` involved members, in group
-   member order, get one extra unit. (Legacy used the order members were toggled in; member
-   order is deterministic and what this spec always said.)
+3. **Equal**: base share = floor(total / n); `remainder` involved members get one extra unit each,
+   **taking turns** (rule 18). In a group with no uneven splits yet that is the first members in
+   group member order (oldest membership first).
 4. **Custom**: `splitUnitsByWeight(totalUnits, entered amounts as weights)`, so shares scale
    with tax and always sum exactly.
 5. Send a split row for **every** group member; members not involved get 0.
@@ -92,7 +92,7 @@ optional note (`expense-notes.md`).
     unit is left (subtotal minus the typed amounts, rounded down to whole units).
     1. If any involved member's amount is blank, the units left are split evenly among those
        blank members. Otherwise they are added evenly on top of every involved member's amount.
-    2. Odd units go to the earlier members in member order (rule 3), so it always ends at
+    2. Odd units go by turn (rule 18), so it always ends at
        "All allocated ✓" (anything below one unit, from amounts typed with extra decimals, is
        within rule 1's 0.01 tolerance). JPY stays whole.
     3. Amounts stay pre-tax (rule 2); typed amounts with extra decimals keep them.
@@ -141,11 +141,31 @@ optional note (`expense-notes.md`).
        and no Split remaining.
     5. Only the amounts are saved, so editing opens in Custom (or Equal) with those amounts, like
        rule 15.5. New-expense drafts keep the mode and the numbers.
+18. **Taking turns with the extra unit** (decided 2026-12-27; before, it always went to the first
+    members): when a total doesn't divide evenly, the extra cent (or yen) goes to whoever is
+    furthest behind in this group and currency.
+    1. *Extra so far* = the sum, over the group's saved expenses in that currency, of a member's share
+       minus their exact share, in minor units. After 3.34 / 3.33 / 3.33 it is +0.67 / -0.33 / -0.33.
+       Nothing is stored: `get_extra_units` works it out, so edits, deletes, expenses from older app
+       versions and everything from before this rule count. Pending expenses count too; payments don't.
+    2. The split mode isn't saved, so members of one expense whose shares are **within one unit of each
+       other** are taken to have had the same exact share (their average): all of 3.34 / 3.33 / 3.33,
+       or only the two singles of 5.01 / 2.51 / 2.50. A chain (1.00 / 1.01 / 1.02) doesn't count.
+    3. *Turn order* = lowest extra so far first, ties in group member order. Equal splits and Split
+       remaining (rule 14, also in %) give their odd units in that order; in %, Shares, Custom and
+       receipts the largest fractional remainder still comes first and turn order only breaks ties.
+    4. **Editing** leaves the expense itself out of the extra so far. An equal split whose people,
+       currency and total are unchanged keeps its saved shares, so fixing a typo never moves a cent.
+    5. The preview shows what will be saved. The turn is read when the screen opens; if that fails
+       (offline), member order is used. Two people adding at the same moment may give the
+       same person the extra unit twice; later expenses even it out.
+    6. **Repeating** expenses take turns as well: the server swaps the extra units between
+       members with (almost) equal shares each time it creates one.
 - **Several people paying**: the "Paid by" picker's last entry; see [multiple-payers](multiple-payers.md).
 
 ## Data
 `group_members` (accepted) + `profiles`, `expenses`, `expense_splits`, storage `receipts`;
-RPCs `create_expense_with_splits`, `update_expense_with_splits`.
+RPCs `create_expense_with_splits`, `update_expense_with_splits`, `get_extra_units`.
 
 ## Accessibility IDs
 `expense_description_field`, `expense_amount_field`, `currency_picker`, `charged_amount_field`, `payer_picker`,
@@ -159,9 +179,10 @@ RPCs `create_expense_with_splits`, `update_expense_with_splits`.
 `expense_not_found_ok_button`, screen `add_expense_screen`
 
 ## Acceptance flow
-1. In a 3-person USD group add "Pizza" 10.00, equal → shares 3.34 / 3.33 / 3.33, first
-   member gets the extra cent.
-2. Add 1000 JPY three ways → 334 / 333 / 333, no decimals shown anywhere.
+1. In a new 3-person USD group add "Pizza" 10.00, equal → shares 3.34 / 3.33 / 3.33, first
+   member gets the extra cent. Add it twice more → the second member, then the third. Edit the
+   second one's description → its shares don't change.
+2. Add 1000 JPY three ways → 334 / 333 / 333 (yen take turns separately), no decimals shown anywhere.
 3. Custom 33.33 / 33.33 / 33.34 with 8.25% tax → total 108.25, shares sum to 108.25.
 4. Type a description, leave, come back → draft restored. Save → draft gone.
 5. Custom amounts that don't add up → "Unbalanced Split" with the remaining amount.
@@ -190,5 +211,6 @@ RPCs `create_expense_with_splits`, `update_expense_with_splits`.
 - [x] iOS: splitMath.json + acceptance numbers 1/2/3/5 + validation order + drafts tested
 - [x] Android: the same tests pass
 - [x] Rule 17 (shares): fixtures pass on both; step 10 walked on simulator and emulator 2026-12-22, except saving a three-person split
+- [x] Rule 18 (turns): extraUnits.json passes on both; walked on simulator and emulator with a three-person group on the local backend 2026-12-26
 - [ ] Acceptance flow on devices with a real group (needs accounts)
 - [x] Spec updated
