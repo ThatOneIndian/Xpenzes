@@ -118,7 +118,7 @@ fun ChatScreen(groupId: String, title: String, userId: String?, onBack: () -> Un
 private fun ClosedNotice(reason: ChatClosed, title: String, onLeave: () -> Unit) {
     BackHandler(onBack = onLeave)
     Column(Modifier.fillMaxSize().testTag("chat_screen")) {
-        TopBar(title, onLeave)
+        TopBar(title, onBack = null)
         Column(
             Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -193,10 +193,14 @@ private fun ChatContent(state: ChatUiState, title: String, me: String?, onBack: 
 }
 
 @Composable
-private fun TopBar(title: String, onBack: () -> Unit, action: @Composable () -> Unit = {}) {
+private fun TopBar(title: String, onBack: (() -> Unit)?, action: @Composable () -> Unit = {}) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
-        IconButton(onClick = onBack, modifier = Modifier.testTag("back_button")) {
-            Icon(Icons.Filled.ArrowBack, contentDescription = str(R.string.back), tint = XpenzesColors.text)
+        if (onBack != null) {
+            IconButton(onClick = onBack, modifier = Modifier.testTag("back_button")) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = str(R.string.back), tint = XpenzesColors.text)
+            }
+        } else {
+            Spacer(Modifier.size(width = 16.dp, height = 48.dp)) // keeps the bar's height without the button
         }
         Text(title, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = XpenzesColors.text,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

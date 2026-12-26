@@ -136,8 +136,8 @@ direct groups, same as group detail).
     shows "Try again" in the `chat_load_older` row; send follows rule 3; edit, delete, mute
     show their failure (mute reverts silently).
 20. **The group is gone while its chat is open:** the messages and the composer give way to a notice
-    and "Back to groups" (`chat_closed_back`), the only way out (it leads to the groups list; the
-    group screen is gone too). Unsent messages and the draft are dropped, the header's mute toggle
+    and "Back to groups" (`chat_closed_back`), the only way out on screen (it leads to the groups
+    list; the group screen is gone too; Android's system Back does the same). Unsent messages and the draft are dropped, the header's mute toggle
     hides, and a photo, picker or dialog open over the chat closes. Notice (`chat_closed`):
     - "This group was deleted." when the deletion arrives over realtime (at once).
     - "This group was deleted, or you're no longer in it." when a chat call (page, send, mark read,
