@@ -612,6 +612,8 @@ private struct ExpenseDetailSheet: View {
     @State private var receiptError: String?
     @State private var comments: CommentsModel
     @State private var showFinalize = false
+    /// Counts the layout changes that can move the comment composer behind the keyboard.
+    @State private var layoutChange = 0
 
     init(expense: GroupExpense, model: GroupDetailModel, me: UUID?, owner: UUID?, onEdit: @escaping () -> Void,
          onAddAgain: @escaping () -> Void) {
@@ -653,7 +655,7 @@ private struct ExpenseDetailSheet: View {
         let canManage = GroupDetailLogic.canManage(expense, me: me, owner: owner)
 
         NavigationStack {
-            ScrollView {
+            ScrollViewReader { scroll in ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Label(category.label, systemImage: category.systemImage).foregroundStyle(category.color)
                         .font(Theme.body(Theme.FontSize.small, .medium))
@@ -736,7 +738,7 @@ private struct ExpenseDetailSheet: View {
                         if let receiptError { MessageText(text: receiptError, kind: .error) }
                     }
 
-                    CommentsSection(model: comments, me: me)
+                    CommentsSection(model: comments, me: me, scroll: scroll, layoutChange: layoutChange)
 
                     if canManage || !expense.isSettlement {
                         HStack(spacing: 20) {
@@ -768,6 +770,12 @@ private struct ExpenseDetailSheet: View {
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // containerSize excludes the insets, so it shrinks when the keyboard opens.
+            .onScrollGeometryChange(for: CommentsLayout.self) {
+                CommentsLayout(contentHeight: $0.contentSize.height, visibleHeight: $0.containerSize.height)
+            } action: { old, new in
+                if new.needsReveal(after: old) { layoutChange += 1 }
+            } }
             .screenBackground()
             .scrollDismissesKeyboard(.interactively)
             // Subscribe first so nothing between the load and the subscription is missed; the channel

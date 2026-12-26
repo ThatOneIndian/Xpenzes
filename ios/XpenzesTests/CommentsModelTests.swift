@@ -362,6 +362,17 @@ struct CommentsModelTests {
         #expect(model.comments.map(\.id) == Array(1...500))
     }
 
+    // MARK: Composer above the keyboard
+
+    @Test func composerIsRevealedWhenItsSpaceShrinksOrTheContentMoves() {
+        let open = CommentsLayout(contentHeight: 900, visibleHeight: 700)
+        #expect(CommentsLayout(contentHeight: 900, visibleHeight: 350).needsReveal(after: open))   // keyboard, smaller sheet
+        #expect(CommentsLayout(contentHeight: 1200, visibleHeight: 700).needsReveal(after: open))  // comments loaded
+        #expect(CommentsLayout(contentHeight: 800, visibleHeight: 700).needsReveal(after: open))   // comment deleted
+        #expect(!CommentsLayout(contentHeight: 900, visibleHeight: 750).needsReveal(after: open))  // keyboard dragged away
+        #expect(!open.needsReveal(after: open))
+    }
+
     // MARK: Realtime record ids
 
     @Test func realtimeIdsArriveAsNumbersOrStrings() {
