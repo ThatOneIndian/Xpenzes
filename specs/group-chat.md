@@ -135,6 +135,15 @@ direct groups, same as group detail).
 19. **Offline / network error:** first-page load shows the error state; older-page failure
     shows "Try again" in the `chat_load_older` row; send follows rule 3; edit, delete, mute
     show their failure (mute reverts silently).
+20. **The group is gone while its chat is open:** the messages and the composer give way to a notice
+    and "Back to groups" (`chat_closed_back`), the only way out on screen (it leads to the groups
+    list; the group screen is gone too; Android's system Back does the same). Unsent messages and the draft are dropped, the header's mute toggle
+    hides, and a photo, picker or dialog open over the chat closes. Notice (`chat_closed`):
+    - "This group was deleted." when the deletion arrives over realtime (at once).
+    - "This group was deleted, or you're no longer in it." when a chat call (page, send, mark read,
+      chat open) answers 42501 "You can only ...": the server can't tell the two apart. This covers
+      a missed event (the 30-second call of rule 13 finds out), being removed, leaving on another
+      device, and opening the chat of a group that is already gone.
 
 ## Data
 Migration `supabase/migrations/20261208130000_group_chat.sql`; test
@@ -225,7 +234,8 @@ when `auth.uid()` is null, EXECUTE revoked from public and anon, granted to auth
   `chat_open_until = now() + 60 seconds` when true, null when false.
 - Member-only RPCs raise "You can only use chats of your groups" (42501) otherwise.
 
-**Realtime:** `group_messages` is added to publication `supabase_realtime` (RLS applies).
+**Realtime:** `group_messages` is added to publication `supabase_realtime` (RLS applies). `groups`
+was already in it; its DELETE events can't be filtered and carry only the `id` (rule 20).
 - Chat screen channel `group-chat-<groupId>`: postgres_changes INSERT and UPDATE on
   `group_messages` with filter `group_id=eq.<groupId>`. No client DELETE events exist.
   Realtime rows carry no `author_name`: use the name already known for that `author_id`
@@ -259,7 +269,7 @@ Mute / unmute:  rpc("set_group_chat_muted", {"p_group_id": <group>, "p_muted": t
 Chat open:      rpc("set_group_chat_open", {"p_group_id": <group>, "p_open": true|false})
 ```
 Errors: server messages arrive as PostgREST errors. Clients validate first and show their own
-localized strings; the only code they branch on is `GC429` (rule 4).
+localized strings; the only codes they branch on are `GC429` (rule 4) and `42501` (rule 20).
 
 ## Accessibility IDs
 - `group_chat_button` — Chat button in group detail
@@ -283,6 +293,8 @@ localized strings; the only code they branch on is `GC429` (rule 4).
 - `chat_error` — first-page load error
 - `chat_retry` — "Try again" (first page, and in `chat_load_older` after a failure)
 - `chat_offline_banner` — offline banner
+- `chat_closed` — notice that the group is gone (rule 20)
+- `chat_closed_back` — "Back to groups" under it
 
 ## Strings
 New keys in `shared/i18n/strings.json` (value order: ja, zh-Hans, zh-Hant Taiwan), added with the
@@ -308,6 +320,9 @@ backend PR. Each platform adds the English plural forms for "{1} unread messages
 | You're offline. Messages will send when you're back online. | オフラインです。オンラインに戻るとメッセージが送信されます。 | 你已离线。恢复联网后将发送消息。 | 你目前離線。恢復連線後就會傳送訊息。 |
 | Mute | ミュート | 静音 | 靜音 |
 | Unmute | ミュート解除 | 取消静音 | 取消靜音 |
+| This group was deleted. | このグループは削除されました。 | 此群组已被删除。 | 此群組已被刪除。 |
+| This group was deleted, or you're no longer in it. | このグループは削除されたか、あなたはもうメンバーではありません。 | 此群组已被删除，或你已不在该群组中。 | 此群組已被刪除，或你已不在該群組中。 |
+| Back to groups | グループ一覧に戻る | 返回群组列表 | 返回群組列表 |
 | Today | 今日 | 今天 | 今天 |
 | Yesterday | 昨日 | 昨天 | 昨天 |
 | {1} unread messages | 未読メッセージ{1}件 | {1} 条未读消息 | {1} 則未讀訊息 |
@@ -338,6 +353,8 @@ Already in `strings.json` (reuse, do not add): "Send", "Save", "Edit", "Delete",
     older messages appear above without the list jumping.
 12. Switch the app to 日本語 -> chat strings, day separators and times are Japanese.
 13. A direct group "You & B" has a Chat button and works the same.
+14. B has the chat open; A deletes the group -> B sees "This group was deleted." at once, without a
+    composer; "Back to groups" -> the groups list without the group.
 
 ## Fixtures
 None. Each platform unit-tests: trim + code-point length (0, 1, 2000, 2001), badge text (0

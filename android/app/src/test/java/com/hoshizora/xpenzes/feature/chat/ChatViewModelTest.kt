@@ -26,6 +26,8 @@ private class FakeChatApi : ChatApi {
     val names = mutableMapOf<String, String?>()
     var nextId = 1000L
     var pageError: Throwable? = null
+    /** The group is gone: every chat call answers like the server does. */
+    var gone: Throwable? = null
     val pageCalls = mutableListOf<Long?>()
     val gatedPages = ArrayDeque<CompletableDeferred<Unit>>()
     /** Each send waits for the next gate (when any) and then fails with the next error (when any). */
@@ -47,6 +49,7 @@ private class FakeChatApi : ChatApi {
     override suspend fun page(groupId: String, beforeId: Long?, limit: Int): List<ChatRow> {
         pageCalls += beforeId
         pageError?.let { throw it }
+        gone?.let { throw it }
         // The response is computed when the request is made, like a server snapshot.
         val sorted = server.sortedWith(compareByDescending<ChatMessage> { it.createdAt }.thenByDescending { it.id })
         val anchor = beforeId?.let { id -> server.first { it.id == id } }
@@ -62,6 +65,7 @@ private class FakeChatApi : ChatApi {
         try {
             sendGates.removeFirstOrNull()?.await()
             sendErrors.removeFirstOrNull()?.let { throw it }
+            gone?.let { throw it }
         } finally { sendInFlight-- }
         val m = ChatMessage(nextId++, groupId, "me", body, Instant.EPOCH.plusSeconds(10_000 + nextId), null, null)
         server += m
@@ -81,14 +85,14 @@ private class FakeChatApi : ChatApi {
     }
 
     override suspend fun unread(): List<GroupUnread> = unreadRows
-    override suspend fun markRead(groupId: String) { markReads++ }
+    override suspend fun markRead(groupId: String) { markReads++; gone?.let { throw it } }
     override suspend fun setMuted(groupId: String, muted: Boolean): Boolean {
         muteCalls += muted
         muteGate?.await()
         muteError?.let { throw it }
         return muted
     }
-    override suspend fun setOpen(groupId: String, open: Boolean) { opens += open }
+    override suspend fun setOpen(groupId: String, open: Boolean) { opens += open; gone?.let { throw it } }
     override suspend fun authorName(userId: String): AuthorName {
         nameFetches += userId
         return AuthorName(names[userId], missing = userId !in names)
@@ -98,10 +102,15 @@ private class FakeChatApi : ChatApi {
 private class FakeChatLive : ChatLive {
     var onMessage: (ChatMessage) -> Unit = {}
     var onJoined: () -> Unit = {}
+    var onDeleted: () -> Unit = {}
     var stopped = false
     override fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit, onJoined: () -> Unit): () -> Unit {
         this.onMessage = onMessage; this.onJoined = onJoined
         return { stopped = true }
+    }
+    override fun groupDeleted(scope: CoroutineScope, groupId: String, onDeleted: () -> Unit): () -> Unit {
+        this.onDeleted = onDeleted
+        return {}
     }
     override fun unreadChanges(scope: CoroutineScope, userId: String, onChange: () -> Unit): () -> Unit = {}
 }
@@ -122,7 +131,62 @@ class ChatViewModelTest {
     )
 
     private fun seed(n: Int, author: String = "bob") { for (i in 1..n) api.server += msg(i.toLong(), author) }
-    private fun failure(code: String? = null): Throwable = if (code == null) RuntimeException("offline") else mockk<PostgrestRestException> { every { this@mockk.code } returns code; every { message } returns "x" }
+    private fun failure(code: String? = null): Throwable = if (code == null) RuntimeException("offline") else mockk<PostgrestRestException> { every { this@mockk.code } returns code; every { message } returns "x"; every { error } returns "x" }
+
+    // The group is gone (rule 20)
+
+    private fun noAccess() = mockk<PostgrestRestException> {
+        every { code } returns "42501"; every { error } returns "You can only use chats of your groups"; every { message } returns "x"
+    }
+
+    @Test fun deletingTheGroupClosesTheChat() {
+        seed(1)
+        val vm = vm()
+        vm.onResume(); vm.onText("half typed")
+        live.onDeleted()
+        assertEquals(ChatClosed.Deleted, vm.state.value.closed)
+        assertEquals("", vm.state.value.text)
+        vm.onText("more"); vm.submit()
+        assertTrue(api.sendLog.isEmpty())
+        val beats = api.opens.size
+        scheduler.advanceTimeBy(60_000); scheduler.runCurrent()
+        assertEquals(beats, api.opens.size) // the heartbeat stopped
+    }
+
+    @Test fun aSendIntoAGoneGroupClosesTheChat() {
+        val vm = vm()
+        api.gone = noAccess()
+        vm.onText("hello?"); vm.submit()
+        assertEquals(ChatClosed.NoAccess, vm.state.value.closed)
+        assertTrue(vm.state.value.pending.isEmpty())
+        live.onDeleted() // the realtime event came later: now the reason is known
+        assertEquals(ChatClosed.Deleted, vm.state.value.closed)
+    }
+
+    @Test fun theHeartbeatNoticesAMissedDeletion() {
+        val vm = vm()
+        vm.onResume()
+        api.gone = noAccess()
+        assertNull(vm.state.value.closed)
+        scheduler.advanceTimeBy(30_001); scheduler.runCurrent()
+        assertEquals(ChatClosed.NoAccess, vm.state.value.closed)
+        val beats = api.opens.size
+        scheduler.advanceTimeBy(60_000); scheduler.runCurrent()
+        assertEquals(beats, api.opens.size)
+    }
+
+    @Test fun openingTheChatOfAGoneGroupSaysSoInsteadOfOfferingRetry() {
+        api.gone = noAccess()
+        val vm = vm()
+        assertEquals(ChatClosed.NoAccess, vm.state.value.closed)
+        assertFalse(vm.state.value.phase == ChatUiState.Phase.Error)
+    }
+
+    @Test fun otherErrorsDoNotCloseTheChat() {
+        assertFalse(ChatErrors.isNoAccess("42501", "permission denied for function get_group_messages"))
+        assertFalse(ChatErrors.isNoAccess("GC429", "You're sending messages too fast"))
+        assertTrue(ChatErrors.isNoAccess("42501", "You can only post in your groups"))
+    }
 
     // Back from the background (rule 8)
 

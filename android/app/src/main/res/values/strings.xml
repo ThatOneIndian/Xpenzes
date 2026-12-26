@@ -42,6 +42,7 @@
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">At least one group member must be included to split the bill.</string>
     <string name="at_least_one_person_needs_a_share_above_0">At least one person needs a share above 0.</string>
     <string name="back">Back</string>
+    <string name="back_to_groups">Back to groups</string>
     <string name="balance_by_currency">Balance by currency</string>
     <string name="balances">Balances</string>
     <string name="by_category">By category</string>
@@ -460,6 +461,8 @@
     <string name="this_expense_could_not_be_loaded">This expense could not be loaded.</string>
     <string name="this_group_has_no_expenses_yet">This group has no expenses yet.</string>
     <string name="this_group_has_no_invite_link">This group has no invite link.</string>
+    <string name="this_group_was_deleted">This group was deleted.</string>
+    <string name="this_group_was_deleted_or_youre_no_longer_in_it">This group was deleted, or you\'re no longer in it.</string>
     <string name="this_is_permanent">This is permanent.</string>
     <string name="this_month">This month</string>
     <string name="this_months_spending">This month\'s spending</string>

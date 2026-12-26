@@ -36,6 +36,7 @@ enum NetworkMonitor {
 struct ChatView: View {
     @Environment(SessionStore.self) private var session
     @Environment(ChatUnreadStore.self) private var unread
+    @Environment(AppRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: ChatModel
     @State private var toDelete: ChatMessage?
@@ -61,8 +62,8 @@ struct ChatView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            content
-            if model.phase != .failed {
+            if let closed = model.closed { closedNotice(closed) } else { content }
+            if model.phase != .failed, model.closed == nil {
                 if !model.isOnline {
                     Text("You're offline. Messages will send when you're back online.")
                         .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
@@ -79,12 +80,24 @@ struct ChatView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { Task { await model.toggleMute() } } label: {
-                    Image(systemName: model.muted ? "bell.slash" : "bell")
+                if model.closed == nil {
+                    Button { Task { await model.toggleMute() } } label: {
+                        Image(systemName: model.muted ? "bell.slash" : "bell")
+                    }
+                    .accessibilityLabel(model.muted ? "Unmute" : "Mute")
+                    .accessibilityIdentifier("chat_mute_toggle")
                 }
-                .accessibilityLabel(model.muted ? "Unmute" : "Mute")
-                .accessibilityIdentifier("chat_mute_toggle")
             }
+        }
+        // Rule 20: the group screen behind the chat is gone too, so the only way out is the groups list.
+        .navigationBarBackButtonHidden(model.closed != nil)
+        .onChange(of: model.closed) {
+            composerFocused = false
+            showPhotoPicker = false
+            showCamera = false
+            photoAlert = nil
+            openedPhoto = nil
+            toDelete = nil
         }
         .confirmationDialog("Delete this message?", isPresented: Binding(
             get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }
@@ -145,6 +158,20 @@ struct ChatView: View {
     }
 
     // MARK: States
+
+    private func closedNotice(_ reason: ChatModel.Closed) -> some View {
+        VStack(spacing: 16) {
+            (reason == .deleted ? Text("This group was deleted.") : Text("This group was deleted, or you're no longer in it."))
+                .font(Theme.body()).foregroundStyle(Theme.Colors.text)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("chat_closed")
+            Button("Back to groups") { router.groupsPath = [] }
+                .font(Theme.body(Theme.FontSize.body, .medium))
+                .accessibilityIdentifier("chat_closed_back")
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 
     @ViewBuilder private var content: some View {
         switch model.phase {

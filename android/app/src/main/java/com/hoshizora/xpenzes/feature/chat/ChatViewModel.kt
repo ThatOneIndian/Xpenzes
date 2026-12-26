@@ -32,10 +32,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
+/** Why the chat closed (rule 20): the group is known to be deleted, or it is that or I'm out of it. */
+enum class ChatClosed { Deleted, NoAccess }
+
 enum class ComposerError { RateLimit, CouldntUpdate, CouldntDelete, CouldntReact }
 
 data class ChatUiState(
     val phase: Phase = Phase.Loading,
+    /** Set once the group is gone; nothing is sent after that. */
+    val closed: ChatClosed? = null,
     /** Server messages, oldest first. */
     val messages: List<ChatMessage> = emptyList(),
     /** Own messages not on the server yet, oldest first. */
@@ -72,7 +77,7 @@ data class ChatUiState(
     val validation: UserText.Result get() = ChatValidation.validate(text)
     val tooLong: Boolean get() = validation is UserText.Result.TooLong
     /** Text, or a photo with an optional caption; an edited photo's caption may become empty. */
-    val canSend: Boolean get() = !saving && !preparingPhoto && body != null
+    val canSend: Boolean get() = closed == null && !saving && !preparingPhoto && body != null
 
     /** The trimmed body to send; null when there is nothing (or too much) to send. */
     val body: String? get() = when (val v = validation) {
@@ -104,6 +109,7 @@ class ChatViewModel(
 
     private val stopLive: () -> Unit
     private val stopReactions: () -> Unit
+    private val stopDeleted: () -> Unit
     private var visible = false
     private var firstPageLoaded = false
     private var heartbeat: Job? = null
@@ -122,11 +128,27 @@ class ChatViewModel(
     init {
         stopLive = live.messages(viewModelScope, groupId, ::onLive, onJoined = ::catchUp)
         stopReactions = live.reactions(viewModelScope, groupId) { id, r, added -> applyReaction(id, r, added) }
+        stopDeleted = live.groupDeleted(viewModelScope, groupId) { close(ChatClosed.Deleted) }
         online.distinctUntilChanged().onEach(::onOnline).launchIn(viewModelScope)
         load()
         loadMuted()
         loadDirectory()
     }
+
+    // The group is gone (rule 20)
+
+    private fun close(reason: ChatClosed) {
+        heartbeat?.cancel()
+        _state.update { s ->
+            // Both signs can arrive, in either order; knowing it was deleted wins.
+            if (s.closed == ChatClosed.Deleted) s
+            else s.copy(closed = reason, pending = emptyList(), text = "", photo = null, editing = null, picks = emptyList(), composerError = null)
+        }
+    }
+
+    /** Closes the chat when the server says I'm not in this group (any more). */
+    private fun closeIfNoAccess(e: Throwable): Boolean =
+        ChatErrors.isNoAccess(e).also { if (it) close(ChatClosed.NoAccess) }
 
     private fun loadDirectory() {
         val api = directoryApi ?: return
@@ -199,7 +221,7 @@ class ChatViewModel(
                 markRead()
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
-                _state.update { it.copy(phase = ChatUiState.Phase.Error) }
+                if (!closeIfNoAccess(e)) _state.update { it.copy(phase = ChatUiState.Phase.Error) }
             }
         }
     }
@@ -227,6 +249,7 @@ class ChatViewModel(
                 if (visible && page.any { it.message.id !in shown && it.message.authorId != me && !it.message.isDeleted }) markRead()
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
+                closeIfNoAccess(e)
             }
         }
     }
@@ -262,7 +285,8 @@ class ChatViewModel(
                 }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
-                _state.update { it.copy(loadingOlder = false, olderFailed = true) }
+                val gone = closeIfNoAccess(e)
+                _state.update { it.copy(loadingOlder = false, olderFailed = !gone) }
             }
         }
     }
@@ -365,6 +389,7 @@ class ChatViewModel(
     }
 
     private suspend fun attempt(localId: String, body: String) {
+        if (_state.value.closed != null) return // it was waiting for a photo
         try {
             val item = _state.value.pending.firstOrNull { it.localId == localId }
             val created = if (item?.photo == null) api.send(groupId, body, item?.mentions.orEmpty()) else sendPhoto(item, item.photo)
@@ -372,6 +397,7 @@ class ChatViewModel(
             _state.update { s -> s.copy(pending = s.pending.filterNot { it.localId == localId }, messages = ChatMerge.upsert(s.messages, created)) }
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
+            if (closeIfNoAccess(e)) return
             val limited = ChatErrors.isRateLimit(e)
             _state.update { s ->
                 s.copy(
@@ -494,7 +520,7 @@ class ChatViewModel(
     /** In [bestEffort] so leaving the chat right after it loaded can't cancel it (badges clear on back). */
     private fun markRead() {
         bestEffort.launch {
-            try { api.markRead(groupId) } catch (e: Throwable) { if (e is CancellationException) throw e }
+            try { api.markRead(groupId) } catch (e: Throwable) { if (e is CancellationException) throw e; closeIfNoAccess(e) }
         }
     }
 
@@ -503,9 +529,14 @@ class ChatViewModel(
         if (visible) return
         visible = true
         heartbeat?.cancel()
+        if (_state.value.closed != null) return
         heartbeat = viewModelScope.launch {
             while (true) {
-                try { api.setOpen(groupId, true) } catch (e: Throwable) { if (e is CancellationException) throw e }
+                // Also how a deletion that realtime missed is noticed (rule 20).
+                try { api.setOpen(groupId, true) } catch (e: Throwable) {
+                    if (e is CancellationException) throw e
+                    if (closeIfNoAccess(e)) return@launch
+                }
                 delay(heartbeatMs)
             }
         }
@@ -523,5 +554,5 @@ class ChatViewModel(
         bestEffort.launch { try { api.setOpen(groupId, false) } catch (e: Throwable) { if (e is CancellationException) throw e } }
     }
 
-    override fun onCleared() { stopLive(); stopReactions() }
+    override fun onCleared() { stopLive(); stopReactions(); stopDeleted() }
 }

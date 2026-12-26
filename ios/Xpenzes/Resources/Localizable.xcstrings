@@ -1969,6 +1969,29 @@
         }
       }
     },
+    "Back to groups": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループ一覧に戻る"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回群组列表"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回群組列表"
+          }
+        }
+      }
+    },
     "Balance": {
       "extractionState": "manual",
       "localizations": {
@@ -10314,6 +10337,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "這個群組沒有邀請連結。"
+          }
+        }
+      }
+    },
+    "This group was deleted, or you're no longer in it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このグループは削除されたか、あなたはもうメンバーではありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此群组已被删除，或你已不在该群组中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此群組已被刪除，或你已不在該群組中。"
+          }
+        }
+      }
+    },
+    "This group was deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このグループは削除されました。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此群组已被删除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此群組已被刪除。"
           }
         }
       }
