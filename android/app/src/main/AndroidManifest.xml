@@ -23,8 +23,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Xpenzes.Splash">
 
+        <!-- adjustPan is also what Android picks by itself here. It has to be written out: for a window made without a
+             mode, Android picks again whenever the window hides or shows, undoing KeepWindowStill. -->
         <activity
             android:name=".MainActivity"
+            android:windowSoftInputMode="adjustPan"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"

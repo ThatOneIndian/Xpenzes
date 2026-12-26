@@ -175,7 +175,7 @@ RPCs `create_expense_with_splits`, `update_expense_with_splits`, `get_extra_unit
 `repeat_<none|weekly|monthly>` (Android chips; iOS uses one segmented `repeat_picker`),
 `split_mode_percent`, `percent_field_<userId>`, `split_mode_shares`, `shares_field_<userId>`, `total_shares_text`, `split_remaining_button`, `expense_amount_preview`, `amount_op_plus`, `amount_op_minus`, `amount_op_times`, `amount_op_divide`
 `custom_amount_preview_<userId>`
-(the `amount_op_*` keys serve the amount and the custom amounts; `amount_operator_bar` is the Android bar; on iOS the keys sit in the keyboard toolbar),
+(the `amount_op_*` keys serve the amount and the custom amounts; `amount_operator_bar` is the Android bar; on iOS the keys sit in the bar above the keyboard),
 `expense_not_found_ok_button`, screen `add_expense_screen`
 
 ## Acceptance flow
