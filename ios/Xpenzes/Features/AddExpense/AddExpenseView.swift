@@ -10,7 +10,6 @@ struct AddExpenseView: View {
     /// The member whose percentage or number of shares is focused: plain numbers, so no operator bar.
     @FocusState private var plainField: UUID?
     @FocusState private var noteFocused: Bool
-    private static let doneBarHeight: CGFloat = 60
 
     init(groupID: UUID, expenseID: Int?, copyFrom: Int? = nil) {
         _model = State(initialValue: AddExpenseModel(groupID: groupID, expenseID: expenseID, copyFrom: copyFrom))
@@ -156,44 +155,36 @@ struct AddExpenseView: View {
             .font(Theme.body())
             .padding(20)
         }
-        // When the note opens the keyboard, the scroll view's bottom edge is the keyboard's, and the "Done" bar
-        // floats over the field. Reserve its height, so the system's scrolling and revealNote both stop above it.
-        .safeAreaPadding(.bottom, noteFocused ? Self.doneBarHeight : 0)
         .scrollDismissesKeyboard(.interactively)
-        .toolbar {
-            // Rule 13.1: the number pads have no operator keys. Real key-sized buttons (44 pt tall):
-            // plain toolbar buttons were too small to notice on an iPhone 15 (beta feedback).
-            ToolbarItem(placement: .keyboard) {
-                if let mathField {
-                    HStack(spacing: 8) {
-                        ForEach(AmountOperator.allCases, id: \.self) { op in
-                            Button { model.insert(op, into: mathField) } label: {
-                                Text(op.symbol)
-                                    .font(.system(size: 24, weight: .semibold))
-                                    .foregroundStyle(Theme.Colors.text)
-                                    .frame(width: 56, height: 44)
-                                    // Opaque (fill over surface): nothing behind the bar shows through a key.
-                                    .background(Color(light: 0xE4E6F0, dark: 0x2A2C45), in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(op.label)
-                            .accessibilityIdentifier("amount_op_\(op.rawValue)")
-                        }
-                    }
-                    .accessibilityElement(children: .contain)
-                }
-            }
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") {
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                }
-            }
-        }
+        // Part of the scroll view's bottom edge, so the system's scrolling and revealNote both stop above the bar.
+        .keyboardBar(enabled: !showScanner) { operatorKeys }
         .onChange(of: mathField) { left, _ in
             // Rules 13 and 16: leaving the field replaces a valid expression with its result.
             if let left { model.evaluate(left) }
+        }
+    }
+
+    /// Rule 13.1: the number pads have no operator keys. Real key-sized buttons (44 pt tall):
+    /// plain toolbar buttons were too small to notice on an iPhone 15 (beta feedback).
+    @ViewBuilder private var operatorKeys: some View {
+        if let mathField {
+            HStack(spacing: 8) {
+                ForEach(AmountOperator.allCases, id: \.self) { op in
+                    Button { model.insert(op, into: mathField) } label: {
+                        Text(op.symbol)
+                            .font(.system(size: 24, weight: .semibold))
+                            .foregroundStyle(Theme.Colors.text)
+                            .frame(width: 56, height: 44)
+                            // Opaque (fill over surface).
+                            .background(Color(light: 0xE4E6F0, dark: 0x2A2C45), in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(op.label)
+                    .accessibilityIdentifier("amount_op_\(op.rawValue)")
+                }
+            }
+            .accessibilityElement(children: .contain)
         }
     }
 

@@ -36,7 +36,7 @@ what was ordered, why the split is uneven. Everyone in the group sees it on the 
 9. Adding or changing a note sends no notification of its own.
 10. While typing in the field, the line being typed and the over-the-limit message stay visible above
     the keyboard. Tapping the field moves only the form: the title stays in place, and nothing above the
-    keyboard covers the field.
+    keyboard covers the field. The same after leaving the app and coming back with the keyboard open.
 11. "Add again" (`duplicate-expense.md`) copies the note into the new expense's form.
 
 ## Data

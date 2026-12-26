@@ -48,7 +48,8 @@ direct groups, same as group detail).
 - **Composer**: text field (`chat_composer_field`, placeholder "Message", grows to about 5 lines)
   and "Send" (`chat_send`), disabled while the trimmed text is empty or over 2000 characters.
   Errors under the field (`chat_composer_error`): too long, rate limit, couldn't update / delete.
-  With the keyboard open the field sits right above it, and the header stays in place.
+  With the keyboard open the field sits right above it, and the header stays in place, whichever screen
+  was open before and also after leaving the app and coming back.
 
 ## Behavior
 1. **Who:** accepted members of the group (`_is_group_member`). Pending invitees and people who
