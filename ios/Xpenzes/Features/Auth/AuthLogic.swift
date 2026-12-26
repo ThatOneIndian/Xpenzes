@@ -46,6 +46,15 @@ enum AuthGate {
         case .unknown, .checking: return .loading
         }
     }
+
+    /// Rule 1.1: an account whose profile was found on this device before opens at once, while the
+    /// check runs.
+    static func profileWhileChecking(known: Bool) -> ProfileState { known ? .exists : .checking }
+
+    /// Rule 1.1: a check that couldn't run doesn't lock a known account out.
+    static func profileAfterFailedCheck(known: Bool, message: String) -> ProfileState {
+        known ? .exists : .failed(message)
+    }
 }
 
 /// Deep links the auth flow cares about.

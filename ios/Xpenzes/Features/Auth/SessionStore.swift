@@ -40,6 +40,8 @@ final class SessionStore {
     private let client: SupabaseClient
     private let defaults: UserDefaults
     static let recoveryPendingKey = "auth.recoveryPending"
+    /// The last account whose profile was found (rule 1.1).
+    static let knownProfileKey = "auth.knownProfile"
 
     init(client: SupabaseClient = Backend.client, defaults: UserDefaults = .standard) {
         self.client = client
@@ -92,17 +94,24 @@ final class SessionStore {
     func checkProfile(for id: UUID? = nil) async {
         guard let id = id ?? userID else { return }
         struct Row: Decodable { let id: UUID }
-        profile = .checking
+        let known = defaults.string(forKey: Self.knownProfileKey) == id.uuidString
+        profile = AuthGate.profileWhileChecking(known: known)
         do {
             let rows: [Row] = try await client.from("profiles")
                 .select("id").eq("id", value: id).limit(1)
                 .execute().value
             guard userID == id else { return } // signed out meanwhile
+            rememberProfile(rows.isEmpty ? nil : id)
             profile = rows.isEmpty ? .missing : .exists
         } catch {
             guard userID == id else { return }
-            profile = .failed(AuthAPIError.from(error).userMessage)
+            profile = AuthGate.profileAfterFailedCheck(known: known, message: AuthAPIError.from(error).userMessage)
         }
+    }
+
+    private func rememberProfile(_ id: UUID?) {
+        if let id { defaults.set(id.uuidString, forKey: Self.knownProfileKey) }
+        else { defaults.removeObject(forKey: Self.knownProfileKey) }
     }
 
     /// After the account is deleted on the server: clear the local session only.
@@ -113,6 +122,7 @@ final class SessionStore {
     }
 
     func profileCreated() {
+        rememberProfile(userID)
         profile = .exists
     }
 

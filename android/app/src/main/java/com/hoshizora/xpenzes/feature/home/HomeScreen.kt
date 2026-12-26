@@ -83,7 +83,6 @@ fun HomeScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onFriends: ()
         userId?.let { vm.load(it) }
         onPauseOrDispose { }
     }
-    LaunchedEffect(prefs.loadedFor) { userId?.let { vm.load(it) } }
 
     // specs/balance-widget.md rule 3.1: once both the debts and the home currency belong to this account.
     val context = LocalContext.current

@@ -427,9 +427,9 @@ create policy "Decline an invite, or owner removes" on public.group_members for 
 
 -- expenses / expense_splits: read for accepted members; no write policies (RPCs only)
 create policy "Group members read expenses" on public.expenses for select to authenticated
-  using (public._is_group_member(group_id, (select auth.uid())));
+  using (group_id in (select public._my_group_ids()));
 create policy "Group members read expense splits" on public.expense_splits for select to authenticated
-  using (public._can_view_expense(expenses_id));
+  using (expenses_id in (select public._my_expense_ids()));
 
 -- friends
 create policy "Users read their own friendships" on public.friends for select to authenticated
@@ -742,6 +742,23 @@ as $$
     where mine.user_id = auth.uid() and mine.status = 'accepted'
       and theirs.user_id = p_other and theirs.status = 'accepted'
   );
+$$;
+
+-- The caller's own groups and expenses, looked up once per query by the read policies on expenses and
+-- expense_splits (migrations/20261226120000).
+create or replace function public._my_group_ids()
+returns setof uuid language sql stable security definer set search_path to 'public'
+as $$
+  select group_id from public.group_members
+  where user_id = auth.uid() and status = 'accepted';
+$$;
+
+create or replace function public._my_expense_ids()
+returns setof bigint language sql stable security definer set search_path to 'public'
+as $$
+  select e.id from public.expenses e
+  join public.group_members m on m.group_id = e.group_id
+  where m.user_id = auth.uid() and m.status = 'accepted';
 $$;
 
 create or replace function public._can_view_expense(p_expense_id bigint)

@@ -159,15 +159,19 @@ final class HomeModel {
             async let groups = HomeAPI.hasAcceptedGroups(userID: userID)
             async let debts = BalancesAPI.pairDebts()
             async let activity = HomeAPI.activity(userID: userID)
-            let loaded = try await (name, groups, debts, activity)
-            let others = Set(loaded.2.flatMap { [$0.debtorID, $0.creditorID] }).subtracting([userID])
-            // Best effort: a missing name shows "Someone" rather than failing Home.
+            // Best effort: Home still loads if this fails.
+            async let pending = try? HomeAPI.toFinalize(userID: userID)
+            // Only the names wait for another answer; everything else is requested at once.
+            let loadedDebts = try await debts
+            let others = Set(loadedDebts.flatMap { [$0.debtorID, $0.creditorID] }).subtracting([userID])
+            // Best effort too: a missing name shows "Someone" rather than failing Home.
             let found = try? await HomeAPI.names(Array(others))
-            // Best effort too: Home still loads if this fails.
-            let pending = try? await HomeAPI.toFinalize(userID: userID)
+            let loaded = try await (name, groups, activity)
+            let waiting = await pending
             guard current == generation, self.userID == userID else { return }
-            toFinalize = pending ?? []
-            (firstName, hasGroups, self.debts, self.activity) = loaded
+            toFinalize = waiting ?? []
+            self.debts = loadedDebts
+            (firstName, hasGroups, self.activity) = loaded
             names = found ?? [:]
             phase = .loaded
         } catch is CancellationError {

@@ -8,7 +8,8 @@ Legacy reference: `app/_layout.tsx`, `app/(auth)/sign-in.tsx`, `app/(auth)/creat
 Sign in, create a profile on first login, and route the user to the right place.
 
 ## Screens & states
-- **Splash / loading** until the session and profile check finish. If a saved session can't be
+- **Splash / loading** until the session and profile check finish (rule 1.1: only the session for
+  an account this device knows). If a saved session can't be
   refreshed (offline, server error), show the profile error ("Couldn't reach the server…",
   Try again / Sign out) instead of loading forever.
 - **Sign in**: email + password (sign in or sign up), "Continue with Google", and a
@@ -26,6 +27,11 @@ Sign in, create a profile on first login, and route the user to the right place.
 ## Behavior
 1. On launch, restore the session from secure storage, then check `profiles` for a row with
    the user's id.
+   1. Remember on the device the last account whose profile was found. For that account the tabs
+      open at once and the check runs behind them (2026-12-26: it was a full round trip in front
+      of every launch). The check finds no row → Create account. It can't run (offline) → stay in
+      the tabs, where each screen shows its own error and Try again.
+   2. Any other account waits for the check, and a failed check shows the profile error.
 2. Routing gate: no session → Sign in. Session but no profile → Create account. Session and
    profile → tabs. Re-evaluate whenever auth state changes.
 3. Email/password: `auth.signUp` and `auth.signInWithPassword`. Show the server's error text.
@@ -55,8 +61,8 @@ Sign in, create a profile on first login, and route the user to the right place.
    iOS Home kept the old name, "Total you've paid" and spending after an account switch).
 7. Invite links opened while signed out: remember the code, and after sign-in + profile, open
    Join for that code once. Each opened link is handled only once per launch.
-8. After full sign-in: load preferences (home currency + FX rates), register for push, then
-   handle any pending invite.
+8. After full sign-in: load preferences (home currency + FX rates, balances.md rule 7), register
+   for push, then handle any pending invite. None of them waits for another.
 9. Forgot password (new; the legacy app had none). Since 2026-11-29 the email carries a 6-digit
    code (works from any device, and mail scanners can't burn it) and the link as a fallback:
    1. "Send code" calls `auth.resetPasswordForEmail(email, redirectTo:

@@ -120,21 +120,26 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun checkProfile() {
         val id = _userId.value ?: return
-        profile.value = ProfileState.Checking
+        val known = prefs.getString(KNOWN_PROFILE, null) == id
+        profile.value = AuthGate.profileWhileChecking(known)
         profile.value = try {
             val rows = client.from("profiles").select(Columns.list("id")) {
                 filter { eq("id", id) }
                 limit(1)
             }.decodeList<IdOnly>()
             if (_userId.value != id) return
+            rememberProfile(id.takeIf { rows.isNotEmpty() })
             if (rows.isEmpty()) ProfileState.Missing else ProfileState.Exists
         } catch (e: Throwable) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            ProfileState.Failed(AuthApiError.from(e).userMessage)
+            AuthGate.profileAfterFailedCheck(known, AuthApiError.from(e).userMessage)
         }
     }
 
+    private fun rememberProfile(id: String?) = prefs.edit { if (id != null) putString(KNOWN_PROFILE, id) else remove(KNOWN_PROFILE) }
+
     fun profileCreated() {
+        rememberProfile(_userId.value)
         profile.value = ProfileState.Exists
     }
 
@@ -229,5 +234,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val RECOVERY_PENDING = "recovery_pending"
+        /** The last account whose profile was found (rule 1.1). */
+        const val KNOWN_PROFILE = "known_profile"
     }
 }

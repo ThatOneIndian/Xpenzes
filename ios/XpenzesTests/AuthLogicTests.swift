@@ -28,6 +28,14 @@ struct AuthGateTests {
         #expect(AuthGate.route(initialized: true, hasSession: true, profile: .failed("x"), recovery: .none) == .profileError("x"))
     }
 
+    @Test("rule 1.1: a known account opens at once and survives a failed check")
+    func knownProfile() {
+        #expect(AuthGate.profileWhileChecking(known: true) == .exists)
+        #expect(AuthGate.profileWhileChecking(known: false) == .checking)
+        #expect(AuthGate.profileAfterFailedCheck(known: true, message: "x") == .exists)
+        #expect(AuthGate.profileAfterFailedCheck(known: false, message: "x") == .failed("x"))
+    }
+
     @Test("recovery overrides the tabs even with a profile")
     func recoveryOverridesMain() {
         #expect(AuthGate.route(initialized: true, hasSession: true, profile: .exists, recovery: .active) == .setNewPassword)

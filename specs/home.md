@@ -19,7 +19,8 @@ Show at a glance what the user owes, is owed, and this month's spending by categ
 3. Category breakdown: sum the user's `amount_owed` per `expenses.category` for the current
    calendar month, converted to home currency, excluding `settlement`. Verify the exact
    month/category rules against the legacy file when reviewing.
-4. Refresh when the tab regains focus.
+4. Refresh when the tab regains focus. Every request goes out at once; only the names for "By person"
+   wait for the debts. Preferences arriving never restarts the load (they only change how it is shown).
 5. **By person** (decided 2026-11-29): a card directly above "Balance by currency" with the
    user's net with each person across all groups.
    1. From the same `get_pair_debts` rows as the totals: for each row that involves the user, the

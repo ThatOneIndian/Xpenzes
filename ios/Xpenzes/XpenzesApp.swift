@@ -119,10 +119,16 @@ struct AppRootView: View {
             router.openPendingInviteIfAny()
             if let route = push.takePendingRoute() { open(route) }
             Task { await push.signedIn(userID: id) }
+            // First: Home's totals are shown in the home currency.
+            async let preferences: Void = loadPrefs(for: id)
             await badge.start(userID: id)
             await chatUnread.start(userID: id)
-            if prefs.loadedFor != id { await prefs.load(userID: id) }
+            await preferences
         }
+    }
+
+    private func loadPrefs(for id: UUID) async {
+        if prefs.loadedFor != id { await prefs.load(userID: id) }
     }
 
     /// notifications.md P13: a comment push reads its notification row before navigating. The
