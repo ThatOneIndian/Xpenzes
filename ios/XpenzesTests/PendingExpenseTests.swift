@@ -104,6 +104,17 @@ struct PendingExpenseTests {
         #expect(model.rateForSave(home: .usd, today: .fallback) == RatesToUSD.fallback.rate(for: .jpy))
     }
 
+    @Test("rule 5.1: an operator key, then leaving the field")
+    func finalizeOperatorKeys() {
+        let model = FinalizeModel(expense: car(), shares: shares(4000, 4000, 4000), memberOrder: [a, b, c])
+        model.insert(.plus)
+        model.evaluateAmount()
+        #expect(model.amountText == "12000+") // incomplete: stays as typed
+        model.amountText += "1201"
+        model.evaluateAmount()
+        #expect(model.amountText == "13201")
+    }
+
     @Test("rule 5.1: final amount validation")
     func finalizeValidation() {
         let model = FinalizeModel(expense: car(), shares: shares(4000, 4000, 4000), memberOrder: [a, b, c])

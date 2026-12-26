@@ -51,8 +51,8 @@ rest is a way to finalize it and badges so nobody mistakes it for final.
 5. **Finalizing.** Allowed for the same people who may edit (`group-detail.md` "Behavior" 1:
    creator, payer, group owner).
    1. **Final amount**, in the expense's currency, pre-filled with the quote. It is the total
-      actually paid, tax included (no tax field). Rule 1's number and maths rules apply; it must
-      be at least one minor unit.
+      actually paid, tax included (no tax field). Rule 1's number and maths rules apply, with the
+      **+ − × ÷** bar above the keyboard (`add-expense.md` rule 13); it must be at least one minor unit.
    2. **Charged to your card**, in the finalizer's home currency, behaves exactly like
       `add-expense.md` rule 6 (hidden for USD and for home-currency expenses; follows the final
       amount until edited; same plausibility check and message). Leaving it untouched uses

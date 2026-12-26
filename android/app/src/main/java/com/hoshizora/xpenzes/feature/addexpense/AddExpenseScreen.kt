@@ -48,13 +48,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -418,7 +421,7 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
 private class ShareFocus(val memberId: String, val insert: (String) -> Unit)
 
 /** Types [op] at the cursor (replacing any selection) and puts the cursor after it. */
-private fun TextFieldValue.inserting(op: String) =
+internal fun TextFieldValue.inserting(op: String) =
     TextFieldValue(text.replaceRange(selection.min, selection.max, op), TextRange(selection.min + op.length))
 
 /**
@@ -439,7 +442,19 @@ private fun CustomShareField(id: String, text: String, currency: Currency, vm: A
     // The field can go away while focused (mode or member switched off): take the operator bar with it.
     val currentOnFocus by rememberUpdatedState(onFocus)
     DisposableEffect(id) { onDispose { currentOnFocus(id, null) } }
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // Rule 16.2: the field follows its cursor above the operator bar by itself, but not the result under it.
+    val section = remember { BringIntoViewRequester() }
+    var height by remember { mutableIntStateOf(0) }
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(focused, keyboard, height) {
+        if (!focused) return@LaunchedEffect
+        withFrameNanos {} // the new sizes are laid out by the next frame
+        section.bringIntoView()
+    }
+    Column(
+        horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.bringIntoViewRequester(section).onSizeChanged { height = it.height },
+    ) {
         BasicTextField(
             value = field, onValueChange = ::type, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = if (currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal),
@@ -461,9 +476,9 @@ private fun CustomShareField(id: String, text: String, currency: Currency, vm: A
     }
 }
 
-/** + − × ÷ above the keyboard while the amount or a custom share is focused (rules 13, 16). Done closes the keyboard. */
+/** + − × ÷ above the keyboard while an amount or a custom share is focused (rules 13, 16; pending-expenses.md 5.1). Done closes the keyboard. */
 @Composable
-private fun AmountOperatorBar(onOperator: (String) -> Unit) {
+internal fun AmountOperatorBar(onOperator: (String) -> Unit) {
     val focus = LocalFocusManager.current
     // Rule 13.1: real key-sized buttons (48 dp tall), not small text buttons (beta feedback).
     Row(
