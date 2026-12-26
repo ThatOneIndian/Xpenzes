@@ -113,6 +113,7 @@ class ChatViewModel(
     private var confirmedMuted = false
     private val muteLock = Mutex()
     private var loadJob: Job? = null
+    private var catchUpJob: Job? = null
     private var retryJob: Job? = null
     private val deleting = mutableSetOf<Long>()
     /** The newest photo being sent; later messages wait for it, so they arrive after it (chat-photos rule 5). */
@@ -199,6 +200,29 @@ class ChatViewModel(
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
                 _state.update { it.copy(phase = ChatUiState.Phase.Error) }
+            }
+        }
+    }
+
+    /** What realtime missed in the background (rule 8). Keeps what is shown if it fails. */
+    private fun catchUp() {
+        catchUpJob?.cancel()
+        catchUpJob = viewModelScope.launch {
+            try {
+                val page = api.page(groupId, null)
+                _state.update { s ->
+                    val newest = page.map { it.message }
+                    val merged = ChatMerge.catchUp(s.messages, newest)
+                    s.copy(
+                        messages = merged ?: ChatMerge.mergePage(emptyList(), newest),
+                        names = s.names + page.authors(),
+                        hasMore = if (merged == null) true else s.hasMore,
+                        olderFailed = if (merged == null) false else s.olderFailed,
+                        reactions = s.reactions + page.reactionMap(),
+                    ).withValidEdit()
+                }
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
             }
         }
     }
@@ -481,7 +505,10 @@ class ChatViewModel(
                 delay(heartbeatMs)
             }
         }
-        if (firstPageLoaded) markRead() // back from the background
+        if (firstPageLoaded) { // back from the background
+            markRead()
+            catchUp()
+        }
     }
 
     /** The chat left the screen or the app went to the background. */

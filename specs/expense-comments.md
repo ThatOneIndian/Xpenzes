@@ -51,6 +51,7 @@ Comments section in the expense sheet (`expense_comments_section`), under the sp
    comment." Deleting a comment also deletes the notifications it created.
 7. **Live:** while the sheet is open, inserts, updates and deletes from others appear without
    refreshing (realtime, see Data). The expense list's counts refresh live too.
+   Returning to the app with the sheet open reloads the comments (events are missed in the background).
 8. **Deleted author:** their comments stay. `delete_my_account` anonymizes the profile
    (`full_name = 'Deleted user'`, `username` null) and never deletes the profile row, so the
    client maps a missing author, or a `full_name` of exactly 'Deleted user', to the localized

@@ -111,6 +111,16 @@ object ChatMerge {
         return byId.values.sortedWith(order)
     }
 
+    /**
+     * The newest page after a break in realtime (the app was in the background, rule 8): adds what is
+     * new and applies edits and deletes. Null when the page doesn't reach the messages already shown;
+     * keeping those would leave a hole that scrolling up never fills.
+     */
+    fun catchUp(list: List<ChatMessage>, pageNewestFirst: List<ChatMessage>): List<ChatMessage>? {
+        val connected = pageNewestFirst.size < PAGE_SIZE || pageNewestFirst.any { m -> list.any { it.id == m.id } }
+        return if (connected) pageNewestFirst.reversed().fold(list, ::upsert) else null
+    }
+
     /** The keyset cursor: the oldest message id shown. */
     fun cursor(list: List<ChatMessage>): Long? = list.firstOrNull()?.id
 }

@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -112,6 +113,12 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
         if (route == AppRoute.Main && id != null && prefs.prefs.value.loadedFor != id) prefs.load(id)
         // Live unread badge while fully signed in; stopped on sign-out.
         if (route == AppRoute.Main) badge.start(id) else badge.stop()
+    }
+
+    // Realtime events are missed while the app is in the background: count again on return.
+    LifecycleResumeEffect(badge) {
+        badge.refresh()
+        onPauseOrDispose { }
     }
 
     // specs/notifications.md P1-P3: ask for notification permission once after full sign-in

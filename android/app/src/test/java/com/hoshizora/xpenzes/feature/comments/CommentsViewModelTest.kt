@@ -96,6 +96,18 @@ class CommentsViewModelTest {
         assertEquals(1, vm.state.value.comments.size)
     }
 
+    @Test fun returningToTheSheetReloadsAndKeepsTheText() {
+        val vm = vm()
+        vm.onText("half typed")
+        api.server += comment(1)
+        vm.onResume()
+        assertEquals(listOf(1L), vm.state.value.comments.map { it.id })
+        assertEquals("half typed", vm.state.value.text)
+        api.loadError = RuntimeException("offline")
+        vm.onResume()
+        assertEquals(CommentsUiState.Phase.Loaded, vm.state.value.phase)
+    }
+
     @Test fun sendAppendsAndClears() {
         api.server += comment(1)
         val vm = vm()
