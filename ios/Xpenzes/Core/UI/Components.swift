@@ -51,6 +51,9 @@ private struct KeyboardBar<Keys: View>: ViewModifier {
                     }
                     .padding(.horizontal, 16).padding(.vertical, 4)
                     .background(Theme.Colors.surface)
+                    // Clear space, part of the inset: the system scrolls only a field's text line above it, so
+                    // without this the bar cuts off the bottom of the field's box.
+                    .padding(.top, 16)
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
