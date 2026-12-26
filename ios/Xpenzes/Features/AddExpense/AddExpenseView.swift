@@ -157,34 +157,12 @@ struct AddExpenseView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         // Part of the scroll view's bottom edge, so the system's scrolling and revealNote both stop above the bar.
-        .keyboardBar(enabled: !showScanner) { operatorKeys }
+        .keyboardBar(enabled: !showScanner) {
+            if let mathField { AmountOperatorKeys { model.insert($0, into: mathField) } }
+        }
         .onChange(of: mathField) { left, _ in
             // Rules 13 and 16: leaving the field replaces a valid expression with its result.
             if let left { model.evaluate(left) }
-        }
-    }
-
-    /// Rule 13.1: the number pads have no operator keys. Real key-sized buttons (44 pt tall):
-    /// plain toolbar buttons were too small to notice on an iPhone 15 (beta feedback).
-    @ViewBuilder private var operatorKeys: some View {
-        if let mathField {
-            HStack(spacing: 8) {
-                ForEach(AmountOperator.allCases, id: \.self) { op in
-                    Button { model.insert(op, into: mathField) } label: {
-                        Text(op.symbol)
-                            .font(.system(size: 24, weight: .semibold))
-                            .foregroundStyle(Theme.Colors.text)
-                            .frame(width: 56, height: 44)
-                            // Opaque (fill over surface).
-                            .background(Color(light: 0xE4E6F0, dark: 0x2A2C45), in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(op.label)
-                    .accessibilityIdentifier("amount_op_\(op.rawValue)")
-                }
-            }
-            .accessibilityElement(children: .contain)
         }
     }
 
@@ -525,5 +503,31 @@ enum AmountOperator: String, CaseIterable {
         case .times: String(localized: "Times", bundle: .ui)
         case .divide: String(localized: "Divided by", bundle: .ui)
         }
+    }
+}
+
+/// Rule 13.1: the number pads have no operator keys, so these go in the bar above the keyboard. Real key-sized
+/// buttons (44 pt tall): plain toolbar buttons were too small to notice on an iPhone 15 (beta feedback).
+struct AmountOperatorKeys: View {
+    let onTap: (AmountOperator) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(AmountOperator.allCases, id: \.self) { op in
+                Button { onTap(op) } label: {
+                    Text(op.symbol)
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(Theme.Colors.text)
+                        .frame(width: 56, height: 44)
+                        // Opaque (fill over surface).
+                        .background(Color(light: 0xE4E6F0, dark: 0x2A2C45), in: RoundedRectangle(cornerRadius: Theme.Radius.sm))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(op.label)
+                .accessibilityIdentifier("amount_op_\(op.rawValue)")
+            }
+        }
+        .accessibilityElement(children: .contain)
     }
 }

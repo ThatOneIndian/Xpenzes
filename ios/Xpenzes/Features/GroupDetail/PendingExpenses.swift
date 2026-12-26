@@ -112,6 +112,13 @@ final class FinalizeModel {
         return value
     }
 
+    /// Rule 5.1 = add-expense.md rules 13.1 and 13.5: an operator key, and the result once the field is left.
+    func insert(_ op: AmountOperator) { amountText += op.symbol }
+
+    func evaluateAmount() {
+        if let result = ExpenseMath.evaluatedText(amountText, currency: currency) { amountText = result }
+    }
+
     var finalTotalUnits: Int {
         ExpenseMath.totalUnits(amount: finalAmount ?? 0, taxPercent: nil, currency: currency)
     }
@@ -188,6 +195,7 @@ struct FinalizeExpenseSheet: View {
     @Environment(PrefsStore.self) private var prefs
     @Environment(\.dismiss) private var dismiss
     @State private var model: FinalizeModel
+    @FocusState private var amountFocused: Bool
     let groupID: UUID
     let members: [GroupMember]
     let me: UUID?
@@ -228,6 +236,7 @@ struct FinalizeExpenseSheet: View {
                             .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
                         XTextField(placeholder: currency.decimals == 0 ? "0" : "0.00", text: $model.amountText,
                                    id: "finalize_amount_field", keyboard: currency.decimals == 0 ? .numberPad : .decimalPad)
+                            .focused($amountFocused)
                     }
                     if AmountExpression.hasOperator(model.amountText), let value = model.finalAmount {
                         Text("= \(Money.format(value, currency))")
@@ -288,7 +297,10 @@ struct FinalizeExpenseSheet: View {
             }
             .screenBackground()
             .scrollDismissesKeyboard(.interactively)
-            .keyboardDoneButton()
+            .keyboardBar {
+                if amountFocused { AmountOperatorKeys { model.insert($0) } }
+            }
+            .onChange(of: amountFocused) { _, focused in if !focused { model.evaluateAmount() } }
             .navigationTitle("Finalize \(model.expense.description)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } } }

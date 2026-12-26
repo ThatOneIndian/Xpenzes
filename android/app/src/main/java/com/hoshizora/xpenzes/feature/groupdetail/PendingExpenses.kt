@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,10 +27,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.hoshizora.xpenzes.R
@@ -39,9 +43,11 @@ import com.hoshizora.xpenzes.core.money.AmountExpression
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.core.money.RatesToUsd
+import com.hoshizora.xpenzes.feature.addexpense.AmountOperatorBar
 import com.hoshizora.xpenzes.feature.addexpense.ChargedAmount
 import com.hoshizora.xpenzes.feature.addexpense.ExpenseMath
 import com.hoshizora.xpenzes.feature.addexpense.ExtraUnits
+import com.hoshizora.xpenzes.feature.addexpense.inserting
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import com.hoshizora.xpenzes.feature.balances.PairDebt
 import com.hoshizora.xpenzes.feature.balances.Prefs
@@ -216,6 +222,14 @@ fun FinalizeSheet(
     var saving by remember { mutableStateOf(false) }
     var alert by remember { mutableStateOf<Pair<String, String>?>(null) }
     val scope = rememberCoroutineScope()
+    // The field keeps its own cursor, so an operator key leaves it after the symbol; text set from elsewhere puts it at the end.
+    var amountField by remember(expense.id) { mutableStateOf(TextFieldValue(form.amount, TextRange(form.amount.length))) }
+    if (amountField.text != form.amount) amountField = TextFieldValue(form.amount, TextRange(form.amount.length))
+    var amountFocused by remember { mutableStateOf(false) }
+    fun onAmount(value: TextFieldValue) {
+        amountField = value
+        form = form.copy(amount = value.text)
+    }
     val home = prefs.homeCurrency
     val currency = form.currency
     fun name(id: String) = if (id == me) str(R.string.you) else data.members.firstOrNull { it.userId == id }?.fullName ?: str(R.string.someone)
@@ -240,53 +254,63 @@ fun FinalizeSheet(
     }
 
     ModalBottomSheet(modifier = Modifier.exposeTestTags().testTag("finalize_expense_screen"), onDismissRequest = onDismiss,
-        containerColor = XpenzesColors.surface) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.imePadding().padding(horizontal = 20.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState())) {
-            Text(str(R.string.finalize_n, expense.description), color = XpenzesColors.text, style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold)
-            Text(str(R.string.quoted_n, Money.format(expense.quotedAmount ?: expense.amount, currency)), color = XpenzesColors.textMuted,
-                style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("finalize_quote_text"))
+        // Half open, the operator bar at the bottom would be off screen.
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = XpenzesColors.surface) {
+        Column(Modifier.imePadding()) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f, fill = false).padding(horizontal = 20.dp).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+                Text(str(R.string.finalize_n, expense.description), color = XpenzesColors.text, style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold)
+                Text(str(R.string.quoted_n, Money.format(expense.quotedAmount ?: expense.amount, currency)), color = XpenzesColors.textMuted,
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("finalize_quote_text"))
 
-            Text(str(R.string.final_amount), color = XpenzesColors.text, style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${currency.symbol} ${currency.code}", color = XpenzesColors.textMuted, fontWeight = FontWeight.SemiBold)
-                XTextField(form.amount, { v -> form = form.copy(amount = v) },
-                    if (currency.decimals == 0) "0" else "0.00", "finalize_amount_field",
-                    keyboardType = if (currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal)
-            }
-            if (AmountExpression.hasOperator(form.amount)) form.finalAmount?.let { value ->
-                Text("= ${Money.format(value, currency)}", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-            }
-            Text(str(R.string.the_total_you_actually_paid_tax_included), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
-
-            if (form.showsCharged(home)) {
-                Text(str(R.string.charged_to_card), color = XpenzesColors.text, style = MaterialTheme.typography.bodyMedium)
+                Text(str(R.string.final_amount), color = XpenzesColors.text, style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${home.symbol} ${home.code}", color = XpenzesColors.textMuted, fontWeight = FontWeight.SemiBold)
-                    XTextField(form.chargedDisplay(home, prefs.rates), { v ->
-                        if (ExpenseMath.isUnsignedNumberInput(v)) form = form.copy(charged = v, chargedEdited = v.isNotBlank())
-                    }, if (home.decimals == 0) "0" else "0.00", "finalize_charged_field",
-                        keyboardType = if (home.decimals == 0) KeyboardType.Number else KeyboardType.Decimal)
+                    Text("${currency.symbol} ${currency.code}", color = XpenzesColors.textMuted, fontWeight = FontWeight.SemiBold)
+                    XTextField(amountField, ::onAmount,
+                        if (currency.decimals == 0) "0" else "0.00", "finalize_amount_field",
+                        modifier = Modifier.onFocusChanged { f ->
+                            // add-expense.md rule 13.5: leaving the field replaces a valid expression with its result.
+                            if (amountFocused && !f.isFocused) ExpenseMath.evaluatedText(form.amount, currency)?.let { form = form.copy(amount = it) }
+                            amountFocused = f.isFocused
+                        },
+                        keyboardType = if (currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal)
                 }
-                Text(str(R.string.paid_by_card_enter_the_amount_on_your_statement), color = XpenzesColors.textMuted,
-                    style = MaterialTheme.typography.labelSmall)
-            }
+                if (AmountExpression.hasOperator(form.amount)) form.finalAmount?.let { value ->
+                    Text("= ${Money.format(value, currency)}", color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                }
+                Text(str(R.string.the_total_you_actually_paid_tax_included), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
 
-            Text(str(R.string.new_shares), color = XpenzesColors.text, style = MaterialTheme.typography.bodyMedium)
-            val shares = form.newShares
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth().background(XpenzesColors.background, RoundedCornerShape(Radii.md)).padding(14.dp)) {
-                form.oldShares.filter { it.second.signum() > 0 }.forEach { (id, old) ->
-                    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag("finalize_share_$id")) {
-                        Text(name(id), color = XpenzesColors.text, modifier = Modifier.weight(1f))
-                        Text("≈${Money.format(old, currency)} → ${Money.format(shares[id] ?: BigDecimal.ZERO, currency)}", color = XpenzesColors.textMuted)
+                if (form.showsCharged(home)) {
+                    Text(str(R.string.charged_to_card), color = XpenzesColors.text, style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${home.symbol} ${home.code}", color = XpenzesColors.textMuted, fontWeight = FontWeight.SemiBold)
+                        XTextField(form.chargedDisplay(home, prefs.rates), { v ->
+                            if (ExpenseMath.isUnsignedNumberInput(v)) form = form.copy(charged = v, chargedEdited = v.isNotBlank())
+                        }, if (home.decimals == 0) "0" else "0.00", "finalize_charged_field",
+                            keyboardType = if (home.decimals == 0) KeyboardType.Number else KeyboardType.Decimal)
+                    }
+                    Text(str(R.string.paid_by_card_enter_the_amount_on_your_statement), color = XpenzesColors.textMuted,
+                        style = MaterialTheme.typography.labelSmall)
+                }
+
+                Text(str(R.string.new_shares), color = XpenzesColors.text, style = MaterialTheme.typography.bodyMedium)
+                val shares = form.newShares
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().background(XpenzesColors.background, RoundedCornerShape(Radii.md)).padding(14.dp)) {
+                    form.oldShares.filter { it.second.signum() > 0 }.forEach { (id, old) ->
+                        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag("finalize_share_$id")) {
+                            Text(name(id), color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                            Text("≈${Money.format(old, currency)} → ${Money.format(shares[id] ?: BigDecimal.ZERO, currency)}", color = XpenzesColors.textMuted)
+                        }
                     }
                 }
+                LinkButton(str(R.string.edit_split), "finalize_edit_split_button", onEditSplit)
+                PrimaryButton(str(R.string.finalize), "finalize_save_button", ::save, isLoading = saving)
             }
-            LinkButton(str(R.string.edit_split), "finalize_edit_split_button", onEditSplit)
-            PrimaryButton(str(R.string.finalize), "finalize_save_button", ::save, isLoading = saving)
+            // Rule 5.1: the number keyboards have no operator keys.
+            if (amountFocused) AmountOperatorBar { op -> onAmount(amountField.inserting(op)) }
         }
     }
     alert?.let { (title, message) ->

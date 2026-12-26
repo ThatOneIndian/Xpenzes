@@ -421,7 +421,7 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
 private class ShareFocus(val memberId: String, val insert: (String) -> Unit)
 
 /** Types [op] at the cursor (replacing any selection) and puts the cursor after it. */
-private fun TextFieldValue.inserting(op: String) =
+internal fun TextFieldValue.inserting(op: String) =
     TextFieldValue(text.replaceRange(selection.min, selection.max, op), TextRange(selection.min + op.length))
 
 /**
@@ -476,9 +476,9 @@ private fun CustomShareField(id: String, text: String, currency: Currency, vm: A
     }
 }
 
-/** + − × ÷ above the keyboard while the amount or a custom share is focused (rules 13, 16). Done closes the keyboard. */
+/** + − × ÷ above the keyboard while an amount or a custom share is focused (rules 13, 16; pending-expenses.md 5.1). Done closes the keyboard. */
 @Composable
-private fun AmountOperatorBar(onOperator: (String) -> Unit) {
+internal fun AmountOperatorBar(onOperator: (String) -> Unit) {
     val focus = LocalFocusManager.current
     // Rule 13.1: real key-sized buttons (48 dp tall), not small text buttons (beta feedback).
     Row(
