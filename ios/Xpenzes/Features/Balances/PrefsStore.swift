@@ -10,20 +10,40 @@ final class PrefsStore {
     private(set) var loadedFor: UUID?
 
     private let rateService: ExchangeRateService
+    private let defaults: UserDefaults
 
-    init(rateService: ExchangeRateService = ExchangeRateService()) {
+    init(rateService: ExchangeRateService = ExchangeRateService(), defaults: UserDefaults = .standard) {
         self.rateService = rateService
+        self.defaults = defaults
+    }
+
+    /// Rule 7: this account's last home currency and rates, shown until the new ones arrive.
+    /// Another account starts from the defaults, never from the previous one's.
+    func restore(userID: UUID) {
+        let saved = SavedPrefs.read(from: defaults, userID: userID)
+        homeCurrency = saved?.homeCurrency ?? .usd
+        rates = saved?.ratesToUSD ?? .fallback
+    }
+
+    private func save(userID: UUID) {
+        SavedPrefs(userID: userID, homeCurrency: homeCurrency, rates: rates).write(to: defaults)
     }
 
     func load(userID: UUID) async {
         struct Row: Decodable { let home_currency: String? }
+        if loadedFor != userID { restore(userID: userID) }
         async let ratesTask = rateService.todaysRates()
         let row: Row? = try? await Backend.client.from("profiles")
             .select("home_currency").eq("id", value: userID).single()
             .execute().value
-        homeCurrency = Currency(code: row?.home_currency)
-        rates = await ratesTask
+        guard !Task.isCancelled else { return } // signed out meanwhile
+        // Unreadable (offline): keep the last known one.
+        if let row { homeCurrency = Currency(code: row.home_currency) }
+        let fresh = await ratesTask
+        guard !Task.isCancelled else { return }
+        rates = fresh
         loadedFor = userID
+        if row != nil { save(userID: userID) }
     }
 
     /// Optimistic; rolls back if the update fails or changes 0 rows (rule 6).
@@ -37,6 +57,7 @@ final class PrefsStore {
                 .update(Update(home_currency: currency.code)).eq("id", value: userID)
                 .select("home_currency").execute().value
             if rows.isEmpty { throw HomeCurrencyError.notSaved }
+            save(userID: userID)
         } catch {
             homeCurrency = previous
             throw error
@@ -57,6 +78,38 @@ final class PrefsStore {
         if from == home { return amount }
         let usd = amount * rates.rate(for: from)
         return usd / rates.rate(for: home)
+    }
+}
+
+/// What `PrefsStore` remembers on this device. Rates are kept as text, never as Double.
+struct SavedPrefs: Codable, Equatable {
+    static let key = "prefs.last"
+    let user: UUID
+    let currency: String
+    let rates: [String: String]
+
+    init(userID: UUID, homeCurrency: Currency, rates: RatesToUSD) {
+        user = userID
+        currency = homeCurrency.code
+        self.rates = Dictionary(uniqueKeysWithValues: rates.values.map { ($0.key.code, "\($0.value)") })
+    }
+
+    var homeCurrency: Currency { Currency(code: currency) }
+    var ratesToUSD: RatesToUSD {
+        Currency.allCases.reduce(into: .fallback) { result, currency in
+            if let rate = Money.parse(rates[currency.code]) { result.set(rate, for: currency) }
+        }
+    }
+
+    /// nil when nothing is saved for this account.
+    static func read(from defaults: UserDefaults, userID: UUID) -> SavedPrefs? {
+        guard let data = defaults.data(forKey: key),
+              let saved = try? JSONDecoder().decode(SavedPrefs.self, from: data), saved.user == userID else { return nil }
+        return saved
+    }
+
+    func write(to defaults: UserDefaults) {
+        if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) }
     }
 }
 

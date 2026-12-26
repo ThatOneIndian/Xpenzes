@@ -195,6 +195,21 @@ struct CommentsTests {
         #expect(try decode(GroupDetailAPI.ExpenseRow.self, row("")).commentCount == 0)
     }
 
+    @Test("an expense brings its splits, with exact amounts")
+    func decodesExpenseSplits() throws {
+        func shares(_ splits: String) throws -> [ExpenseShare] {
+            try decode(GroupDetailAPI.ExpenseRow.self, """
+                {"id": 7, "paid_by": null, "description": "Ramen", "amount": "0.30", "currency": "USD",
+                 "created_at": "2026-12-08T09:30:15+00:00" \(splits)}
+                """).shares
+        }
+        let user = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
+        #expect(try shares(", \"expense_splits\": [{\"user_id\": \"\(user)\", \"amount_owed\": \"0.10\"}, {\"user_id\": null, \"amount_owed\": \"0.20\"}]")
+            == [ExpenseShare(expenseID: 7, userID: user, amount: Decimal(string: "0.10")!)])
+        #expect(try shares(", \"expense_splits\": []").isEmpty)
+        #expect(try shares("").isEmpty)
+    }
+
     @Test func decodesNotificationRowsLeniently() throws {
         struct Row: Decodable { let kind: String?; let params: NotificationsAPI.Item.Params? }
         let comment = try decode(Row.self, """

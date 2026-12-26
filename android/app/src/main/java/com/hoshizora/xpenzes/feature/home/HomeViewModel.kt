@@ -185,15 +185,16 @@ class HomeViewModel : ViewModel() {
                     val groups = async { HomeApi.hasAcceptedGroups(userId) }
                     val debts = async { BalancesApi.pairDebts() }
                     val activity = async { HomeApi.activity(userId) }
+                    // Best effort: Home still loads if this fails.
+                    val pending = async { runCatching { HomeApi.toFinalize(userId) }.getOrDefault(emptyList()) }
+                    // Only the names wait for another answer; everything else is requested at once.
                     val loadedDebts = debts.await()
                     val others = loadedDebts.flatMap { listOf(it.debtorId, it.creditorId) }.toSet() - userId
-                    // Best effort: a missing name shows "Someone" rather than failing Home.
+                    // Best effort too: a missing name shows "Someone" rather than failing Home.
                     val names = runCatching { HomeApi.names(others) }.getOrDefault(emptyMap())
-                    // Best effort too: Home still loads if this fails.
-                    val pending = runCatching { HomeApi.toFinalize(userId) }.getOrDefault(emptyList())
                     _state.value = HomeUiState(
                         HomeUiState.Phase.Loaded, name.await(), groups.await(), loadedDebts, activity.await(), names = names,
-                        toFinalize = pending,
+                        toFinalize = pending.await(),
                     )
                 }
             } catch (e: Throwable) {

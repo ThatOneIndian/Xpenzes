@@ -36,7 +36,12 @@ final class GroupDetailModel {
     }
 
     func load() async {
-        await loadArchived()
+        async let archived: Void = loadArchived() // alongside, so the group doesn't wait for it
+        await loadGroup()
+        await archived
+    }
+
+    private func loadGroup() async {
         do {
             let fresh = try await GroupDetailAPI.load(groupID: groupID)
             loaded = fresh

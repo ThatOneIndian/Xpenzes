@@ -33,6 +33,8 @@ Everything about one group: balances, expenses, members, invites and group setti
 8. **Recurring list + CSV export**: see `recurring-and-export.md`.
 
 ## Behavior
+0. **Loading:** the group, members, expenses (each with its splits and comment count) and debts are
+   requested at once, and so is the archived state, which the screen never waits for.
 1. The person who added the expense (`expenses.created_by`), the payer (any of them, see
    [multiple-payers](multiple-payers.md)), or the group owner can
    edit/delete it, and only while they are an accepted member of the group (server enforces via

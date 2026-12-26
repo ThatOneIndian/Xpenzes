@@ -47,6 +47,13 @@ object AuthGate {
         }
     }
 
+    /** Rule 1.1: an account whose profile was found on this device before opens at once, while the check runs. */
+    fun profileWhileChecking(known: Boolean): ProfileState = if (known) ProfileState.Exists else ProfileState.Checking
+
+    /** Rule 1.1: a check that couldn't run doesn't lock a known account out. */
+    fun profileAfterFailedCheck(known: Boolean, message: String): ProfileState =
+        if (known) ProfileState.Exists else ProfileState.Failed(message)
+
     /**
      * The stored session couldn't be refreshed (offline or a server error), so there's no user ID
      * to check the profile with. If the profile isn't known yet, show the error screen (Try again /

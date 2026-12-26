@@ -17,6 +17,13 @@ class AuthGateTest {
     @Test fun profileGoesToMain() = assertEquals(AppRoute.Main, route())
     @Test fun checkingIsLoading() = assertEquals(AppRoute.Loading, route(profile = ProfileState.Checking))
     @Test fun failureShowsError() = assertEquals(AppRoute.ProfileError("x"), route(profile = ProfileState.Failed("x")))
+    /** Rule 1.1: a known account opens at once and survives a failed check. */
+    @Test fun knownProfile() {
+        assertEquals(ProfileState.Exists, AuthGate.profileWhileChecking(known = true))
+        assertEquals(ProfileState.Checking, AuthGate.profileWhileChecking(known = false))
+        assertEquals(ProfileState.Exists, AuthGate.profileAfterFailedCheck(known = true, message = "x"))
+        assertEquals(ProfileState.Failed("x"), AuthGate.profileAfterFailedCheck(known = false, message = "x"))
+    }
     @Test fun recoveryOverridesMain() = assertEquals(AppRoute.SetNewPassword, route(recovery = RecoveryState.ACTIVE))
     @Test fun recoveryBeforeSessionIsSignIn() =
         assertEquals(AppRoute.SignIn, route(session = false, profile = ProfileState.Unknown, recovery = RecoveryState.ACTIVE))

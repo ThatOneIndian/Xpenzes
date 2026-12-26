@@ -90,6 +90,7 @@ enum GroupDetailAPI {
     /// One `expenses` row of the group detail select.
     struct ExpenseRow: Decodable {
         struct CommentCount: Decodable { let count: Int }
+        struct Share: Decodable { let user_id: UUID?; let amount_owed: String? }
         let id: Int
         let paid_by: UUID?
         let created_by: UUID?
@@ -107,7 +108,16 @@ enum GroupDetailAPI {
         /// `[{"count": 2}]`; empty or absent means none.
         let expense_comments: [CommentCount]?
 
+        /// Comes with the expense, so the screen doesn't wait for a second request.
+        let expense_splits: [Share]?
+
         var commentCount: Int { expense_comments?.first?.count ?? 0 }
+        var shares: [ExpenseShare] {
+            (expense_splits ?? []).compactMap { split in
+                guard let user = split.user_id, let amount = Money.parse(split.amount_owed) else { return nil }
+                return ExpenseShare(expenseID: id, userID: user, amount: amount)
+            }
+        }
     }
 
     /// My friendships and requests, both directions, to show each member's friend state.
@@ -141,7 +151,7 @@ enum GroupDetailAPI {
             .order("id", ascending: true) // oldest first (leave-group.md rule 3.2)
             .execute().value
         async let expenses: [ExpenseRow] = client.from("expenses")
-            .select("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, payers, note, expense_comments(count)")
+            .select("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, payers, note, expense_comments(count), expense_splits(user_id, amount_owed::text)")
             .eq("group_id", value: groupID).order("created_at", ascending: false)
             .execute().value
         async let debts = BalancesAPI.pairDebts(groupIDs: [groupID])
@@ -153,7 +163,8 @@ enum GroupDetailAPI {
         data.members = try await members.map {
             GroupMember(id: $0.id, userID: $0.user_id, fullName: $0.profiles?.full_name?.nilIfBlank ?? String(localized: "Unknown User", bundle: .ui))
         }
-        data.expenses = try await expenses.compactMap { row in
+        let expenseRows = try await expenses
+        data.expenses = expenseRows.compactMap { row in
             guard let amount = Money.parse(row.amount) else { return nil }
             return GroupExpense(id: row.id, paidBy: row.paid_by, description: row.description ?? "", amount: amount,
                                 currency: Currency(code: row.currency), category: row.category,
@@ -166,15 +177,7 @@ enum GroupDetailAPI {
         let memberIDs = Set(data.members.map(\.userID))
         data.debts = try await debts.filter { memberIDs.contains($0.debtorID) && memberIDs.contains($0.creditorID) }
 
-        if !data.expenses.isEmpty {
-            struct ShareRow: Decodable { let expenses_id: Int; let user_id: UUID; let amount_owed: String? }
-            let rows: [ShareRow] = try await client.from("expense_splits")
-                .select("expenses_id, user_id, amount_owed::text").in("expenses_id", values: data.expenses.map(\.id))
-                .execute().value
-            data.shares = rows.compactMap { row in
-                Money.parse(row.amount_owed).map { ExpenseShare(expenseID: row.expenses_id, userID: row.user_id, amount: $0) }
-            }
-        }
+        data.shares = expenseRows.flatMap(\.shares)
 
         // leave-group.md rule 6: names of people who left (or were removed).
         let former = GroupDetailLogic.formerMemberIDs(data)

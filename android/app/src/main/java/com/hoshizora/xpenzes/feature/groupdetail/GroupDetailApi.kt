@@ -141,9 +141,16 @@ object GroupDetailApi {
         @SerialName("quoted_amount") val quotedAmount: String? = null,
         val payers: List<PayerRow>? = null,
         val note: String? = null,
+        /** Comes with the expense, so the screen doesn't wait for a second request. */
+        @SerialName("expense_splits") val splits: List<ShareRow>? = null,
     )
-    @Serializable private data class ShareRow(@SerialName("expenses_id") val expenseId: Long, @SerialName("user_id") val userId: String,
-                                              @SerialName("amount_owed") val amountOwed: String? = null)
+    @Serializable internal data class ShareRow(@SerialName("user_id") val userId: String? = null, @SerialName("amount_owed") val amountOwed: String? = null)
+
+    internal fun shares(expenseId: Long, rows: List<ShareRow>?): List<ExpenseShare> = rows.orEmpty().mapNotNull { r ->
+        val amount = Money.parse(r.amountOwed)
+        if (r.userId == null || amount == null) null else ExpenseShare(expenseId, r.userId, amount)
+    }
+
     @Serializable private data class IdRow(val id: Long)
     @Serializable private data class UserRow(@SerialName("user_id") val userId: String)
     @Serializable private data class NewMember(@SerialName("group_id") val groupId: String, @SerialName("user_id") val userId: String, val status: String)
@@ -169,7 +176,7 @@ object GroupDetailApi {
         }
         val expenses = async {
             client.from("expenses")
-                .select(Columns.raw("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, payers, note, expense_comments(count)")) {
+                .select(Columns.raw("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, payers, note, expense_comments(count), expense_splits(user_id, amount_owed::text)")) {
                     filter { eq("group_id", groupId) }
                     order("created_at", Order.DESCENDING)
                 }.decodeList<ExpenseRow>()
@@ -178,7 +185,8 @@ object GroupDetailApi {
 
         val i = info.await()
         val memberList = members.await().map { GroupMember(it.id, it.userId, it.profiles?.fullName.nonBlank() ?: str(R.string.unknown_user)) }
-        val expenseList = expenses.await().mapNotNull { r ->
+        val expenseRows = expenses.await()
+        val expenseList = expenseRows.mapNotNull { r ->
             Money.parse(r.amount)?.let {
                 GroupExpense(r.id, r.paidBy, r.description ?: "", it, Currency.of(r.currency), r.category, r.receiptPath,
                     OffsetDateTime.parse(r.createdAt).toInstant(), Money.parse(r.rate), r.createdBy, r.comments?.firstOrNull()?.count?.toInt() ?: 0,
@@ -187,16 +195,12 @@ object GroupDetailApi {
             }
         }
         val memberIds = memberList.map { it.userId }.toSet()
-        val shares = if (expenseList.isEmpty()) emptyList() else
-            client.from("expense_splits").select(Columns.raw("expenses_id, user_id, amount_owed::text")) {
-                filter { isIn("expenses_id", expenseList.map { it.id }) }
-            }.decodeList<ShareRow>().mapNotNull { r -> Money.parse(r.amountOwed)?.let { ExpenseShare(r.expenseId, r.userId, it) } }
 
         val data = GroupDetailData(
             info = GroupInfo(groupId, i.name.nonBlank() ?: str(R.string.unnamed_group), i.description.nonBlank(), i.createdBy, i.isDirect, i.inviteCode),
             members = memberList,
             expenses = expenseList,
-            shares = shares,
+            shares = expenseRows.flatMap { shares(it.id, it.splits) },
             // Only debts between current members (legacy behavior).
             debts = debts.await().filter { it.debtorId in memberIds && it.creditorId in memberIds },
         )
