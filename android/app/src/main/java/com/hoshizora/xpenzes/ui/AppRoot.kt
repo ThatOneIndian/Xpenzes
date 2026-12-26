@@ -256,7 +256,9 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                             navController.navigate(tab.route) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                 launchSingleTop = true
-                                restoreState = true
+                                // Home is the start of every stack, so a group or Friends opened from it is saved
+                                // as Home's own state too: restoring it here would keep reopening that screen.
+                                restoreState = tab != AppTab.Home
                             }
                         },
                         icon = {
