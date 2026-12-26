@@ -38,7 +38,12 @@ final class AuthUITests: XCTestCase {
         let field = app.textFields["reset_email_field"]
         XCTAssertTrue(field.waitForExistence(timeout: 3))
         XCTAssertTrue(app.descendants(matching: .any)["forgot_password_screen"].exists)
-        field.tap()
+        // On a slow machine a tap during the screen's push animation is lost, so tap again until it has focus.
+        let focused = NSPredicate(format: "hasKeyboardFocus == true")
+        for _ in 0..<3 {
+            field.tap()
+            if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: focused, object: field)], timeout: 3) == .completed { break }
+        }
         field.typeText("not-an-email")
         app.buttons["send_reset_link_button"].tap()
         XCTAssertTrue(app.staticTexts["Enter a valid email address."].waitForExistence(timeout: 3))
