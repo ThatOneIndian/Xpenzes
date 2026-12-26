@@ -131,8 +131,8 @@ A and B are accepted members of group "Photo test"; both have the chat open.
 ## Parity checklist
 - [x] Backend: migration + `schema.sql` + SQL test (local)
 - [x] Migration applied to live (2026-12-22, version 20261222151641)
-- [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
-- [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
+- [x] iOS implemented, unit tests pass, acceptance flow passes on simulator (2026-12-27, full Beta 7 test; steps 8 and 9 need a real phone)
+- [x] Android implemented, unit tests pass, acceptance flow passes on emulator (2026-12-27, full Beta 7 test; steps 8 and 9 need a real phone)
 - [ ] Screenshots of both attached to the PR
 - [x] Strings added to `shared/i18n/strings.json`
 - [ ] Spec updated with anything learned
