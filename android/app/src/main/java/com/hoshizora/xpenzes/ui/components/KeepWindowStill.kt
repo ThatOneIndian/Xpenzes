@@ -17,8 +17,9 @@ import java.util.WeakHashMap
  * gap opens under the field until something is typed. Only while the screen is the current one, because
  * screens without imePadding() still rely on the pan.
  *
- * Leaving the app is not leaving the screen: the mode stays, because the keyboard comes back with the
- * window, before the screen resumes, and a window that can pan by then opens with its header cut off.
+ * Leaving the app is not leaving the screen: the mode stays, because the keyboard can come back with the
+ * window before the screen resumes, and a window that can pan by then opens with its header cut off.
+ * This also needs the mode written out in the manifest: see windowSoftInputMode there.
  */
 @Composable
 fun KeepWindowStill() {

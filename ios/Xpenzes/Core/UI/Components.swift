@@ -21,15 +21,40 @@ extension View {
 
     /// A "Done" button above the keyboard. The decimal and number pads have no return key, so
     /// without it the keyboard can't be closed and covers the buttons below the field.
-    func keyboardDoneButton() -> some View {
-        toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") {
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    func keyboardDoneButton() -> some View { keyboardBar { EmptyView() } }
+
+    /// "Done" with the screen's own keys before it. Turn it off while a sheet over the screen has the keyboard.
+    func keyboardBar(enabled: Bool = true, @ViewBuilder keys: () -> some View) -> some View {
+        modifier(KeyboardBar(enabled: enabled, keys: keys()))
+    }
+}
+
+/// A bar above the keyboard. An inset, never a `.keyboard` toolbar: after one of those closed with the keyboard,
+/// the next screen or sheet got the wrong keyboard height, and the chat's message box ended up behind the keyboard.
+private struct KeyboardBar<Keys: View>: ViewModifier {
+    let enabled: Bool
+    let keys: Keys
+    @State private var keyboardShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if keyboardShown && enabled {
+                    HStack(spacing: 8) {
+                        keys
+                        Spacer()
+                        Button("Done") {
+                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        }
+                        .font(Theme.body(Theme.FontSize.body, .semibold))
+                        .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 4)
+                    .background(Theme.Colors.surface)
                 }
             }
-        }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
     }
 }
 
