@@ -71,6 +71,7 @@ import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.feature.addexpense.ExpenseMath
 import com.hoshizora.xpenzes.feature.addexpense.ExpenseMember
+import com.hoshizora.xpenzes.feature.addexpense.ExtraUnits
 import com.hoshizora.xpenzes.ui.components.PrimaryButton
 import com.hoshizora.xpenzes.ui.components.XTextField
 import com.hoshizora.xpenzes.ui.theme.DisplayFont
@@ -131,7 +132,7 @@ private fun Bitmap.receiptJpeg(): ByteArray {
 }
 
 @Composable
-fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, onDone: (ReceiptScanResult) -> Unit, onDismiss: () -> Unit) {
+fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, extraUnits: ExtraUnits, onDone: (ReceiptScanResult) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var step by remember { mutableStateOf("choose") }
@@ -180,7 +181,8 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, onDone: (Rec
     fun nonNegative(text: String?) = Money.parseInput(text)?.takeIf { it.signum() > 0 } ?: BigDecimal.ZERO
     fun current() = items.map { it.copy(price = nonNegative(priceTexts[it.id])) }
     fun split() = ReceiptLogic.split(current(), nonNegative(tax), nonNegative(tip),
-        if (equalExtras) ReceiptLogic.ExtraDistribution.EQUAL else ReceiptLogic.ExtraDistribution.PROPORTIONAL, currency)
+        if (equalExtras) ReceiptLogic.ExtraDistribution.EQUAL else ReceiptLogic.ExtraDistribution.PROPORTIONAL, currency,
+        extraUnits.turnOrder(members.map { it.id }, currency))
     fun name(id: String) = if (id == me) str(R.string.you) else members.firstOrNull { it.id == id }?.fullName ?: str(R.string.someone)
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

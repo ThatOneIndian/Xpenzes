@@ -103,7 +103,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
     if (amountField.text != s.amount) amountField = TextFieldValue(s.amount, TextRange(s.amount.length))
     // Rule 16: the focused custom share and how an operator key types into it.
     var focusedShare by remember { mutableStateOf<ShareFocus?>(null) }
-    if (showScanner) com.hoshizora.xpenzes.feature.receipt.ReceiptScannerDialog(s.members, userId, onDone = vm::applyScan, onDismiss = { showScanner = false })
+    if (showScanner) com.hoshizora.xpenzes.feature.receipt.ReceiptScannerDialog(s.members, userId, s.extraUnits, onDone = vm::applyScan, onDismiss = { showScanner = false })
     LaunchedEffect(s.saved) { if (s.saved) onDone() }
     KeepWindowStill() // expense-notes.md rule 10
 

@@ -46,7 +46,7 @@ enum ExpenseMath {
         Decimal(units) / unitFactor(currency)
     }
 
-    /// Rule 3: base share each, the first `remainder` involved members (in list order) get one more.
+    /// Rule 3: base share each, the first `remainder` of `involved` (in turn order, rule 18) get one more.
     static func equalShares(totalUnits: Int, involved: [String]) -> [String: Int] {
         guard !involved.isEmpty else { return [:] }
         let base = totalUnits / involved.count
@@ -132,7 +132,7 @@ enum ExpenseMath {
 
     /// Rule 14, "Split remaining" in custom mode: what's left of the subtotal (whole minor units) goes
     /// evenly to the involved members with a blank amount, or, when nobody is blank, on top of
-    /// everyone involved. Odd units go to the earlier members (rule 3). Returns the custom texts it
+    /// everyone involved. Odd units go to the first of `involved` (rule 3). Returns the custom texts it
     /// sets, or nil when the button isn't offered (amount not valid, an invalid or negative custom
     /// amount, nobody involved, or less than one minor unit left).
     static func splitRemaining(amountText: String, customAmounts: [String: String], involved: [String],
@@ -269,14 +269,21 @@ enum ExpenseMath {
         return nil
     }
 
-    /// Rule 5: a split row for every group member (in member order); not involved = 0.
+    /// Rule 5: a split row for every group member (in member order); not involved = 0. Extra units go
+    /// by `turnOrder` (rule 18; member order without it); `savedEqual` is kept while it still fits.
     static func splitsForSave(memberIDs: [String], involved: Set<String>, mode: SplitMode,
                               customAmounts: [String: String], totalUnits: Int, currency: Currency,
                               percents: [String: String] = [:],
-                              shareCounts: [String: String] = [:]) -> [(id: String, amount: Decimal)] {
-        let involvedInOrder = memberIDs.filter(involved.contains)
+                              shareCounts: [String: String] = [:], turnOrder: [String]? = nil,
+                              savedEqual: SavedEqualShares? = nil) -> [(id: String, amount: Decimal)] {
+        let involvedInOrder = (turnOrder ?? memberIDs).filter(involved.contains)
         let units: [String: Int] = switch mode {
-        case .equal: equalShares(totalUnits: totalUnits, involved: involvedInOrder)
+        case .equal:
+            if let savedEqual, savedEqual.matches(involved: Set(involvedInOrder), totalUnits: totalUnits, currency: currency) {
+                savedEqual.units
+            } else {
+                equalShares(totalUnits: totalUnits, involved: involvedInOrder)
+            }
         case .custom: splitUnitsByWeight(totalUnits, involvedInOrder.map { ($0, amount(customAmounts[$0] ?? "", currency: currency) ?? 0) })
         // Rule 15.3: the percentages are weights, so shares always sum to the total (tax included).
         case .percent: splitUnitsByWeight(totalUnits, involvedInOrder.map { ($0, Money.parseInput(percents[$0]) ?? 0) })
@@ -294,11 +301,17 @@ enum ExpenseMath {
 
     /// specs/pending-expenses.md rule 5.3 (shared/fixtures/pendingExpense.json): the shares when a
     /// pending expense is finalized at `finalTotalUnits`. Shares above 0 that are within one unit of
-    /// each other were an equal split, so it is split equally again (leftover units to the earlier
-    /// members); otherwise the old shares are the weights. Members at 0 stay at 0.
-    static func finalizeShares(_ oldShares: [(id: String, units: Int)], finalTotalUnits: Int) -> [String: Int] {
-        let involved = oldShares.filter { $0.units > 0 }
-        var result = Dictionary(oldShares.map { ($0.id, 0) }, uniquingKeysWith: { a, _ in a })
+    /// each other were an equal split, so it is split equally again (unchanged when the total is);
+    /// otherwise the old shares are the weights. Members at 0 stay at 0. Extra units go by
+    /// `turnOrder` (add-expense.md rule 18; the order of `oldShares` without it).
+    static func finalizeShares(_ oldShares: [(id: String, units: Int)], finalTotalUnits: Int,
+                               turnOrder: [String]? = nil) -> [String: Int] {
+        let old = Dictionary(oldShares.map { ($0.id, $0.units) }, uniquingKeysWith: { a, _ in a })
+        let involved = (turnOrder ?? oldShares.map(\.id)).compactMap { id in
+            old[id].flatMap { $0 > 0 ? (id: id, units: $0) : nil }
+        }
+        if involved.reduce(0, { $0 + $1.units }) == finalTotalUnits { return old }
+        var result = old.mapValues { _ in 0 }
         if looksEqual(involved.map(\.units)) {
             result.merge(equalShares(totalUnits: finalTotalUnits, involved: involved.map(\.id))) { _, new in new }
         } else {

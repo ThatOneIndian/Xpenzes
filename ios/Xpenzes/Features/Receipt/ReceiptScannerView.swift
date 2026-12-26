@@ -80,6 +80,7 @@ extension UIImage {
 struct ReceiptScannerView: View {
     let members: [AddExpenseAPI.Member]
     let me: UUID?
+    let extraUnits: ExtraUnits
     let onDone: (ReceiptScanResult) -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -224,7 +225,8 @@ struct ReceiptScannerView: View {
 
     private var preview: ReceiptLogic.Split {
         ReceiptLogic.split(items: currentItems, tax: nonNegative(taxText), tip: nonNegative(tipText),
-                           distribution: equalExtras ? .equal : .proportional, currency: receipt.currency)
+                           distribution: equalExtras ? .equal : .proportional, currency: receipt.currency,
+                           turnOrder: extraUnits.turnOrder(members.map(\.id.uuidString), currency: receipt.currency))
     }
 
     private var review: some View {

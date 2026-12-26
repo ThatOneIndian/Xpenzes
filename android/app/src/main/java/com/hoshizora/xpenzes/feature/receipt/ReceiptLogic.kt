@@ -131,9 +131,10 @@ object ReceiptLogic {
 
     /**
      * Shared items equal among assignees; tax + tip proportional to item spend (or equal); leftover
-     * units to the largest remainders (ties: earlier member) so shares sum to the rounded total.
+     * units to the largest remainders (ties: [turnOrder], else first assigned) so shares sum to the rounded total.
      */
-    fun split(items: List<ReceiptItem>, tax: BigDecimal, tip: BigDecimal, distribution: ExtraDistribution, currency: Currency): Split {
+    fun split(items: List<ReceiptItem>, tax: BigDecimal, tip: BigDecimal, distribution: ExtraDistribution, currency: Currency,
+              turnOrder: List<String> = emptyList()): Split {
         val mc = MathContext.DECIMAL128
         val order = mutableListOf<String>()
         val itemTotals = mutableMapOf<String, BigDecimal>()
@@ -163,7 +164,7 @@ object ReceiptLogic {
             units += floored; fractions += raw - floored
         }
         var remainder = target - units.fold(BigDecimal.ZERO) { a, u -> a + u }
-        order.indices.sortedWith(compareByDescending<Int> { fractions[it] }).forEach { i ->
+        order.indices.sortedWith(compareByDescending<Int> { fractions[it] }.thenBy { turnOrder.indexOf(order[it]) }).forEach { i ->
             if (remainder.signum() > 0) { units[i] = units[i] + BigDecimal.ONE; remainder -= BigDecimal.ONE }
         }
         val shares = order.mapIndexed { i, id -> id to units[i].divide(factor) }

@@ -32,7 +32,7 @@ struct AddExpenseView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load(me: session.userID) }
         .sheet(isPresented: $showScanner) {
-            ReceiptScannerView(members: model.members, me: session.userID) { model.apply($0) }
+            ReceiptScannerView(members: model.members, me: session.userID, extraUnits: model.extraUnits) { model.apply($0) }
         }
         .onChange(of: model.saved) { _, saved in if saved { dismiss() } }
         .alert(model.alert?.title ?? "", isPresented: .constant(model.alert != nil)) {

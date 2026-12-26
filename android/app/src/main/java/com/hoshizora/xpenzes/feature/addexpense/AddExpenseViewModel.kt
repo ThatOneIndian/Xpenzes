@@ -17,6 +17,7 @@ import com.hoshizora.xpenzes.feature.groups.GroupCurrency
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -122,6 +123,9 @@ data class AddExpenseUiState(
     val payerAmounts: Map<String, String> = emptyMap(),
     /** expense-notes.md: optional free text. */
     val note: String = "",
+    /** Rule 18: who takes the extra units next, and the edited expense's own equal shares. */
+    val extraUnits: ExtraUnits = ExtraUnits(),
+    val savedEqual: SavedEqualShares? = null,
 ) {
     /** multiple-payers.md rules 1 and 6.1. */
     val canHaveSeveralPayers get() = members.size > 1 && !pending
@@ -129,6 +133,8 @@ data class AddExpenseUiState(
     val noteTooLong: Boolean get() = ExpenseNote.isTooLong(note)
     val memberIds get() = members.map { it.id }
     val involvedInOrder get() = memberIds.filter { it in involved }
+    val turnOrder: List<String> get() = extraUnits.turnOrder(memberIds, currency)
+    private val involvedInTurn get() = turnOrder.filter { it in involved }
     /** Invalid tax counts as none in the preview; saving reports it. */
     val totalUnits: Long get() = ExpenseMath.totalUnits(ExpenseMath.amount(amount, currency) ?: BigDecimal.ZERO,
         if (taxEnabled) (ExpenseMath.taxPercent(tax) as? ExpenseMath.Tax.Ok)?.percent else null, currency)
@@ -138,14 +144,16 @@ data class AddExpenseUiState(
     val splitRemainingResult: Map<String, String>?
         get() = when (mode) {
             SplitMode.EQUAL, SplitMode.SHARES -> null
-            SplitMode.CUSTOM -> ExpenseMath.splitRemaining(amount, custom, involvedInOrder, currency)
-            SplitMode.PERCENT -> ExpenseMath.percentSplitRemaining(percents, involvedInOrder)
+            SplitMode.CUSTOM -> ExpenseMath.splitRemaining(amount, custom, involvedInTurn, currency)
+            SplitMode.PERCENT -> ExpenseMath.percentSplitRemaining(percents, involvedInTurn)
         }
     val totalShares: BigDecimal get() = ExpenseMath.totalShares(shareCounts, involvedInOrder)
     val remainingPercent: BigDecimal get() = ExpenseMath.remainingPercent(percents, involvedInOrder)
     val preview: Map<String, BigDecimal> get() =
         (if (mode == SplitMode.PERCENT) ExpenseMath.percentPreview(percents, involvedInOrder, totalUnits, currency) else null)
-            ?: ExpenseMath.splitsForSave(memberIds, involvedInOrder.toSet(), mode, custom, totalUnits, currency, percents, shareCounts).toMap()
+            ?: splitsForSave.toMap()
+    val splitsForSave: List<Pair<String, BigDecimal>> get() =
+        ExpenseMath.splitsForSave(memberIds, involvedInOrder.toSet(), mode, custom, totalUnits, currency, percents, shareCounts, turnOrder, savedEqual)
 }
 
 class AddExpenseViewModel(
@@ -277,10 +285,13 @@ class AddExpenseViewModel(
             try {
                 // specs/group-currency.md rule 4: new expenses start in the group's default (best effort).
                 val groupDefault = if (expenseId == null && copyFrom == null) async { GroupCurrency.load(groupId) } else null
+                val extraUnits = async { ExtraUnits.load(groupId, excluding = expenseId) }
                 val members = Backend.client.from("group_members").select(Columns.raw("user_id, profiles(full_name)")) {
                     filter { eq("group_id", groupId); eq("status", "accepted") }
+                    order("id", Order.ASCENDING) // the group's member order
                 }.decodeList<MemberRow>().map { ExpenseMember(it.userId, it.profiles?.fullName?.trim()?.takeIf(String::isNotEmpty) ?: str(R.string.unknown_user)) }
-                _state.update { it.copy(members = members) }
+                val extras = extraUnits.await()
+                _state.update { it.copy(members = members, extraUnits = extras) }
                 if (expenseId != null) loadForEdit(expenseId, members)
                 else if (copyFrom != null) loadCopy(copyFrom, members, me)
                 else {
@@ -335,6 +346,7 @@ class AddExpenseViewModel(
                 paidBy = e.paidBy, category = e.category ?: "general", categoryPicked = true,
                 involved = if (owed.isEmpty()) ids else owed.map { o -> o.first }.toSet(),
                 mode = if (equal) SplitMode.EQUAL else SplitMode.CUSTOM,
+                savedEqual = if (equal) SavedEqualShares(currency, owed.map { o -> o.first }.zip(units).toMap()) else null,
                 custom = if (equal) emptyMap() else owed.associate { (u, a) -> u to ExpenseMath.text(a, currency) },
                 pending = e.isPending == true,
                 severalPayers = payers.isNotEmpty(),
@@ -414,7 +426,7 @@ class AddExpenseViewModel(
             return
         }
         val payer = (paid as? Payers.Ok)?.paidBy ?: s.paidBy ?: run { _state.update { it.copy(alert = str(R.string.missing_info) to str(R.string.choose_who_paid)) }; return }
-        val splits = ExpenseMath.splitsForSave(s.memberIds, s.involvedInOrder.toSet(), s.mode, s.custom, s.totalUnits, s.currency, s.percents, s.shareCounts)
+        val splits = s.splitsForSave
             .map { (id, amount) -> SplitPayload(id, ExpenseMath.text(amount, s.currency)) }
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {

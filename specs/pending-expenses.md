@@ -60,7 +60,7 @@ rest is a way to finalize it and badges so nobody mistakes it for final.
    3. **New shares.** The splits don't store their mode, so it is read from the shares:
       - If every involved member's (share > 0) current share is within one minor unit of the
         others, it was an equal split: split the final total equally again among them
-        (`add-expense.md` rule 3, leftover units to the earlier members).
+        (`add-expense.md` rules 3 and 18: leftover units by turn; the same total keeps the shares).
       - Otherwise `splitUnitsByWeight(final total units, current shares as weights)`
         (`splitMath.json`), so custom and % splits keep their proportions.
       Members at 0 stay at 0 and the shares always sum exactly to the final amount. (Plain

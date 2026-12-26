@@ -787,7 +787,7 @@ private struct ExpenseDetailSheet: View {
             .onDisappear { Task { await comments.stopLive() } }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
             .sheet(isPresented: $showFinalize) {
-                FinalizeExpenseSheet(expense: expense, shares: model.data?.shares ?? [], members: members, me: me,
+                FinalizeExpenseSheet(groupID: model.groupID, expense: expense, shares: model.data?.shares ?? [], members: members, me: me,
                                      onEditSplit: {
                                          dismiss()
                                          onEdit()
