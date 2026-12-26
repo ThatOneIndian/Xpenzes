@@ -41,6 +41,7 @@
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">割り勘するには、グループメンバーを1人以上含めてください。</string>
     <string name="at_least_one_person_needs_a_share_above_0">少なくとも1人の口数を0より大きくしてください。</string>
     <string name="back">戻る</string>
+    <string name="back_to_groups">グループ一覧に戻る</string>
     <string name="balance_by_currency">通貨別の残高</string>
     <string name="balances">残高</string>
     <string name="by_category">カテゴリ別</string>
@@ -457,6 +458,8 @@
     <string name="this_expense_could_not_be_loaded">この支出を読み込めませんでした。</string>
     <string name="this_group_has_no_expenses_yet">このグループにはまだ支出がありません。</string>
     <string name="this_group_has_no_invite_link">このグループには招待リンクがありません。</string>
+    <string name="this_group_was_deleted">このグループは削除されました。</string>
+    <string name="this_group_was_deleted_or_youre_no_longer_in_it">このグループは削除されたか、あなたはもうメンバーではありません。</string>
     <string name="this_is_permanent">この操作は取り消せません。</string>
     <string name="this_month">今月</string>
     <string name="this_months_spending">今月の支出</string>

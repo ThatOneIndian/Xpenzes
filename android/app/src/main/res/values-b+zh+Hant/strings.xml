@@ -41,6 +41,7 @@
     <string name="at_least_one_group_member_must_be_included_to_split_the_bill">分攤帳單至少需要包含一位群組成員。</string>
     <string name="at_least_one_person_needs_a_share_above_0">至少一人的份數必須大於 0。</string>
     <string name="back">返回</string>
+    <string name="back_to_groups">返回群組列表</string>
     <string name="balance_by_currency">依貨幣顯示餘額</string>
     <string name="balances">餘額</string>
     <string name="by_category">依類別</string>
@@ -457,6 +458,8 @@
     <string name="this_expense_could_not_be_loaded">無法載入這筆支出。</string>
     <string name="this_group_has_no_expenses_yet">這個群組還沒有支出。</string>
     <string name="this_group_has_no_invite_link">這個群組沒有邀請連結。</string>
+    <string name="this_group_was_deleted">此群組已被刪除。</string>
+    <string name="this_group_was_deleted_or_youre_no_longer_in_it">此群組已被刪除，或你已不在該群組中。</string>
     <string name="this_is_permanent">此動作是永久性的。</string>
     <string name="this_month">本月</string>
     <string name="this_months_spending">本月支出</string>

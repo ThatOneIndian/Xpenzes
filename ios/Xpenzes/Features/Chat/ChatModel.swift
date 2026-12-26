@@ -7,11 +7,15 @@ import Supabase
 final class ChatModel {
     enum Phase: Equatable { case loading, loaded, failed }
     enum OlderState: Equatable { case idle, loading, failed }
+    /// Why the chat closed (rule 20): the group is known to be deleted, or it is that or I'm out of it.
+    enum Closed: Equatable { case deleted, noAccess }
 
     let groupID: UUID
     let me: UUID
 
     private(set) var phase: Phase = .loading
+    /// Set once the group is gone; nothing is sent after that.
+    private(set) var closed: Closed?
     /// Server messages, oldest first.
     private(set) var messages: [ChatMessage] = []
     private(set) var pending: [PendingMessage] = []
@@ -135,7 +139,7 @@ final class ChatModel {
     var isTooLong: Bool { ChatLogic.isTooLong(draft) }
     /// Text, or a photo with an optional caption; an edited photo's caption may become empty.
     var canSend: Bool {
-        if isSaving || isTooLong || isPreparingPhoto { return false }
+        if closed != nil || isSaving || isTooLong || isPreparingPhoto { return false }
         return !ChatLogic.isEmpty(draft) || (editing == nil ? draftPhoto != nil : editing?.photo != nil)
     }
     var lengthError: String? {
@@ -150,6 +154,32 @@ final class ChatModel {
 
     private func learnNames(from page: [ChatMessage]) {
         for message in page { knownNames.updateValue(message.authorName, forKey: message.authorID) }
+    }
+
+    // MARK: The group is gone (rule 20)
+
+    /// A `groups` row was deleted: deletes can't be filtered, so any group I or others delete arrives here.
+    func groupDeleted(_ id: UUID) {
+        if id == groupID { close(.deleted) }
+    }
+
+    private func close(_ reason: Closed) {
+        // Both signs can arrive, in either order; knowing it was deleted wins.
+        guard closed != .deleted else { return }
+        closed = reason
+        pending = []
+        draft = ""
+        draftPhoto = nil
+        editing = nil
+        picks = []
+        actionError = nil
+    }
+
+    /// Closes the chat when the server says I'm not in this group (any more).
+    @discardableResult private func closeIfNoAccess(_ error: Error) -> Bool {
+        guard ChatLogic.isNoAccess(error) else { return false }
+        close(.noAccess)
+        return true
     }
 
     // MARK: Loading
@@ -175,7 +205,7 @@ final class ChatModel {
             await markRead()
         } catch {
             unread.cancel()
-            if Task.isCancelled { return }
+            if Task.isCancelled || closeIfNoAccess(error) { return }
             if phase != .loaded { phase = .failed }
         }
     }
@@ -193,13 +223,16 @@ final class ChatModel {
             anchorRowID = "chat_message_row_\(first.id)"
             anchorToken += 1
         } catch {
-            olderState = Task.isCancelled ? .idle : .failed
+            olderState = Task.isCancelled || closeIfNoAccess(error) ? .idle : .failed
         }
     }
 
     func markRead() async {
-        guard phase == .loaded else { return }
-        if (try? await service.markRead(groupID)) != nil { onMarkedRead?() }
+        guard phase == .loaded, closed == nil else { return }
+        do {
+            try await service.markRead(groupID)
+            onMarkedRead?()
+        } catch { closeIfNoAccess(error) }
     }
 
     // MARK: Photo (specs/chat-photos.md)
@@ -271,6 +304,7 @@ final class ChatModel {
             if actionError == ChatLogic.rateLimitMessage() { actionError = nil }
             bottomToken += 1
         } catch {
+            if closeIfNoAccess(error) { return }
             guard let index = pending.firstIndex(where: { $0.localID == localID }) else { return }
             switch ChatLogic.sendFailure(from: error) {
             case .rateLimited:
@@ -424,6 +458,8 @@ final class ChatModel {
         // Reactions (R5): this group's inserts; deletes can't be filtered (the old record is the primary key).
         let reactionInserts = channel.postgresChange(InsertAction.self, table: "group_message_reactions", filter: filter)
         let reactionDeletes = channel.postgresChange(DeleteAction.self, table: "group_message_reactions")
+        // Rule 20. Only the deleted row's id arrives, and it can't be filtered either.
+        let groupDeletes = channel.postgresChange(DeleteAction.self, table: "groups")
         self.channel = channel
         listeners = [
             Task { [weak self] in
@@ -442,6 +478,11 @@ final class ChatModel {
                 for await action in reactionDeletes {
                     guard let decoded = ReactionLogic.decode(action.oldRecord, itemKey: "message_id") else { continue }
                     self?.applyReaction(decoded.reaction, to: decoded.itemID, added: false)
+                }
+            },
+            Task { [weak self] in
+                for await action in groupDeletes {
+                    if case .string(let text)? = action.oldRecord["id"], let id = UUID(uuidString: text) { self?.groupDeleted(id) }
                 }
             },
         ]
@@ -474,8 +515,9 @@ final class ChatModel {
 
     /// While the chat is visible and the app is active: tell the server every 30 s. Cancel to stop.
     func runPresence() async {
-        while !Task.isCancelled {
-            try? await service.setOpen(groupID, true)
+        while !Task.isCancelled, closed == nil {
+            // Also how a deletion that realtime missed is noticed (rule 20).
+            do { try await service.setOpen(groupID, true) } catch { if closeIfNoAccess(error) { return } }
             try? await clock.sleep(presenceInterval)
         }
     }

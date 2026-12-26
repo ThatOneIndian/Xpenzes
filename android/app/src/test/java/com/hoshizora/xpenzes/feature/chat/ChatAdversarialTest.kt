@@ -139,7 +139,7 @@ private class AdvLive : ChatLive {
     }
 }
 
-private fun pgError(code: String): Throwable = mockk<PostgrestRestException> { every { this@mockk.code } returns code; every { message } returns "x" }
+private fun pgError(code: String): Throwable = mockk<PostgrestRestException> { every { this@mockk.code } returns code; every { message } returns "x"; every { error } returns "x" }
 private fun offlineError(): Throwable = RuntimeException("offline")
 
 // Pure logic

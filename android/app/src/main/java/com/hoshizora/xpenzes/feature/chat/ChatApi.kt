@@ -202,6 +202,9 @@ interface ChatLive {
 
     /** Reactions added / removed in the group (specs/reactions-mentions.md R5): (messageId, reaction, added). */
     fun reactions(scope: CoroutineScope, groupId: String, onReaction: (Long, Reaction, Boolean) -> Unit): () -> Unit = {}
+
+    /** The group itself was deleted (rule 20). */
+    fun groupDeleted(scope: CoroutineScope, groupId: String, onDeleted: () -> Unit): () -> Unit = {}
 }
 
 object SupabaseChatLive : ChatLive {
@@ -235,6 +238,15 @@ object SupabaseChatLive : ChatLive {
         // Deletes can't be filtered; the old record is the whole primary key (message_id, user_id, emoji).
         ch.postgresChangeFlow<PostgresAction.Delete>(schema = "public") { table = "group_message_reactions" }
             .onEach { a -> ReactionLogic.decode(a.oldRecord, "message_id")?.let { (id, r) -> onReaction(id, r, false) } }.launchIn(scope)
+        scope.launch { runCatching { ch.subscribe() } }
+        return { AppScope.launch { runCatching { Backend.client.realtime.removeChannel(ch) } } }
+    }
+
+    override fun groupDeleted(scope: CoroutineScope, groupId: String, onDeleted: () -> Unit): () -> Unit {
+        val ch = Backend.client.channel("group-chat-deleted-$groupId-${java.util.UUID.randomUUID()}")
+        // Deletes can't be filtered; the old record is only the deleted group's id.
+        ch.postgresChangeFlow<PostgresAction.Delete>(schema = "public") { table = "groups" }
+            .onEach { if (it.oldRecord["id"]?.jsonPrimitive?.contentOrNull.equals(groupId, ignoreCase = true)) onDeleted() }.launchIn(scope)
         scope.launch { runCatching { ch.subscribe() } }
         return { AppScope.launch { runCatching { Backend.client.realtime.removeChannel(ch) } } }
     }
