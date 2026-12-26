@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -83,6 +84,10 @@ fun CommentsSection(
         })[CommentsViewModel::class.java]
     }
     val state by vm.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(vm) {
+        vm.onResume()
+        onPauseOrDispose { }
+    }
     CommentsContent(state, me, vm::load, vm::onText, vm::submit, vm::startEdit, vm::cancelEdit, vm::delete, modifier,
         onReact = vm::toggleReaction, onPickMention = vm::pickMention, expandSheet = expandSheet)
 }

@@ -92,6 +92,11 @@ Sign in, create a profile on first login, and route the user to the right place.
       so the check can't sign out the session the link creates.
 10. Existing users will have to sign in again once after the native update (the Expo session
    can't be migrated). That is expected.
+11. **Leaving and coming back:** switching to another app (or the home screen, camera, photo
+   picker) and returning keeps the screen the user was on, with its open sheet, typed text and
+   scroll position, and never shows the loading screen. The session stays loaded in the background;
+   if it expired meanwhile, it is refreshed without leaving the screen. (The system may still end an
+   app it needs memory from.) Fixed on Android 2026-12-26: it came back on Home.
 
 ## Data
 `auth.*`, `profiles` (select by id, insert own row).
@@ -130,8 +135,13 @@ Screens: `sign_in_screen`, `forgot_password_screen`, `set_new_password_screen`,
    opened on the same phone, goes to Set new password too, including when it cold-starts the app.
 9. Sign out → sign in with the new password → Home. The old password fails.
 10. Open the same reset link again → "no longer valid" → Send a new link → Forgot password.
+11. Open a group's chat and type a few words → switch to another app → reopen Xpenzes from its
+    icon and from the recent apps list → still in that chat, with the text. The same on an open
+    expense and on a half-filled Add expense form.
 
 ## Notes from the build
+- Rule 11: supabase-kt's lifecycle callbacks reset the session status to Initializing in the
+  background, so they are off and `core/SessionLifecycle.kt` pauses the token refresh instead.
 - supabase-swift and supabase-kt emit no "password recovery" event for PKCE links, so both apps
   recognise `auth/reset` by path and track recovery themselves (a persisted flag implements 9.5).
 - Sign-up returns the user whether or not email confirmation is required; the apps check for a

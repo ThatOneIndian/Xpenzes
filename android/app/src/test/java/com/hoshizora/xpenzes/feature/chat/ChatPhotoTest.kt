@@ -73,7 +73,7 @@ class ChatPhotoTest {
     }
 
     private object NoLive : ChatLive {
-        override fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit): () -> Unit = {}
+        override fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit, onJoined: () -> Unit): () -> Unit = {}
         override fun unreadChanges(scope: CoroutineScope, userId: String, onChange: () -> Unit): () -> Unit = {}
     }
 

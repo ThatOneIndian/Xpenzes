@@ -7,6 +7,7 @@ import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.exception.AuthErrorCode
 import io.github.jan.supabase.auth.exception.AuthRestException
+import io.github.jan.supabase.auth.exception.TokenExpiredException
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.IDToken
@@ -62,7 +63,8 @@ sealed class AuthApiError : Exception() {
             // server's own text, which is what users should see.
             is PostgrestRestException -> if (e.code == "23505") UsernameTaken else Server(e.error)
             is RestException -> Server(e.description?.takeIf { it.isNotBlank() } ?: e.error)
-            is HttpRequestException, is IOException -> Network
+            // An expired session that can't be refreshed: offline, or the server can't be reached.
+            is HttpRequestException, is IOException, is TokenExpiredException -> Network
             else -> Server(e.message ?: str(R.string.something_went_wrong_2))
         }
     }

@@ -3,6 +3,7 @@ package com.hoshizora.xpenzes.feature.comments
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.AppScope
 import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.onJoined
 import com.hoshizora.xpenzes.core.l10n.str
 import com.hoshizora.xpenzes.feature.mentions.Reaction
 import com.hoshizora.xpenzes.feature.mentions.ReactionLogic
@@ -144,6 +145,7 @@ object SupabaseCommentsLive : CommentsLive {
         // Deletes can't be filtered; under RLS the old record carries only the id.
         ch.postgresChangeFlow<PostgresAction.Delete>(schema = "public") { table = "expense_comments" }
             .onEach { a -> a.oldRecord["id"]?.jsonPrimitive?.longOrNull?.let(onDelete) }.launchIn(scope)
+        ch.onJoined(scope) { onChange() }
         scope.launch { runCatching { ch.subscribe() } }
         // The ViewModel scope is cancelled by the time this runs; unsubscribe on the client's own scope.
         return { AppScope.launch { runCatching { Backend.client.realtime.removeChannel(ch) } } }

@@ -130,6 +130,9 @@ class CommentsViewModel(
     /** Live update: keeps what is on screen, and keeps it if the refresh fails. */
     private fun reload() = fetch(initial = false)
 
+    /** The sheet is on screen again: realtime missed whatever happened in the background (rule 7). */
+    fun onResume() { if (_state.value.phase == CommentsUiState.Phase.Loaded) reload() }
+
     private fun fetch(initial: Boolean) {
         val epoch = writeEpoch
         viewModelScope.launch {

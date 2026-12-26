@@ -129,7 +129,7 @@ private class AdvLive : ChatLive {
     var onUnread: () -> Unit = {}
     val unreadSubscriptions = mutableListOf<String>()
     var unreadStops = 0
-    override fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit): () -> Unit {
+    override fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit, onJoined: () -> Unit): () -> Unit {
         this.onMessage = onMessage
         return {}
     }
