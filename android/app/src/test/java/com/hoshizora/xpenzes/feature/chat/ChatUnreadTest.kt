@@ -86,7 +86,7 @@ class ChatUnreadViewModelTest {
         var onChange: () -> Unit = {}
         var subscribedFor = mutableListOf<String>()
         var stops = 0
-        override fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit): () -> Unit = {}
+        override fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit, onJoined: () -> Unit): () -> Unit = {}
         override fun unreadChanges(scope: CoroutineScope, userId: String, onChange: () -> Unit): () -> Unit {
             this.onChange = onChange; subscribedFor += userId
             return { stops++ }

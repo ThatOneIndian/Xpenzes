@@ -137,6 +137,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
+    testImplementation(libs.ktor.client.mock)
 }
 
 // A release bundle without the upload key would be rejected by Play; fail early and say why.

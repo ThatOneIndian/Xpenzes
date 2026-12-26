@@ -2,6 +2,7 @@ package com.hoshizora.xpenzes.feature.chat
 
 import com.hoshizora.xpenzes.core.AppScope
 import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.onJoined
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
@@ -193,8 +194,8 @@ object SupabaseChatApi : ChatApi {
 
 /** Realtime for the chat screen and for the badges; [start] returns a stop function. */
 interface ChatLive {
-    /** Inserts and updates of one group's messages (channel `group-chat-<groupId>`). */
-    fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit): () -> Unit
+    /** Inserts and updates of one group's messages (channel `group-chat-<groupId>`); [onJoined] each time they start arriving. */
+    fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit, onJoined: () -> Unit): () -> Unit
 
     /** Any insert or update on a message I can see (channel `group-chat-unread-<userId>`). */
     fun unreadChanges(scope: CoroutineScope, userId: String, onChange: () -> Unit): () -> Unit
@@ -204,7 +205,7 @@ interface ChatLive {
 }
 
 object SupabaseChatLive : ChatLive {
-    override fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit): () -> Unit {
+    override fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit, onJoined: () -> Unit): () -> Unit {
         // Unique per ViewModel: supabase-kt returns an existing channel with the same name, and
         // postgresChangeFlow after joining it throws (same trap as the group channel).
         val ch = Backend.client.channel("group-chat-$groupId-${java.util.UUID.randomUUID()}")
@@ -219,6 +220,7 @@ object SupabaseChatLive : ChatLive {
             } ?: return@onEach
             RealtimeRecords.message(record)?.let(onMessage)
         }.launchIn(scope)
+        ch.onJoined(scope) { onJoined() }
         scope.launch { runCatching { ch.subscribe() } }
         // The ViewModel scope is cancelled by the time this runs; unsubscribe on the client's own scope.
         return { AppScope.launch { runCatching { Backend.client.realtime.removeChannel(ch) } } }
@@ -241,6 +243,7 @@ object SupabaseChatLive : ChatLive {
         val ch = Backend.client.channel("group-chat-unread-$userId-${java.util.UUID.randomUUID()}")
         ch.postgresChangeFlow<PostgresAction>(schema = "public") { table = "group_messages" }
             .onEach { if (it is PostgresAction.Insert || it is PostgresAction.Update) onChange() }.launchIn(scope)
+        ch.onJoined(scope) { onChange() }
         scope.launch { runCatching { ch.subscribe() } }
         return { AppScope.launch { runCatching { Backend.client.realtime.removeChannel(ch) } } }
     }

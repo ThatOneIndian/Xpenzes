@@ -245,7 +245,7 @@ class ReactionsMentionsViewModelTest {
     private class ChatLiveFake : ChatLive {
         var onMessage: (ChatMessage) -> Unit = {}
         var onReaction: (Long, Reaction, Boolean) -> Unit = { _, _, _ -> }
-        override fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit): () -> Unit { this.onMessage = onMessage; return {} }
+        override fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit, onJoined: () -> Unit): () -> Unit { this.onMessage = onMessage; return {} }
         override fun unreadChanges(scope: CoroutineScope, userId: String, onChange: () -> Unit): () -> Unit = {}
         override fun reactions(scope: CoroutineScope, groupId: String, onReaction: (Long, Reaction, Boolean) -> Unit): () -> Unit {
             this.onReaction = onReaction; return {}

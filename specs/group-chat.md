@@ -87,7 +87,8 @@ direct groups, same as group detail).
    without refreshing (realtime, see Data). A new message (from anyone, including the user's own
    from another device) while the user is scrolled up does not yank the scroll position; at the
    bottom it scrolls to show it. Events are missed while the app is in the background, so
-   returning to an open chat fetches the newest page and merges it (new, edited and deleted).
+   returning to an open chat, and every (re)connection of the live channel, fetches the newest
+   page and merges it (new, edited and deleted). The connection takes seconds to come back.
 9. **Unread:** a message counts as unread for me when it is in one of my groups, someone else
    wrote it, it isn't deleted, and it is newer than my `last_read_at` for that group (never
    opened = everything counts). Own messages never count. Counts come from
