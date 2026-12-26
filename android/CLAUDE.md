@@ -58,6 +58,10 @@ emulator app on the local test backend with made-up accounts (`../supabase/local
   from EAS (`npx eas-cli credentials` → Android → production → Download existing keystore),
   stored at `~/keys/`, wired via `UPLOAD_*` in `local.properties`. `./gradlew bundleRelease`
   → `app/build/outputs/bundle/release/app-release.aab`, upload to Play Console.
+- Play upload without the console: `python3 scripts/play_upload.py tracks` checks access and lists
+  the testing tracks, `... upload <aab> --track <name> --notes "…"` releases to one. Needs the
+  service account key at `~/keys/xpenzes-play-upload.json` (outside git, never print it); without
+  it the owner uploads by hand. It refuses production.
 - `versionCode` must increase with every Play upload (native started at 10).
 - Localization (`specs/localization.md`): text the app shows goes through
   `str(R.string.x, args…)` / `strPlural(R.plurals.x, n)` (`core/l10n/AppStrings.kt`), which reads
