@@ -4,6 +4,8 @@ import com.hoshizora.xpenzes.feature.groupdetail.PendingLogic
 
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import android.app.Application
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -104,6 +106,7 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
     var focusedShare by remember { mutableStateOf<ShareFocus?>(null) }
     if (showScanner) com.hoshizora.xpenzes.feature.receipt.ReceiptScannerDialog(s.members, userId, onDone = vm::applyScan, onDismiss = { showScanner = false })
     LaunchedEffect(s.saved) { if (s.saved) onDone() }
+    KeepWindowStill()
 
     Column(Modifier.fillMaxSize().imePadding().testTag("add_expense_screen")) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
@@ -227,6 +230,23 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
     }
     if (s.notFound) AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = onDone, title = { Text(str(R.string.not_found)) }, text = { Text(str(R.string.this_expense_could_not_be_loaded)) },
         confirmButton = { TextButton(onClick = onDone, modifier = Modifier.testTag("expense_not_found_ok_button")) { Text(str(R.string.ok)) } })
+}
+
+/**
+ * expense-notes.md rule 10: imePadding() already makes room for the keyboard. Without adjustResize the
+ * system also pans the whole window up when a low field is tapped, pushing the title under the status bar.
+ * Only while this screen shows: screens without imePadding() still rely on the pan.
+ */
+@Composable
+private fun KeepWindowStill() {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window) {
+        val before = window.attributes.softInputMode
+        // Deprecated for its resizing, which edge-to-edge windows ignore; it's still what turns the pan off.
+        @Suppress("DEPRECATION")
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        onDispose { window.setSoftInputMode(before) }
+    }
 }
 
 /** specs/expense-notes.md */
