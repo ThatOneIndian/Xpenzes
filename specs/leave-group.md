@@ -9,8 +9,9 @@ Let a member leave a group they no longer use, without the group losing track of
 is only allowed once that member owes nobody in the group and nobody owes them.
 
 ## Screens & states
-- **Group detail**: a **Leave group** button (`leave_group_button`, destructive style) at the
-  bottom of the screen, under the expenses. Shown to every accepted member of a normal group.
+- **Edit group sheet** (`group-detail.md` sub-slice 7): a **Leave group** button
+  (`leave_group_button`, destructive style), under Archive group. (Moved from the bottom of group
+  detail 2026-12-28, together with Archive.) Shown to every accepted member of a normal group.
   Not shown in direct (1:1) groups.
 - **Blocked**: tapping it when leaving isn't allowed shows an alert titled "You can't leave yet"
   (`leave_group_blocked_alert` on Android; SwiftUI alerts take no identifier, so iOS UI tests find
@@ -87,7 +88,7 @@ order, then rule 4's new owner. Both platforms must pass every case.
 
 ## Acceptance flow
 Group "Tokyo trip": owner A, members B and C (in that order). A paid ¥3000 dinner split equally.
-1. B opens the group and taps Leave group → "You can't leave yet" with the balance reason.
+1. B opens the group, taps the gear, then Leave group → "You can't leave yet" with the balance reason.
 2. B settles up with A (¥1000). B taps Leave group → confirmation "Leave Tokyo trip?" without an
    owner line. Leave → back on Groups; "Tokyo trip" is gone from B's list.
 3. On A's device (group open) B disappears from Members without refreshing. The dinner still
@@ -97,7 +98,7 @@ Group "Tokyo trip": owner A, members B and C (in that order). A paid ¥3000 dinn
 5. A taps Leave → "You're the last member. Delete the group instead."
 6. In a second group where A is owner with B, all square: A leaves → the confirmation says
    "<B's name> becomes the owner."; after leaving, B sees the crown and the Edit button.
-7. A direct (1:1) group shows no Leave group button.
+7. A direct (1:1) group has no Edit or settings button, so no Leave group button.
 
 ## Open questions
 1. Tell the others when someone leaves (a notification or a line in the chat)? Not in this draft.
