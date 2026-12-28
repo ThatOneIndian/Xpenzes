@@ -171,6 +171,11 @@ struct SettingsView: View {
                     NavigationLink { DeleteAccountView() } label: { Text("Delete account").foregroundStyle(Theme.Colors.danger) }
                         .accessibilityIdentifier("delete_account_button")
                 }
+                // Rule 9.
+                Section(header: Text("Legal").foregroundStyle(Theme.Colors.textMuted)) {
+                    Link(destination: AppConfig.privacyPolicyURL) { Text("Privacy policy").foregroundStyle(Theme.Colors.text) }
+                        .accessibilityIdentifier("privacy_policy_button")
+                }
                 Section {
                     Button(role: .destructive) { Task { await session.signOut() } } label: { Text("Sign out").foregroundStyle(Theme.Colors.danger) }
                         .accessibilityIdentifier("sign_out_button")

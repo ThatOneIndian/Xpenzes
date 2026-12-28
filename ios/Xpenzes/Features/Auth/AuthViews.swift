@@ -5,6 +5,7 @@ import SwiftUI
 
 struct SignInView: View {
     @Environment(SessionStore.self) private var session
+    @Environment(\.openURL) private var openURL
     @State private var model = SignInModel()
     @State private var showForgotPassword = false
 
@@ -53,6 +54,9 @@ struct SignInView: View {
                     }
 
                     SocialSignInButtons(model: model)
+
+                    // specs/account.md rule 9.
+                    LinkButton(title: "Privacy policy", id: "auth_privacy_policy_link") { openURL(AppConfig.privacyPolicyURL) }
                 }
                 .padding(.horizontal, 30)
             }

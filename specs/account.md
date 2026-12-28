@@ -74,6 +74,15 @@ Delete Account, and Sign Out.
    rules, validation and screens are in `pay-links.md`. Deleting the account removes these entries
    (`pay-links.md` rule 18).
 
+**Privacy policy** (2026-12-28; both stores require the link inside the app)
+9. Settings has a "Legal" section with "Privacy policy" (`privacy_policy_button`), and the sign-in /
+   sign-up screen has a "Privacy policy" link under the sign-in options (`auth_privacy_policy_link`), so it
+   can be read before making an account. Both open `https://xpenzes.hoshizora.app/privacy.html` in the
+   browser. A change to what the app collects updates three things together: that page (repo
+   HoshiZora-Web, `public/xpenzes/`), `ios/Xpenzes/Resources/PrivacyInfo.xcprivacy`, and the privacy
+   answers in App Store Connect and Play Console. Google also needs the web page for account deletion,
+   `https://xpenzes.hoshizora.app/delete-account.html`: when rule 6 changes, update it too.
+
 **Sign in with Apple on deletion** (2026-12-28; Apple requires apps to revoke it)
 10. When the account has Apple connected:
    1. **iPhone:** the screen says "Apple will ask you to confirm, so that Xpenzes is also removed from
@@ -99,6 +108,7 @@ Delete Account, and Sign Out.
 `confirm_password_field`, `change_password_submit`, `delete_confirmation_field`,
 `delete_account_submit`, `sign_in_method_<email|google|apple>`, `link_google_button`,
 `unlink_google_button`, `link_apple_button`, `unlink_apple_button` (Apple on iOS only),
+`privacy_policy_button`, `auth_privacy_policy_link` (sign-in screen),
 `pay_methods_button` (the rest of the screen's IDs are in `pay-links.md`)
 
 ## Acceptance flow
@@ -112,6 +122,8 @@ Delete Account, and Sign Out.
    Disconnect appears. Sign out → Continue with Google with that account → the same account
    (same groups). Disconnect → confirm → "Not set". A Google account that already has its own
    Xpenzes account → "already linked to another Xpenzes account".
+5. Settings → Privacy policy → the browser opens the policy. Signed out: the link on the sign-in screen
+   opens the same page.
 
 ## Notes from the build
 - "Has a password login" follows legacy `hasPasswordLogin`: `email` in the user's
@@ -125,5 +137,6 @@ Delete Account, and Sign Out.
 - [x] Rule 6: SQL test and a full run on the local backend, files included (2026-12-28)
 - [ ] Rule 6 and 10: migration live, both edge functions deployed, Apple key set
 - [ ] Rule 10 on a real iPhone (needs the Apple key)
+- [x] Privacy policy links (rule 9) opened from both places, both apps (2026-12-28, simulator and emulator)
 - [ ] Acceptance flow 1-3 with a real throwaway account
 - [x] Spec updated
