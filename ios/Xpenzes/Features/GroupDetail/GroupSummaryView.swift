@@ -1,13 +1,18 @@
 import SwiftUI
 
-/// specs/group-summary.md: total, who paid what vs. their share, and spending by category.
+/// specs/group-summary.md, the Stats sheet: total, highlights, spending over time, who paid what vs.
+/// their share, and spending by category.
 /// Computed from the group data already loaded, so it follows realtime refreshes.
 struct GroupSummarySheet: View {
     let model: GroupDetailModel
     let me: UUID?
+    /// An expense was tapped; the sheet closes itself.
+    let onOpenExpense: (Int) -> Void
     @Environment(PrefsStore.self) private var prefs
     @Environment(\.dismiss) private var dismiss
     @State private var period: SpendingSummary.Period = .all
+    /// Rule 8, both included; nil until Custom is first picked.
+    @State private var customRange: ClosedRange<Date>?
 
     var body: some View {
         NavigationStack {
@@ -18,7 +23,7 @@ struct GroupSummarySheet: View {
                 .padding(20)
             }
             .screenBackground()
-            .navigationTitle("Spending summary")
+            .navigationTitle("Stats")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
@@ -27,12 +32,20 @@ struct GroupSummarySheet: View {
     @ViewBuilder private func content(_ data: GroupDetailData) -> some View {
         let home = prefs.homeCurrency
         let converter = prefs.converter
+        let members = data.members.map(\.userID)
+        let range = bounds(data)
+        let toHome = { (expense: GroupExpense, amount: Decimal) in
+            converter.value(amount, expense.currency, savedRateToUSD: expense.rateToUSD)
+        }
         let summary = SpendingSummary.compute(
-            expenses: data.expenses, shares: data.shares, members: data.members.map(\.userID),
-            since: period == .month ? HomeStats.startOfMonth(.now) : nil, scale: home.decimals
-        ) { expense, amount in converter.value(amount, expense.currency, savedRateToUSD: expense.rateToUSD) }
+            expenses: data.expenses, shares: data.shares, members: members,
+            since: range.since, until: range.until, scale: home.decimals, toHome: toHome)
+        let stats = GroupStats.compute(
+            expenses: data.expenses, shares: data.shares, members: members, summary: summary,
+            since: range.since, until: range.until, scale: home.decimals, toHome: toHome)
 
-        periodPicker
+        periodPicker(data)
+        if period == .custom { datePickers(data) }
 
         Card {
             VStack(alignment: .leading, spacing: 4) {
@@ -46,6 +59,7 @@ struct GroupSummarySheet: View {
                     .accessibilityIdentifier("summary_count")
                 Text("In \(home.code). Settle-ups and pending expenses aren't counted.")
                     .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+                averages(stats, mine: summary.people.first { $0.id == me && !$0.isFormer }, home: home)
                 if summary.pendingCount > 0 {
                     Label(summary.pendingCount == 1
                           ? String(localized: "1 pending expense isn't counted yet.", bundle: .ui)
@@ -64,6 +78,13 @@ struct GroupSummarySheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("summary_empty")
         } else {
+            StatsHighlightsCard(stats: stats, expenses: data.expenses, currency: home,
+                                name: { name($0, members: data.members) }) { id in
+                onOpenExpense(id)
+                dismiss()
+            }
+            if let timeline = stats.timeline { StatsTimelineCard(timeline: timeline, currency: home) }
+
             Card {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Who paid what").font(Theme.body(Theme.FontSize.title, .medium)).foregroundStyle(Theme.Colors.text)
@@ -73,7 +94,7 @@ struct GroupSummarySheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(spacing: 12) {
                     ForEach(summary.people) { person in
-                        SummaryPersonRow(name: name(person, members: data.members), person: person, currency: home)
+                        SummaryPersonRow(name: name(person.id, members: data.members), person: person, currency: home)
                     }
                 }
                 .accessibilityElement(children: .contain)
@@ -85,7 +106,8 @@ struct GroupSummarySheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(spacing: 12) {
                     ForEach(summary.categories) { row in
-                        SummaryCategoryRow(category: .of(row.id), amount: row.amount, percent: summary.percent(row), currency: home)
+                        SummaryCategoryRow(category: .of(row.id), amount: row.amount, percent: summary.percent(row), currency: home,
+                                           leaders: stats.categoryLeaders[row.id].map { StatsText.names($0.ids) { name($0, members: data.members) } })
                     }
                 }
                 .accessibilityElement(children: .contain)
@@ -95,26 +117,83 @@ struct GroupSummarySheet: View {
     }
 
     /// Two buttons (not a segmented Picker) so each period has its own accessibility ID.
-    private var periodPicker: some View {
-        HStack(spacing: 4) {
+    private func periodPicker(_ data: GroupDetailData) -> some View {
+        // Scrolls sideways when large text makes the three wider than the screen.
+        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 4) {
             ForEach(SpendingSummary.Period.allCases) { option in
                 let on = period == option
-                let title: LocalizedStringKey = option == .all ? "All time" : "This month"
-                Button(title) { period = option }
+                let title: LocalizedStringKey = switch option {
+                case .all: "All time"
+                case .month: "This month"
+                case .custom: "Custom"
+                }
+                Button(title) {
+                    if option == .custom, customRange == nil { customRange = defaultRange(data) }
+                    period = option
+                }
                     .font(Theme.body(Theme.FontSize.small, .semibold))
+                    .lineLimit(1).fixedSize()
                     .foregroundStyle(on ? Theme.Colors.background : Theme.Colors.text)
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(on ? Theme.Colors.accent : Theme.Colors.fill, in: Capsule())
                     .accessibilityIdentifier("summary_period_\(option.rawValue)")
                     .accessibilityAddTraits(on ? .isSelected : [])
             }
-            Spacer()
+        } }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Rule 8: from the group's oldest expense to today.
+    private func defaultRange(_ data: GroupDetailData) -> ClosedRange<Date> {
+        let today = Calendar.current.startOfDay(for: .now)
+        let oldest = data.expenses.map(\.createdAt).min().map { Calendar.current.startOfDay(for: $0) } ?? today
+        return min(oldest, today)...today
+    }
+
+    private func bounds(_ data: GroupDetailData) -> (since: Date?, until: Date?) {
+        switch period {
+        case .all: return (nil, nil)
+        case .month: return (HomeStats.startOfMonth(.now), nil)
+        case .custom: return GroupStats.bounds(customRange ?? defaultRange(data))
         }
     }
 
-    private func name(_ person: SpendingSummary.Person, members: [GroupMember]) -> String {
-        if person.id == me { return String(localized: "You", bundle: .ui) }
-        return members.first { $0.userID == person.id }?.firstName ?? String(localized: "Former member", bundle: .ui)
+    private func datePickers(_ data: GroupDetailData) -> some View {
+        let range = customRange ?? defaultRange(data)
+        // Rule 8: moving one end past the other takes the other along.
+        let from = Binding { range.lowerBound } set: { customRange = $0...max($0, range.upperBound) }
+        let to = Binding { range.upperBound } set: { customRange = min($0, range.lowerBound)...$0 }
+        return VStack(spacing: 8) {
+            DatePicker("From", selection: from, in: ...Date.now, displayedComponents: .date)
+                .accessibilityIdentifier("stats_date_from")
+            DatePicker("To", selection: to, in: ...Date.now, displayedComponents: .date)
+                .accessibilityIdentifier("stats_date_to")
+        }
+        .font(Theme.body(Theme.FontSize.body)).foregroundStyle(Theme.Colors.text)
+        .tint(Theme.Colors.accent)
+        .environment(\.locale, L10n.locale)
+    }
+
+    @ViewBuilder private func averages(_ stats: GroupStats, mine: SpendingSummary.Person?, home: Currency) -> some View {
+        Group {
+            if let mine, stats.count > 0 {
+                Text("You paid \(Money.format(mine.paid, home)) · Your share \(Money.format(mine.share, home))")
+                    .accessibilityIdentifier("stats_mine")
+            }
+            if let perPerson = stats.perPerson {
+                Text("\(Money.format(perPerson, home)) per person").accessibilityIdentifier("stats_per_person")
+            }
+            if let perDay = stats.perDay {
+                Text("\(Money.format(perDay.amount, home)) per day over \(perDay.days) days")
+                    .accessibilityIdentifier("stats_per_day")
+            }
+        }
+        .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.text)
+    }
+
+    private func name(_ id: UUID, members: [GroupMember]) -> String {
+        if id == me { return String(localized: "You", bundle: .ui) }
+        return members.first { $0.userID == id }?.firstName ?? String(localized: "Former member", bundle: .ui)
     }
 }
 
@@ -145,11 +224,13 @@ private struct SummaryCategoryRow: View {
     let amount: Decimal
     let percent: Int
     let currency: Currency
+    /// Rule 18, already joined; nil when nobody stands out.
+    let leaders: String?
 
     var body: some View {
         VStack(spacing: 6) {
             HStack {
-                Image(systemName: category.systemImage).foregroundStyle(category.color).frame(width: 22)
+                Image(systemName: category.systemImage).foregroundStyle(category.color).frame(minWidth: 22)
                 Text(category.label).font(Theme.body(Theme.FontSize.body)).foregroundStyle(Theme.Colors.text)
                 Spacer()
                 Text(Money.format(amount, currency)).font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(Theme.Colors.text)
@@ -163,6 +244,11 @@ private struct SummaryCategoryRow: View {
                 }
             }
             .frame(height: 6)
+            if let leaders {
+                Text("Most: \(leaders)")
+                    .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("summary_category_\(category.id)")
