@@ -28,6 +28,7 @@ final class SessionStore {
     }
     private(set) var profile: ProfileState = .unknown
     private(set) var recovery: RecoveryState = .none
+    private(set) var terms: TermsState = .checking
     private(set) var initialized = false
     /// Set when "Send a new link" is tapped on the invalid-link screen; Sign in opens Forgot password.
     var wantsForgotPassword = false
@@ -37,11 +38,12 @@ final class SessionStore {
         // UI tests that exercise signed-in screens without a backend account.
         if ProcessInfo.processInfo.arguments.contains("--ui-test-signed-in") { return .main }
         #endif
-        return AuthGate.route(initialized: initialized, hasSession: userID != nil, profile: profile, recovery: recovery)
+        return AuthGate.route(initialized: initialized, hasSession: userID != nil, profile: profile, recovery: recovery, terms: terms)
     }
 
     private let client: SupabaseClient
     private let defaults: UserDefaults
+    private let termsGate: TermsGate
     static let recoveryPendingKey = "auth.recoveryPending"
     /// The last account whose profile was found (rule 1.1).
     static let knownProfileKey = "auth.knownProfile"
@@ -49,6 +51,7 @@ final class SessionStore {
     init(client: SupabaseClient = Backend.client, defaults: UserDefaults = .standard) {
         self.client = client
         self.defaults = defaults
+        termsGate = TermsGate(defaults: defaults)
         openFromStorage()
     }
 
@@ -63,6 +66,7 @@ final class SessionStore {
               AuthGate.opensAtOnce(stored: stored.id, known: defaults.string(forKey: Self.knownProfileKey)) else { return }
         (userID, email, user) = (stored.id, stored.email, stored)
         profile = .exists
+        checkTerms()
         initialized = true
     }
 
@@ -97,6 +101,7 @@ final class SessionStore {
         userID = newUserID
         email = session?.user.email
         user = session?.user
+        if userChanged { checkTerms() }
         if event == .initialSession { initialized = true }
 
         guard let newUserID else {
@@ -128,6 +133,25 @@ final class SessionStore {
             guard userID == id else { return }
             profile = AuthGate.profileAfterFailedCheck(known: known, message: AuthAPIError.from(error).userMessage)
         }
+    }
+
+    /// specs/chat-safety.md rules 16-18. Beside the profile check, so it adds no wait of its own.
+    private func checkTerms() {
+        guard let id = userID else { terms = .checking; return }
+        if termsGate.isKnown(id) { terms = .accepted; return }
+        terms = .checking
+        Task {
+            let state = await termsGate.check(id)
+            if userID == id { terms = state }
+        }
+    }
+
+    /// False when it couldn't be saved.
+    func acceptTerms() async -> Bool {
+        guard let id = userID else { return false }
+        do { try await termsGate.accept(id) } catch { return false }
+        if userID == id { terms = .accepted }
+        return true
     }
 
     private func rememberProfile(_ id: UUID?) {

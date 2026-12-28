@@ -79,6 +79,7 @@ Comments section in the expense sheet (`expense_comments_section`), under the sp
     carry raw values; clients put it into format arguments, never into a format string.
 13. **Offline / network error:** load shows the error state; send, edit and delete show the
     failure messages above and keep state.
+14. **Blocked people and offensive text:** as in chat: [chat-safety](chat-safety.md).
 
 ## Data
 Migration `supabase/migrations/20261208120000_expense_comments.sql`; test
@@ -218,7 +219,7 @@ Already in `strings.json` (reuse, do not add): "Edit", "Delete", "Cancel", "Save
    with 1.
 6. B has a "New Comment" notification: "A commented on "<description>": I only had the salad".
 7. A long-presses the comment -> Edit -> changes the text -> Save -> the row shows "(edited)".
-8. B long-presses A's comment -> no menu (no Edit/Delete).
+8. B long-presses A's comment -> reactions, Report and Block (no Edit/Delete).
 9. A deletes the comment -> confirm "Delete this comment?" -> it is gone, the count is hidden,
    and B's notification is gone.
 10. Switch the app to 日本語 -> the section strings, relative time and notification text are

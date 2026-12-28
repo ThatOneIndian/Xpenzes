@@ -103,6 +103,10 @@ import com.hoshizora.xpenzes.core.l10n.strPlural
 import com.hoshizora.xpenzes.feature.chat.ChatUnreadBadge
 import com.hoshizora.xpenzes.feature.chat.ChatUnreadViewModel
 import com.hoshizora.xpenzes.feature.comments.CommentsSection
+import com.hoshizora.xpenzes.feature.safety.ReportKind
+import com.hoshizora.xpenzes.feature.safety.ReportTarget
+import com.hoshizora.xpenzes.feature.safety.SafetyPerson
+import com.hoshizora.xpenzes.feature.safety.rememberSafetyActions
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
@@ -616,6 +620,15 @@ private fun ExpenseSheet(e: GroupExpense, groupId: String, data: GroupDetailData
                 if (!e.isSettlement) LinkButton(str(R.string.add_again), "expense_add_again_button", onAddAgain)
                 Spacer(Modifier.weight(1f))
                 if (canManage) TextButton(onClick = { confirmDelete = true }, modifier = Modifier.testTag("expense_delete_button")) { Text(str(R.string.delete), color = XpenzesColors.danger) }
+            }
+            // specs/chat-safety.md: someone else's expense can be reported.
+            val author = e.createdBy ?: e.paidBy
+            if (me != null && author != me && !e.isSettlement) {
+                val safety = rememberSafetyActions()
+                val person = author?.let { id -> members.firstOrNull { it.userId == id } }?.let { SafetyPerson(it.userId, it.fullName) }
+                TextButton(onClick = { safety.report(ReportTarget(ReportKind.Expense, "${e.id}", person)) }, modifier = Modifier.testTag("expense_report_button")) {
+                    Text(str(R.string.report), color = XpenzesColors.textMuted)
+                }
             }
         }
     }

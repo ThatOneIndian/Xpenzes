@@ -146,6 +146,8 @@ direct groups, same as group detail).
       chat open) answers 42501 "You can only ..." and it isn't in that list, or while that is checked.
     The chat finds out at once from the realtime DELETE of my own `group_members` row, or, if that is
     missed, from the 30-second call of rule 13.
+21. **Blocked people and offensive text:** messages of people I blocked are left out everywhere, long-pressing someone else's
+    message offers Report and Block, and the server refuses offensive text: [chat-safety](chat-safety.md).
 
 ## Data
 Migration `supabase/migrations/20261208130000_group_chat.sql`; test

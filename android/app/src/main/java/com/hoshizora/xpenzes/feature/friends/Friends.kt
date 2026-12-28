@@ -43,6 +43,9 @@ import com.hoshizora.xpenzes.core.Backend
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import com.hoshizora.xpenzes.feature.groups.FriendProfile
 import com.hoshizora.xpenzes.feature.groups.GroupsApi
+import com.hoshizora.xpenzes.feature.safety.PersonMenuButton
+import com.hoshizora.xpenzes.feature.safety.SafetyPerson
+import com.hoshizora.xpenzes.feature.safety.rememberSafetyActions
 import com.hoshizora.xpenzes.ui.components.MessageText
 import com.hoshizora.xpenzes.ui.components.XTextField
 import com.hoshizora.xpenzes.ui.theme.DisplayFont
@@ -129,6 +132,7 @@ fun FriendsScreen(userId: String?, onBack: () -> Unit, onAddFriend: () -> Unit, 
         runCatching { FriendsApi.friends(me) }.onSuccess { friends = it; error = null }.onFailure { error = AuthApiError.from(it).userMessage }
     }
     LaunchedEffect(userId) { load() }
+    val safety = rememberSafetyActions(onBlocked = { scope.launch { load() } })
 
     Column(Modifier.fillMaxSize().testTag("friends_screen")) {
         Header(str(R.string.friends), onBack) {
@@ -161,6 +165,7 @@ fun FriendsScreen(userId: String?, onBack: () -> Unit, onAddFriend: () -> Unit, 
                         IconButton(onClick = { toRemove = f }, modifier = Modifier.testTag("friend_remove_button_${f.id}")) {
                             Icon(Icons.Filled.Delete, str(R.string.remove_n, f.displayName), tint = XpenzesColors.textMuted)
                         }
+                        PersonMenuButton(SafetyPerson(f.id, f.displayName), safety)
                     }
                 }
             }
@@ -190,6 +195,7 @@ fun AddFriendScreen(userId: String?, onBack: () -> Unit) {
     var searching by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<Pair<String, String>?>(null) }
     val scope = rememberCoroutineScope()
+    val safety = rememberSafetyActions()
     fun search() {
         val me = userId ?: return
         searching = true
@@ -229,6 +235,7 @@ fun AddFriendScreen(userId: String?, onBack: () -> Unit) {
                             )
                         }
                     }, modifier = Modifier.testTag("send_friend_request_button")) { Text(str(R.string.add), color = XpenzesColors.accent) }
+                    PersonMenuButton(SafetyPerson(p.id, p.displayName), safety)
                 }
             }
         }

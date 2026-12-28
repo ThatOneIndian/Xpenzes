@@ -27,6 +27,7 @@
     <string name="added_by_a_former_member">Added by a former member</string>
     <string name="added_by_n">Added by %1$s</string>
     <string name="added_by_you">Added by you</string>
+    <string name="agree_and_continue">Agree and continue</string>
     <string name="all_allocated">All allocated ✓</string>
     <string name="all_time">All time</string>
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">All your friends are already in this group, or you haven\'t added any yet.</string>
@@ -44,7 +45,13 @@
     <string name="back_to_groups">Back to groups</string>
     <string name="balance_by_currency">Balance by currency</string>
     <string name="balances">Balances</string>
+    <string name="be_respectful_no_harassment_threats_hate_speech_or_sexual_co">Be respectful. No harassment, threats, hate speech or sexual content.</string>
+    <string name="before_you_continue">Before you continue</string>
     <string name="biggest_expense">Biggest expense</string>
+    <string name="block">Block</string>
+    <string name="block_n">Block %1$s</string>
+    <string name="block_n_2">Block %1$s?</string>
+    <string name="blocked_people">Blocked people</string>
     <string name="by_category">By category</string>
     <string name="by_person">By person</string>
     <string name="camera_access_needed">Camera Access Needed</string>
@@ -88,12 +95,14 @@
     <string name="could_not_load_the_receipt_photo">Could not load the receipt photo.</string>
     <string name="could_not_save_your_home_currency_please_try_again">Could not save your home currency. Please try again.</string>
     <string name="could_not_stop_this_recurring_expense">Could not stop this recurring expense.</string>
+    <string name="couldnt_block_n_try_again">Couldn\'t block %1$s. Try again.</string>
     <string name="couldnt_change_password">Couldn\'t Change Password</string>
     <string name="couldnt_delete_account">Couldn\'t Delete Account</string>
     <string name="couldnt_delete_your_comment">Couldn\'t delete your comment.</string>
     <string name="couldnt_delete_your_message">Couldn\'t delete your message.</string>
     <string name="couldnt_join">Couldn\'t join</string>
     <string name="couldnt_load_activity">Couldn\'t load activity.</string>
+    <string name="couldnt_load_blocked_people">Couldn\'t load blocked people.</string>
     <string name="couldnt_load_comments">Couldn\'t load comments.</string>
     <string name="couldnt_load_messages">Couldn\'t load messages.</string>
     <string name="couldnt_load_payment_options">Couldn\'t load payment options.</string>
@@ -103,7 +112,10 @@
     <string name="couldnt_post_your_comment">Couldn\'t post your comment.</string>
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">Couldn\'t reach the server. Check your connection and try again.</string>
     <string name="couldnt_read_receipt">Couldn\'t Read Receipt</string>
+    <string name="couldnt_save_your_choice_check_your_connection_and_try_again">Couldn\'t save your choice. Check your connection and try again.</string>
     <string name="couldnt_send">Couldn\'t Send</string>
+    <string name="couldnt_send_your_report_try_again">Couldn\'t send your report. Try again.</string>
+    <string name="couldnt_unblock_n_try_again">Couldn\'t unblock %1$s. Try again.</string>
     <string name="couldnt_update_last_updated_n">Couldn\'t update. Last updated %1$s.</string>
     <string name="couldnt_update_your_comment">Couldn\'t update your comment.</string>
     <string name="couldnt_update_your_message">Couldn\'t update your message.</string>
@@ -132,6 +144,7 @@
     <string name="deleting">Deleting…</string>
     <string name="description">Description</string>
     <string name="description_optional">Description (optional)</string>
+    <string name="details_optional">Details (optional)</string>
     <string name="direct">Direct</string>
     <string name="disconnect">Disconnect</string>
     <string name="disconnect_n">Disconnect %1$s?</string>
@@ -190,6 +203,8 @@
     <string name="group_name_is_required">Group name is required.</string>
     <string name="group_settings">Group settings</string>
     <string name="groups">Groups</string>
+    <string name="harassment_or_bullying">Harassment or bullying</string>
+    <string name="hate_speech">Hate speech</string>
     <string name="highlights">Highlights</string>
     <string name="home">Home</string>
     <string name="home_currency">Home currency</string>
@@ -233,6 +248,7 @@
     <string name="missing_password">Missing Password</string>
     <string name="mixed_currencies_settled_in_usd_n">Mixed currencies, settled in USD: %1$s</string>
     <string name="monthly">Monthly</string>
+    <string name="more_options">More options</string>
     <string name="most_expenses_added">Most expenses added</string>
     <string name="most_n">Most: %1$s</string>
     <string name="most_talked_about">Most talked about</string>
@@ -330,6 +346,7 @@
     <string name="notice">Notice</string>
     <string name="notifications">Notifications</string>
     <string name="ok">OK</string>
+    <string name="only_post_text_and_photos_you_have_the_right_to_share">Only post text and photos you have the right to share.</string>
     <string name="only_the_two_people_in_this_debt_can_settle_it">Only the two people in this debt can settle it.</string>
     <string name="open_n">Open %1$s</string>
     <string name="open_xpenzes_to_see_your_balance">Open Xpenzes to see your balance.</string>
@@ -399,6 +416,7 @@
     <string name="repeating">Repeating</string>
     <string name="repeating_expense_n_was_added_n2">Repeating expense \"%1$s\" was added (%2$s)</string>
     <string name="repeating_expenses_youre_part_of_will_stop">Repeating expenses you\'re part of will stop.</string>
+    <string name="report">Report</string>
     <string name="requested">Requested</string>
     <string name="resend">Resend</string>
     <string name="resend_in_n_s">Resend in %1$ss</string>
@@ -427,11 +445,13 @@
     <string name="send">Send</string>
     <string name="send_a_new_link">Send a new link</string>
     <string name="send_code">Send code</string>
+    <string name="send_report">Send report</string>
     <string name="sending">Sending…</string>
     <string name="settings">Settings</string>
     <string name="settlement">Settlement</string>
     <string name="settlement_failed">Settlement Failed</string>
     <string name="several_people">Several people</string>
+    <string name="sexual_content">Sexual content</string>
     <string name="share">Share</string>
     <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">Share is each person\'s part of the spending. Settle-ups aren\'t counted, so this isn\'t what anyone owes.</string>
     <string name="shares">Shares</string>
@@ -445,9 +465,11 @@
     <string name="sign_in_methods">Sign-in methods</string>
     <string name="sign_out">Sign out</string>
     <string name="someone">Someone</string>
+    <string name="something_else">Something else</string>
     <string name="something_went_wrong">Something went wrong</string>
     <string name="something_went_wrong_2">Something went wrong.</string>
     <string name="something_went_wrong_please_try_again">Something went wrong. Please try again.</string>
+    <string name="spam_or_scam">Spam or scam</string>
     <string name="spending_over_time">Spending over time</string>
     <string name="spent_is_each_persons_share_paid_is_what_they_put_in_up_fron">Spent is each person\'s share. Paid is what they put in up front.</string>
     <string name="spent_the_least">Spent the least</string>
@@ -469,6 +491,8 @@
     <string name="tax">Tax</string>
     <string name="tax_must_be_a_number_from_0_to_100">Tax must be a number from 0 to 100.</string>
     <string name="tax_percent">Tax %%</string>
+    <string name="terms_of_use">Terms of use</string>
+    <string name="thanks_for_telling_us">Thanks for telling us</string>
     <string name="that_amount_rounds_to_n_enter_a_larger_amount">That amount rounds to %1$s. Enter a larger amount.</string>
     <string name="that_code_is_wrong_or_has_expired_check_the_email_or_send_a">That code is wrong or has expired. Check the email or send a new one.</string>
     <string name="that_conversion_looks_off_check_the_charged_amount">That conversion looks off. Check the charged amount.</string>
@@ -484,6 +508,7 @@
     <string name="the_text_was_read_but_no_prices_were_found_take_a_straight_c">The text was read, but no prices were found. Take a straight, close photo, or type the receipt text.</string>
     <string name="the_total_you_actually_paid_tax_included">The total you actually paid, tax included.</string>
     <string name="there">there</string>
+    <string name="this_cant_be_posted_because_it_may_be_offensive_please_chang">This can\'t be posted because it may be offensive. Please change it.</string>
     <string name="this_cant_be_undone">This can\'t be undone</string>
     <string name="this_cant_be_undone_2">This can\'t be undone.</string>
     <string name="this_cant_be_undone_friend_requests_and_group_invites_stay">This can\'t be undone. Friend requests and group invites stay.</string>
@@ -493,6 +518,7 @@
     <string name="this_group_has_no_invite_link">This group has no invite link.</string>
     <string name="this_group_was_deleted">This group was deleted.</string>
     <string name="this_group_was_deleted_or_youre_no_longer_in_it">This group was deleted, or you\'re no longer in it.</string>
+    <string name="this_is_no_longer_there">This is no longer there.</string>
     <string name="this_is_permanent">This is permanent.</string>
     <string name="this_month">This month</string>
     <string name="this_months_spending">This month\'s spending</string>
@@ -525,6 +551,7 @@
     <string name="type_your_email_to_continue">Type your email to continue.</string>
     <string name="unarchive_group">Unarchive group</string>
     <string name="unbalanced_split">Unbalanced Split</string>
+    <string name="unblock">Unblock</string>
     <string name="undo">Undo</string>
     <string name="unknown">Unknown</string>
     <string name="unknown_group">Unknown Group</string>
@@ -546,14 +573,19 @@
     <string name="venmo_only_takes_usd_enter_n_yourself">Venmo only takes USD: enter %1$s yourself</string>
     <string name="venmo_username">Venmo username</string>
     <string name="view_receipt">View receipt</string>
+    <string name="violence_or_threats">Violence or threats</string>
     <string name="wants_to_be_friends">wants to be friends</string>
+    <string name="we_remove_content_that_breaks_the_rules_and_can_suspend_acco">We remove content that breaks the rules and can suspend accounts.</string>
     <string name="weekly">Weekly</string>
     <string name="welcome_back_n">Welcome back, %1$s.</string>
     <string name="well_email_you_a_code_to_set_a_new_one">We\'ll email you a code to set a new one.</string>
+    <string name="well_look_at_your_report_and_remove_anything_that_breaks_the">We\'ll look at your report and remove anything that breaks the Terms of use.</string>
     <string name="what_was_it_for">What was it for?</string>
     <string name="whats_this_for">What\'s this for?</string>
     <string name="who_paid_what">Who paid what</string>
+    <string name="why_are_you_reporting_this">Why are you reporting this?</string>
     <string name="xpenzes">Xpenzes</string>
+    <string name="xpenzes_is_for_sharing_costs_with_people_you_know_to_use_it">Xpenzes is for sharing costs with people you know. To use it, you agree to the Terms of use. The main rules:</string>
     <string name="xpenzes_never_asks_for_bank_details_we_only_store_your_publi">Xpenzes never asks for bank details. We only store your public username and link to the app.</string>
     <string name="yesterday">Yesterday</string>
     <string name="you">You</string>
@@ -564,10 +596,13 @@
     <string name="you_can_also_tap_the_link_in_the_email_on_this_phone">You can also tap the link in the email on this phone.</string>
     <string name="you_can_leave_once_your_balance_in_this_group_is_zero_settle">You can leave once your balance in this group is zero. Settle up with everyone first.</string>
     <string name="you_can_remind_n_again_in_about_n2_h">You can remind %1$s again in about %2$s h.</string>
+    <string name="you_can_report_content_and_block_people_at_any_time">You can report content and block people at any time.</string>
+    <string name="you_cant_contact_this_person">You can\'t contact this person.</string>
     <string name="you_cant_disconnect_your_only_way_to_sign_in">You can\'t disconnect your only way to sign in.</string>
     <string name="you_cant_leave_this_group">You can\'t leave this group.</string>
     <string name="you_cant_leave_yet">You can\'t leave yet</string>
     <string name="you_cant_settle_more_than_whats_owed">You can\'t settle more than what\'s owed.</string>
+    <string name="you_havent_blocked_anyone">You haven\'t blocked anyone.</string>
     <string name="you_joined_this_group_tap_plus_next_to_someone_to_send_them">You joined this group. Tap + next to someone to send them a friend request.</string>
     <string name="you_need_to_be_signed_in">You need to be signed in.</string>
     <string name="you_owe">You owe</string>
@@ -575,6 +610,7 @@
     <string name="you_owe_n_2">you owe %1$s</string>
     <string name="you_paid_n_your_share_n2">You paid %1$s · Your share %2$s</string>
     <string name="you_wont_be_able_to_sign_in_with_n_any_more">You won\'t be able to sign in with %1$s any more.</string>
+    <string name="you_wont_see_their_messages_or_comments_and_neither_of_you_c">You won\'t see their messages or comments, and neither of you can send the other friend requests or direct messages. Shared expenses and balances stay. They won\'t be told.</string>
     <string name="youll_have_a_few_seconds_to_undo">You\'ll have a few seconds to undo.</string>
     <string name="youll_no_longer_see_this_groups_expenses_or_chat_your_past_e">You\'ll no longer see this group\'s expenses or chat. Your past expenses stay in the group.</string>
     <string name="your_account_has_been_deleted_sorry_to_see_you_go">Your account has been deleted. Sorry to see you go!</string>
@@ -592,4 +628,5 @@
     <string name="youre_sending_messages_too_fast_wait_a_moment_and_try_again">You\'re sending messages too fast. Wait a moment and try again.</string>
     <string name="youre_signed_in">You\'re signed in</string>
     <string name="youre_the_last_member_delete_the_group_instead">You\'re the last member. Delete the group instead.</string>
+    <string name="youve_sent_a_lot_of_reports_today_try_again_tomorrow">You\'ve sent a lot of reports today. Try again tomorrow.</string>
 </resources>

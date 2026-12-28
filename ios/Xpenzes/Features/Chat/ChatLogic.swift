@@ -215,13 +215,23 @@ enum ChatLogic {
 
     // MARK: Errors (rule 4)
 
-    enum SendFailure: Equatable { case rateLimited, other }
+    /// `refused`: the server won't take this message, now or later (specs/chat-safety.md rule 14).
+    enum SendFailure: Equatable { case rateLimited, refused(SafetyError), other }
 
     static let rateLimitCode = "GC429"
 
     static func sendFailure(from error: Error) -> SendFailure {
         if let error = error as? PostgrestError, error.code == rateLimitCode { return .rateLimited }
+        if let refusal = refusal(from: error) { return .refused(refusal) }
         return .other
+    }
+
+    static func refusal(from error: Error) -> SafetyError? {
+        switch SafetyError(error) {
+        case .offensive: .offensive
+        case .noContact: .noContact
+        default: nil
+        }
     }
 
     /// The chat calls answer 42501 "You can only ..." to a signed-in user who isn't an accepted member,

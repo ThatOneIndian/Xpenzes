@@ -68,6 +68,7 @@ struct FriendsView: View {
     @State private var toRemove: FriendsAPI.Friend?
     @State private var opening: UUID?
     @State private var directGroup: DirectExpenseTarget?
+    @State private var safety: SafetyRequest?
 
     var body: some View {
         List {
@@ -91,6 +92,7 @@ struct FriendsView: View {
                             .accessibilityLabel("Add expense with \(friend.fullName)")
                             .accessibilityIdentifier("friend_add_expense_button_\(friend.id.uuidString.lowercased())")
                     }
+                    PersonMenuButton(person: SafetyPerson(id: friend.id, name: friend.fullName), request: $safety)
                 }
                 .listRowBackground(Theme.Colors.surface)
                 // A container, so the add-expense and remove buttons keep their own IDs.
@@ -114,6 +116,7 @@ struct FriendsView: View {
                     .accessibilityIdentifier("add_friend_button")
             }
         }
+        .safetyDialogs($safety) { Task { await load() } }
         .refreshable { await load() }
         .task { await load() }
         .navigationDestination(item: $directGroup) { AddExpenseView(groupID: $0.id, expenseID: nil) }
@@ -153,6 +156,7 @@ struct AddFriendView: View {
     @State private var query = ""
     @State private var results: [FriendProfile] = []
     @State private var searching = false
+    @State private var safety: SafetyRequest?
     @State private var notice: (title: String, message: String)?
 
     var body: some View {
@@ -176,6 +180,7 @@ struct AddFriendView: View {
                         Button("Add") { Task { await request(profile) } }
                             .buttonStyle(.borderedProminent).tint(Theme.Colors.accent)
                             .accessibilityIdentifier("send_friend_request_button")
+                        PersonMenuButton(person: SafetyPerson(id: profile.id, name: profile.displayName), request: $safety)
                     }
                     .padding(14)
                     .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
@@ -186,6 +191,7 @@ struct AddFriendView: View {
         }
         .screenBackground()
         .navigationTitle("Add friend")
+        .safetyDialogs($safety)
         .alert(notice?.title ?? "", isPresented: .constant(notice != nil)) {
             Button("OK") { notice = nil }
         } message: { Text(notice?.message ?? "") }

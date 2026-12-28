@@ -61,6 +61,13 @@ import com.hoshizora.xpenzes.feature.mentions.ReactionEmoji
 import com.hoshizora.xpenzes.feature.mentions.ReactionLogic
 import com.hoshizora.xpenzes.feature.mentions.ReactionPickerRow
 import com.hoshizora.xpenzes.feature.mentions.rememberComposerField
+import com.hoshizora.xpenzes.feature.safety.BlockStore
+import com.hoshizora.xpenzes.feature.safety.ReportKind
+import com.hoshizora.xpenzes.feature.safety.ReportTarget
+import com.hoshizora.xpenzes.feature.safety.SafetyActions
+import com.hoshizora.xpenzes.feature.safety.SafetyMenuItems
+import com.hoshizora.xpenzes.feature.safety.SafetyPerson
+import com.hoshizora.xpenzes.feature.safety.rememberSafetyActions
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import com.hoshizora.xpenzes.ui.theme.Radii
@@ -88,7 +95,8 @@ fun CommentsSection(
         vm.onResume()
         onPauseOrDispose { }
     }
-    CommentsContent(state, me, vm::load, vm::onText, vm::submit, vm::startEdit, vm::cancelEdit, vm::delete, modifier,
+    val blocked by BlockStore.shared.ids.collectAsStateWithLifecycle()
+    CommentsContent(state.copy(comments = state.comments.filterNot { it.authorId in blocked }), me, vm::load, vm::onText, vm::submit, vm::startEdit, vm::cancelEdit, vm::delete, modifier,
         onReact = vm::toggleReaction, onPickMention = vm::pickMention, expandSheet = expandSheet)
 }
 
@@ -104,6 +112,7 @@ internal fun CommentsContent(
     expandSheet: suspend () -> Unit = {},
 ) {
     var pendingDelete by remember { mutableStateOf<ExpenseComment?>(null) }
+    val safety = rememberSafetyActions()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier.fillMaxWidth().testTag("expense_comments_section")) {
         Text(str(R.string.comments), color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
         when (state.phase) {
@@ -123,7 +132,7 @@ internal fun CommentsContent(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("expense_comments_list")) {
                         state.comments.forEach { c ->
                             CommentRowView(c, mine = me != null && c.authorId == me, me = me, names = state.directory.names(c.mentions),
-                                onEdit = { onEdit(c) }, onDelete = { pendingDelete = c }, onReact = { e -> onReact(c, e) })
+                                onEdit = { onEdit(c) }, onDelete = { pendingDelete = c }, onReact = { e -> onReact(c, e) }, safety = safety)
                         }
                     }
                 }
@@ -150,7 +159,7 @@ internal fun CommentsContent(
 @Composable
 private fun CommentRowView(
     c: ExpenseComment, mine: Boolean, me: String?, names: List<String>,
-    onEdit: () -> Unit, onDelete: () -> Unit, onReact: (ReactionEmoji) -> Unit,
+    onEdit: () -> Unit, onDelete: () -> Unit, onReact: (ReactionEmoji) -> Unit, safety: SafetyActions,
 ) {
     var menu by remember { mutableStateOf(false) }
     // Everyone can react (specs/reactions-mentions.md); Edit / Delete stay for my own comments.
@@ -175,6 +184,8 @@ private fun CommentRowView(
                 DropdownMenuItem(text = { Text(str(R.string.edit)) }, onClick = { menu = false; onEdit() }, modifier = Modifier.testTag("expense_comment_edit"))
                 DropdownMenuItem(text = { Text(str(R.string.delete), color = XpenzesColors.danger) }, onClick = { menu = false; onDelete() },
                     modifier = Modifier.testTag("expense_comment_delete"))
+            } else if (me != null) {
+                SafetyMenuItems("expense_comment", ReportTarget(ReportKind.Comment, "${c.id}", SafetyPerson(c.authorId, c.authorFirstName)), safety) { menu = false }
             }
         }
     }

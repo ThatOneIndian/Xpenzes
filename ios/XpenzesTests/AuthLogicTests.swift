@@ -4,6 +4,17 @@ import Testing
 
 @Suite("Auth routing gate")
 struct AuthGateTests {
+    // specs/chat-safety.md rule 16
+    @Test func termsComeBetweenTheProfileAndTheTabs() {
+        func route(_ terms: TermsState, _ profile: ProfileState = .exists) -> AppRoute {
+            AuthGate.route(initialized: true, hasSession: true, profile: profile, recovery: .none, terms: terms)
+        }
+        #expect(route(.checking) == .loading)
+        #expect(route(.needed) == .terms)
+        #expect(route(.accepted) == .main)
+        #expect(route(.needed, .missing) == .createProfile)
+    }
+
     @Test func notInitializedIsLoading() {
         #expect(AuthGate.route(initialized: false, hasSession: true, profile: .exists, recovery: .none) == .loading)
     }

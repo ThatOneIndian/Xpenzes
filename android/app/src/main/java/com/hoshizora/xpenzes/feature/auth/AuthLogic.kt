@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.auth
 
+import com.hoshizora.xpenzes.feature.safety.TermsState
 import com.hoshizora.xpenzes.core.URL_SCHEME
 import java.net.URI
 import java.net.URLDecoder
@@ -14,6 +15,8 @@ sealed interface AppRoute {
     data object SetNewPassword : AppRoute
     data object ResetLinkInvalid : AppRoute
     data class ProfileError(val message: String) : AppRoute
+    /** The terms of use to agree to before the tabs (specs/chat-safety.md rule 16). */
+    data object Terms : AppRoute
     data object Main : AppRoute
 }
 
@@ -34,13 +37,18 @@ enum class RecoveryState {
 }
 
 object AuthGate {
-    fun route(initialized: Boolean, hasSession: Boolean, profile: ProfileState, recovery: RecoveryState): AppRoute {
+    fun route(initialized: Boolean, hasSession: Boolean, profile: ProfileState, recovery: RecoveryState,
+              terms: TermsState = TermsState.Accepted): AppRoute {
         if (!initialized) return AppRoute.Loading
         if (recovery == RecoveryState.INVALID_LINK) return AppRoute.ResetLinkInvalid
         if (!hasSession) return AppRoute.SignIn
         if (recovery == RecoveryState.ACTIVE) return AppRoute.SetNewPassword
         return when (profile) {
-            ProfileState.Exists -> AppRoute.Main
+            ProfileState.Exists -> when (terms) {
+                TermsState.Checking -> AppRoute.Loading
+                TermsState.Needed -> AppRoute.Terms
+                TermsState.Accepted -> AppRoute.Main
+            }
             ProfileState.Missing -> AppRoute.CreateProfile
             is ProfileState.Failed -> AppRoute.ProfileError(profile.message)
             ProfileState.Unknown, ProfileState.Checking -> AppRoute.Loading

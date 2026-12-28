@@ -46,6 +46,7 @@ import com.hoshizora.xpenzes.core.AppAppearance
 import com.hoshizora.xpenzes.core.AppearanceStore
 import com.hoshizora.xpenzes.core.Backend
 import com.hoshizora.xpenzes.core.PRIVACY_POLICY_URL
+import com.hoshizora.xpenzes.core.TERMS_URL
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import com.hoshizora.xpenzes.feature.auth.AuthValidation
@@ -167,7 +168,8 @@ private fun Notice(alert: Triple<String, String, Boolean>?, onDismiss: (done: Bo
 }
 
 @Composable
-fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile: () -> Unit, onLanguage: () -> Unit, onChangePassword: () -> Unit, onDelete: () -> Unit) {
+fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile: () -> Unit, onLanguage: () -> Unit, onChangePassword: () -> Unit, onDelete: () -> Unit,
+                   onBlockedPeople: () -> Unit) {
     val userId by session.userId.collectAsStateWithLifecycle()
     val email by session.email.collectAsStateWithLifecycle()
     val prefs by prefsVm.prefs.collectAsStateWithLifecycle()
@@ -215,6 +217,7 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
             }
             RowButton(str(R.string.edit_profile), "profile_button", onClick = onProfile)
             RowButton(str(R.string.how_to_pay_me), "pay_methods_button", onClick = { showPayMethods = true })
+            RowButton(str(R.string.blocked_people), "blocked_people_button", onClick = onBlockedPeople)
             Text(str(R.string.preferences), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
             Box {
                 Row(Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).clickable { currencyOpen = true }
@@ -294,6 +297,7 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
             // Rule 9.
             Text(str(R.string.legal), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
             RowButton(str(R.string.privacy_policy), "privacy_policy_button", onClick = { PayLinkActions.open(context, PRIVACY_POLICY_URL) })
+            RowButton(str(R.string.terms_of_use), "terms_of_use_button", onClick = { PayLinkActions.open(context, TERMS_URL) })
             RowButton(str(R.string.sign_out), "sign_out_button", danger = true, onClick = session::signOut)
         }
     }

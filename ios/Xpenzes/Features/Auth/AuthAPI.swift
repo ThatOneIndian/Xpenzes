@@ -57,7 +57,7 @@ enum AuthAPIError: Error, Equatable {
         }
         if let error = error as? PostgrestError {
             if error.code == "23505" { return .usernameTaken }
-            return .server(error.message)
+            return .server(SafetyError(error)?.message ?? error.message)
         }
         return .server(error.localizedDescription)
     }
