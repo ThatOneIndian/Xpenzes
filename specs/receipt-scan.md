@@ -31,7 +31,8 @@ expense.
    the prices is not added again: 内消費税 / 内税 lines are skipped, and tax is never more than
    total − items − tip. Full-width digits and half-width kana are read as normal ones, `1,200円`
    and `¥160軽` are prices, and Japanese text with no currency sign and no dollar-like price is JPY.
-   Spaces or a dot inside a price (`¥ 3, 162`) are OCR noise. When the price is on the 単価 (unit
+   Spaces or a dot inside a price (`¥ 3, 162`) are OCR noise, and common misreadings of the key words
+   count as the word (音計 = 合計, 対譲 = 対象). When the price is on the 単価 (unit
    price) line, as on fuel receipts, the item is named after the line above it (レギュラー).
    A receipt with 値引 (discount) still needs the discount taken off by hand in the review.
    4b. If only the total can be read, it becomes one item for total − tax − tip, named after the merchant.

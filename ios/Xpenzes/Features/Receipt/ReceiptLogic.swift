@@ -57,14 +57,15 @@ enum ReceiptLogic {
 
     // Japanese receipts (spec rule 4a). No \b: Japanese has no spaces between words.
     static let jaSubtotal = #"小計|税抜(?:合計|計|金額)"#
-    static let jaNoise = #"対象|点数|ポイント|番号|預|お?釣(?:り|銭)|^お?釣$|残高|(?:値引|割引|クーポン)(?!後)"#
+    static let jaNoise = #"対[象像譲]|%\s*対|点数|ポイント|番号|預|お?釣(?:り|銭)|^お?釣$|残高|(?:値引|割引|クーポン)(?!後)"#
     static let jaIncludedTax = #"(?:内|うち)\s*(?:消費)?税"#
     static let jaTaxSum = #"税(?:額)?等?合計"#
     static let jaTax = #"消費税|外税|税額"#
     static let jaTip = #"サービス料|奉仕料"#
-    static let jaTotal = #"合計|総計|総額|会計|請求(?:金)?額|お買上げ?(?:計|額|金額)|現計|税込計"#
+    static let jaTotal = #"[合音台]\s?計|総計|総額|会計|請求(?:金)?額|お買上げ?(?:計|額|金額)|現計|税込計"#
     static let jaIgnore = #"現金|クレジット|カード(?:支?払|決済|計)|^カード$|電子マネー|支払|領収|レシート|レジ(?!袋)|取引|伝票|担当|責任者|会員|客数|人数|電話|交通系|paypay|suica|pasmo|nanaco|waon|quicpay|楽天ペイ|d払い"#
-    static let jaUnitLine = #"^(?:単価|数量|@)"#
+    static let jaText = #"[\x{3041}-\x{30FA}\x{4E00}-\x{9FFF}]"#
+    static let jaUnitLine = #"^(?:単価|数量|@|\d[\d,.]*\s?円)"#
     static let jaLooseThousands = #"(?<!\d)(\d{1,3})\s?[,.]\s?(\d{3})(?!\d)"#
     static let jaReceipt = #"合計|小計|消費税|税込|領収|お釣|\d\s?円"#
     static let jaHeading = #"領収[書証]|納品書|レシート|明細|いらっしゃい|ありがとう|電話|〒|\d年\d{1,2}月"#
@@ -117,7 +118,7 @@ enum ReceiptLogic {
         var merchant = ""
         for line in lines.prefix(6) {
             let candidate = replace(#"[*#=_~-]+"#, in: line).trimmingCharacters(in: .whitespaces)
-            if candidate.count >= (test(#"[\x{3041}-\x{30FA}\x{4E00}-\x{9FFF}]"#, candidate) ? 2 : 3), candidate.count <= 40,
+            if candidate.count >= (test(jaText, candidate) ? 2 : 3), candidate.count <= 40,
                !test(#"^\d+$"#, candidate),
                !test(#"\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}"#, candidate),
                !test(#"\d{3}[\-.\s]\d{3}[\-.\s]\d{4}"#, candidate),
@@ -134,13 +135,18 @@ enum ReceiptLogic {
         let limit: Decimal = jpy ? 500_000 : 10_000
 
         var totalLabel = ""
-        // The last line without a price: the product name when the price is on its "単価" (unit price) line.
+        // The last name on a line without a price: the product when the price is on its "単価" (unit price) line.
+        // On a tilted photo it can share a row with 数量 (quantity).
         var product: String?
+        func productName(_ line: String) -> String? {
+            line.components(separatedBy: "   ").map { $0.trimmingCharacters(in: .whitespaces) }
+                .first { !test(jaUnitLine, $0) && (test(jaText, $0) || $0.filter(\.isLetter).count >= 3) }
+        }
         for line in lines {
             let unitLine = test(jaUnitLine, line)
-            if unitLine, !line.contains("¥"), !line.contains("円") { continue }
+            if unitLine, !line.contains("¥"), !line.contains("円") { product = productName(line) ?? product; continue }
             guard let match = groups(decimalPriceEnd, line) ?? (jpy ? groups(jpyPriceEnd, line) : nil) else {
-                if !unitLine, line.count > 1 { product = line.components(separatedBy: "   ").first?.trimmingCharacters(in: .whitespaces) }
+                if !unitLine { product = productName(line) ?? product }
                 continue
             }
             var label = match[1].trimmingCharacters(in: .whitespaces)

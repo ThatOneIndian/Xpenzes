@@ -31,15 +31,15 @@ object ReceiptLogic {
 
     // Japanese receipts (spec rule 4a). No \b: Japanese has no spaces between words.
     private val JA_SUBTOTAL = re("""小計|税抜(?:合計|計|金額)""")
-    private val JA_NOISE = re("""対象|点数|ポイント|番号|預|お?釣(?:り|銭)|^お?釣$|残高|(?:値引|割引|クーポン)(?!後)""")
+    private val JA_NOISE = re("""対[象像譲]|%\s*対|点数|ポイント|番号|預|お?釣(?:り|銭)|^お?釣$|残高|(?:値引|割引|クーポン)(?!後)""")
     private val JA_INCLUDED_TAX = re("""(?:内|うち)\s*(?:消費)?税""")
     private val JA_TAX_SUM = re("""税(?:額)?等?合計""")
     private val JA_TAX = re("""消費税|外税|税額""")
     private val JA_TIP = re("""サービス料|奉仕料""")
-    private val JA_TOTAL = re("""合計|総計|総額|会計|請求(?:金)?額|お買上げ?(?:計|額|金額)|現計|税込計""")
+    private val JA_TOTAL = re("""[合音台]\s?計|総計|総額|会計|請求(?:金)?額|お買上げ?(?:計|額|金額)|現計|税込計""")
     private val JA_IGNORE = re("""現金|クレジット|カード(?:支?払|決済|計)|^カード$|電子マネー|支払|領収|レシート|レジ(?!袋)|取引|伝票|担当|責任者|会員|客数|人数|電話|交通系|paypay|suica|pasmo|nanaco|waon|quicpay|楽天ペイ|d払い""")
     private val JA_HEADING = re("""領収[書証]|納品書|レシート|明細|いらっしゃい|ありがとう|電話|〒|\d年\d{1,2}月""")
-    private val JA_UNIT_LINE = re("""^(?:単価|数量|@)""")
+    private val JA_UNIT_LINE = re("""^(?:単価|数量|@|\d[\d,.]*\s?円)""")
     private val JA_LOOSE_THOUSANDS = re("""(?<!\d)(\d{1,3})\s?[,.]\s?(\d{3})(?!\d)""")
     private val JA_RECEIPT = re("""合計|小計|消費税|税込|領収|お釣|\d\s?円""")
     private val JA_TEXT = re("""[ぁ-ヺ一-鿿]""")
@@ -100,13 +100,16 @@ object ReceiptLogic {
         var tax = BigDecimal.ZERO; var tip = BigDecimal.ZERO; var total = BigDecimal.ZERO; var subtotal = BigDecimal.ZERO
         val limit = BigDecimal(if (jpy) 500_000 else 10_000)
         var totalLabel = ""
-        // The last line without a price: the product name when the price is on its "単価" (unit price) line.
+        // The last name on a line without a price: the product when the price is on its "単価" (unit price) line.
+        // On a tilted photo it can share a row with 数量 (quantity).
         var product: String? = null
+        fun productName(line: String) = line.split("   ").map { it.trim() }
+            .firstOrNull { !JA_UNIT_LINE.containsMatchIn(it) && (JA_TEXT.containsMatchIn(it) || it.count(Char::isLetter) >= 3) }
         for (line in lines) {
             val unitLine = JA_UNIT_LINE.containsMatchIn(line)
-            if (unitLine && '¥' !in line && '円' !in line) continue
+            if (unitLine && '¥' !in line && '円' !in line) { product = productName(line) ?: product; continue }
             val m = DECIMAL_PRICE_END.find(line) ?: (if (jpy) JPY_PRICE_END.find(line) else null)
-            if (m == null) { if (!unitLine && line.length > 1) product = line.split("   ").first().trim(); continue }
+            if (m == null) { if (!unitLine) product = productName(line) ?: product; continue }
             var label = m.groupValues[1].trim()
             if (unitLine) {
                 // "単価 170円" alone is a price per unit, not an amount.
