@@ -133,7 +133,7 @@ Screens: `sign_in_screen`, `forgot_password_screen`, `set_new_password_screen`,
 1. Fresh install → Sign in screen.
 2. Sign in with test user A (has a profile) → Home tab.
 3. Kill and relaunch → goes straight to Home.
-4. Sign out → Sign in screen.
+4. Sign out → Sign in screen. The same in airplane mode, and a relaunch stays on Sign in.
 5. Sign up with a new email → Create account → enter name + unique username → Home.
 6. Sign out → Forgot password → enter test user A's email → Send → confirmation shown,
    Resend disabled.
@@ -152,6 +152,9 @@ Screens: `sign_in_screen`, `forgot_password_screen`, `set_new_password_screen`,
   background, so they are off and `core/SessionLifecycle.kt` pauses the token refresh instead.
 - supabase-swift and supabase-kt emit no "password recovery" event for PKCE links, so both apps
   recognise `auth/reset` by path and track recovery themselves (a persisted flag implements 9.5).
+- Rule 6: supabase-kt's `signOut` keeps the session when the request can't be sent, even with scope
+  `LOCAL`, so Android clears it itself (`core/SignOut.kt`; fixed 2026-12-28: Sign out did nothing in
+  airplane mode). supabase-swift clears the session before it calls the server.
 - Sign-up returns the user whether or not email confirmation is required; the apps check for a
   session afterwards to decide between "signed in" and "check your email".
 - Not in this slice, wired up later: rule 6's push-token unregister (notifications slice),

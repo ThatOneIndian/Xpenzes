@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hoshizora.xpenzes.core.Backend
 import com.hoshizora.xpenzes.core.SavedScreens
+import com.hoshizora.xpenzes.core.signOutOrClear
 import io.github.jan.supabase.auth.SignOutScope
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
@@ -60,7 +61,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun accountDeleted() {
         notice.value = str(R.string.account_deleted) to str(R.string.your_account_has_been_deleted_sorry_to_see_you_go)
         viewModelScope.launch {
-            runCatching { client.auth.signOut(SignOutScope.LOCAL) }
+            client.auth.signOutOrClear(SignOutScope.LOCAL)
             prefs.edit { remove(RECOVERY_PENDING) }
             recovery.value = RecoveryState.NONE
             SavedScreens.shared.clear()
@@ -87,7 +88,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             if (prefs.getBoolean(RECOVERY_PENDING, false)) {
                 prefs.edit { remove(RECOVERY_PENDING) }
                 client.auth.awaitInitialization()
-                runCatching { client.auth.signOut(SignOutScope.LOCAL) }
+                client.auth.signOutOrClear(SignOutScope.LOCAL)
             } else {
                 openFromStorage()
             }
@@ -253,13 +254,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             com.hoshizora.xpenzes.feature.notifications.PushRegistry.unregister()
             // A tapped push must not carry over to the next user.
             com.hoshizora.xpenzes.feature.notifications.PushRouter.take()
-            try {
-                client.auth.signOut()
-            } catch (e: Throwable) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                // Offline or server error: still clear the session on this device.
-                runCatching { client.auth.signOut(SignOutScope.LOCAL) }
-            }
+            client.auth.signOutOrClear()
             prefs.edit { remove(RECOVERY_PENDING) }
             recovery.value = RecoveryState.NONE
             // Here too: the status collector can be busy with a profile check and miss the signed-out moment.
