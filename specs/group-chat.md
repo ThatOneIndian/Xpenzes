@@ -127,8 +127,9 @@ direct groups, same as group detail).
 16. **Deleted author:** `delete_my_account` keeps the profile as "Deleted user", so messages
     stay; the app maps `author_name` exactly "Deleted user" (or a missing profile) to the
     localized "Deleted user"; any other blank name shows "Unknown member".
-17. **Cascades:** deleting a group (`delete_group`, or `delete_my_account` removing an empty
-    group) deletes its messages, read rows and queued pushes (FK cascade). Leaving a group keeps
+17. **Cascades:** a group that is gone for good (31 days after `delete_group`, `deleted-groups.md`, or
+    `delete_my_account` removing an empty group) takes its messages, read rows and queued pushes with
+    it (FK cascade). Leaving a group keeps
     the messages.
 18. **User text is data:** the server never interpolates it into SQL or format strings; the
     push payload is built with `jsonb_build_object`. Clients pass it as format arguments only.
@@ -139,11 +140,11 @@ direct groups, same as group detail).
     and "Back to groups" (`chat_closed_back`), the only way out on screen (it leads to the groups
     list; the group screen is gone too; Android's system Back does the same). Unsent messages and the draft are dropped, the header's mute toggle
     hides, and a photo, picker or dialog open over the chat closes. Notice (`chat_closed`):
-    - "This group was deleted." when the deletion arrives over realtime (at once).
+    - "This group was deleted." when the group is in my recently deleted list (`deleted-groups.md`).
     - "This group was deleted, or you're no longer in it." when a chat call (page, send, mark read,
-      chat open) answers 42501 "You can only ...": the server can't tell the two apart. This covers
-      a missed event (the 30-second call of rule 13 finds out), being removed, leaving on another
-      device, and opening the chat of a group that is already gone.
+      chat open) answers 42501 "You can only ..." and it isn't in that list, or while that is checked.
+    The chat finds out at once from the realtime DELETE of my own `group_members` row, or, if that is
+    missed, from the 30-second call of rule 13.
 
 ## Data
 Migration `supabase/migrations/20261208130000_group_chat.sql`; test
@@ -234,8 +235,8 @@ when `auth.uid()` is null, EXECUTE revoked from public and anon, granted to auth
   `chat_open_until = now() + 60 seconds` when true, null when false.
 - Member-only RPCs raise "You can only use chats of your groups" (42501) otherwise.
 
-**Realtime:** `group_messages` is added to publication `supabase_realtime` (RLS applies). `groups`
-was already in it; its DELETE events can't be filtered and carry only the `id` (rule 20).
+**Realtime:** `group_messages` is added to publication `supabase_realtime` (RLS applies). `group_members`
+was already in it; its DELETE events can't be filtered and carry only the row's `id` (rule 20).
 - Chat screen channel `group-chat-<groupId>`: postgres_changes INSERT and UPDATE on
   `group_messages` with filter `group_id=eq.<groupId>`. No client DELETE events exist.
   Realtime rows carry no `author_name`: use the name already known for that `author_id`

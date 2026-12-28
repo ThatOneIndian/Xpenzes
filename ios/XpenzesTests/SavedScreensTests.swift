@@ -126,4 +126,29 @@ struct SavedScreensTests {
         #expect(model.debts.isEmpty)
         #expect(screens.read(GroupsData.self, screen: "groups", userID: alex)?.data.archivedIDs == [debt.groupID])
     }
+
+    /// deleted-groups.md rule 8
+    @Test func deletedGroupsAreKeptWhenUnreadableButNotSaved() async {
+        let gone = DeletedGroup(id: debt.groupID, name: "Trip", deletedBy: nil, daysLeft: 31)
+        let answers = Answers([GroupsData(deleted: [gone]), GroupsData(deleted: nil), GroupsData(deleted: [])])
+        let model = GroupsModel(fetch: { _ in await answers.next() }, savedScreens: screens)
+        await model.load(userID: alex)
+        #expect(model.deleted == [gone])
+        await model.load(userID: alex) // couldn't be read
+        #expect(model.deleted == [gone])
+
+        let reopened = GroupsModel(fetch: { _ in throw Offline() }, savedScreens: screens)
+        reopened.open(userID: alex)
+        #expect(reopened.phase == .loaded)
+        #expect(reopened.deleted.isEmpty)
+
+        await model.load(userID: alex)
+        #expect(model.deleted.isEmpty)
+    }
+
+    private actor Answers {
+        private var left: [GroupsData]
+        init(_ answers: [GroupsData]) { left = answers }
+        func next() -> GroupsData { left.removeFirst() }
+    }
 }

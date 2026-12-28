@@ -4,6 +4,7 @@ import com.hoshizora.xpenzes.core.SavedScreens
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.ui.components.SavedState
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import android.app.Application
 import android.content.Context
 import androidx.core.content.edit
@@ -56,6 +57,8 @@ data class GroupsData(
     val debts: List<PairDebt> = emptyList(),
     /** archive-group.md. null: couldn't be read (rule 9). */
     val archivedIds: Set<String>? = null,
+    /** deleted-groups.md rule 8. null: couldn't be read. Not saved: the days left would be old. */
+    @Transient val deleted: List<DeletedGroup>? = null,
 )
 
 data class GroupsUiState(
@@ -66,6 +69,10 @@ data class GroupsUiState(
     val refreshing: Boolean = false,
     /** archive-group.md */
     val archivedIds: Set<String> = emptySet(),
+    /** deleted-groups.md */
+    val deleted: List<DeletedGroup> = emptyList(),
+    val restoringId: String? = null,
+    val restoreError: String? = null,
     /** Set while this is what an earlier run saved; null once fresh data arrived. */
     val saved: SavedState? = null,
 ) {
@@ -106,9 +113,10 @@ class GroupsViewModel(
                 val ticket = savedScreens.ticket
                 val data = fetch(userId)
                 _state.update {
-                    // archive-group.md rule 9: if it can't be read, keep what we last knew.
+                    // archive-group.md rule 9, deleted-groups.md rule 8: if it can't be read, keep what we last knew.
                     it.copy(phase = GroupsUiState.Phase.Loaded, groups = data.groups, debts = data.debts,
-                        archivedIds = data.archivedIds ?: it.archivedIds, refreshing = false, saved = null)
+                        archivedIds = data.archivedIds ?: it.archivedIds, deleted = data.deleted ?: it.deleted,
+                        refreshing = false, saved = null)
                 }
                 savedScreens.save(SCREEN, userId, GroupsData.serializer(), data.copy(archivedIds = _state.value.archivedIds), ticket)
             } catch (e: Throwable) {
@@ -120,6 +128,24 @@ class GroupsViewModel(
             }
         }
     }
+
+    /** deleted-groups.md rule 4: the reload moves it from the deleted list back among the groups. */
+    fun restore(groupId: String, userId: String) {
+        if (_state.value.restoringId != null) return
+        _state.update { it.copy(restoringId = groupId) }
+        viewModelScope.launch {
+            val error = try {
+                if (DeletedGroupsApi.restore(groupId)) null else str(R.string.this_group_cant_be_restored_anymore)
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                AuthApiError.from(e).userMessage
+            }
+            _state.update { it.copy(restoringId = null, restoreError = error) }
+            load(userId)
+        }
+    }
+
+    fun clearRestoreError() = _state.update { it.copy(restoreError = null) }
 
     fun togglePin(groupId: String, userId: String) {
         val pins = GroupPins(getApplication(), userId)
@@ -133,9 +159,10 @@ class GroupsViewModel(
 private suspend fun loadGroups(userId: String): GroupsData = coroutineScope {
     val groups = async { GroupsApi.myGroups(userId) }
     val debts = async { BalancesApi.pairDebts() }
-    // Best effort (archive-group.md rule 9).
+    // Best effort (archive-group.md rule 9, deleted-groups.md rule 8).
     val archived = async { runCatching { GroupArchiveApi.archivedIds() }.getOrNull() }
-    GroupsData(groups.await(), debts.await(), archived.await())
+    val deleted = async { runCatching { DeletedGroupsApi.list() }.getOrNull() }
+    GroupsData(groups.await(), debts.await(), archived.await(), deleted.await())
 }
 
 data class CreateGroupUiState(

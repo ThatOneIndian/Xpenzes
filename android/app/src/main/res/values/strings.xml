@@ -28,7 +28,6 @@
     <string name="added_by_n">Added by %1$s</string>
     <string name="added_by_you">Added by you</string>
     <string name="all_allocated">All allocated ✓</string>
-    <string name="all_of_its_expenses_and_receipt_photos_are_deleted_for_every">All of its expenses and receipt photos are deleted for everyone. This can\'t be undone.</string>
     <string name="all_time">All time</string>
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">All your friends are already in this group, or you haven\'t added any yet.</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">Allow camera access in Settings to photograph receipts.</string>
@@ -129,6 +128,7 @@
     <string name="delete_this_group">Delete this group?</string>
     <string name="delete_this_message">Delete this message?</string>
     <string name="delete_your_account">Delete your account?</string>
+    <string name="deleted_by_n">Deleted by %1$s</string>
     <string name="deleted_user">Deleted user</string>
     <string name="deleting">Deleting…</string>
     <string name="description">Description</string>
@@ -210,6 +210,7 @@
     <string name="invite_qr_code">Invite QR code</string>
     <string name="invited">Invited</string>
     <string name="invited_you_to_join">invited you to join</string>
+    <string name="it_disappears_for_everyone_with_its_expenses_chat_and_photos">It disappears for everyone, with its expenses, chat and photos. Any member can restore it from Recently deleted in Groups for 31 days. After that it\'s gone for good.</string>
     <string name="items">Items</string>
     <string name="join_n_on_xpenzes_n2">Join \"%1$s\" on Xpenzes: %2$s</string>
     <string name="joining_group">Joining group…</string>
@@ -253,6 +254,10 @@
         <item quantity="other">%1$s comments</item>
     </plurals>
     <string name="n_d_ago">%1$s d ago</string>
+    <plurals name="n_days_left">
+        <item quantity="one">%1$s day left</item>
+        <item quantity="other">%1$s days left</item>
+    </plurals>
     <string name="n_deleted_a_payment_n2_paid_n3_4">%1$s deleted a payment: %2$s paid %3$s %4$s</string>
     <string name="n_deleted_n2_n3">%1$s deleted \"%2$s\" (%3$s)</string>
     <string name="n_edited_a_payment_n2_paid_n3_4">%1$s edited a payment: %2$s paid %3$s %4$s</string>
@@ -378,6 +383,7 @@
     <string name="receipt_attached">Receipt attached ✓</string>
     <string name="receipt_changed">Receipt changed</string>
     <string name="recent_activity">Recent activity</string>
+    <string name="recently_deleted_n">Recently deleted (%1$s)</string>
     <string name="record_payment">Record payment</string>
     <string name="remaining_n">Remaining: %1$s</string>
     <string name="remaining_n_percent">Remaining: %1$s%%</string>
@@ -402,6 +408,8 @@
     <string name="reset_invite_link">Reset invite link?</string>
     <string name="reset_link">Reset link</string>
     <string name="reset_password">Reset password</string>
+    <string name="restore">Restore</string>
+    <string name="restore_n">Restore %1$s</string>
     <string name="s_100_percent_allocated">100%% allocated ✓</string>
     <string name="s_1_expense">1 expense</string>
     <string name="s_1_pending_expense_isnt_counted_yet">1 pending expense isn\'t counted yet.</string>
@@ -486,6 +494,7 @@
     <string name="this_cant_be_undone_2">This can\'t be undone.</string>
     <string name="this_cant_be_undone_friend_requests_and_group_invites_stay">This can\'t be undone. Friend requests and group invites stay.</string>
     <string name="this_expense_could_not_be_loaded">This expense could not be loaded.</string>
+    <string name="this_group_cant_be_restored_anymore">This group can\'t be restored anymore.</string>
     <string name="this_group_has_no_expenses_yet">This group has no expenses yet.</string>
     <string name="this_group_has_no_invite_link">This group has no invite link.</string>
     <string name="this_group_was_deleted">This group was deleted.</string>

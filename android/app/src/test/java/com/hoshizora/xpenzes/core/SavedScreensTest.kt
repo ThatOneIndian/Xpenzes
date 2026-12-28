@@ -4,6 +4,7 @@ import android.app.Application
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.feature.balances.PairDebt
 import com.hoshizora.xpenzes.feature.groups.GroupSummary
+import com.hoshizora.xpenzes.feature.groups.DeletedGroup
 import com.hoshizora.xpenzes.feature.groups.GroupsData
 import com.hoshizora.xpenzes.feature.groups.GroupsUiState
 import com.hoshizora.xpenzes.feature.groups.GroupsViewModel
@@ -157,5 +158,26 @@ class SavedScreensTest {
         vm.load("alex")
         assertNull(vm.state.value.saved)
         assertEquals(setOf("h"), screens.read("groups", "alex", GroupsData.serializer())!!.data.archivedIds)
+    }
+
+    /** deleted-groups.md rule 8 */
+    @Test fun deletedGroupsAreKeptWhenUnreadableButNotSaved() {
+        val app = mockk<Application>(relaxed = true)
+        val gone = listOf(DeletedGroup("g", "Trip", null, 31))
+        var data = GroupsData(deleted = gone)
+        val vm = GroupsViewModel(app, "alex", { data }, screens)
+        vm.load("alex")
+        assertEquals(gone, vm.state.value.deleted)
+        data = GroupsData(deleted = null) // couldn't be read
+        vm.load("alex")
+        assertEquals(gone, vm.state.value.deleted)
+
+        val reopened = GroupsViewModel(app, "alex", { data }, screens)
+        assertEquals(GroupsUiState.Phase.Loaded, reopened.state.value.phase)
+        assertEquals(emptyList<DeletedGroup>(), reopened.state.value.deleted)
+
+        data = GroupsData(deleted = emptyList())
+        vm.load("alex")
+        assertEquals(emptyList<DeletedGroup>(), vm.state.value.deleted)
     }
 }

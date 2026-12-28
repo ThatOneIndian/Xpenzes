@@ -98,11 +98,11 @@ select ec_test.check(ec_test.must_fail(format('update public.expenses set amount
 select ec_test.check(ec_test.must_fail(format('update public.expense_splits set amount_owed = -1 where expenses_id = %s', (select id from ec_saved)), 'negative split row') = 'check', 'split constraint');
 select ec_test.check(ec_test.must_fail(format('insert into public.expense_splits (expenses_id, user_id, amount_owed) values (%s, %L, 0)', (select id from ec_saved), ec_test.id('A')), 'duplicate split row') = 'unique', 'unique split');
 
--- 5. Deleting the group lets the owner remove its receipt photos, and nobody else.
+-- 5. Deleting the group keeps its receipt photos (since 20261228100000, specs/deleted-groups.md).
 select ec_test.act_as('A');
 select ec_test.check(not public._may_delete_receipt(ec_test.id('G1')::text || '/' || ec_test.id('R1')::text || '.jpg'), 'nothing recorded before delete');
-select ec_test.check(public.delete_group(ec_test.id('G1')) = array[ec_test.id('G1')::text || '/' || ec_test.id('R1')::text || '.jpg'], 'paths returned');
-select ec_test.check(public._may_delete_receipt(ec_test.id('G1')::text || '/' || ec_test.id('R1')::text || '.jpg'), 'owner may delete after group is gone');
+select ec_test.check(public.delete_group(ec_test.id('G1')) = '{}'::text[], 'no paths returned');
+select ec_test.check(not public._may_delete_receipt(ec_test.id('G1')::text || '/' || ec_test.id('R1')::text || '.jpg'), 'the photo stays');
 select ec_test.check(not public._may_delete_receipt(ec_test.id('G1')::text || '/' || ec_test.id('R2')::text || '.jpg'), 'only recorded paths');
 reset role;
 select ec_test.act_as('B');

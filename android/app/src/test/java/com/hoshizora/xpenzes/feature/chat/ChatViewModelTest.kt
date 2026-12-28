@@ -28,6 +28,9 @@ private class FakeChatApi : ChatApi {
     var pageError: Throwable? = null
     /** The group is gone: every chat call answers like the server does. */
     var gone: Throwable? = null
+    /** ... because it was deleted, not because I left. */
+    var inDeletedList = false
+    override suspend fun wasGroupDeleted(groupId: String) = inDeletedList
     val pageCalls = mutableListOf<Long?>()
     val gatedPages = ArrayDeque<CompletableDeferred<Unit>>()
     /** Each send waits for the next gate (when any) and then fails with the next error (when any). */
@@ -102,14 +105,14 @@ private class FakeChatApi : ChatApi {
 private class FakeChatLive : ChatLive {
     var onMessage: (ChatMessage) -> Unit = {}
     var onJoined: () -> Unit = {}
-    var onDeleted: () -> Unit = {}
+    var onEnded: () -> Unit = {}
     var stopped = false
     override fun messages(scope: CoroutineScope, groupId: String, onMessage: (ChatMessage) -> Unit, onJoined: () -> Unit): () -> Unit {
         this.onMessage = onMessage; this.onJoined = onJoined
         return { stopped = true }
     }
-    override fun groupDeleted(scope: CoroutineScope, groupId: String, onDeleted: () -> Unit): () -> Unit {
-        this.onDeleted = onDeleted
+    override fun membershipEnded(scope: CoroutineScope, groupId: String, userId: String, onEnded: () -> Unit): () -> Unit {
+        this.onEnded = onEnded
         return {}
     }
     override fun unreadChanges(scope: CoroutineScope, userId: String, onChange: () -> Unit): () -> Unit = {}
@@ -143,7 +146,8 @@ class ChatViewModelTest {
         seed(1)
         val vm = vm()
         vm.onResume(); vm.onText("half typed")
-        live.onDeleted()
+        api.inDeletedList = true
+        live.onEnded()
         assertEquals(ChatClosed.Deleted, vm.state.value.closed)
         assertEquals("", vm.state.value.text)
         vm.onText("more"); vm.submit()
@@ -159,8 +163,19 @@ class ChatViewModelTest {
         vm.onText("hello?"); vm.submit()
         assertEquals(ChatClosed.NoAccess, vm.state.value.closed)
         assertTrue(vm.state.value.pending.isEmpty())
-        live.onDeleted() // the realtime event came later: now the reason is known
+    }
+
+    @Test fun aMissedDeletionIsNamedToo() {
+        val vm = vm()
+        api.gone = noAccess(); api.inDeletedList = true
+        vm.onText("hello?"); vm.submit()
         assertEquals(ChatClosed.Deleted, vm.state.value.closed)
+    }
+
+    @Test fun beingRemovedIsNotCalledADeletion() {
+        val vm = vm()
+        live.onEnded()
+        assertEquals(ChatClosed.NoAccess, vm.state.value.closed)
     }
 
     @Test fun theHeartbeatNoticesAMissedDeletion() {
