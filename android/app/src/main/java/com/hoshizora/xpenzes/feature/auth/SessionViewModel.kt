@@ -22,6 +22,9 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.str
+import com.hoshizora.xpenzes.feature.safety.SupabaseSafetyApi
+import com.hoshizora.xpenzes.feature.safety.TermsGate
+import com.hoshizora.xpenzes.feature.safety.TermsState
 import com.hoshizora.xpenzes.feature.widget.BalanceWidget
 
 /** App-wide auth state and the routing gate (specs/auth.md rules 1, 2, 6 and 9). Activity-scoped. */
@@ -31,6 +34,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     private val profile = MutableStateFlow<ProfileState>(ProfileState.Unknown)
     private val recovery = MutableStateFlow(RecoveryState.NONE)
+    private val terms = MutableStateFlow(TermsState.Checking)
+    private val termsGate = TermsGate(SupabaseSafetyApi,
+        readCache = { prefs.getInt(TERMS_ACCEPTED + it, 0) },
+        writeCache = { id, version -> prefs.edit { putInt(TERMS_ACCEPTED + id, version) } })
     /** False until the startup check (killed-mid-recovery sign out) has finished. */
     private val ready = MutableStateFlow(false)
 
@@ -59,12 +66,13 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     val wantsForgotPassword = MutableStateFlow(false)
 
     val route: StateFlow<AppRoute> =
-        combine(client.auth.sessionStatus, profile, recovery, ready) { status, profile, recovery, ready ->
+        combine(client.auth.sessionStatus, profile, recovery, ready, terms) { status, profile, recovery, ready, terms ->
             AuthGate.route(
                 initialized = ready && status !is SessionStatus.Initializing,
                 hasSession = status is SessionStatus.Authenticated || status is SessionStatus.RefreshFailure,
                 profile = profile,
                 recovery = recovery,
+                terms = terms,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, AppRoute.Loading)
 
@@ -88,6 +96,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                         _userId.value = null
                         _email.value = null
                         profile.value = ProfileState.Unknown
+                        terms.value = TermsState.Checking
                     }
                     is SessionStatus.RefreshFailure -> profile.value = AuthGate.profileAfterRefreshFailure(profile.value)
                     is SessionStatus.Initializing -> Unit
@@ -100,7 +109,31 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val changed = id != _userId.value
         _userId.value = id
         _email.value = email
+        if (changed) checkTerms(id)
         if (id != null && (changed || profile.value == ProfileState.Unknown)) checkProfile()
+    }
+
+    /** specs/chat-safety.md rules 16-18. Beside the profile check, so it adds no wait of its own. */
+    private fun checkTerms(id: String?) {
+        terms.value = if (id != null && termsGate.known(id)) TermsState.Accepted else TermsState.Checking
+        if (id == null || terms.value == TermsState.Accepted) return
+        viewModelScope.launch {
+            val state = termsGate.check(id)
+            if (_userId.value == id) terms.value = state
+        }
+    }
+
+    /** False when it couldn't be saved. */
+    suspend fun acceptTerms(): Boolean {
+        val id = _userId.value ?: return false
+        return try {
+            termsGate.accept(id)
+            if (_userId.value == id) terms.value = TermsState.Accepted
+            true
+        } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            false
+        }
     }
 
     fun retryProfile() {
@@ -236,5 +269,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         const val RECOVERY_PENDING = "recovery_pending"
         /** The last account whose profile was found (rule 1.1). */
         const val KNOWN_PROFILE = "known_profile"
+        /** + user id: the terms version that account accepted on this device. */
+        const val TERMS_ACCEPTED = "terms_accepted_"
     }
 }

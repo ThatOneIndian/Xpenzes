@@ -144,6 +144,8 @@ direct groups, same as group detail).
       chat open) answers 42501 "You can only ...": the server can't tell the two apart. This covers
       a missed event (the 30-second call of rule 13 finds out), being removed, leaving on another
       device, and opening the chat of a group that is already gone.
+21. **Blocked people and offensive text:** messages of people I blocked are left out everywhere, long-pressing someone else's
+    message offers Report and Block, and the server refuses offensive text: [chat-safety](chat-safety.md).
 
 ## Data
 Migration `supabase/migrations/20261208130000_group_chat.sql`; test

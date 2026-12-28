@@ -131,8 +131,9 @@ final class ChatModel {
 
     // MARK: Derived
 
-    func rows(now: Date = .now, calendar: Calendar = .current) -> [ChatRow] {
-        ChatLogic.rows(messages: messages, pending: pending, me: me, now: now, calendar: calendar)
+    /// `blocked`: people whose messages I don't want to see (specs/chat-safety.md rule 2).
+    func rows(hiding blocked: Set<UUID> = [], now: Date = .now, calendar: Calendar = .current) -> [ChatRow] {
+        ChatLogic.rows(messages: blocked.isEmpty ? messages : messages.filter { !blocked.contains($0.authorID) }, pending: pending, me: me, now: now, calendar: calendar)
     }
 
     var isEmpty: Bool { phase == .loaded && messages.isEmpty && pending.isEmpty }
@@ -310,10 +311,26 @@ final class ChatModel {
             case .rateLimited:
                 pending[index].status = .failed(rateLimited: true)
                 actionError = ChatLogic.rateLimitMessage()
+            case .refused(let reason):
+                refused(at: index, reason)
             case .other:
                 pending[index].status = .failed(rateLimited: false)
             }
         }
+    }
+
+    /// Back into an empty composer to change it; otherwise it stays as "Not sent". Never retried by itself.
+    private func refused(at index: Int, _ reason: SafetyError) {
+        if ChatLogic.isEmpty(draft), draftPhoto == nil, !isPreparingPhoto, editing == nil {
+            let item = pending.remove(at: index)
+            draft = item.body
+            draftPhoto = item.photo
+            picks = directory.picks(for: item.mentions)
+        } else {
+            pending[index].status = .failed(rateLimited: false)
+            pending[index].autoRetried = true
+        }
+        actionError = reason.message
     }
 
     /// Uploads the file unless an earlier try did, then posts the message (chat-photos rule 5).
@@ -375,7 +392,7 @@ final class ChatModel {
             }
             actionError = nil
         } catch {
-            actionError = String(localized: "Couldn't update your message.", bundle: .ui)
+            actionError = ChatLogic.refusal(from: error)?.message ?? String(localized: "Couldn't update your message.", bundle: .ui)
         }
     }
 

@@ -32,7 +32,7 @@ Sign in, create a profile on first login, and route the user to the right place.
       of every launch). The check finds no row → Create account. It can't run (offline) → stay in
       the tabs, where each screen shows its own error and Try again.
    2. Any other account waits for the check, and a failed check shows the profile error.
-2. Routing gate: no session → Sign in. Session but no profile → Create account. Session and
+2. Routing gate (the terms of use come before the tabs, [chat-safety](chat-safety.md) rule 16): no session → Sign in. Session but no profile → Create account. Session and
    profile → tabs. Re-evaluate whenever auth state changes.
 3. Email/password: `auth.signUp` and `auth.signInWithPassword`. Show the server's error text.
 4. Google and Apple: legacy used the browser OAuth flow with redirect

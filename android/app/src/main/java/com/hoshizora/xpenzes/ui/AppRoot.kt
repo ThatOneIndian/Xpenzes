@@ -74,6 +74,9 @@ import com.hoshizora.xpenzes.feature.groups.JoinGroupScreen
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
 import androidx.compose.runtime.LaunchedEffect
+import com.hoshizora.xpenzes.feature.safety.BlockStore
+import com.hoshizora.xpenzes.feature.safety.BlockedPeopleScreen
+import com.hoshizora.xpenzes.feature.safety.TermsScreen
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.str
@@ -114,6 +117,9 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
         // Live unread badge while fully signed in; stopped on sign-out.
         if (route == AppRoute.Main) badge.start(id) else badge.stop()
     }
+
+    // specs/chat-safety.md rule 2.
+    LaunchedEffect(route == AppRoute.Main, userId) { BlockStore.shared.start(userId.takeIf { route == AppRoute.Main }) }
 
     // Realtime events are missed while the app is in the background: count again on return.
     LifecycleResumeEffect(badge) {
@@ -176,6 +182,7 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
             // no finished state from an earlier reset link).
             AppRoute.SignIn -> ScreenViewModelScope { SignInFlow(session) }
             AppRoute.CreateProfile -> userId?.let { ScreenViewModelScope { CreateProfileScreen(session, it) } } ?: LoadingScreen()
+            AppRoute.Terms -> TermsScreen(session)
             AppRoute.SetNewPassword -> ScreenViewModelScope { SetNewPasswordScreen(session) }
             AppRoute.ResetLinkInvalid -> ResetLinkInvalidScreen(session)
             is AppRoute.ProfileError -> ProfileErrorScreen(session, r.message)
@@ -367,11 +374,13 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                         onProfile = { navController.navigate("settings/profile") },
                         onLanguage = { navController.navigate("settings/language") },
                         onChangePassword = { navController.navigate("settings/password") },
-                        onDelete = { navController.navigate("settings/delete") })
+                        onDelete = { navController.navigate("settings/delete") },
+                        onBlockedPeople = { navController.navigate("settings/blocked") })
                 }
                 composable("settings/profile") { ProfileScreen(session, onBack = { navController.popBackStack() }) }
                 composable("settings/language") { LanguageScreen(onBack = { navController.popBackStack() }) }
                 composable("settings/password") { ChangePasswordScreen(session, onBack = { navController.popBackStack() }) }
+                composable("settings/blocked") { BlockedPeopleScreen(onBack = { navController.popBackStack() }) }
                 composable("settings/delete") { DeleteAccountScreen(session, onBack = { navController.popBackStack() }) }
             }
             composable(FRIENDS_ROUTE) {

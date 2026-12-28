@@ -9,6 +9,7 @@ struct CommentsSection: View {
     /// Changes whenever the sheet's content or the space above the keyboard changed size.
     let layoutChange: Int
     @State private var commentToDelete: ExpenseComment?
+    @State private var safety: SafetyRequest?
     @FocusState private var composerFocused: Bool
 
     var body: some View {
@@ -33,7 +34,13 @@ struct CommentsSection: View {
                 .accessibilityIdentifier("expense_comment_delete_confirm")
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text("This can't be undone.") }
+        .safetyDialogs($safety)
         .screenIdentifier("expense_comments_section")
+    }
+
+    /// Without the people I blocked (specs/chat-safety.md rule 2).
+    private var comments: [ExpenseComment] {
+        model.comments.filter { !BlockStore.shared.ids.contains($0.authorID) }
     }
 
     private static let composerID = "expense_comment_composer"
@@ -60,12 +67,12 @@ struct CommentsSection: View {
             }
             .frame(maxWidth: .infinity)
         case .loaded:
-            if model.comments.isEmpty {
+            if comments.isEmpty {
                 Text("No comments yet").font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
                     .accessibilityIdentifier("expense_comments_empty")
             } else {
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(model.comments) { comment in rowWithReactions(comment) }
+                    ForEach(comments) { comment in rowWithReactions(comment) }
                 }
                 .screenIdentifier("expense_comments_list")
             }
@@ -99,6 +106,9 @@ struct CommentsSection: View {
                     .accessibilityIdentifier("expense_comment_edit")
                 Button(role: .destructive) { commentToDelete = comment } label: { Label("Delete", systemImage: "trash") }
                     .accessibilityIdentifier("expense_comment_delete")
+            } else if me != nil {
+                SafetyMenuItems(idPrefix: "expense_comment", target: .comment(comment.id, by: SafetyPerson(
+                    id: comment.authorID, name: CommentsLogic.authorName(comment.author))), request: $safety)
             }
         }
         // One VoiceOver element per comment: "Ana, 5 min ago, (edited), <body>".

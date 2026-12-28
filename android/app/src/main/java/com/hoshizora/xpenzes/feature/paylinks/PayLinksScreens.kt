@@ -53,6 +53,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.str
+import com.hoshizora.xpenzes.feature.safety.BlockStore
+import com.hoshizora.xpenzes.feature.safety.ReportTarget
+import com.hoshizora.xpenzes.feature.safety.SafetyPerson
+import com.hoshizora.xpenzes.feature.safety.rememberSafetyActions
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.ui.ScreenViewModelScope
@@ -274,6 +278,18 @@ fun MemberCardSheet(memberId: String, fullName: String, firstName: String, onDis
                                 }
                             }
                         }
+                    }
+                }
+                // specs/chat-safety.md: the card only opens for other people.
+                val safety = rememberSafetyActions()
+                val person = SafetyPerson(memberId, fullName)
+                val blocked by BlockStore.shared.ids.collectAsStateWithLifecycle()
+                Row {
+                    TextButton(onClick = { safety.report(ReportTarget.person(person)) }, modifier = Modifier.testTag("member_card_report")) {
+                        Text(str(R.string.report), color = XpenzesColors.textMuted)
+                    }
+                    if (memberId !in blocked) TextButton(onClick = { safety.block(person) }, modifier = Modifier.testTag("member_card_block")) {
+                        Text(str(R.string.block), color = XpenzesColors.danger)
                     }
                 }
                 PrimaryButton(str(R.string.done), "member_card_done", onDismiss)

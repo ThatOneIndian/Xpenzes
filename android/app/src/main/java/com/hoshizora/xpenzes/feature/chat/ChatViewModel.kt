@@ -15,6 +15,7 @@ import com.hoshizora.xpenzes.feature.mentions.ReactionChip
 import com.hoshizora.xpenzes.feature.mentions.ReactionEmoji
 import com.hoshizora.xpenzes.feature.mentions.ReactionLogic
 import com.hoshizora.xpenzes.feature.mentions.SupabaseReactionApi
+import com.hoshizora.xpenzes.feature.safety.SafetyError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -35,7 +36,7 @@ import java.util.UUID
 /** Why the chat closed (rule 20): the group is known to be deleted, or it is that or I'm out of it. */
 enum class ChatClosed { Deleted, NoAccess }
 
-enum class ComposerError { RateLimit, CouldntUpdate, CouldntDelete, CouldntReact }
+enum class ComposerError { RateLimit, CouldntUpdate, CouldntDelete, CouldntReact, Offensive, NoContact }
 
 data class ChatUiState(
     val phase: Phase = Phase.Loading,
@@ -68,6 +69,10 @@ data class ChatUiState(
     val picks: List<MentionPick> = emptyList(),
 ) {
     enum class Phase { Loading, Loaded, Error }
+
+    /** The chat as someone who blocked these people sees it (specs/chat-safety.md rule 2). */
+    fun without(blocked: Set<String>): ChatUiState =
+        if (messages.none { it.authorId in blocked }) this else copy(messages = messages.filterNot { it.authorId in blocked })
 
     val suggestions: List<MentionCandidate> get() = directory.suggestions(text)
 
@@ -398,6 +403,7 @@ class ChatViewModel(
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
             if (closeIfNoAccess(e)) return
+            refusal(e)?.let { refused(localId, it); return }
             val limited = ChatErrors.isRateLimit(e)
             _state.update { s ->
                 s.copy(
@@ -405,6 +411,23 @@ class ChatViewModel(
                     composerError = if (limited) ComposerError.RateLimit else s.composerError,
                 )
             }
+        }
+    }
+
+    /** What the server refuses for good: the same message can't succeed later (specs/chat-safety.md rule 14). */
+    private fun refusal(e: Throwable): ComposerError? = when (SafetyError.from(e)) {
+        SafetyError.Offensive -> ComposerError.Offensive
+        SafetyError.NoContact -> ComposerError.NoContact
+        else -> null
+    }
+
+    /** Back into an empty composer to change it; otherwise it stays as "Not sent". */
+    private fun refused(localId: String, error: ComposerError) = _state.update { s ->
+        val item = s.pending.firstOrNull { it.localId == localId } ?: return@update s
+        if (s.text.isBlank() && s.photo == null && !s.preparingPhoto && s.editing == null) {
+            s.copy(pending = s.pending - item, text = item.body, photo = item.photo, picks = s.directory.picks(item.mentions), composerError = error)
+        } else {
+            s.copy(pending = s.pending.map { if (it.localId == localId) it.copy(status = PendingStatus.Failed, autoRetry = false) else it }, composerError = error)
         }
     }
 
@@ -434,7 +457,7 @@ class ChatViewModel(
                 }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
-                _state.update { it.copy(saving = false, composerError = ComposerError.CouldntUpdate) }
+                _state.update { it.copy(saving = false, composerError = refusal(e) ?: ComposerError.CouldntUpdate) }
             }
         }
     }

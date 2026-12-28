@@ -8,6 +8,8 @@ enum AppRoute: Equatable {
     case setNewPassword
     case resetLinkInvalid
     case profileError(String)
+    /// The terms of use to agree to before the tabs (specs/chat-safety.md rule 16).
+    case terms
     case main
 }
 
@@ -33,14 +35,20 @@ enum AuthGate {
         initialized: Bool,
         hasSession: Bool,
         profile: ProfileState,
-        recovery: RecoveryState
+        recovery: RecoveryState,
+        terms: TermsState = .accepted
     ) -> AppRoute {
         guard initialized else { return .loading }
         if recovery == .invalidLink { return .resetLinkInvalid }
         guard hasSession else { return .signIn }
         if recovery == .active { return .setNewPassword }
         switch profile {
-        case .exists: return .main
+        case .exists:
+            switch terms {
+            case .checking: return .loading
+            case .needed: return .terms
+            case .accepted: return .main
+            }
         case .missing: return .createProfile
         case .failed(let message): return .profileError(message)
         case .unknown, .checking: return .loading

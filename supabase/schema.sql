@@ -18,7 +18,9 @@
 -- comment_mention/chat_mention notifications; specs/reactions-mentions.md),
 -- migrations/20261222114500_group_archives.sql (group_archives; specs/archive-group.md) and
 -- migrations/20261222130000_chat_photos.sql (group_messages.photo_*, chat_photo_deletions, bucket
--- chat-photos; specs/chat-photos.md).
+-- chat-photos; specs/chat-photos.md) and
+-- migrations/20261228130000_chat_safety.sql (user_blocks, content_reports, blocked_terms, terms_acceptances;
+-- specs/chat-safety.md).
 
 -- Extensions in use: pgcrypto, uuid-ossp, pg_net (extensions schema), pg_cron, supabase_vault.
 
@@ -458,7 +460,8 @@ create policy "Users can delete own notifications" on public.notifications for d
 
 -- expense_comments: members read; authors post, edit (body only) and delete their own
 create policy "Members read comments" on public.expense_comments for select to authenticated
-  using (public._is_group_member(group_id, (select auth.uid())));
+  using (public._is_group_member(group_id, (select auth.uid()))
+         and author_id not in (select b.blocked_id from public.user_blocks b where b.blocker_id = (select auth.uid())));  -- 20261228130000
 create policy "Members post own comments" on public.expense_comments for insert to authenticated
   with check (author_id = (select auth.uid()) and public._is_group_member(group_id, (select auth.uid())));
 create policy "Authors edit own comments" on public.expense_comments for update to authenticated
@@ -479,7 +482,8 @@ grant select on public.group_activity to authenticated;
 -- group_messages: members read; authors post and edit (body, mentions); no client delete (soft delete via RPC)
 -- group_chat_reads: own rows readable; group_chat_push_queue: no policies, no grants
 create policy "Members read group messages" on public.group_messages for select to authenticated
-  using (public._is_group_member(group_id, (select auth.uid())));
+  using (public._is_group_member(group_id, (select auth.uid()))
+         and author_id not in (select b.blocked_id from public.user_blocks b where b.blocker_id = (select auth.uid())));  -- 20261228130000
 create policy "Members post own group messages" on public.group_messages for insert to authenticated
   with check (author_id = (select auth.uid()) and public._is_group_member(group_id, (select auth.uid())));
 create policy "Authors edit own group messages" on public.group_messages for update to authenticated
@@ -608,6 +612,7 @@ create policy "Users remove noted chat photos" on storage.objects for delete to 
 -- request-fx-rates            45 5 * * *   select public.request_fx_rates()
 -- process-recurring-expenses  0 6 * * *    select public.store_fx_rates(); select public.process_recurring_expenses();
 -- flush-group-chat-pushes     * * * * *    select public.flush_group_chat_pushes()   (20261210140000)
+-- purge-content-reports       20 6 * * *   select public.purge_content_reports()   (20261228130000)
 
 -- ───────────────────────────── Triggers ─────────────────────────────
 -- create trigger notifications_send_push after insert on public.notifications
@@ -650,6 +655,31 @@ create policy "Users remove noted chat photos" on storage.objects for delete to 
 --   for each row when (new.full_name = 'Deleted user' and new.username is null
 --     and (old.full_name is distinct from new.full_name or old.username is not null))
 --   execute function _clear_payment_methods_on_delete();            -- delete_my_account anonymizes, never deletes, the profile
+-- chat safety (20261228130000):
+-- create trigger notifications_drop_blocked before insert on public.notifications
+--   for each row execute function notifications_drop_blocked();
+-- create trigger group_chat_push_queue_drop_blocked before insert on public.group_chat_push_queue
+--   for each row execute function group_chat_push_queue_drop_blocked();
+-- create trigger friends_refuse_blocked before insert or update on public.friends
+--   for each row execute function friends_refuse_blocked();
+-- create trigger group_messages_refuse_blocked before insert on public.group_messages
+--   for each row execute function group_messages_refuse_blocked();
+-- create trigger expenses_refuse_blocked before insert on public.expenses
+--   for each row execute function expenses_refuse_blocked();
+-- create trigger group_messages_offensive_text before insert or update on public.group_messages
+--   for each row execute function refuse_offensive_text('body');
+-- create trigger expense_comments_offensive_text before insert or update on public.expense_comments
+--   for each row execute function refuse_offensive_text('body');
+-- create trigger groups_offensive_text before insert or update on public.groups
+--   for each row execute function refuse_offensive_text('name', 'description');
+-- create trigger profiles_offensive_text before insert or update on public.profiles
+--   for each row execute function refuse_offensive_text('full_name', 'username');
+-- create trigger expenses_offensive_text before insert or update on public.expenses
+--   for each row execute function refuse_offensive_text('description', 'note');
+-- create trigger recurring_expenses_offensive_text before insert or update on public.recurring_expenses
+--   for each row execute function refuse_offensive_text('description', 'note');
+-- create trigger profiles_clear_safety_data after update of full_name, username on public.profiles
+--   for each row when (new.full_name = 'Deleted user' and new.username is null and (old.full_name is distinct from new.full_name or old.username is not null)) execute function _clear_safety_data_on_delete();
 
 -- ───────────────────────────── Functions (RPC) ─────────────────────────────
 
@@ -2916,6 +2946,8 @@ begin
     from public.group_messages m
     left join public.profiles p on p.id = m.author_id
     where m.group_id = p_group_id
+      and not exists (select 1 from public.user_blocks b
+                      where b.blocker_id = v_me and b.blocked_id = m.author_id)  -- specs/chat-safety.md
       and (p_before_id is null or (m.created_at, m.id) < (v_ref_created, v_ref_id))
     order by m.created_at desc, m.id desc
     limit greatest(1, least(coalesce(p_limit, 50), 100));
@@ -2954,6 +2986,8 @@ begin
       select m.* into v_prev from public.group_messages m
       where m.group_id = v_msg.group_id and m.deleted_at is null
         and m.author_id <> v_q.recipient_id
+        and not exists (select 1 from public.user_blocks b
+                        where b.blocker_id = v_q.recipient_id and b.blocked_id = m.author_id)  -- specs/chat-safety.md
         and m.id >= v_q.first_message_id and m.id < p_message_id
       order by m.created_at desc, m.id desc
       limit 1;
@@ -3012,6 +3046,8 @@ begin
           and m.created_at > coalesce(r.last_read_at, '-infinity'::timestamptz)
           and m.author_id <> v_me
           and m.deleted_at is null
+          and not exists (select 1 from public.user_blocks b
+                          where b.blocker_id = v_me and b.blocked_id = m.author_id)  -- specs/chat-safety.md
         order by m.created_at desc, m.id desc
         limit 100
       ) c
@@ -3020,6 +3056,8 @@ begin
       select m.created_at as last_at
       from public.group_messages m
       where m.group_id = gm.group_id and m.deleted_at is null
+        and not exists (select 1 from public.user_blocks b
+                        where b.blocker_id = v_me and b.blocked_id = m.author_id)
       order by m.created_at desc, m.id desc
       limit 1
     ) l on true
@@ -3793,3 +3831,479 @@ revoke execute on function public.notify_expense_comment_mentions() from public,
 revoke execute on function public.group_messages_after_write() from public, anon, authenticated;
 revoke execute on function public.expense_comment_reactions_before_insert() from public, anon, authenticated;
 revoke execute on function public.group_message_reactions_before_insert() from public, anon, authenticated;
+
+-- ───── chat safety: blocks, reports, word filter, terms (20261228130000, specs/chat-safety.md) ─────
+
+-- ============================ blocks ============================
+
+create table public.user_blocks (
+  blocker_id uuid not null references public.profiles(id) on delete cascade,
+  blocked_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  constraint user_blocks_not_self check (blocker_id <> blocked_id)
+);
+create index idx_user_blocks_blocked on public.user_blocks (blocked_id);
+alter table public.user_blocks enable row level security;
+create policy "Users read own blocks" on public.user_blocks for select to authenticated
+  using (blocker_id = (select auth.uid()));
+revoke all on public.user_blocks from public, anon, authenticated;
+grant select on public.user_blocks to authenticated;
+
+create or replace function public.block_user(p_user uuid)
+returns void
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_me uuid := auth.uid();
+begin
+  if v_me is null then
+    raise exception 'You need to be signed in';
+  end if;
+  if p_user is null or p_user = v_me or not exists (select 1 from public.profiles p where p.id = p_user) then
+    raise exception 'You can''t block this person' using errcode = '22023';
+  end if;
+  insert into public.user_blocks (blocker_id, blocked_id) values (v_me, p_user) on conflict do nothing;
+  delete from public.friends f
+  where (f.user_id = v_me and f.friend_id = p_user) or (f.user_id = p_user and f.friend_id = v_me);
+  delete from public.notifications n
+  where n.user_id = v_me and n.sender_id = p_user
+    and coalesce(n.kind, n.type) in ('comment', 'comment_mention', 'chat_mention', 'reminder');
+  -- A queued push shows the newest message of a burst.
+  delete from public.group_chat_push_queue q
+  where q.recipient_id = v_me and q.payload ->> 'sender_id' = p_user::text;
+end;
+$function$;
+
+create or replace function public.unblock_user(p_user uuid)
+returns void
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  if auth.uid() is null then
+    raise exception 'You need to be signed in';
+  end if;
+  delete from public.user_blocks b where b.blocker_id = auth.uid() and b.blocked_id = p_user;
+end;
+$function$;
+
+create or replace function public.get_blocked_users()
+returns table (user_id uuid, full_name text, username text)
+language sql
+stable
+security definer
+set search_path to 'public'
+as $function$
+  select p.id, p.full_name, p.username
+  from public.user_blocks b join public.profiles p on p.id = b.blocked_id
+  where b.blocker_id = auth.uid()
+  order by b.created_at desc, p.id;
+$function$;
+
+revoke execute on function public.block_user(uuid) from public, anon;
+revoke execute on function public.unblock_user(uuid) from public, anon;
+revoke execute on function public.get_blocked_users() from public, anon;
+grant execute on function public.block_user(uuid) to authenticated;
+grant execute on function public.unblock_user(uuid) to authenticated;
+grant execute on function public.get_blocked_users() to authenticated;
+
+-- Notifications: rows from a blocked person are dropped without an error, so the sender can't tell.
+-- Expense and settlement notifications stay: they are about shared money.
+create or replace function public.notifications_drop_blocked()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  if coalesce(new.kind, new.type) in ('comment', 'comment_mention', 'chat_mention', 'reminder')
+     and exists (select 1 from public.user_blocks b
+                 where b.blocker_id = new.user_id and b.blocked_id = new.sender_id) then
+    return null;
+  end if;
+  return new;
+end;
+$function$;
+
+create or replace function public.group_chat_push_queue_drop_blocked()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  if exists (select 1 from public.user_blocks b
+             where b.blocker_id = new.recipient_id and b.blocked_id::text = new.payload ->> 'sender_id') then
+    return null;
+  end if;
+  return new;
+end;
+$function$;
+
+-- Contact between two people when either blocked the other.
+create or replace function public._is_blocked_pair(p_a uuid, p_b uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public'
+as $function$
+  select exists (select 1 from public.user_blocks b
+                 where (b.blocker_id = p_a and b.blocked_id = p_b) or (b.blocker_id = p_b and b.blocked_id = p_a));
+$function$;
+
+-- The group is a 1:1 group and its two people have a block between them.
+create or replace function public._is_blocked_direct_group(p_group uuid, p_user uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public'
+as $function$
+  select exists (select 1 from public.groups g
+                 join public.group_members m on m.group_id = g.id and m.user_id <> p_user
+                 where g.id = p_group and g.is_direct and public._is_blocked_pair(p_user, m.user_id));
+$function$;
+
+create or replace function public.friends_refuse_blocked()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  if public._is_blocked_pair(new.user_id, new.friend_id) then
+    raise exception 'You can''t add this person' using errcode = 'BL403';
+  end if;
+  return new;
+end;
+$function$;
+
+create or replace function public.group_messages_refuse_blocked()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  if auth.uid() is not null and public._is_blocked_direct_group(new.group_id, auth.uid()) then
+    raise exception 'You can''t message this person' using errcode = 'BL403';
+  end if;
+  return new;
+end;
+$function$;
+
+-- Settling up stays possible.
+create or replace function public.expenses_refuse_blocked()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  if auth.uid() is not null and new.category is distinct from 'settlement'
+     and public._is_blocked_direct_group(new.group_id, auth.uid()) then
+    raise exception 'You can''t add an expense with this person' using errcode = 'BL403';
+  end if;
+  return new;
+end;
+$function$;
+
+-- ============================ word filter ============================
+
+-- Case-insensitive regular expressions, matched against the normalized text (_has_blocked_term). Keep them narrow:
+-- slurs, threats and explicit sexual terms, not ordinary swearing. Add rows in the SQL editor.
+create table public.blocked_terms (
+  pattern text primary key,
+  category text not null check (category in ('hate', 'threat', 'sexual')),
+  created_at timestamptz not null default now()
+);
+alter table public.blocked_terms enable row level security;
+revoke all on public.blocked_terms from public, anon, authenticated;
+
+-- NFKC (full-width and half-width forms), lower case, invisible characters out, whitespace runs to one space.
+create or replace function public._has_blocked_term(p_text text)
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public'
+as $function$
+  select exists (
+    select 1 from public.blocked_terms t
+    where regexp_replace(
+            regexp_replace(lower(normalize(coalesce(p_text, ''), NFKC)),
+                           '[' || chr(173) || chr(8203) || chr(8204) || chr(8205) || chr(8288) || chr(65279) || ']', '', 'g'),
+            '\s+', ' ', 'g') ~ t.pattern);
+$function$;
+
+-- Arguments: the text columns to check. An update is checked only for columns it changes, so old rows
+-- stay editable.
+create or replace function public.refuse_offensive_text()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_new jsonb;
+  v_old jsonb := '{}'::jsonb;
+  v_col text;
+begin
+  if auth.uid() is null then
+    return new;
+  end if;
+  v_new := to_jsonb(new);
+  if tg_op = 'UPDATE' then
+    v_old := to_jsonb(old);
+  end if;
+  foreach v_col in array tg_argv loop
+    if (v_new ->> v_col) is distinct from (v_old ->> v_col) and public._has_blocked_term(v_new ->> v_col) then
+      raise exception 'This text can''t be posted because it may be offensive. Please change it.' using errcode = 'OC422';
+    end if;
+  end loop;
+  return new;
+end;
+$function$;
+
+-- ============================ reports ============================
+
+create table public.content_reports (
+  id bigint generated always as identity primary key,
+  reporter_id uuid references public.profiles(id) on delete set null,        -- null once the reporter deleted their account
+  reported_user_id uuid references public.profiles(id) on delete set null,
+  kind text not null check (kind in ('message', 'comment', 'expense', 'person')),
+  target_id text not null,                                                   -- no FK: the target may be gone
+  group_id uuid,
+  reason text not null check (reason in ('spam', 'harassment', 'hate', 'sexual', 'violence', 'other')),
+  details text check (char_length(details) between 1 and 1000),
+  snapshot jsonb not null,                                                   -- the text, photo path and names when reported
+  created_at timestamptz not null default now(),
+  status text not null default 'open' check (status in ('open', 'dismissed', 'removed', 'suspended')),
+  closed_at timestamptz,
+  constraint content_reports_closed check ((status = 'open') = (closed_at is null))
+);
+create unique index content_reports_open_key
+  on public.content_reports (reporter_id, kind, target_id) where status = 'open';
+create index idx_content_reports_reporter on public.content_reports (reporter_id, created_at);
+create index idx_content_reports_reported on public.content_reports (reported_user_id);
+alter table public.content_reports enable row level security;
+revoke all on public.content_reports from public, anon, authenticated;
+
+-- Who is told about new reports.
+create table public.moderators (
+  user_id uuid primary key references public.profiles(id) on delete cascade
+);
+alter table public.moderators enable row level security;
+revoke all on public.moderators from public, anon, authenticated;
+
+create or replace function public.report_content(p_kind text, p_target text, p_reason text, p_details text default null)
+returns void
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_me uuid := auth.uid();
+  v_author uuid;
+  v_group uuid;
+  v_snapshot jsonb;
+  v_id bigint;
+begin
+  if v_me is null then
+    raise exception 'You need to be signed in';
+  end if;
+  if p_kind = 'person' then
+    select p.id, jsonb_build_object('full_name', p.full_name, 'username', p.username)
+    into v_author, v_snapshot
+    from public.profiles p where p.id::text = lower(p_target);
+  elsif p_kind = 'message' then
+    select m.author_id, m.group_id, jsonb_build_object('body', m.body, 'photo_path', m.photo_path, 'created_at', m.created_at)
+    into v_author, v_group, v_snapshot
+    from public.group_messages m
+    where m.id::text = p_target and m.deleted_at is null and public._is_group_member(m.group_id, v_me);
+  elsif p_kind = 'comment' then
+    select c.author_id, c.group_id, jsonb_build_object('body', c.body, 'expense_id', c.expense_id, 'created_at', c.created_at)
+    into v_author, v_group, v_snapshot
+    from public.expense_comments c
+    where c.id::text = p_target and public._is_group_member(c.group_id, v_me);
+  elsif p_kind = 'expense' then
+    select coalesce(e.created_by, e.paid_by), e.group_id,
+           jsonb_build_object('description', e.description, 'note', e.note, 'receipt_path', e.receipt_path, 'created_at', e.created_at)
+    into v_author, v_group, v_snapshot
+    from public.expenses e
+    where e.id::text = p_target and public._is_group_member(e.group_id, v_me);
+  else
+    raise exception 'Unknown report' using errcode = '22023';
+  end if;
+  if v_snapshot is null then
+    raise exception 'This is no longer there' using errcode = 'RP404';
+  end if;
+  if v_author = v_me then
+    raise exception 'You can''t report yourself' using errcode = '22023';
+  end if;
+
+  -- The lock serializes one person's reports, so the limit holds.
+  perform pg_advisory_xact_lock(hashtextextended('content_reports:' || v_me::text, 0));
+  if exists (select 1 from public.content_reports r
+             where r.reporter_id = v_me and r.kind = p_kind and r.target_id = lower(p_target) and r.status = 'open') then
+    return;  -- already reported and still open
+  end if;
+  if (select count(*) from public.content_reports r
+      where r.reporter_id = v_me and r.created_at > now() - interval '24 hours') >= 30 then
+    raise exception 'You''ve sent a lot of reports today. Try again tomorrow.' using errcode = 'RP429';
+  end if;
+  insert into public.content_reports (reporter_id, reported_user_id, kind, target_id, group_id, reason, details, snapshot)
+  values (v_me, v_author, p_kind, lower(p_target), v_group, p_reason,
+          nullif(left(btrim(coalesce(p_details, '')), 1000), ''),
+          v_snapshot || jsonb_build_object('author_name', (select p.full_name from public.profiles p where p.id = v_author)))
+  returning id into v_id;
+
+  -- Never blocks the report. The apps show an unknown kind's message as it is.
+  begin
+    insert into public.notifications (user_id, sender_id, type, kind, message, params)
+    select mo.user_id, v_me, 'report', 'content_report',
+           format('New report #%s: %s (%s)', v_id, p_kind, p_reason),
+           jsonb_build_object('report_id', v_id)
+    from public.moderators mo;
+  exception when others then
+    null;
+  end;
+end;
+$function$;
+
+revoke execute on function public.report_content(text, text, text, text) from public, anon;
+grant execute on function public.report_content(text, text, text, text) to authenticated;
+
+-- Server only (SQL editor): 'dismiss', 'remove' (the content; an expense keeps its amount and loses its text and
+-- photo; a person loses their name) or 'suspend' (remove, and the person can't sign in any more).
+-- Closes every open report about the same thing.
+create or replace function public.resolve_report(p_report_id bigint, p_action text)
+returns text
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_r public.content_reports;
+begin
+  select * into v_r from public.content_reports where id = p_report_id for update;
+  if not found then
+    raise exception 'No report %', p_report_id;
+  end if;
+  if p_action is null or p_action not in ('dismiss', 'remove', 'suspend') then
+    raise exception 'Use dismiss, remove or suspend';
+  end if;
+  if p_action = 'suspend' and v_r.reported_user_id is null then
+    raise exception 'Report % has no person to suspend', p_report_id;
+  end if;
+
+  if p_action in ('remove', 'suspend') then
+    if v_r.kind = 'message' then
+      update public.group_messages set deleted_at = now() where id = v_r.target_id::bigint and deleted_at is null;
+      delete from public.group_chat_push_queue where last_message_id = v_r.target_id::bigint;
+    elsif v_r.kind = 'comment' then
+      delete from public.expense_comments where id = v_r.target_id::bigint;
+    elsif v_r.kind = 'expense' then
+      update public.expenses set description = 'Removed', note = null, receipt_path = null where id = v_r.target_id::bigint;
+      update public.group_activity set description = 'Removed',
+             old_description = case when old_description is null then null else 'Removed' end
+      where expense_id = v_r.target_id::bigint;
+      delete from public.notifications
+      where group_id = v_r.group_id and params ->> 'expense_id' = v_r.target_id;
+    end if;
+    if v_r.kind = 'person' or p_action = 'suspend' then
+      update public.profiles set full_name = 'Removed name', username = null, profile_pic_url = null
+      where id = v_r.reported_user_id and full_name is distinct from 'Deleted user';
+    end if;
+  end if;
+  if p_action = 'suspend' then
+    update auth.users set banned_until = 'infinity' where id = v_r.reported_user_id;
+    delete from auth.refresh_tokens where user_id = v_r.reported_user_id::text;
+    delete from auth.sessions where user_id = v_r.reported_user_id;
+  end if;
+
+  update public.content_reports
+  set status = case p_action when 'dismiss' then 'dismissed' when 'remove' then 'removed' else 'suspended' end,
+      closed_at = now()
+  where status = 'open' and kind = v_r.kind and target_id = v_r.target_id;
+  return format('Report %s: %s', p_report_id, p_action);
+end;
+$function$;
+
+create or replace function public.purge_content_reports()
+returns void
+language sql
+security definer
+set search_path to 'public'
+as $function$
+  delete from public.content_reports where closed_at < now() - interval '1 year';
+$function$;
+
+-- ============================ terms of use ============================
+
+create table public.terms_acceptances (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  version int not null check (version between 1 and 1000),
+  accepted_at timestamptz not null default now(),
+  primary key (user_id, version)
+);
+alter table public.terms_acceptances enable row level security;
+create policy "Users read own terms acceptances" on public.terms_acceptances for select to authenticated
+  using (user_id = (select auth.uid()));
+revoke all on public.terms_acceptances from public, anon, authenticated;
+grant select on public.terms_acceptances to authenticated;
+
+create or replace function public.accept_terms(p_version int)
+returns void
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  if auth.uid() is null then
+    raise exception 'You need to be signed in';
+  end if;
+  insert into public.terms_acceptances (user_id, version) values (auth.uid(), p_version) on conflict do nothing;
+end;
+$function$;
+revoke execute on function public.accept_terms(int) from public, anon;
+grant execute on function public.accept_terms(int) to authenticated;
+
+-- ============================ account deletion ============================
+
+-- delete_my_account anonymizes the profile, it never deletes it. Reports about this account stay until they
+-- are purged: deleting the account must not make a report go away.
+create or replace function public._clear_safety_data_on_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  delete from public.user_blocks where blocker_id = new.id or blocked_id = new.id;
+  delete from public.terms_acceptances where user_id = new.id;
+  delete from public.moderators where user_id = new.id;
+  update public.content_reports set reporter_id = null where reporter_id = new.id;
+  return new;
+end;
+$function$;
+
+-- ============================ grants and cron ============================
+
+revoke execute on function public._is_blocked_pair(uuid, uuid) from public, anon, authenticated;
+revoke execute on function public._is_blocked_direct_group(uuid, uuid) from public, anon, authenticated;
+revoke execute on function public._has_blocked_term(text) from public, anon, authenticated;
+revoke execute on function public.notifications_drop_blocked() from public, anon, authenticated;
+revoke execute on function public.group_chat_push_queue_drop_blocked() from public, anon, authenticated;
+revoke execute on function public.friends_refuse_blocked() from public, anon, authenticated;
+revoke execute on function public.group_messages_refuse_blocked() from public, anon, authenticated;
+revoke execute on function public.expenses_refuse_blocked() from public, anon, authenticated;
+revoke execute on function public.refuse_offensive_text() from public, anon, authenticated;
+revoke execute on function public.resolve_report(bigint, text) from public, anon, authenticated;
+revoke execute on function public.purge_content_reports() from public, anon, authenticated;
+revoke execute on function public._clear_safety_data_on_delete() from public, anon, authenticated;

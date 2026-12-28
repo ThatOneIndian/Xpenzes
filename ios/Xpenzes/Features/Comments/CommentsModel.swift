@@ -163,7 +163,7 @@ final class CommentsModel {
                 }
                 actionError = nil
             } catch {
-                actionError = String(localized: "Couldn't update your comment.", bundle: .ui)
+                actionError = SafetyError(error)?.message ?? String(localized: "Couldn't update your comment.", bundle: .ui)
             }
         } else {
             isSending = true
@@ -178,7 +178,7 @@ final class CommentsModel {
                 // Posted before the first load finished (or after it failed): get the whole list.
                 if phase != .loaded { await load() }
             } catch {
-                actionError = String(localized: "Couldn't post your comment.", bundle: .ui)
+                actionError = SafetyError(error)?.message ?? String(localized: "Couldn't post your comment.", bundle: .ui)
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.auth
 
+import com.hoshizora.xpenzes.feature.safety.SafetyError
 import com.hoshizora.xpenzes.core.AUTH_CALLBACK_URL
 import com.hoshizora.xpenzes.core.Backend
 import com.hoshizora.xpenzes.core.PASSWORD_RESET_URL
@@ -61,7 +62,7 @@ sealed class AuthApiError : Exception() {
             }
             // `message` on supabase-kt exceptions is a debug dump (URL, headers); `error` is the
             // server's own text, which is what users should see.
-            is PostgrestRestException -> if (e.code == "23505") UsernameTaken else Server(e.error)
+            is PostgrestRestException -> if (e.code == "23505") UsernameTaken else Server(SafetyError.from(e.code)?.message ?: e.error)
             is RestException -> Server(e.description?.takeIf { it.isNotBlank() } ?: e.error)
             // An expired session that can't be refreshed: offline, or the server can't be reached.
             is HttpRequestException, is IOException, is TokenExpiredException -> Network

@@ -369,6 +369,52 @@ class ChatViewModelTest {
         assertTrue(vm.state.value.pending.isEmpty())
     }
 
+    // specs/chat-safety.md rules 2 and 14
+
+    @Test fun offensiveTextGoesBackIntoTheComposer() {
+        val vm = vm()
+        api.sendErrors += failure("OC422")
+        vm.onText("bad words"); vm.submit()
+        assertTrue(vm.state.value.pending.isEmpty())
+        assertEquals("bad words", vm.state.value.text)
+        assertEquals(ComposerError.Offensive, vm.state.value.composerError)
+    }
+
+    @Test fun refusedMessageNeverReplacesANewDraftOrRetriesByItself() {
+        val vm = vm()
+        online.tryEmit(true)
+        val gate = CompletableDeferred<Unit>()
+        api.sendGates += gate
+        api.sendErrors += failure("BL403")
+        vm.onText("first"); vm.submit()
+        vm.onText("second")
+        gate.complete(Unit)
+        assertEquals("second", vm.state.value.text)
+        val p = vm.state.value.pending.single()
+        assertEquals("first", p.body); assertEquals(PendingStatus.Failed, p.status); assertFalse(p.autoRetry)
+        assertEquals(ComposerError.NoContact, vm.state.value.composerError)
+        online.tryEmit(false); online.tryEmit(true)
+        assertEquals(1, api.sendLog.size)
+    }
+
+    @Test fun offensiveEditKeepsTheTextAndSaysWhy() {
+        seed(1)
+        api.server += msg(2, "me")
+        val vm = vm()
+        vm.startEdit(vm.state.value.messages.last())
+        api.editError = failure("OC422")
+        vm.onText("bad words"); vm.submit()
+        assertEquals("bad words", vm.state.value.text)
+        assertEquals(ComposerError.Offensive, vm.state.value.composerError)
+    }
+
+    @Test fun blockedPeoplesMessagesAreHidden() {
+        api.server += msg(1, "bob"); api.server += msg(2, "me"); api.server += msg(3, "ana")
+        val state = vm().state.value
+        assertEquals(listOf(2L, 3L), state.without(setOf("bob")).messages.map { it.id })
+        assertEquals(state, state.without(setOf("someone")))
+    }
+
     @Test fun otherServerErrorsAreNotTheRateLimit() {
         val vm = vm()
         api.sendErrors += failure("42501")

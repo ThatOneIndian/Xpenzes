@@ -55,6 +55,8 @@ Delete Account, and Sign Out.
    lists how they like to be paid (Venmo, Cash App, PayPal.me): add, edit, reorder, remove. Full
    rules, validation and screens are in `pay-links.md`. Deleting the account removes these entries
    (`pay-links.md` rule 18).
+9. Settings also has "Blocked people" (`blocked_people_button`) and, under "Legal", "Terms of use" (`terms_of_use_button`):
+   [chat-safety](chat-safety.md).
 
 ## Data
 `profiles`; `auth.updateUser`; RPC `delete_my_account`; table `payment_methods` (`pay-links.md`).

@@ -16,6 +16,8 @@ Legacy reference: `app/(app)/friends.tsx`, `app/(app)/add-friend.tsx`
 4. **Add expense with a friend**: call `get_or_create_direct_group(friendId)` and open Add
    Expense for that group. Server rejects non-friends.
 5. **Remove friend**: confirm, then delete both rows.
+6. **Report and Block** in the "..." button of a friend and of a search result: [chat-safety](chat-safety.md). Neither of
+   two people where one blocked the other can send the other a request.
 
 ## Data
 `friends`, `profiles`; RPC `get_or_create_direct_group`.

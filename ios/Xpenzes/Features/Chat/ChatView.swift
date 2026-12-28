@@ -40,6 +40,7 @@ struct ChatView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: ChatModel
     @State private var toDelete: ChatMessage?
+    @State private var safety: SafetyRequest?
     @State private var scrollPosition = ScrollPosition()
     /// Content height when an older page was requested; the growth past it is the prepended rows.
     @State private var prependBaseHeight: CGFloat?
@@ -98,7 +99,9 @@ struct ChatView: View {
             photoAlert = nil
             openedPhoto = nil
             toDelete = nil
+            safety = nil
         }
+        .safetyDialogs($safety)
         .confirmationDialog("Delete this message?", isPresented: Binding(
             get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }
         ), titleVisibility: .visible, presenting: toDelete) { message in
@@ -187,24 +190,25 @@ struct ChatView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .loaded:
-            if model.isEmpty {
+            let rows = model.rows(hiding: BlockStore.shared.ids)
+            if rows.isEmpty {
                 Text("No messages yet. Say hello!").font(Theme.body()).foregroundStyle(Theme.Colors.textMuted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityIdentifier("chat_empty")
             } else {
-                list
+                list(rows)
             }
         }
     }
 
-    private var list: some View {
+    private func list(_ rows: [ChatRow]) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 // Not lazy: estimated heights of unrendered rows made scrollTo(bottom) overshoot and
                 // leave blank space under the newest message. Pages are 50 rows, so this is cheap.
                 VStack(spacing: 6) {
                     if model.hasMore { loadOlderRow }
-                    ForEach(model.rows()) { row in
+                    ForEach(rows) { row in
                         rowView(row).id(row.id)
                     }
                     Color.clear.frame(height: 1).id("chat_bottom")
@@ -338,6 +342,9 @@ struct ChatView: View {
                         .accessibilityIdentifier("chat_message_edit")
                     Button(role: .destructive) { toDelete = message } label: { Label("Delete", systemImage: "trash") }
                         .accessibilityIdentifier("chat_message_delete")
+                } else if !own && !message.isDeleted {
+                    SafetyMenuItems(idPrefix: "chat_message", target: .message(message.id, by: SafetyPerson(
+                        id: message.authorID, name: model.authorLabel(message) ?? String(localized: "Unknown", bundle: .ui))), request: $safety)
                 }
             }
             HStack(spacing: 4) {

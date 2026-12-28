@@ -8,6 +8,7 @@ Project: **Xpenzses** (`xsdkwyudysilhzvlhfvd`, us-west-1, Postgres 17).
 - `functions/` — edge functions. `send-push/` (native APNs + FCM sender, specs/notifications.md P10-P12;
   deploy with `supabase functions deploy send-push --no-verify-jwt`; unit tests in `lib_test.ts`). Deployed 2026-12-10 (verify_jwt off; shared secret
   `PUSH_WEBHOOK_SECRET` = vault `push_webhook_secret`).
+- `MODERATION.md` — how to handle reports, suspend someone and change the word filter.
 
 ## First-time setup
 
@@ -42,6 +43,9 @@ supabase db pull          # writes a baseline migration from the live schema
 | `mark_group_chat_read(p_group_id)` | Mark the chat read, drop the caller's queued push |
 | `set_group_chat_muted(p_group_id, p_muted)` | Mute / unmute pushes of one chat |
 | `set_group_chat_open(p_group_id, p_open)` | Chat open for 60 s (suppresses pushes) / closed |
+| `block_user(p_user)`, `unblock_user(p_user)`, `get_blocked_users()` | Block people (specs/chat-safety.md) |
+| `report_content(p_kind, p_target, p_reason, p_details)` | Report a message, comment, expense or person |
+| `accept_terms(p_version)` | Record that the caller accepted the terms of use |
 | `delete_my_account(p_confirmation)` → `deleted` / `wrong_confirmation` / `too_many_attempts` | Account deletion |
 
 The create / update / finalize / delete RPCs and `process_recurring_expenses` also write one row each
@@ -134,6 +138,7 @@ made-up accounts, no Docker needed: see [local/README.md](local/README.md).
 | `20261222114500_group_archives.sql` | Archive a group (specs/archive-group.md): `group_archives` (group_id, user_id), own rows only, accepted members of normal groups insert; cascades from `group_members`, its only foreign key on purpose (see the file). File is pure ASCII | `tests/group_archives_test.sql` (local Postgres) | applied to production 2026-12-22 (owner approved; RLS, policies, grants and the single foreign key verified) |
 | `20261222140000_multiple_payers.sql` | Several people paying for one expense (specs/multiple-payers.md): `expenses.payers` jsonb (null = one payer) with CHECK `expenses_payers_valid`; create/update RPCs take `payers` in `p_expense` (an update without the key, i.e. Beta 6 and older, keeps them or is refused); `get_pair_debts` and `get_pair_breakdown` settle those expenses through `_multi_payer_debts`; `_can_manage_expense`, `_log_expense_activity` and `notify_expense_comment` know every payer. Apply after `20261222120000_expense_note.sql`. File is pure ASCII | `tests/multiple_payers_test.sql`, `tests/get_pair_debts_test.sql` (local Postgres) | applied to production 2026-12-22 (as 20261222151522) |
 | `20261226120000_faster_expense_reads.sql` | Same access rule, checked once per query instead of once per row: the read policies on `expenses` / `expense_splits` use `_my_group_ids()` / `_my_expense_ids()` (security definer, caller only, not callable signed out). `get_pair_debts()` took 152 ms in production, nearly all of it in the old check. File is pure ASCII | `tests/faster_expense_reads_test.sql` (local Postgres) | applied to production 2026-12-26 (as 20261226055903, owner approved; all 37 accounts see the same rows as under the old rule, signed out sees none) |
+| `20261228130000_chat_safety.sql` | Chat safety (specs/chat-safety.md): `user_blocks` + RPCs, the message and comment read policies and the chat RPCs leave out people the caller blocked, blocked pairs can't send friend requests, write 1:1 chat messages or add 1:1 expenses (`BL403`), their notifications and pushes are dropped; `blocked_terms` + triggers refuse offensive text (`OC422`); `content_reports`, `moderators`, `report_content`, server-only `resolve_report`, daily cron `purge-content-reports`; `terms_acceptances` + `accept_terms`; account deletion clears all of it through a `profiles` trigger. Older app versions keep working. File is pure ASCII | `tests/chat_safety_test.sql` (local Postgres) | **not applied yet**; must be live before the apps with it ship |
 
 ### Currency data fix (2026-11-18)
 

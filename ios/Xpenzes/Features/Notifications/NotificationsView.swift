@@ -178,6 +178,7 @@ struct NotificationsView: View {
     @State private var inbox = NotificationsAPI.Inbox()
     @State private var loaded = false
     @State private var error: String?
+    @State private var safety: SafetyRequest?
 
     var body: some View {
         NavigationStack {
@@ -190,6 +191,7 @@ struct NotificationsView: View {
                             actionButtons(accept: "friend_request_accept_\(r.id)", decline: "friend_request_decline_\(r.id)",
                                           onAccept: { try await NotificationsAPI.acceptFriend(r, me: session.userID!) },
                                           onDecline: { try await NotificationsAPI.declineFriend(r) })
+                            PersonMenuButton(person: SafetyPerson(id: r.senderID, name: r.name), request: $safety)
                         }
                     }
                 }
@@ -229,6 +231,7 @@ struct NotificationsView: View {
             .overlay { if !loaded && error == nil { ProgressView() } }
             .screenBackground()
             .navigationTitle("Notifications")
+            .safetyDialogs($safety) { Task { await load() } }
             .refreshable { await load() }
             .accessibilityIdentifier("notifications_list")
         }

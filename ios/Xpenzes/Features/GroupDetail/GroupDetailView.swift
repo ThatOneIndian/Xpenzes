@@ -612,6 +612,7 @@ private struct ExpenseDetailSheet: View {
     @State private var receiptError: String?
     @State private var comments: CommentsModel
     @State private var showFinalize = false
+    @State private var safety: SafetyRequest?
     /// Counts the layout changes that can move the comment composer behind the keyboard.
     @State private var layoutChange = 0
 
@@ -624,6 +625,19 @@ private struct ExpenseDetailSheet: View {
         self.onEdit = onEdit
         self.onAddAgain = onAddAgain
         _comments = State(initialValue: CommentsModel(expenseID: expense.id, groupID: model.groupID, me: me))
+    }
+
+    /// specs/chat-safety.md: someone else's expense can be reported.
+    @ViewBuilder private func reportButton(_ members: [GroupMember]) -> some View {
+        let author = expense.createdBy ?? expense.paidBy
+        if let me, author != me, !expense.isSettlement {
+            let person = members.first { $0.userID == author }.map { SafetyPerson(id: $0.userID, name: $0.fullName) }
+            Button { safety = .report(.expense(expense.id, by: person)) } label: {
+                Label("Report", systemImage: "flag").foregroundStyle(Theme.Colors.textMuted)
+            }
+            .font(Theme.body(Theme.FontSize.small, .medium))
+            .accessibilityIdentifier("expense_report_button")
+        }
     }
 
     private func payersList(_ members: [GroupMember]) -> some View {
@@ -766,6 +780,7 @@ private struct ExpenseDetailSheet: View {
                         .font(Theme.body(Theme.FontSize.body, .medium))
                         .padding(.top, 8)
                     }
+                    reportButton(members)
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -786,6 +801,7 @@ private struct ExpenseDetailSheet: View {
             }
             .onDisappear { Task { await comments.stopLive() } }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+            .safetyDialogs($safety)
             .sheet(isPresented: $showFinalize) {
                 FinalizeExpenseSheet(groupID: model.groupID, expense: expense, shares: model.data?.shares ?? [], members: members, me: me,
                                      onEditSplit: {

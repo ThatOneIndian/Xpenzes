@@ -91,6 +91,7 @@ struct SettingsView: View {
                     }
                     NavigationLink("Edit profile") { ProfileView() }.accessibilityIdentifier("profile_button")
                     NavigationLink("How to pay me") { PayMethodsScreen() }.accessibilityIdentifier("pay_methods_button")
+                    NavigationLink("Blocked people") { BlockedPeopleView() }.accessibilityIdentifier("blocked_people_button")
                 }
                 Section(header: Text("Preferences").foregroundStyle(Theme.Colors.textMuted)) {
                     Picker("Home currency", selection: Binding(
@@ -149,6 +150,10 @@ struct SettingsView: View {
                     }
                     NavigationLink { DeleteAccountView() } label: { Text("Delete account").foregroundStyle(Theme.Colors.danger) }
                         .accessibilityIdentifier("delete_account_button")
+                }
+                Section(header: Text("Legal").foregroundStyle(Theme.Colors.textMuted)) {
+                    Link(destination: AppConfig.termsURL) { Text("Terms of use").foregroundStyle(Theme.Colors.text) }
+                        .accessibilityIdentifier("terms_of_use_button")
                 }
                 Section {
                     Button(role: .destructive) { Task { await session.signOut() } } label: { Text("Sign out").foregroundStyle(Theme.Colors.danger) }
