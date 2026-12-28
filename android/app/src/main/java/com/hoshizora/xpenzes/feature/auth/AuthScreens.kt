@@ -126,7 +126,7 @@ private fun SignInScreen(vm: SignInViewModel, state: SignInUiState, onForgotPass
             vm.signInWithGoogle { hashedNonce -> fetchGoogleIdToken(context, hashedNonce) }
         }
         // specs/account.md rule 9.
-        LinkButton(str(R.string.privacy_policy), "auth_privacy_policy_link") { PayLinkActions.open(context, PRIVACY_POLICY_URL) }
+        LinkButton(str(R.string.privacy_policy), "auth_privacy_policy_link", { PayLinkActions.open(context, PRIVACY_POLICY_URL) })
     }
 }
 
