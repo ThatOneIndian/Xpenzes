@@ -57,11 +57,17 @@ stored as text, never as a number.
    The same when signing out in airplane mode (then online again to sign in).
 7. Leave the app closed for over an hour (the sign-in token expires), reopen → same as step 1.
 
+## Notes from the build
+- Both Supabase clients send requests without a user when the token can't be refreshed (rule 4). Android waits
+  or fails in `core/SessionGate.kt`; iOS checks `Backend.requireSession()` before loading.
+- iOS: SwiftUI cancels a pull-to-refresh task when the screen redraws, so the reload runs in its own `Task`.
+- Android's client retries failed reads, so "Couldn't update" takes about 7 seconds to appear.
+
 ## Fixtures
 None: no new calculations.
 
 ## Parity checklist
-- [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
-- [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
-- [ ] Screenshots of both attached to the PR
-- [ ] Spec updated with anything learned
+- [x] iOS implemented, unit tests pass, acceptance flow passes on simulator (2026-12-28; offline = local backend stopped, token expiry with a 90 s token)
+- [x] Android implemented, unit tests pass, acceptance flow passes on emulator (2026-12-28)
+- [ ] Screenshots of both attached to the PR (saved on the owner's Mac: test-reports/20261228-1714-saved-data/, test-reports/20261228-1840-saved-data-retest/)
+- [x] Spec updated with anything learned
