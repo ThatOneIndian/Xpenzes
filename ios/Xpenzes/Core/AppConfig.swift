@@ -6,6 +6,8 @@ enum AppConfig {
     /// Shared invite links live here (specs/invite-links.md). The app opens them through the
     /// associated domain in Config/Xpenzes.entitlements; the website serves the fallback page.
     static let inviteBaseURL = "https://hoshizora.app/xpenzes"
+    /// Linked from Settings and the sign-in screen (specs/account.md rule 9).
+    static let privacyPolicyURL = URL(string: "https://xpenzes.hoshizora.app/privacy.html")!
     static let authCallbackURL = URL(string: "\(urlScheme)://auth/callback")!
     static let passwordResetURL = URL(string: "\(urlScheme)://auth/reset")!
 

@@ -65,6 +65,8 @@
     <string name="choose_a_username">設定使用者名稱</string>
     <string name="choose_photo">選擇照片</string>
     <string name="choose_who_paid">請選擇付款人。</string>
+    <string name="clear_all">全部清除</string>
+    <string name="clear_all_notifications">要清除所有通知嗎？</string>
     <string name="close">關閉</string>
     <string name="code_from_the_email">電子郵件中的驗證碼</string>
     <string name="comments">留言</string>
@@ -183,6 +185,7 @@
     <string name="group_name">群組名稱</string>
     <string name="group_name_cannot_be_empty">群組名稱不能空白。</string>
     <string name="group_name_is_required">群組名稱為必填。</string>
+    <string name="group_settings">群組設定</string>
     <string name="groups">群組</string>
     <string name="home">首頁</string>
     <string name="home_currency">主要貨幣</string>
@@ -210,6 +213,7 @@
     <string name="leave">退出</string>
     <string name="leave_group">退出群組</string>
     <string name="leave_n">要退出%1$s嗎？</string>
+    <string name="legal">法律資訊</string>
     <string name="light">淺色</string>
     <string name="link_expired">連結已過期</string>
     <string name="load_more">載入更多</string>
@@ -349,6 +353,7 @@
     <string name="plus_add_friend">+ 新增好友</string>
     <string name="plus_friend">+ 好友</string>
     <string name="preferences">偏好設定</string>
+    <string name="privacy_policy">隱私權政策</string>
     <string name="profile">個人資料</string>
     <string name="quoted_n">報價 %1$s</string>
     <string name="read_a_receipt_on_this_device_then_assign_items_to_people">在這台裝置上辨識收據，再把項目分配給成員。</string>
@@ -456,6 +461,7 @@
     <string name="there">朋友</string>
     <string name="this_cant_be_undone">此動作無法復原</string>
     <string name="this_cant_be_undone_2">此動作無法復原。</string>
+    <string name="this_cant_be_undone_friend_requests_and_group_invites_stay">此動作無法復原。好友邀請和群組邀請會保留。</string>
     <string name="this_expense_could_not_be_loaded">無法載入這筆支出。</string>
     <string name="this_group_has_no_expenses_yet">這個群組還沒有支出。</string>
     <string name="this_group_has_no_invite_link">這個群組沒有邀請連結。</string>
