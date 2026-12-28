@@ -43,6 +43,20 @@ extension PairDebt: Decodable {
     }
 }
 
+/// The same shape as the RPC's rows, for the saved screens (specs/saved-data.md).
+extension PairDebt: Encodable {
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(groupID, forKey: .group_id)
+        try c.encode(debtorID, forKey: .debtor_id)
+        try c.encode(creditorID, forKey: .creditor_id)
+        try c.encodeIfPresent(currency?.code, forKey: .currency)
+        try c.encode(amount.description, forKey: .amount)
+        try c.encode(amountUSD.description, forKey: .amount_usd)
+        try c.encode(Dictionary(uniqueKeysWithValues: breakdown.map { ($0.key.code, $0.value.description) }), forKey: .breakdown)
+    }
+}
+
 enum BalancesAPI {
     /// Open debts in the caller's groups (all of them when `groupIDs` is nil).
     static func pairDebts(groupIDs: [UUID]? = nil) async throws -> [PairDebt] {

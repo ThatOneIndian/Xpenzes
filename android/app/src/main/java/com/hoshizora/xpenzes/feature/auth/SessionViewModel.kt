@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.SavedScreens
 import io.github.jan.supabase.auth.SignOutScope
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import com.hoshizora.xpenzes.R
@@ -33,6 +35,15 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private val recovery = MutableStateFlow(RecoveryState.NONE)
     /** False until the startup check (killed-mid-recovery sign out) has finished. */
     private val ready = MutableStateFlow(false)
+
+    /** Rule 1.1: the tabs are open for the stored session while its token is being refreshed. */
+    private val openedFromStorage = MutableStateFlow(false)
+    /** The profile check has run (or is running) for the current account. */
+    private var profileChecked = false
+
+    private val _reconnects = MutableStateFlow(0)
+    /** Goes up when a session that couldn't be refreshed works again; open screens then load again (specs/saved-data.md rule 10). */
+    val reconnects: StateFlow<Int> = _reconnects.asStateFlow()
 
     private val _userId = MutableStateFlow<String?>(null)
     val userId: StateFlow<String?> = _userId.asStateFlow()
@@ -59,10 +70,11 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     val wantsForgotPassword = MutableStateFlow(false)
 
     val route: StateFlow<AppRoute> =
-        combine(client.auth.sessionStatus, profile, recovery, ready) { status, profile, recovery, ready ->
+        combine(client.auth.sessionStatus, profile, recovery, ready, openedFromStorage) { status, profile, recovery, ready, fromStorage ->
             AuthGate.route(
-                initialized = ready && status !is SessionStatus.Initializing,
-                hasSession = status is SessionStatus.Authenticated || status is SessionStatus.RefreshFailure,
+                initialized = ready && (status !is SessionStatus.Initializing || fromStorage),
+                hasSession = status is SessionStatus.Authenticated || status is SessionStatus.RefreshFailure ||
+                    (status is SessionStatus.Initializing && fromStorage),
                 profile = profile,
                 recovery = recovery,
             )
@@ -75,32 +87,54 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 prefs.edit { remove(RECOVERY_PENDING) }
                 client.auth.awaitInitialization()
                 runCatching { client.auth.signOut(SignOutScope.LOCAL) }
+            } else {
+                openFromStorage()
             }
             ready.value = true
+            var refreshFailed = false
             client.auth.sessionStatus.collect { status ->
                 when (status) {
                     is SessionStatus.Authenticated -> {
                         suggestedName = SocialAuth.profileName(status.session.user?.userMetadata)
                         onSession(status.session.user?.id, status.session.user?.email)
+                        if (refreshFailed) _reconnects.update { it + 1 }
+                        refreshFailed = false
                     }
                     is SessionStatus.NotAuthenticated -> {
                         BalanceWidget.clear(getApplication()) // specs/balance-widget.md rule 5
+                        SavedScreens.shared.clear() // specs/saved-data.md rule 5
+                        openedFromStorage.value = false
+                        refreshFailed = false
+                        profileChecked = false
                         _userId.value = null
                         _email.value = null
                         profile.value = ProfileState.Unknown
                     }
-                    is SessionStatus.RefreshFailure -> profile.value = AuthGate.profileAfterRefreshFailure(profile.value)
+                    is SessionStatus.RefreshFailure -> {
+                        refreshFailed = true
+                        profile.value = AuthGate.profileAfterRefreshFailure(profile.value)
+                    }
                     is SessionStatus.Initializing -> Unit
                 }
             }
         }
     }
 
+    /** Rule 1.1. Nothing stored, or an account not known here: wait for the session as usual. */
+    private suspend fun openFromStorage() {
+        val user = runCatching { Backend.sessionManager.loadSession() }.getOrNull()?.user ?: return
+        if (!AuthGate.opensAtOnce(user.id, prefs.getString(KNOWN_PROFILE, null))) return
+        _userId.value = user.id
+        _email.value = user.email
+        profile.value = ProfileState.Exists
+        openedFromStorage.value = true
+    }
+
     private suspend fun onSession(id: String?, email: String?) {
         val changed = id != _userId.value
         _userId.value = id
         _email.value = email
-        if (id != null && (changed || profile.value == ProfileState.Unknown)) checkProfile()
+        if (id != null && (changed || !profileChecked || profile.value == ProfileState.Unknown)) checkProfile()
     }
 
     fun retryProfile() {
@@ -120,6 +154,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun checkProfile() {
         val id = _userId.value ?: return
+        profileChecked = true
         val known = prefs.getString(KNOWN_PROFILE, null) == id
         profile.value = AuthGate.profileWhileChecking(known)
         profile.value = try {

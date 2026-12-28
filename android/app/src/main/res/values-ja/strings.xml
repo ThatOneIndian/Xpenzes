@@ -101,6 +101,7 @@
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">サーバーに接続できませんでした。接続を確認してもう一度お試しください。</string>
     <string name="couldnt_read_receipt">レシートを読み取れませんでした</string>
     <string name="couldnt_send">送信できませんでした</string>
+    <string name="couldnt_update_last_updated_n">更新できませんでした。最終更新：%1$s</string>
     <string name="couldnt_update_your_comment">コメントを更新できませんでした。</string>
     <string name="couldnt_update_your_message">メッセージを更新できませんでした。</string>
     <string name="couldnt_update_your_reaction">リアクションを更新できませんでした。</string>
@@ -502,6 +503,7 @@
     <string name="update">お知らせ</string>
     <string name="update_error">更新エラー</string>
     <string name="updated_n">%1$sに更新</string>
+    <string name="updating">更新中</string>
     <string name="use_only_letters_and_numbers">英数字のみ使用できます。</string>
     <string name="use_only_letters_numbers_and">英数字、- と _ のみ使用できます。</string>
     <string name="use_these_amounts">この金額を使う</string>

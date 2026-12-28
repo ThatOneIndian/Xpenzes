@@ -112,6 +112,94 @@ enum HomeAPI {
             }
         }
     }
+
+    static func load(userID: UUID) async throws -> HomeData {
+        try await Backend.requireSession()
+        async let name = firstName(userID: userID)
+        async let groups = hasAcceptedGroups(userID: userID)
+        async let debts = BalancesAPI.pairDebts()
+        async let activity = HomeAPI.activity(userID: userID)
+        // Best effort: Home still loads if this fails.
+        async let pending = try? toFinalize(userID: userID)
+        // Only the names wait for another answer; everything else is requested at once.
+        let loadedDebts = try await debts
+        let others = Set(loadedDebts.flatMap { [$0.debtorID, $0.creditorID] }).subtracting([userID])
+        // Best effort too: a missing name shows "Someone" rather than failing Home.
+        let found = try? await names(Array(others))
+        return HomeData(firstName: try await name, hasGroups: try await groups, debts: loadedDebts,
+                        activity: try await activity, names: found ?? [:], toFinalize: await pending ?? [])
+    }
+}
+
+/// Everything Home loads, and what is saved for the next start (specs/saved-data.md).
+struct HomeData: Equatable, Sendable {
+    var firstName = ""
+    var hasGroups = false
+    var debts: [PairDebt] = []
+    var activity = MyExpenseActivity()
+    /// Names for everyone the user has an open debt with (rule 5).
+    var names: [UUID: String] = [:]
+    /// pending-expenses.md rule 8.
+    var toFinalize: [PendingItem] = []
+}
+
+/// `HomeData` as written to the phone, with money as text.
+struct SavedHome: Codable, Sendable {
+    struct Paid: Codable { let amount: MoneyText; let currency: Currency; let rate: MoneyText? }
+    struct Share: Codable {
+        let amount: MoneyText
+        let currency: Currency
+        let category: String?
+        let description: String?
+        let createdAt: Date
+        let rate: MoneyText?
+    }
+    struct Pending: Codable {
+        let id: Int
+        let groupID: UUID
+        let groupName: String?
+        let description: String
+        let amount: MoneyText
+        let currency: Currency
+    }
+
+    let firstName: String
+    let hasGroups: Bool
+    let debts: [PairDebt]
+    let paid: [Paid]
+    let shares: [Share]
+    let names: [UUID: String]
+    let toFinalize: [Pending]
+
+    init(_ data: HomeData) {
+        firstName = data.firstName
+        hasGroups = data.hasGroups
+        debts = data.debts
+        paid = data.activity.paid.map { Paid(amount: MoneyText($0.amount), currency: $0.currency, rate: $0.rateToUSD.map(MoneyText.init)) }
+        shares = data.activity.shares.map {
+            Share(amount: MoneyText($0.amount), currency: $0.currency, category: $0.category, description: $0.description,
+                  createdAt: $0.createdAt, rate: $0.rateToUSD.map(MoneyText.init))
+        }
+        names = data.names
+        toFinalize = data.toFinalize.map {
+            Pending(id: $0.id, groupID: $0.groupID, groupName: $0.groupName, description: $0.description,
+                    amount: MoneyText($0.amount), currency: $0.currency)
+        }
+    }
+
+    var data: HomeData {
+        var activity = MyExpenseActivity()
+        activity.paid = paid.map { .init(amount: $0.amount.value, currency: $0.currency, rateToUSD: $0.rate?.value) }
+        activity.shares = shares.map {
+            .init(amount: $0.amount.value, currency: $0.currency, category: $0.category, description: $0.description,
+                  createdAt: $0.createdAt, rateToUSD: $0.rate?.value)
+        }
+        let pending = toFinalize.map {
+            PendingItem(id: $0.id, groupID: $0.groupID, groupName: $0.groupName, description: $0.description,
+                        amount: $0.amount.value, currency: $0.currency)
+        }
+        return HomeData(firstName: firstName, hasGroups: hasGroups, debts: debts, activity: activity, names: names, toFinalize: pending)
+    }
 }
 
 /// One row of Home's "To finalize" card.
@@ -130,56 +218,55 @@ final class HomeModel {
     enum Phase: Equatable { case loading, loaded, failed(String) }
 
     private(set) var phase: Phase = .loading
-    private(set) var firstName = ""
-    private(set) var hasGroups = false
-    private(set) var debts: [PairDebt] = []
-    private(set) var activity = MyExpenseActivity()
-    /// pending-expenses.md rule 8.
-    private(set) var toFinalize: [PendingItem] = []
-    /// Names for everyone the user has an open debt with (rule 5).
-    private(set) var names: [UUID: String] = [:]
+    private(set) var data = HomeData()
+    /// Set while `data` is what an earlier run saved; nil once fresh data arrived.
+    private(set) var saved: SavedState?
     /// The account the data above belongs to.
     private(set) var userID: UUID?
     /// Bumped by every load, so a slower, older load can't overwrite a newer one.
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private let fetch: @Sendable (UUID) async throws -> HomeData
+    @ObservationIgnored private let savedScreens: SavedScreens
+
+    private static let screen = "home"
+
+    init(fetch: @escaping @Sendable (UUID) async throws -> HomeData = { try await HomeAPI.load(userID: $0) },
+         savedScreens: SavedScreens = .shared) {
+        self.fetch = fetch
+        self.savedScreens = savedScreens
+    }
+
+    /// Shows this account's saved data at once, if there is any. Does nothing when its data is already here.
+    func open(userID: UUID) {
+        guard userID != self.userID else { return }
+        // Another account: never show the previous one's data, not even while loading.
+        self.userID = userID
+        let stored = savedScreens.read(SavedHome.self, screen: Self.screen, userID: userID)
+        data = stored?.data.data ?? HomeData()
+        saved = stored.map { SavedState(savedAt: $0.savedAt) }
+        phase = stored == nil ? .loading : .loaded
+    }
 
     func load(userID: UUID) async {
-        if userID != self.userID {
-            // Another account: never show the previous one's data, not even while loading.
-            self.userID = userID
-            (phase, firstName, hasGroups, debts, activity, names) = (.loading, "", false, [], MyExpenseActivity(), [:])
-            toFinalize = []
-        } else if case .failed = phase {
-            phase = .loading
-        }
+        open(userID: userID)
+        if case .failed = phase { phase = .loading }
+        saved?.failed = false
         generation += 1
         let current = generation
+        let ticket = savedScreens.ticket
         do {
-            async let name = HomeAPI.firstName(userID: userID)
-            async let groups = HomeAPI.hasAcceptedGroups(userID: userID)
-            async let debts = BalancesAPI.pairDebts()
-            async let activity = HomeAPI.activity(userID: userID)
-            // Best effort: Home still loads if this fails.
-            async let pending = try? HomeAPI.toFinalize(userID: userID)
-            // Only the names wait for another answer; everything else is requested at once.
-            let loadedDebts = try await debts
-            let others = Set(loadedDebts.flatMap { [$0.debtorID, $0.creditorID] }).subtracting([userID])
-            // Best effort too: a missing name shows "Someone" rather than failing Home.
-            let found = try? await HomeAPI.names(Array(others))
-            let loaded = try await (name, groups, activity)
-            let waiting = await pending
+            let fresh = try await fetch(userID)
             guard current == generation, self.userID == userID else { return }
-            toFinalize = waiting ?? []
-            self.debts = loadedDebts
-            (firstName, hasGroups, self.activity) = loaded
-            names = found ?? [:]
+            data = fresh
+            saved = nil
             phase = .loaded
+            savedScreens.save(SavedHome(fresh), screen: Self.screen, userID: userID, ticket: ticket)
         } catch is CancellationError {
             return
         } catch {
             guard current == generation, self.userID == userID else { return }
             // Keep showing the last good data on a failed refresh.
-            if phase != .loaded { phase = .failed(AuthAPIError.from(error).userMessage) }
+            if phase == .loaded { saved?.failed = true } else { phase = .failed(AuthAPIError.from(error).userMessage) }
         }
     }
 }

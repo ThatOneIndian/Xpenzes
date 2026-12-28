@@ -24,10 +24,12 @@ struct ExchangeRateService: Sendable {
 
     static let liveURL = URL(string: "https://open.er-api.com/v6/latest/USD")!
 
-    func todaysRates() async -> RatesToUSD {
+    func todaysRates() async -> RatesToUSD { await todaysRatesOrNil() ?? .fallback }
+
+    /// nil when neither service could be read.
+    func todaysRatesOrNil() async -> RatesToUSD? {
         if let live = try? await liveRates() { return live }
-        if let saved = try? await savedRates() { return saved }
-        return .fallback
+        return try? await savedRates()
     }
 
     private func liveRates() async throws -> RatesToUSD {

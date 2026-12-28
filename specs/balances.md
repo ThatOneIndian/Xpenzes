@@ -39,7 +39,7 @@ Work out who owes whom, and show totals in the user's home currency.
 7. The device remembers the last account's home currency and rates (rates as text) and starts from
    them, so Home doesn't show USD first. The loaded currency and rates replace them together, never
    one before the other (that shows wrong totals). If the home currency can't be read, the
-   remembered one stays. Another account starts from the defaults (USD, built-in rates).
+   remembered one stays. The same for the rates: the fallbacks of rule 5 never replace remembered ones. Another account starts from the defaults (USD, built-in rates).
 
 ## Data
 Today: client downloads `expenses` + `expense_splits` for all the user's accepted groups and

@@ -102,6 +102,7 @@
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">Couldn\'t reach the server. Check your connection and try again.</string>
     <string name="couldnt_read_receipt">Couldn\'t Read Receipt</string>
     <string name="couldnt_send">Couldn\'t Send</string>
+    <string name="couldnt_update_last_updated_n">Couldn\'t update. Last updated %1$s.</string>
     <string name="couldnt_update_your_comment">Couldn\'t update your comment.</string>
     <string name="couldnt_update_your_message">Couldn\'t update your message.</string>
     <string name="couldnt_update_your_reaction">Couldn\'t update your reaction.</string>
@@ -505,6 +506,7 @@
     <string name="update">Update</string>
     <string name="update_error">Update Error</string>
     <string name="updated_n">Updated %1$s</string>
+    <string name="updating">Updating</string>
     <string name="use_only_letters_and_numbers">Use only letters and numbers.</string>
     <string name="use_only_letters_numbers_and">Use only letters, numbers, - and _.</string>
     <string name="use_these_amounts">Use these amounts</string>

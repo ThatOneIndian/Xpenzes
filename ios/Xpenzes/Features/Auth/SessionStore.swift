@@ -83,6 +83,7 @@ final class SessionStore {
 
         guard let newUserID else {
             BalanceWidgetUpdater.shared.clear() // specs/balance-widget.md rule 5
+            SavedScreens.shared.clear() // specs/saved-data.md rule 5
             profile = .unknown
             return
         }

@@ -19,10 +19,6 @@ data class BalanceSnapshot(val totals: BalanceTotals, val updatedAt: Instant) {
         Stored(totals.owed.toPlainString(), totals.owe.toPlainString(), totals.currency.code, updatedAt.toEpochMilli()),
     )
 
-    /** Rule 6: today shows a time, any other day a date. */
-    fun isFromToday(now: Instant, zone: ZoneId): Boolean =
-        updatedAt.atZone(zone).toLocalDate() == now.atZone(zone).toLocalDate()
-
     @Serializable
     private data class Stored(val owed: String, val owe: String, val currency: String, val updatedAt: Long)
 
@@ -41,6 +37,9 @@ data class BalanceSnapshot(val totals: BalanceTotals, val updatedAt: Instant) {
         }.getOrNull()
     }
 }
+
+/** Rule 6: today shows a time, any other day a date. */
+fun isSameDay(a: Instant, b: Instant, zone: ZoneId): Boolean = a.atZone(zone).toLocalDate() == b.atZone(zone).toLocalDate()
 
 /** Where the snapshot is kept: private preferences in the app, a variable in tests. */
 interface SnapshotStorage {

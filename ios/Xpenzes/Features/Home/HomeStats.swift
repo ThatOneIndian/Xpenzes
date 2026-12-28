@@ -1,11 +1,11 @@
 import Foundation
 
 /// The user's own expense activity, as loaded for Home.
-struct MyExpenseActivity: Sendable {
+struct MyExpenseActivity: Equatable, Sendable {
     /// An expense the user paid for.
-    struct Paid: Sendable { let amount: Decimal; let currency: Currency; var rateToUSD: Decimal? = nil }
+    struct Paid: Equatable, Sendable { let amount: Decimal; let currency: Currency; var rateToUSD: Decimal? = nil }
     /// The user's share of an expense.
-    struct Share: Sendable {
+    struct Share: Equatable, Sendable {
         let amount: Decimal
         let currency: Currency
         let category: String?
