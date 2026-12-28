@@ -1,5 +1,7 @@
 package com.hoshizora.xpenzes.feature.groups
 
+import androidx.compose.ui.platform.LocalContext
+import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,6 +67,8 @@ import com.hoshizora.xpenzes.feature.balances.BalanceSummary
 import com.hoshizora.xpenzes.feature.balances.Prefs
 import com.hoshizora.xpenzes.ui.components.MessageText
 import com.hoshizora.xpenzes.ui.components.PrimaryButton
+import com.hoshizora.xpenzes.ui.components.SavedDataNotice
+import com.hoshizora.xpenzes.ui.components.SavedDataSpinner
 import com.hoshizora.xpenzes.ui.components.XTextField
 import com.hoshizora.xpenzes.ui.theme.DisplayFont
 import com.hoshizora.xpenzes.ui.theme.FontSizes
@@ -98,13 +102,16 @@ fun GroupsScreen(
     onOpenGroup: (GroupSummary) -> Unit,
     onCreateGroup: () -> Unit,
     onAddFriend: () -> Unit,
+    /** Loads again when it changes (specs/saved-data.md rule 10). */
+    reconnects: Int = 0,
 ) {
-    val vm: GroupsViewModel = viewModel()
+    val app = LocalContext.current.applicationContext as Application
+    val vm: GroupsViewModel = viewModel { GroupsViewModel(app, userId) }
     val state by vm.state.collectAsStateWithLifecycle()
     // Chat unread badges: refreshed on appear and on realtime (specs/group-chat.md rule 11).
     val chatUnread: ChatUnreadViewModel = viewModel(key = "chat-unread-groups")
     val unread by chatUnread.unread.collectAsStateWithLifecycle()
-    LifecycleResumeEffect(userId) {
+    LifecycleResumeEffect(userId, reconnects) {
         userId?.let { vm.load(it) }
         chatUnread.start(userId)
         onPauseOrDispose { }
@@ -116,6 +123,7 @@ fun GroupsScreen(
     Box(Modifier.fillMaxSize().testTag("groups_screen")) {
         Column(Modifier.fillMaxSize()) {
             TopBar(str(R.string.groups)) {
+                SavedDataSpinner(state.saved)
                 TextButton(onClick = onAddFriend, modifier = Modifier.testTag("add_friend_button")) {
                     Text(str(R.string.plus_add_friend), color = XpenzesColors.accent)
                 }
@@ -139,6 +147,7 @@ fun GroupsScreen(
                             }
                         }
                         GroupsUiState.Phase.Loaded -> {
+                            if (state.saved?.failed == true) item(key = "saved_data_notice") { SavedDataNotice(state.saved) }
                             if (state.groups.isEmpty()) item {
                                 Text(str(R.string.you_arent_in_any_groups_yet_create_one), color = XpenzesColors.textMuted,
                                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 40.dp).testTag("groups_empty"))

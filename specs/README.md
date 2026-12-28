@@ -40,5 +40,6 @@ Build order (each is one vertical slice, iOS then Android):
 | 28 | [expense-notes](expense-notes.md) | none | ☑ | ☑ |
 | 29 | [multiple-payers](multiple-payers.md) | none | ☑ | ☑ |
 | 30 | [chat-photos](chat-photos.md) | none | ☑ | ☑ |
+| 31 | [saved-data](saved-data.md) (open with the last data) | none | ☑ | ☑ |
 
 Legacy paths are relative to `legacy-expo/`.

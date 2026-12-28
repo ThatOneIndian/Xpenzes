@@ -1,18 +1,23 @@
+@file:UseSerializers(BigDecimalAsText::class)
+
 package com.hoshizora.xpenzes.feature.balances
 
 import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.BigDecimalAsText
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.core.money.Money
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.JsonNull
 import java.math.BigDecimal
 
-/** One open debt between two people in a group, from the get_pair_debts RPC. */
+/** One open debt between two people in a group, from the get_pair_debts RPC. Serializable for specs/saved-data.md. */
+@Serializable
 data class PairDebt(
     val groupId: String,
     val debtorId: String,

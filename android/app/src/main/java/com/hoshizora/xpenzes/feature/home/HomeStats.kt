@@ -1,20 +1,29 @@
+@file:UseSerializers(BigDecimalAsText::class, InstantAsText::class)
+
 package com.hoshizora.xpenzes.feature.home
 
+import com.hoshizora.xpenzes.core.BigDecimalAsText
+import com.hoshizora.xpenzes.core.InstantAsText
 import com.hoshizora.xpenzes.core.money.Currency
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /** The user's own expense activity, as loaded for Home. */
+@Serializable
 data class MyExpenseActivity(
     val paid: List<Paid> = emptyList(),
     val shares: List<Share> = emptyList(),
 ) {
     /** An expense the user paid for. */
+    @Serializable
     data class Paid(val amount: BigDecimal, val currency: Currency, val rateToUsd: BigDecimal? = null)
 
     /** The user's share of an expense. */
+    @Serializable
     data class Share(
         val amount: BigDecimal,
         val currency: Currency,

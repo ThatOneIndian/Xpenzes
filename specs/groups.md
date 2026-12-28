@@ -12,6 +12,7 @@ See your groups with your balance in each, create a group, and join one from a l
   net balance.
   Pinned groups first. Buttons: create group, add friend. Empty state.
   Archived groups sit in their own collapsed section below (`archive-group.md`).
+  Opens with the last data (`saved-data.md`).
 - **Create group**: name (required), description, pick friends to invite.
 - **Join**: shown when opening `https://hoshizora.app/xpenzes/join/<code>` or the older
   `hoshizora-xpenzes://join/<code>` (`invite-links.md`). Joining → success opens the

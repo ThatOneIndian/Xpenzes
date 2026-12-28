@@ -104,6 +104,7 @@
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">無法連線到伺服器。請檢查網路連線後再試一次。</string>
     <string name="couldnt_read_receipt">無法辨識收據</string>
     <string name="couldnt_send">傳送失敗</string>
+    <string name="couldnt_update_last_updated_n">無法更新。上次更新：%1$s</string>
     <string name="couldnt_update_your_comment">無法更新你的留言。</string>
     <string name="couldnt_update_your_message">無法更新你的訊息。</string>
     <string name="couldnt_update_your_reaction">無法更新你的回應。</string>
@@ -522,6 +523,7 @@
     <string name="update">動態</string>
     <string name="update_error">更新失敗</string>
     <string name="updated_n">更新於 %1$s</string>
+    <string name="updating">正在更新</string>
     <string name="use_only_letters_and_numbers">只能使用字母和數字。</string>
     <string name="use_only_letters_numbers_and">只能使用字母、數字、- 和 _。</string>
     <string name="use_these_amounts">使用這些金額</string>

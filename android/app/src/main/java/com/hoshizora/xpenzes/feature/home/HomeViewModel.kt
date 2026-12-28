@@ -3,6 +3,8 @@ package com.hoshizora.xpenzes.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.BigDecimalAsText
+import com.hoshizora.xpenzes.core.SavedScreens
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.feature.addexpense.PayerRow
@@ -24,6 +26,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.OffsetDateTime
 import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.ui.components.SavedState
 import com.hoshizora.xpenzes.core.l10n.str
 
 object HomeApi {
@@ -128,30 +131,54 @@ object HomeApi {
             },
         )
     }
+
+    suspend fun load(userId: String): HomeData = coroutineScope {
+        val name = async { firstName(userId) }
+        val groups = async { hasAcceptedGroups(userId) }
+        val debts = async { BalancesApi.pairDebts() }
+        val activity = async { activity(userId) }
+        // Best effort: Home still loads if this fails.
+        val pending = async { runCatching { toFinalize(userId) }.getOrDefault(emptyList()) }
+        // Only the names wait for another answer; everything else is requested at once.
+        val loadedDebts = debts.await()
+        val others = loadedDebts.flatMap { listOf(it.debtorId, it.creditorId) }.toSet() - userId
+        // Best effort too: a missing name shows "Someone" rather than failing Home.
+        val names = runCatching { names(others) }.getOrDefault(emptyMap())
+        HomeData(name.await(), groups.await(), loadedDebts, activity.await(), names, pending.await())
+    }
 }
 
 /** One row of Home's "To finalize" card (pending-expenses.md rule 8). */
+@Serializable
 data class PendingItem(
     val id: Long,
     val groupId: String,
     /** null for a direct (1:1) group. */
     val groupName: String?,
     val description: String,
-    val amount: java.math.BigDecimal,
+    @Serializable(BigDecimalAsText::class) val amount: java.math.BigDecimal,
     val currency: Currency,
 )
 
-data class HomeUiState(
-    val phase: Phase = Phase.Loading,
+/** Everything Home loads, and what is saved for the next start (specs/saved-data.md). */
+@Serializable
+data class HomeData(
     val firstName: String = "",
     val hasGroups: Boolean = false,
     val debts: List<PairDebt> = emptyList(),
     val activity: MyExpenseActivity = MyExpenseActivity(),
-    val refreshing: Boolean = false,
     /** Names for everyone the user has an open debt with (rule 5). */
     val names: Map<String, String> = emptyMap(),
     /** pending-expenses.md rule 8. */
     val toFinalize: List<PendingItem> = emptyList(),
+)
+
+data class HomeUiState(
+    val phase: Phase = Phase.Loading,
+    val data: HomeData = HomeData(),
+    val refreshing: Boolean = false,
+    /** Set while [data] is what an earlier run saved; null once fresh data arrived. */
+    val saved: SavedState? = null,
 ) {
     sealed interface Phase {
         data object Loading : Phase
@@ -160,7 +187,12 @@ data class HomeUiState(
     }
 }
 
-class HomeViewModel : ViewModel() {
+/** [initialUser]'s saved data shows from the first frame. */
+class HomeViewModel(
+    initialUser: String? = null,
+    private val fetch: suspend (String) -> HomeData = HomeApi::load,
+    private val savedScreens: SavedScreens = SavedScreens.shared,
+) : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
@@ -168,43 +200,41 @@ class HomeViewModel : ViewModel() {
     private var userId: String? = null
     private var loadJob: Job? = null
 
+    init {
+        initialUser?.let(::open)
+    }
+
+    private fun open(userId: String) {
+        if (userId == this.userId) return
+        // Another account: never show the previous one's data, not even while loading.
+        this.userId = userId
+        val saved = savedScreens.read(SCREEN, userId, HomeData.serializer())
+        _state.value = if (saved == null) HomeUiState()
+        else HomeUiState(HomeUiState.Phase.Loaded, saved.data, saved = SavedState(saved.savedAt))
+    }
+
     fun load(userId: String, pullToRefresh: Boolean = false) {
-        if (userId != this.userId) {
-            // Another account: never show the previous one's data, not even while loading.
-            this.userId = userId
-            _state.value = HomeUiState()
-        }
-        if (pullToRefresh) _state.update { it.copy(refreshing = true) }
+        open(userId)
+        _state.update { it.copy(refreshing = pullToRefresh || it.refreshing, saved = it.saved?.copy(failed = false)) }
         // The newest load wins: an older, slower one can't overwrite it.
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             try {
                 com.hoshizora.xpenzes.feature.groupdetail.ExpenseDeleteQueue.shared.flush() // undo-delete.md rule 5: balances without it
-                coroutineScope {
-                    val name = async { HomeApi.firstName(userId) }
-                    val groups = async { HomeApi.hasAcceptedGroups(userId) }
-                    val debts = async { BalancesApi.pairDebts() }
-                    val activity = async { HomeApi.activity(userId) }
-                    // Best effort: Home still loads if this fails.
-                    val pending = async { runCatching { HomeApi.toFinalize(userId) }.getOrDefault(emptyList()) }
-                    // Only the names wait for another answer; everything else is requested at once.
-                    val loadedDebts = debts.await()
-                    val others = loadedDebts.flatMap { listOf(it.debtorId, it.creditorId) }.toSet() - userId
-                    // Best effort too: a missing name shows "Someone" rather than failing Home.
-                    val names = runCatching { HomeApi.names(others) }.getOrDefault(emptyMap())
-                    _state.value = HomeUiState(
-                        HomeUiState.Phase.Loaded, name.await(), groups.await(), loadedDebts, activity.await(), names = names,
-                        toFinalize = pending.await(),
-                    )
-                }
+                val ticket = savedScreens.ticket
+                val data = fetch(userId)
+                _state.value = HomeUiState(HomeUiState.Phase.Loaded, data)
+                savedScreens.save(SCREEN, userId, HomeData.serializer(), data, ticket)
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 // Keep the last good data on a failed refresh.
                 _state.update {
-                    if (it.phase == HomeUiState.Phase.Loaded) it.copy(refreshing = false)
+                    if (it.phase == HomeUiState.Phase.Loaded) it.copy(refreshing = false, saved = it.saved?.copy(failed = true))
                     else it.copy(phase = HomeUiState.Phase.Failed(AuthApiError.from(e).userMessage), refreshing = false)
                 }
             }
         }
     }
+
+    private companion object { const val SCREEN = "home" }
 }

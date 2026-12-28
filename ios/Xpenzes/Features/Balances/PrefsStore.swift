@@ -32,16 +32,16 @@ final class PrefsStore {
     func load(userID: UUID) async {
         struct Row: Decodable { let home_currency: String? }
         if loadedFor != userID { restore(userID: userID) }
-        async let ratesTask = rateService.todaysRates()
+        async let ratesTask = rateService.todaysRatesOrNil()
         let row: Row? = try? await Backend.client.from("profiles")
             .select("home_currency").eq("id", value: userID).single()
             .execute().value
         let fresh = await ratesTask
         guard !Task.isCancelled else { return } // signed out meanwhile
         // Currency and rates change together: a new currency at old rates shows wrong totals.
-        // Unreadable (offline): keep the last known currency.
+        // Unreadable (offline): keep the last known currency, and the last known rates.
         if let row { homeCurrency = Currency(code: row.home_currency) }
-        rates = fresh
+        if let fresh { rates = fresh }
         loadedFor = userID
         if row != nil { save(userID: userID) }
     }

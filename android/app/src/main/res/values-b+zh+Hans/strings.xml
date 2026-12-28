@@ -104,6 +104,7 @@
     <string name="couldnt_reach_the_server_check_your_connection_and_try_again">无法连接服务器。请检查网络连接后重试。</string>
     <string name="couldnt_read_receipt">无法识别收据</string>
     <string name="couldnt_send">发送失败</string>
+    <string name="couldnt_update_last_updated_n">无法更新。上次更新：%1$s</string>
     <string name="couldnt_update_your_comment">无法更新你的评论。</string>
     <string name="couldnt_update_your_message">无法更新你的消息。</string>
     <string name="couldnt_update_your_reaction">无法更新你的回应。</string>
@@ -522,6 +523,7 @@
     <string name="update">动态</string>
     <string name="update_error">更新失败</string>
     <string name="updated_n">更新于 %1$s</string>
+    <string name="updating">正在更新</string>
     <string name="use_only_letters_and_numbers">只能使用字母和数字。</string>
     <string name="use_only_letters_numbers_and">只能使用字母、数字、- 和 _。</string>
     <string name="use_these_amounts">使用这些金额</string>

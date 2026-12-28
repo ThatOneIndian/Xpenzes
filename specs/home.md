@@ -11,7 +11,7 @@ Show at a glance what the user owes, is owed, and this month's spending by categ
 - Two totals in home currency: "You are owed" and "You owe" (see `balances.md`).
 - This month's spending by category (the user's own shares, not settlements).
 - Shortcut to Friends.
-- Loading, empty (no groups yet), and pull-to-refresh.
+- Loading, empty (no groups yet), and pull-to-refresh. Opens with the last data (`saved-data.md`).
 
 ## Behavior
 1. Data: user's accepted `group_members` → `expenses` for those groups → `expense_splits`.
