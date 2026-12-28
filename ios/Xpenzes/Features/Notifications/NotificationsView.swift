@@ -43,6 +43,21 @@ enum NotificationsAPI {
         var friendRequests: [FriendRequest] = []
         var groupInvites: [GroupInvite] = []
         var items: [Item] = []
+
+        /// Rule 7: without the notification rows up to `id`. Requests, invites and newer rows stay.
+        func clearing(upTo id: Int) -> Inbox {
+            var copy = self
+            copy.items.removeAll { $0.id <= id }
+            return copy
+        }
+
+        /// Rule 7: a failed "Clear all" puts its rows back, keeping any that arrived meanwhile.
+        func restoring(_ cleared: [Item]) -> Inbox {
+            var copy = self
+            let present = Set(items.map(\.id))
+            copy.items = (items + cleared.filter { !present.contains($0.id) }).sorted { $0.createdAt > $1.createdAt }
+            return copy
+        }
     }
 
     /// Rule 1: incoming pending friend requests, my pending group invites, my notifications.
@@ -125,6 +140,12 @@ enum NotificationsAPI {
         try await Backend.client.from("notifications").delete().eq("id", value: item.id).execute()
     }
 
+    /// Rule 7: every row of mine up to `id`, also those beyond the 100 the list loads.
+    static func clearAll(userID: UUID, upTo id: Int) async throws {
+        try await Backend.client.from("notifications").delete()
+            .eq("user_id", value: userID).lte("id", value: id).execute()
+    }
+
     static func unreadCount(userID: UUID) async throws -> Int {
         let response = try await Backend.client.from("notifications")
             .select("id", head: true, count: .exact).eq("user_id", value: userID).eq("is_read", value: false)
@@ -178,6 +199,10 @@ struct NotificationsView: View {
     @State private var inbox = NotificationsAPI.Inbox()
     @State private var loaded = false
     @State private var error: String?
+    /// Newest row when "Clear all" was tapped; non-nil while the confirmation shows.
+    @State private var confirmClearUpTo: Int?
+    /// Rows up to this id are cleared, so a load that was already running can't bring them back.
+    @State private var clearedUpTo: Int?
 
     var body: some View {
         NavigationStack {
@@ -203,7 +228,7 @@ struct NotificationsView: View {
                         }
                     }
                 }
-                Section(header: Text("Recent activity").foregroundStyle(Theme.Colors.textMuted)) {
+                Section(header: activityHeader) {
                     if inbox.items.isEmpty { empty("No recent activity.") }
                     ForEach(inbox.items) { item in
                         row(title: item.title, subtitle: item.text, systemImage: item.systemImage,
@@ -231,6 +256,15 @@ struct NotificationsView: View {
             .navigationTitle("Notifications")
             .refreshable { await load() }
             .accessibilityIdentifier("notifications_list")
+            .confirmationDialog("Clear all notifications?",
+                                isPresented: Binding(get: { confirmClearUpTo != nil }, set: { if !$0 { confirmClearUpTo = nil } }),
+                                titleVisibility: .visible, presenting: confirmClearUpTo) { id in
+                Button("Clear all", role: .destructive) { Task { await clearAll(upTo: id) } }
+                    .accessibilityIdentifier("notifications_clear_all_confirm")
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("This can't be undone. Friend requests and group invites stay.")
+            }
         }
         .onAppear { Task { await load() } }
         // A new notification while this tab is showing: reload so the row appears (and is marked read).
@@ -244,7 +278,8 @@ struct NotificationsView: View {
     private func load() async {
         guard let me = session.userID else { loaded = true; return }
         do {
-            inbox = try await NotificationsAPI.load(userID: me)
+            let fresh = try await NotificationsAPI.load(userID: me)
+            inbox = clearedUpTo.map { fresh.clearing(upTo: $0) } ?? fresh
             error = nil
             loaded = true
             // Rule 4: viewing the list marks it read; the badge clears.
@@ -255,6 +290,39 @@ struct NotificationsView: View {
         } catch {
             self.error = AuthAPIError.from(error).userMessage
             loaded = true
+        }
+    }
+
+    /// Rule 7: optimistic; the rows come back with the error if the delete fails.
+    private func clearAll(upTo id: Int) async {
+        guard let me = session.userID else { return }
+        let cleared = inbox.items.filter { $0.id <= id }
+        let previous = clearedUpTo
+        clearedUpTo = id
+        inbox = inbox.clearing(upTo: id)
+        error = nil
+        do {
+            try await NotificationsAPI.clearAll(userID: me, upTo: id)
+            await badge.refresh()
+        } catch {
+            clearedUpTo = previous
+            inbox = inbox.restoring(cleared)
+            self.error = AuthAPIError.from(error).userMessage
+        }
+    }
+
+    private var activityHeader: some View {
+        HStack {
+            Text("Recent activity").foregroundStyle(Theme.Colors.textMuted)
+            Spacer()
+            if let newest = inbox.items.map(\.id).max() {
+                Button("Clear all") { confirmClearUpTo = newest }
+                    .font(Theme.body(Theme.FontSize.small, .semibold))
+                    .foregroundStyle(Theme.Colors.accent)
+                    .buttonStyle(.borderless)
+                    .textCase(nil)
+                    .accessibilityIdentifier("notifications_clear_all_button")
+            }
         }
     }
 

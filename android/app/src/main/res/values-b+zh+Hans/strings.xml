@@ -65,6 +65,8 @@
     <string name="choose_a_username">设置用户名</string>
     <string name="choose_photo">选择照片</string>
     <string name="choose_who_paid">请选择付款人。</string>
+    <string name="clear_all">全部清除</string>
+    <string name="clear_all_notifications">清除所有通知？</string>
     <string name="close">关闭</string>
     <string name="code_from_the_email">邮件中的验证码</string>
     <string name="comments">评论</string>
@@ -455,6 +457,7 @@
     <string name="there">朋友</string>
     <string name="this_cant_be_undone">此操作无法撤销</string>
     <string name="this_cant_be_undone_2">此操作无法撤销。</string>
+    <string name="this_cant_be_undone_friend_requests_and_group_invites_stay">此操作无法撤销。好友请求和群组邀请会保留。</string>
     <string name="this_expense_could_not_be_loaded">无法加载此支出。</string>
     <string name="this_group_has_no_expenses_yet">此群组还没有支出。</string>
     <string name="this_group_has_no_invite_link">此群组没有邀请链接。</string>
