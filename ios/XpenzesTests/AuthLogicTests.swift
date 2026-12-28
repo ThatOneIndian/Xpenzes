@@ -47,6 +47,15 @@ struct AuthGateTests {
         #expect(AuthGate.profileAfterFailedCheck(known: false, message: "x") == .failed("x"))
     }
 
+    @Test("rule 1.1: only the known account that is still signed in opens from the stored session")
+    func opensFromTheStoredSession() {
+        let alex = UUID()
+        #expect(AuthGate.opensAtOnce(stored: alex, known: alex.uuidString))
+        #expect(!AuthGate.opensAtOnce(stored: nil, known: alex.uuidString)) // signed out: still remembered
+        #expect(!AuthGate.opensAtOnce(stored: UUID(), known: alex.uuidString))
+        #expect(!AuthGate.opensAtOnce(stored: alex, known: nil))
+    }
+
     @Test("recovery overrides the tabs even with a profile")
     func recoveryOverridesMain() {
         #expect(AuthGate.route(initialized: true, hasSession: true, profile: .exists, recovery: .active) == .setNewPassword)

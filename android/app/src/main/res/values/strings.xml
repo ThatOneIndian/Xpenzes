@@ -48,6 +48,7 @@
     <string name="balances">Balances</string>
     <string name="be_respectful_no_harassment_threats_hate_speech_or_sexual_co">Be respectful. No harassment, threats, hate speech or sexual content.</string>
     <string name="before_you_continue">Before you continue</string>
+    <string name="biggest_expense">Biggest expense</string>
     <string name="block">Block</string>
     <string name="block_n">Block %1$s</string>
     <string name="block_n_2">Block %1$s?</string>
@@ -116,6 +117,7 @@
     <string name="couldnt_send">Couldn\'t Send</string>
     <string name="couldnt_send_your_report_try_again">Couldn\'t send your report. Try again.</string>
     <string name="couldnt_unblock_n_try_again">Couldn\'t unblock %1$s. Try again.</string>
+    <string name="couldnt_update_last_updated_n">Couldn\'t update. Last updated %1$s.</string>
     <string name="couldnt_update_your_comment">Couldn\'t update your comment.</string>
     <string name="couldnt_update_your_message">Couldn\'t update your message.</string>
     <string name="couldnt_update_your_reaction">Couldn\'t update your reaction.</string>
@@ -187,6 +189,7 @@
     <string name="friend_request_sent">Friend request sent!</string>
     <string name="friend_requests">Friend requests</string>
     <string name="friends">Friends</string>
+    <string name="from">From</string>
     <string name="full_name">Full name</string>
     <string name="fun_text">Fun</string>
     <string name="general">General</string>
@@ -198,9 +201,11 @@
     <string name="group_name">Group name</string>
     <string name="group_name_cannot_be_empty">Group name cannot be empty.</string>
     <string name="group_name_is_required">Group name is required.</string>
+    <string name="group_settings">Group settings</string>
     <string name="groups">Groups</string>
     <string name="harassment_or_bullying">Harassment or bullying</string>
     <string name="hate_speech">Hate speech</string>
+    <string name="highlights">Highlights</string>
     <string name="home">Home</string>
     <string name="home_currency">Home currency</string>
     <string name="how_n_likes_to_be_paid">How %1$s likes to be paid</string>
@@ -243,6 +248,9 @@
     <string name="mixed_currencies_settled_in_usd_n">Mixed currencies, settled in USD: %1$s</string>
     <string name="monthly">Monthly</string>
     <string name="more_options">More options</string>
+    <string name="most_expenses_added">Most expenses added</string>
+    <string name="most_n">Most: %1$s</string>
+    <string name="most_talked_about">Most talked about</string>
     <string name="move_down">Move down</string>
     <string name="move_up">Move up</string>
     <string name="must_be_at_least_n_characters">Must be at least %1$s characters.</string>
@@ -281,6 +289,8 @@
     <string name="n_paid_n2">%1$s paid · %2$s</string>
     <string name="n_paid_n2_n3">%1$s paid %2$s %3$s</string>
     <string name="n_pending_expenses_arent_counted_yet">%1$s pending expenses aren\'t counted yet.</string>
+    <string name="n_per_day_over_n2_days">%1$s per day over %2$s days</string>
+    <string name="n_per_person">%1$s per person</string>
     <string name="n_posted_a_settlement_payment_of_n2_with_you">%1$s posted a settlement payment of %2$s with you.</string>
     <string name="n_posted_a_settlement_payment_of_n2_with_you_in_n3">%1$s posted a settlement payment of %2$s with you in %3$s.</string>
     <string name="n_recorded_that_n2_paid_n3_4">%1$s recorded that %2$s paid %3$s %4$s</string>
@@ -346,6 +356,7 @@
     <string name="paid_in_full">Paid in full ✓</string>
     <string name="paid_n_record_it_below_so_your_balance_updates">Paid %1$s? Record it below so your balance updates.</string>
     <string name="paid_n_share_n2">Paid %1$s · Share %2$s</string>
+    <string name="paid_the_most">Paid the most</string>
     <string name="password">Password</string>
     <string name="password_changed">Password Changed</string>
     <string name="passwords_dont_match">Passwords Don\'t Match</string>
@@ -371,6 +382,7 @@
     <string name="plus_add_friend">+ Add Friend</string>
     <string name="plus_friend">+ Friend</string>
     <string name="preferences">Preferences</string>
+    <string name="priciest_day">Priciest day</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="profile">Profile</string>
     <string name="quoted_n">Quoted %1$s</string>
@@ -450,19 +462,22 @@
     <string name="something_went_wrong_2">Something went wrong.</string>
     <string name="something_went_wrong_please_try_again">Something went wrong. Please try again.</string>
     <string name="spam_or_scam">Spam or scam</string>
-    <string name="spending_summary">Spending summary</string>
+    <string name="spending_over_time">Spending over time</string>
+    <string name="spent_is_each_persons_share_paid_is_what_they_put_in_up_fron">Spent is each person\'s share. Paid is what they put in up front.</string>
+    <string name="spent_the_least">Spent the least</string>
+    <string name="spent_the_most">Spent the most</string>
     <string name="split">Split</string>
     <string name="split_changed">Split changed</string>
     <string name="split_expenses_not_friendships">split expenses, not friendships</string>
     <string name="split_remaining">Split remaining</string>
     <string name="split_tax_and_tip_equally">Split tax and tip equally</string>
+    <string name="stats">Stats</string>
     <string name="stop">Stop</string>
     <string name="stop_adding_n_every_month_past_expenses_stay">Stop adding \"%1$s\" every month? Past expenses stay.</string>
     <string name="stop_adding_n_every_week_past_expenses_stay">Stop adding \"%1$s\" every week? Past expenses stay.</string>
     <string name="stop_repeating">Stop Repeating</string>
     <string name="submission_error">Submission Error</string>
     <string name="success">Success</string>
-    <string name="summary">Summary</string>
     <string name="system_default">System default</string>
     <string name="take_photo">Take photo</string>
     <string name="tax">Tax</string>
@@ -502,6 +517,7 @@
     <string name="this_username_has_already_been_taken">This username has already been taken.</string>
     <string name="this_username_is_already_taken_by_another_user">This username is already taken by another user.</string>
     <string name="tip">Tip</string>
+    <string name="to">To</string>
     <string name="to_add_a_password_sign_out_and_use_forgot_password">To add a password, sign out and use “Forgot password?”.</string>
     <string name="to_change_your_password_go_to_settings_change_password_to_re">To change your password, go to Settings → Change password. To reset it instead, sign out first.</string>
     <string name="to_finalize_n">To finalize: %1$s</string>
@@ -537,6 +553,7 @@
     <string name="update">Update</string>
     <string name="update_error">Update Error</string>
     <string name="updated_n">Updated %1$s</string>
+    <string name="updating">Updating</string>
     <string name="use_only_letters_and_numbers">Use only letters and numbers.</string>
     <string name="use_only_letters_numbers_and">Use only letters, numbers, - and _.</string>
     <string name="use_these_amounts">Use these amounts</string>
@@ -581,6 +598,7 @@
     <string name="you_owe">You owe</string>
     <string name="you_owe_n">You owe %1$s</string>
     <string name="you_owe_n_2">you owe %1$s</string>
+    <string name="you_paid_n_your_share_n2">You paid %1$s · Your share %2$s</string>
     <string name="you_wont_be_able_to_sign_in_with_n_any_more">You won\'t be able to sign in with %1$s any more.</string>
     <string name="you_wont_see_their_messages_or_comments_and_neither_of_you_c">You won\'t see their messages or comments, and neither of you can send the other friend requests or direct messages. Shared expenses and balances stay. They won\'t be told.</string>
     <string name="youll_have_a_few_seconds_to_undo">You\'ll have a few seconds to undo.</string>

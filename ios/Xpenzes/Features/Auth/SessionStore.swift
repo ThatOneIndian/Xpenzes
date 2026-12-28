@@ -49,6 +49,22 @@ final class SessionStore {
         self.client = client
         self.defaults = defaults
         termsGate = TermsGate(defaults: defaults)
+        openFromStorage()
+    }
+
+    /// The profile check has run (or is running) for the current account.
+    @ObservationIgnored private var profileChecked = false
+
+    /// Rule 1.1: the account this device knows opens on the first frame, from the stored session. `start()`
+    /// then gets the same session and checks the profile behind the tabs. Not after a password reset was
+    /// interrupted (rule 9.5): `start()` signs that session out first.
+    private func openFromStorage() {
+        guard !defaults.bool(forKey: Self.recoveryPendingKey), let stored = client.auth.currentSession?.user,
+              AuthGate.opensAtOnce(stored: stored.id, known: defaults.string(forKey: Self.knownProfileKey)) else { return }
+        (userID, email, user) = (stored.id, stored.email, stored)
+        profile = .exists
+        checkTerms()
+        initialized = true
     }
 
     @ObservationIgnored private var startupCleanup: Task<Void, Never>?
@@ -87,16 +103,19 @@ final class SessionStore {
 
         guard let newUserID else {
             BalanceWidgetUpdater.shared.clear() // specs/balance-widget.md rule 5
+            SavedScreens.shared.clear() // specs/saved-data.md rule 5
             profile = .unknown
+            profileChecked = false
             return
         }
-        if userChanged || profile == .unknown {
+        if userChanged || !profileChecked || profile == .unknown {
             await checkProfile(for: newUserID)
         }
     }
 
     func checkProfile(for id: UUID? = nil) async {
         guard let id = id ?? userID else { return }
+        profileChecked = true
         struct Row: Decodable { let id: UUID }
         let known = defaults.string(forKey: Self.knownProfileKey) == id.uuidString
         profile = AuthGate.profileWhileChecking(known: known)

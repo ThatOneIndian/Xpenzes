@@ -122,7 +122,8 @@ fun AppRoot(session: SessionViewModel, prefs: PrefsViewModel, invites: InviteVie
     LaunchedEffect(route == AppRoute.Main, userId) { BlockStore.shared.start(userId.takeIf { route == AppRoute.Main }) }
 
     // Realtime events are missed while the app is in the background: count again on return.
-    LifecycleResumeEffect(badge) {
+    val reconnected by session.reconnects.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(badge, reconnected) {
         badge.refresh()
         onPauseOrDispose { }
     }
@@ -202,6 +203,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
     val prefs by prefsVm.prefs.collectAsStateWithLifecycle()
     val pendingInvite by invites.pending.collectAsStateWithLifecycle()
     val unread by badge.unread.collectAsStateWithLifecycle()
+    val reconnects by session.reconnects.collectAsStateWithLifecycle()
 
     // A tapped push (specs/notifications.md P5, P13): Notifications tab, the group's chat, or an expense.
     val pendingPush by PushRouter.pending.collectAsStateWithLifecycle()
@@ -299,6 +301,7 @@ private fun MainTabs(session: SessionViewModel, prefsVm: PrefsViewModel, invites
                         onOpenGroup = { openGroup(it.id, it.name) },
                         onCreateGroup = { navController.navigate("groups/create") },
                         onAddFriend = { navController.navigate(ADD_FRIEND_ROUTE) },
+                        reconnects = reconnects,
                     )
                 }
                 composable("groups/create") {

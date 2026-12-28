@@ -29,7 +29,7 @@ Build order (each is one vertical slice, iOS then Android):
 | 17 | [pay-links](pay-links.md) | none | ☐ | ☐ |
 | 18 | [pending-expenses](pending-expenses.md) | none | ☑ | ☑ |
 | 19 | [leave-group](leave-group.md) | none | ◐ built, not walked | ◐ built, not walked |
-| 20 | [group-summary](group-summary.md) | none | ☑ | ☑ |
+| 20 | [group-summary](group-summary.md) (Stats) | none | ☑ | ☑ |
 | 21 | [activity-log](activity-log.md) | none | ☑ | ☑ |
 | 22 | [reactions-mentions](reactions-mentions.md) | none | ◐ feature-tested, two-account walk not done | ◐ feature-tested, two-account walk not done |
 | 23 | [undo-delete](undo-delete.md) | none | ☑ | ☑ |
@@ -40,6 +40,7 @@ Build order (each is one vertical slice, iOS then Android):
 | 28 | [expense-notes](expense-notes.md) | none | ☑ | ☑ |
 | 29 | [multiple-payers](multiple-payers.md) | none | ☑ | ☑ |
 | 30 | [chat-photos](chat-photos.md) | none | ☑ | ☑ |
+| 31 | [saved-data](saved-data.md) (open with the last data) | none | ☑ | ☑ |
 | 34 | [chat-safety](chat-safety.md) (report, block, word filter, terms of use) | none | ◐ built, not walked | ◐ built, not walked |
 
 Legacy paths are relative to `legacy-expo/`.

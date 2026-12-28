@@ -22,7 +22,7 @@ widget, 3×2 cells by default, totals side by side.
    server itself: on iOS it is a separate process, and two processes refreshing one session can
    sign the user out.
 3. **When the snapshot is updated:**
-   1. Home shows totals that differ from the last ones it saved (including a home currency change).
+   1. Home shows freshly loaded totals (never saved ones, `saved-data.md` rule 6) that differ from the last ones it saved (including a home currency change).
    2. The app goes to the background while signed in (covers expenses added, edited or settled
       on other screens).
    3. In the background about once an hour while a widget is placed, when the system allows it.

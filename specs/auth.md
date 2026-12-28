@@ -30,7 +30,9 @@ Sign in, create a profile on first login, and route the user to the right place.
    1. Remember on the device the last account whose profile was found. For that account the tabs
       open at once and the check runs behind them (2026-12-26: it was a full round trip in front
       of every launch). The check finds no row → Create account. It can't run (offline) → stay in
-      the tabs, where each screen shows its own error and Try again.
+      the tabs, where each screen shows its saved data (`saved-data.md`) or its own error and Try again.
+      This doesn't wait for an expired sign-in token to be refreshed either: the tabs open for the
+      stored session's account, and requests wait for the new token (never sent without one).
    2. Any other account waits for the check, and a failed check shows the profile error.
 2. Routing gate (the terms of use come before the tabs, [chat-safety](chat-safety.md) rule 16): no session → Sign in. Session but no profile → Create account. Session and
    profile → tabs. Re-evaluate whenever auth state changes.
@@ -131,7 +133,7 @@ Screens: `sign_in_screen`, `forgot_password_screen`, `set_new_password_screen`,
 1. Fresh install → Sign in screen.
 2. Sign in with test user A (has a profile) → Home tab.
 3. Kill and relaunch → goes straight to Home.
-4. Sign out → Sign in screen.
+4. Sign out → Sign in screen. The same in airplane mode, and a relaunch stays on Sign in.
 5. Sign up with a new email → Create account → enter name + unique username → Home.
 6. Sign out → Forgot password → enter test user A's email → Send → confirmation shown,
    Resend disabled.
@@ -150,6 +152,9 @@ Screens: `sign_in_screen`, `forgot_password_screen`, `set_new_password_screen`,
   background, so they are off and `core/SessionLifecycle.kt` pauses the token refresh instead.
 - supabase-swift and supabase-kt emit no "password recovery" event for PKCE links, so both apps
   recognise `auth/reset` by path and track recovery themselves (a persisted flag implements 9.5).
+- Rule 6: supabase-kt's `signOut` keeps the session when the request can't be sent, even with scope
+  `LOCAL`, so Android clears it itself (`core/SignOut.kt`; fixed 2026-12-28: Sign out did nothing in
+  airplane mode). supabase-swift clears the session before it calls the server.
 - Sign-up returns the user whether or not email confirmation is required; the apps check for a
   session afterwards to decide between "signed in" and "check your email".
 - Not in this slice, wired up later: rule 6's push-token unregister (notifications slice),
