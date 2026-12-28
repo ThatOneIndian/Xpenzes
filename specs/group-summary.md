@@ -162,6 +162,6 @@ None.
 - [ ] iOS implemented, unit tests pass (CI), acceptance flow on simulator
 - [ ] Android implemented, unit tests pass (CI), acceptance flow on emulator
 - [ ] Screenshots of both attached to the PR
-- [ ] Stats (Beta 8) on iOS: fixture tests, acceptance steps 8-9
-- [ ] Stats (Beta 8) on Android: fixture tests, acceptance steps 8-9
+- [x] Stats (Beta 8) on iOS: fixture tests, acceptance steps 8-9 (simulator, 2026-12-28)
+- [x] Stats (Beta 8) on Android: fixture tests, acceptance steps 8-9 (emulator, 2026-12-28)
 - [x] Spec updated with anything learned

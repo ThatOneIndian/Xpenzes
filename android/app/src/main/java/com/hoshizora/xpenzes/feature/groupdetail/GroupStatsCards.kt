@@ -55,13 +55,17 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
+/** "Alex, Blair", or "Alex、Blair" in Japanese and Chinese. */
+internal fun names(ids: List<String>, nameOf: (String) -> String): String =
+    ids.joinToString(if (AppStrings.locale.language in setOf("ja", "zh")) "、" else ", ") { nameOf(it) }
+
 private class Highlight(val tag: String, @param:StringRes val label: Int, val value: String, val detail: String, val expenseId: Long? = null)
 
 /** specs/group-summary.md, "Highlights". Nothing at all when there are no rows. */
 @Composable
 internal fun StatsHighlights(stats: GroupStats, expenses: List<GroupExpense>, home: Currency, nameOf: (String) -> String, onOpenExpense: (Long) -> Unit) {
     fun people(tag: String, @StringRes label: Int, leader: GroupStats.Leader?) =
-        leader?.let { Highlight(tag, label, it.ids.joinToString { id -> nameOf(id) }, Money.format(it.amount, home)) }
+        leader?.let { Highlight(tag, label, names(it.ids, nameOf), Money.format(it.amount, home)) }
     fun description(id: Long) = expenses.firstOrNull { it.id == id }?.description.orEmpty()
     val rows = listOfNotNull(
         people("stats_spent_most", R.string.spent_the_most, stats.spentMost),
@@ -70,7 +74,7 @@ internal fun StatsHighlights(stats: GroupStats, expenses: List<GroupExpense>, ho
         stats.biggest?.let { Highlight("stats_biggest", R.string.biggest_expense, description(it.expenseId), Money.format(it.amount, home), it.expenseId) },
         stats.priciestDay?.let { Highlight("stats_priciest_day", R.string.priciest_day, dateFormatter().format(it.day), Money.format(it.amount, home)) },
         stats.mostAdded?.let {
-            Highlight("stats_most_added", R.string.most_expenses_added, it.ids.joinToString { id -> nameOf(id) },
+            Highlight("stats_most_added", R.string.most_expenses_added, names(it.ids, nameOf),
                 if (it.count == 1) str(R.string.s_1_expense) else str(R.string.n_expenses, it.count))
         },
         stats.mostTalked?.let { Highlight("stats_most_talked", R.string.most_talked_about, description(it.expenseId), strPlural(R.plurals.n_comments, it.count), it.expenseId) },
@@ -85,8 +89,8 @@ internal fun StatsHighlights(stats: GroupStats, expenses: List<GroupExpense>, ho
                 val tap = row.expenseId?.let { id -> Modifier.clickable { onOpenExpense(id) } } ?: Modifier
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().then(tap).heightIn(min = 48.dp).padding(vertical = 4.dp).testTag(row.tag)) {
-                    Text(str(row.label), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
-                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(1f)) {
+                    Text(str(row.label), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(1.2f)) {
                         Text(row.value, color = if (row.expenseId != null) XpenzesColors.accent else XpenzesColors.text, fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.End, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         Text(row.detail, color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)

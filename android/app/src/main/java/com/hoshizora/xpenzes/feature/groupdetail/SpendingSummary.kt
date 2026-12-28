@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -183,7 +184,8 @@ fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onOpenEx
         ) {
             Text(str(R.string.stats), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Scrolls sideways when large text makes the three wider than the screen.
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 SpendingSummary.Period.entries.forEach { option ->
                     val on = period == option
                     Text(
@@ -193,7 +195,7 @@ fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onOpenEx
                             SpendingSummary.Period.CUSTOM -> R.string.custom
                         }),
                         color = if (on) XpenzesColors.background else XpenzesColors.text, fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false,
                         modifier = Modifier.background(if (on) XpenzesColors.accent else XpenzesColors.fill, CircleShape)
                             .clickable { period = option }.semantics { selected = on }
                             .padding(horizontal = 14.dp, vertical = 8.dp).testTag("summary_period_${option.tag}"),
@@ -275,7 +277,7 @@ fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onOpenEx
                                     if (percent > 0) Box(Modifier.fillMaxWidth(percent / 100f).height(6.dp).background(c.color, CircleShape))
                                 }
                                 stats.categoryLeaders[row.id]?.let {
-                                    Text(str(R.string.most_n, it.ids.joinToString { id -> nameOf(id) }), color = XpenzesColors.textMuted,
+                                    Text(str(R.string.most_n, names(it.ids, nameOf)), color = XpenzesColors.textMuted,
                                         style = MaterialTheme.typography.labelSmall)
                                 }
                             }

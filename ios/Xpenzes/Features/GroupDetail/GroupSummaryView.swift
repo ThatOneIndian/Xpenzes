@@ -118,7 +118,8 @@ struct GroupSummarySheet: View {
 
     /// Two buttons (not a segmented Picker) so each period has its own accessibility ID.
     private func periodPicker(_ data: GroupDetailData) -> some View {
-        HStack(spacing: 4) {
+        // Scrolls sideways when large text makes the three wider than the screen.
+        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 4) {
             ForEach(SpendingSummary.Period.allCases) { option in
                 let on = period == option
                 let title: LocalizedStringKey = switch option {
@@ -131,14 +132,15 @@ struct GroupSummarySheet: View {
                     period = option
                 }
                     .font(Theme.body(Theme.FontSize.small, .semibold))
+                    .lineLimit(1).fixedSize()
                     .foregroundStyle(on ? Theme.Colors.background : Theme.Colors.text)
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(on ? Theme.Colors.accent : Theme.Colors.fill, in: Capsule())
                     .accessibilityIdentifier("summary_period_\(option.rawValue)")
                     .accessibilityAddTraits(on ? .isSelected : [])
             }
-            Spacer()
-        }
+        } }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Rule 8: from the group's oldest expense to today.
@@ -228,7 +230,7 @@ private struct SummaryCategoryRow: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack {
-                Image(systemName: category.systemImage).foregroundStyle(category.color).frame(width: 22)
+                Image(systemName: category.systemImage).foregroundStyle(category.color).frame(minWidth: 22)
                 Text(category.label).font(Theme.body(Theme.FontSize.body)).foregroundStyle(Theme.Colors.text)
                 Spacer()
                 Text(Money.format(amount, currency)).font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(Theme.Colors.text)

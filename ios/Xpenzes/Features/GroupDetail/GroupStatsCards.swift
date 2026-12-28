@@ -1,7 +1,10 @@
 import SwiftUI
 
 enum StatsText {
-    static func names(_ ids: [UUID], _ name: (UUID) -> String) -> String { ids.map(name).joined(separator: ", ") }
+    static func names(_ ids: [UUID], _ name: (UUID) -> String) -> String {
+        let cjk = ["ja", "zh"].contains(L10n.locale.language.languageCode?.identifier)
+        return ids.map(name).joined(separator: cjk ? "、" : ", ")
+    }
 
     static func date(_ day: Date) -> String {
         day.formatted(Date.FormatStyle().year().month(.abbreviated).day().locale(L10n.locale))
@@ -138,7 +141,7 @@ struct StatsTimelineCard: View {
                                 .fill(on ? Theme.Colors.accent : Theme.Colors.accent.opacity(0.4))
                                 .frame(height: max(2, height * CGFloat(percent(bar, of: highest)) / 100)) // layout only
                         }
-                        .frame(maxWidth: 40, minHeight: height, maxHeight: height)
+                        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
                         .contentShape(Rectangle())
                         .onTapGesture { picked = bar.day }
                         .accessibilityElement()
