@@ -54,6 +54,7 @@ stored as text, never as a number.
 4. Turn airplane mode off, pull to refresh → the line goes away.
 5. Home currency JPY: reopen → amounts are in ¥ from the start.
 6. Sign out, sign in as someone else → a spinner first, never the previous account's data.
+   The same when signing out in airplane mode (then online again to sign in).
 7. Leave the app closed for over an hour (the sign-in token expires), reopen → same as step 1.
 
 ## Fixtures

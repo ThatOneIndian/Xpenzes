@@ -63,6 +63,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { client.auth.signOut(SignOutScope.LOCAL) }
             prefs.edit { remove(RECOVERY_PENDING) }
             recovery.value = RecoveryState.NONE
+            SavedScreens.shared.clear()
         }
     }
 
@@ -261,6 +262,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             }
             prefs.edit { remove(RECOVERY_PENDING) }
             recovery.value = RecoveryState.NONE
+            // Here too: the status collector can be busy with a profile check and miss the signed-out moment.
+            SavedScreens.shared.clear()
         }
     }
 
