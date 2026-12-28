@@ -596,5 +596,11 @@
   "Most expenses added": ["いちばん多く追加した人", "添加支出最多", "新增支出最多"],
   "Most talked about": ["いちばん話題の支出", "讨论最多", "討論最多"],
   "Spending over time": ["支出の推移", "支出趋势", "支出趨勢"],
-  "Most: {1}": ["最多：{1}", "最多：{1}", "最多：{1}"]
+  "Most: {1}": ["最多：{1}", "最多：{1}", "最多：{1}"],
+  "Share as a picture": ["画像で共有", "分享为图片", "分享為圖片"],
+  "Share stats": ["統計を共有", "分享统计", "分享統計"],
+  "Show names": ["名前を表示", "显示姓名", "顯示姓名"],
+  "Show amounts": ["金額を表示", "显示金额", "顯示金額"],
+  "Made with Xpenzes": ["Xpenzesで作成", "由 Xpenzes 制作", "由 Xpenzes 製作"],
+  "Could not create the picture.": ["画像を作成できませんでした。", "无法创建图片。", "無法建立圖片。"]
 }

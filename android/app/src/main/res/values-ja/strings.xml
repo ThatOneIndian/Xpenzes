@@ -84,6 +84,7 @@
     <string name="copy">コピー</string>
     <string name="copy_link">リンクをコピー</string>
     <string name="could_not_create_the_csv_file">CSVファイルを作成できませんでした。</string>
+    <string name="could_not_create_the_picture">画像を作成できませんでした。</string>
     <string name="could_not_detect_any_readable_text_on_the_receipt_try_a_clea">レシートの文字を読み取れませんでした。明るい場所で鮮明な写真を撮り直してください。</string>
     <string name="could_not_load_the_receipt_photo">レシート写真を読み込めませんでした。</string>
     <string name="could_not_save_your_home_currency_please_try_again">基準通貨を保存できませんでした。もう一度お試しください。</string>
@@ -221,6 +222,7 @@
     <string name="link_expired">リンクの有効期限切れ</string>
     <string name="load_more">さらに読み込む</string>
     <string name="loading_earlier_messages">以前のメッセージを読み込み中…</string>
+    <string name="made_with_xpenzes">Xpenzesで作成</string>
     <string name="members">メンバー</string>
     <string name="merchant">店名</string>
     <string name="message">メッセージ</string>
@@ -422,12 +424,16 @@
     <string name="settlement_failed">精算に失敗しました</string>
     <string name="several_people">複数人</string>
     <string name="share">共有</string>
+    <string name="share_as_a_picture">画像で共有</string>
     <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">負担額は各自が負担する支出の分です。精算は含まれないため、借りている金額ではありません。</string>
+    <string name="share_stats">統計を共有</string>
     <string name="shares">口数</string>
     <string name="shares_must_be_numbers_from_0_to_1000">口数は0〜1000の数値で入力してください。</string>
     <string name="shares_scale_with_tax_so_they_add_up_to_the_total">各自の負担額は税に合わせて調整され、合計と一致します。</string>
     <string name="shopping">買い物</string>
     <string name="show_all">すべて表示</string>
+    <string name="show_amounts">金額を表示</string>
+    <string name="show_names">名前を表示</string>
     <string name="show_only_since_you_were_last_even">前回の精算以降のみ表示</string>
     <string name="shown_in_n">%1$sで表示</string>
     <string name="sign_in">サインイン</string>

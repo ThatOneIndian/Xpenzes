@@ -13,6 +13,7 @@ struct GroupSummarySheet: View {
     @State private var period: SpendingSummary.Period = .all
     /// Rule 8, both included; nil until Custom is first picked.
     @State private var customRange: ClosedRange<Date>?
+    @State private var showShare = false
 
     var body: some View {
         NavigationStack {
@@ -70,6 +71,17 @@ struct GroupSummarySheet: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+
+        if summary.count > 0 {
+            Button { showShare = true } label: {
+                Label("Share as a picture", systemImage: "square.and.arrow.up")
+                    .font(Theme.body(Theme.FontSize.small, .semibold)).foregroundStyle(Theme.Colors.accent)
+            }
+            .accessibilityIdentifier("stats_share_button")
+            .sheet(isPresented: $showShare) {
+                StatsShareSheet(data: data, summary: summary, stats: stats, currency: home)
+            }
         }
 
         if summary.count == 0 {

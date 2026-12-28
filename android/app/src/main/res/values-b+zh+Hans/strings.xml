@@ -84,6 +84,7 @@
     <string name="copy">复制</string>
     <string name="copy_link">复制链接</string>
     <string name="could_not_create_the_csv_file">无法创建 CSV 文件。</string>
+    <string name="could_not_create_the_picture">无法创建图片。</string>
     <string name="could_not_detect_any_readable_text_on_the_receipt_try_a_clea">无法识别收据上的文字。请在光线充足处拍一张更清晰的照片。</string>
     <string name="could_not_load_the_receipt_photo">无法加载收据照片。</string>
     <string name="could_not_save_your_home_currency_please_try_again">无法保存主要货币，请重试。</string>
@@ -221,6 +222,7 @@
     <string name="link_expired">链接已过期</string>
     <string name="load_more">加载更多</string>
     <string name="loading_earlier_messages">正在加载更早的消息…</string>
+    <string name="made_with_xpenzes">由 Xpenzes 制作</string>
     <string name="members">成员</string>
     <string name="merchant">商家</string>
     <string name="message">消息</string>
@@ -422,12 +424,16 @@
     <string name="settlement_failed">结算失败</string>
     <string name="several_people">多人</string>
     <string name="share">分享</string>
+    <string name="share_as_a_picture">分享为图片</string>
     <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">分摊额是每个人应承担的支出部分。不含结清，因此这不是任何人的欠款。</string>
+    <string name="share_stats">分享统计</string>
     <string name="shares">份数</string>
     <string name="shares_must_be_numbers_from_0_to_1000">份数必须是 0 到 1000 之间的数字。</string>
     <string name="shares_scale_with_tax_so_they_add_up_to_the_total">各人份额会随税费按比例调整，使总和等于总额。</string>
     <string name="shopping">购物</string>
     <string name="show_all">显示全部</string>
+    <string name="show_amounts">显示金额</string>
+    <string name="show_names">显示姓名</string>
     <string name="show_only_since_you_were_last_even">仅显示上次结清之后的记录</string>
     <string name="shown_in_n">以 %1$s 显示</string>
     <string name="sign_in">登录</string>

@@ -18,9 +18,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -172,6 +176,7 @@ fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onOpenEx
         val summary = SpendingSummary.compute(data.expenses, data.shares, members, since, home.decimals, until, toHome)
         summary to GroupStats.compute(data.expenses, data.shares, members, summary, since, until, home.decimals, zone, toHome)
     }
+    var sharing by rememberSaveable { mutableStateOf(false) }
     val nameOf = { id: String ->
         if (id == me) str(R.string.you)
         else data.members.firstOrNull { it.userId == id }?.firstName ?: str(R.string.former_member)
@@ -233,6 +238,13 @@ fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onOpenEx
                 )
             }
 
+            if (summary.count > 0) {
+                TextButton(onClick = { sharing = true }, modifier = Modifier.testTag("stats_share_button")) {
+                    Icon(Icons.Filled.Share, contentDescription = null, tint = XpenzesColors.accent)
+                    Text(str(R.string.share_as_a_picture), color = XpenzesColors.accent, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+
             if (summary.count == 0) {
                 Text(str(R.string.no_spending_in_this_period), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("summary_empty"))
@@ -288,6 +300,7 @@ fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onOpenEx
             Spacer(Modifier.height(8.dp))
         }
     }
+    if (sharing && summary.count > 0) StatsShareSheet(data, summary, stats, home) { sharing = false }
 }
 
 @Composable
