@@ -49,7 +49,7 @@ everyone at once, waits 31 days in a "Recently deleted" list, and is then gone f
    seconds instead of at once.
 
 ## Data
-Migration `20261228120000_deleted_groups.sql`. **It has to be live before an app with this feature ships.**
+Migration `20261228100000_deleted_groups.sql`. **It has to be live before an app with this feature ships.**
 
 - Every access rule asks `group_members`. `delete_group` therefore moves the group's membership rows to
   **`deleted_group_members`** (no client access) and stamps **`groups.deleted_at` / `deleted_by`**;

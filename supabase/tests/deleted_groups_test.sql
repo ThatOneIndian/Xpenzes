@@ -1,4 +1,4 @@
--- Tests for migrations/20261228120000_deleted_groups.sql. One transaction, ends in ROLLBACK.
+-- Tests for migrations/20261228100000_deleted_groups.sql. One transaction, ends in ROLLBACK.
 --
 --   supabase/tests/local/run.sh supabase/tests/deleted_groups_test.sql
 --

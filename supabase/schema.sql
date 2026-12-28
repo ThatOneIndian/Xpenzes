@@ -19,7 +19,7 @@
 -- migrations/20261222114500_group_archives.sql (group_archives; specs/archive-group.md) and
 -- migrations/20261222130000_chat_photos.sql (group_messages.photo_*, chat_photo_deletions, bucket
 -- chat-photos; specs/chat-photos.md), and
--- migrations/20261228120000_deleted_groups.sql (groups.deleted_at, deleted_group_members, get_deleted_groups,
+-- migrations/20261228100000_deleted_groups.sql (groups.deleted_at, deleted_group_members, get_deleted_groups,
 -- restore_group, file_purge_queue + cron; specs/deleted-groups.md).
 
 -- Extensions in use: pgcrypto, uuid-ossp, pg_net (extensions schema), pg_cron, supabase_vault.
@@ -66,7 +66,7 @@ create table public.groups (
   created_at timestamptz not null default now(),
   default_currency text not null default 'USD'       -- new expenses start in it (20261215140000, specs/group-currency.md)
     constraint groups_default_currency_valid check (default_currency in ('USD', 'JPY', 'EUR', 'GBP', 'TWD')),
-  deleted_at timestamptz,                             -- recently deleted (20261228120000, specs/deleted-groups.md)
+  deleted_at timestamptz,                             -- recently deleted (20261228100000, specs/deleted-groups.md)
   deleted_by uuid                                     -- no FK on purpose: a second one to profiles makes embeds ambiguous
 );
 create index idx_groups_deleted on public.groups (deleted_at) where deleted_at is not null;
@@ -262,7 +262,7 @@ create table public.group_archives (
 );
 create index idx_group_archives_user on public.group_archives (user_id);
 
--- Members of recently deleted groups (migration 20261228120000, specs/deleted-groups.md): delete_group moves
+-- Members of recently deleted groups (migration 20261228100000, specs/deleted-groups.md): delete_group moves
 -- the group_members rows here, restore_group moves them back. No client access. No foreign key to
 -- profiles, see groups.deleted_by.
 create table if not exists public.deleted_group_members (
@@ -438,7 +438,7 @@ create policy "Users create their own groups" on public.groups for insert to aut
 create policy "Owner updates group" on public.groups for update to authenticated
   using (created_by = (select auth.uid()) and deleted_at is null)
   with check (created_by = (select auth.uid()) and deleted_at is null);
--- no delete policy: delete_group only (20261228120000)
+-- no delete policy: delete_group only (20261228100000)
 -- column grant: authenticated may UPDATE only (name, description, invite_code, default_currency)
 
 -- group_members
@@ -644,7 +644,7 @@ create policy "Users remove noted chat photos" on storage.objects for delete to 
 -- request-fx-rates            45 5 * * *   select public.request_fx_rates()
 -- process-recurring-expenses  0 6 * * *    select public.store_fx_rates(); select public.process_recurring_expenses();
 -- flush-group-chat-pushes     * * * * *    select public.flush_group_chat_pushes()   (20261210140000)
--- purge-deleted-groups        30 6 * * *   select public.purge_deleted_groups(); select public.request_file_purge();   (20261228120000)
+-- purge-deleted-groups        30 6 * * *   select public.purge_deleted_groups(); select public.request_file_purge();   (20261228100000)
 
 -- ───────────────────────────── Triggers ─────────────────────────────
 -- create trigger notifications_send_push after insert on public.notifications
@@ -1537,7 +1537,7 @@ end;
 $function$;
 
 -- Paths a user may still delete from Storage after delete_group removed their membership
--- (migrations/20261126120000). Not written any more since 20261228120000 (file_purge_queue). No client access; read by _may_delete_receipt for the Storage policy.
+-- (migrations/20261126120000). Not written any more since 20261228100000 (file_purge_queue). No client access; read by _may_delete_receipt for the Storage policy.
 create table if not exists public.receipt_deletions (
   path text primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -1640,7 +1640,7 @@ grant execute on function public._may_remove_chat_photo(text) to authenticated;
 revoke execute on function public._may_read_chat_photo(text) from public, anon;
 grant execute on function public._may_read_chat_photo(text) to authenticated;
 
--- Recently deleted groups (migrations/20261228120000_deleted_groups.sql, specs/deleted-groups.md).
+-- Recently deleted groups (migrations/20261228100000_deleted_groups.sql, specs/deleted-groups.md).
 -- Returns no paths: the photos stay until the group is gone for good (the apps up to Beta 7 remove
 -- whatever is returned).
 create or replace function public.delete_group(p_group_id uuid)
