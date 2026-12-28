@@ -305,7 +305,7 @@ fun GroupDetailScreen(
     }
     cardMember?.let { m -> MemberCardSheet(m.userId, m.fullName, m.firstName) { cardMember = null } }
     if (showInviteFriends && userId != null) InviteFriendsSheet(userId, groupId, vm) { showInviteFriends = false }
-    if (showSummary && data != null) GroupSummarySheet(data, me, prefs,
+    if (showSummary && data != null) GroupSummarySheet(data, title, me, prefs,
         onOpenExpense = { id -> showSummary = false; selected = data.expenses.firstOrNull { it.id == id } }) { showSummary = false }
     if (showInviteLink && data != null) InviteLinkSheet(data, isOwner, vm) { showInviteLink = false }
     if (showActivity && data != null) com.hoshizora.xpenzes.feature.activity.ActivitySheet(data.info.id) { showActivity = false }

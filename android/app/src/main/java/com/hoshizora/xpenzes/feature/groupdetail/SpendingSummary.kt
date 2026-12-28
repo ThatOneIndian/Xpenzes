@@ -154,7 +154,9 @@ data class SpendingSummary(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onOpenExpense: (Long) -> Unit, onDismiss: () -> Unit) {
+fun GroupSummarySheet(
+    data: GroupDetailData, title: String, me: String?, prefs: Prefs, onOpenExpense: (Long) -> Unit, onDismiss: () -> Unit,
+) {
     var period by rememberSaveable { mutableStateOf(SpendingSummary.Period.ALL) }
     val home = prefs.homeCurrency
     val converter = prefs.converter
@@ -177,6 +179,7 @@ fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onOpenEx
         summary to GroupStats.compute(data.expenses, data.shares, members, summary, since, until, home.decimals, zone, toHome)
     }
     var sharing by rememberSaveable { mutableStateOf(false) }
+    var comparing by rememberSaveable { mutableStateOf(false) }
     val nameOf = { id: String ->
         if (id == me) str(R.string.you)
         else data.members.firstOrNull { it.userId == id }?.firstName ?: str(R.string.former_member)
@@ -243,6 +246,9 @@ fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onOpenEx
                     Icon(Icons.Filled.Share, contentDescription = null, tint = XpenzesColors.accent)
                     Text(str(R.string.share_as_a_picture), color = XpenzesColors.accent, modifier = Modifier.padding(start = 8.dp))
                 }
+                TextButton(onClick = { comparing = true }, modifier = Modifier.testTag("stats_compare_button")) {
+                    Text(str(R.string.compare_with_another_group), color = XpenzesColors.accent)
+                }
             }
 
             if (summary.count == 0) {
@@ -301,6 +307,7 @@ fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onOpenEx
         }
     }
     if (sharing && summary.count > 0) StatsShareSheet(data, summary, stats, home) { sharing = false }
+    if (comparing) CompareGroupsSheet(data, title, me, prefs) { comparing = false }
 }
 
 @Composable

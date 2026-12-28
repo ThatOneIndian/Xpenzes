@@ -51,6 +51,7 @@
     <string name="block_n">屏蔽%1$s</string>
     <string name="block_n_2">要屏蔽%1$s吗？</string>
     <string name="blocked_people">已屏蔽的人</string>
+    <string name="both_groups_spent_the_same">两个群组的支出相同。</string>
     <string name="by_category">按类别</string>
     <string name="by_person">按人</string>
     <string name="camera_access_needed">需要相机权限</string>
@@ -70,6 +71,7 @@
     <string name="choose_a_new_password_for_your_account">为你的账号设置新密码。</string>
     <string name="choose_a_password_thats_different_from_your_current_one">请选择与当前密码不同的密码。</string>
     <string name="choose_a_username">设置用户名</string>
+    <string name="choose_another_group">选择其他群组</string>
     <string name="choose_photo">选择照片</string>
     <string name="choose_who_paid">请选择付款人。</string>
     <string name="clear_all">全部清除</string>
@@ -78,6 +80,9 @@
     <string name="code_from_the_email">邮件中的验证码</string>
     <string name="comments">评论</string>
     <string name="comments_can_be_at_most_1000_characters">评论最多 1000 个字符。</string>
+    <string name="compare_groups">比较群组</string>
+    <string name="compare_n_with">选择要与%1$s比较的群组</string>
+    <string name="compare_with_another_group">与其他群组比较</string>
     <string name="complete_your_profile">完善个人资料</string>
     <string name="confirm_new_password">确认新密码</string>
     <string name="confirmation_needed">需要确认</string>
@@ -300,6 +305,7 @@
     <string name="n_recorded_that_n2_paid_n3_4">%1$s 记录了：%2$s 向 %3$s 支付了 %4$s</string>
     <string name="n_sent_a_friendly_reminder_you_owe_n2">%1$s 提醒你：你欠 %2$s。</string>
     <string name="n_sent_a_friendly_reminder_you_owe_n2_in_n3">%1$s 提醒你：你在“%3$s”中欠 %2$s。</string>
+    <string name="n_spent_n2_more">%1$s多花了%2$s。</string>
     <plurals name="n_unread_messages">
         <item quantity="other">%1$s 条未读消息</item>
     </plurals>
@@ -372,6 +378,8 @@
     <string name="pending">待定</string>
     <string name="pending_use_finalize_once_its_paid">待定。付款后请点击“确定”。</string>
     <string name="people_in_your_groups_wont_see_it_in_settle_up_any_more">群组里的人将不会再在结算页面看到它。</string>
+    <string name="per_day">日均</string>
+    <string name="per_person">人均</string>
     <string name="percentages_must_be_numbers_from_0_to_100">百分比必须是 0 到 100 之间的数字。</string>
     <string name="permission_denied">没有权限</string>
     <string name="photo">照片</string>
@@ -625,6 +633,7 @@
     <string name="your_profile_chat_messages_photos_comments_and_notes_are_del">你的个人资料、聊天消息、照片、评论和备注都会被删除。为了让大家的余额保持正确，共同支出会以“已删除的用户”的名义保留在群组中。你的好友关系将解除，没有其他成员的群组将被删除，你拥有的群组将转交给加入最久的成员。</string>
     <string name="your_share_of_this_months_expenses_will_show_up_here">你本月分摊的支出会显示在这里。</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">共同支出会保留，只是你和%1$s不再是好友。</string>
+    <string name="youre_not_in_any_other_groups_yet">你还没有加入其他群组。</string>
     <string name="youre_offline_messages_will_send_when_youre_back_online">你已离线。恢复联网后将发送消息。</string>
     <string name="youre_part_of_a_pending_expense_in_this_group_finalize_or_de">此群组中有一笔与你相关的待定支出。请先确定或删除它。</string>
     <string name="youre_sending_messages_too_fast_wait_a_moment_and_try_again">你发送消息太快了。请稍等片刻再试。</string>

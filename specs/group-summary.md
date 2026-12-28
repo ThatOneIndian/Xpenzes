@@ -4,7 +4,7 @@ Status: REVIEWED (2026-12-15). Owner picked it for Beta 6 (idea 7) and decided t
 expenses stay out of totals until finalized (`pending-expenses.md` rule 2).
 Beta 8 (2026-12-28): the screen becomes **Stats**, with the new stats and a custom date range (rules 8-20).
 The owner asked for it 2026-12-26; sharing as a picture is
-rules 21-25; still to come as its own slice: compare two groups.
+rules 21-25, comparing two groups is rules 26-30.
 Legacy reference: none (new). Builds on `home.md` (spending by category) and
 `pending-expenses.md` (stacked on PR 102).
 
@@ -27,6 +27,8 @@ with their share?", plus the fun facts: who spent the most, the priciest day, th
      apply "<x> per person" (`stats_per_person`) and "<x> per day over <n> days" (`stats_per_day`).
   - **Share as a picture** (`stats_share_button`), under the total card, when at least one expense is
     counted. Opens the share sheet below.
+  - **Compare with another group** (`stats_compare_button`), next to it under the same condition. Opens the
+    compare sheet below.
   - **Highlights** (`stats_highlights`): one row per stat, label on the left, names or the
     expense's description with the amount on the right: "Spent the most" (`stats_spent_most`),
     "Spent the least" (`stats_spent_least`), "Paid the most" (`stats_paid_most`), "Biggest expense"
@@ -53,7 +55,14 @@ with their share?", plus the fun facts: who spent the most, the priciest day, th
 - **Share sheet**, titled "Share stats": the picture as it will be sent (`stats_share_preview`),
   switches "Show names" (`stats_share_names`) and "Show amounts" (`stats_share_amounts`), both on at
   first, and a "Share" button (`stats_share_send`) that opens the system share sheet with a PNG.
-- No loading or error state of its own: it is computed from the group data the group screen
+- **Compare sheet**, titled "Compare groups":
+  1. First a list of my other groups (`compare_group_<groupId>`), then the archived ones under
+     "Archived (<n>)". None: "You're not in any other groups yet." (`compare_no_groups`).
+  2. Then the two groups side by side, this one on the left: the names, one line saying which spent more
+     (`compare_difference`), the rows of rule 28 (`compare_<row>`) and "By category"
+     (`compare_category_<categoryId>`). "Choose another group" (`compare_change`) goes back to the list.
+  3. A spinner while loading; an error shows its message and "Try again" (`compare_retry`).
+- Stats itself has no loading or error state of its own: it is computed from the group data the group screen
   already loaded, and it updates when that data refreshes (realtime, pull to refresh).
 
 ## Behavior
@@ -136,6 +145,18 @@ summed at full precision and rounded once for display.
     the app's light or dark mode, ignores the phone's text size (so it always fits), and is made on the
     device. If it can't be made: "Could not create the picture."
 
+### Compare two groups (Beta 8)
+26. **The other group** is any group I'm an accepted member of, 1:1 and archived groups included, except
+    this one. Its data loads when it is picked, and isn't kept. It is not live: open it again for new numbers.
+27. **Always all time**, whatever period Stats shows, because two groups rarely share one ("All time" under
+    the names). Both sides are in my home currency (rule 2) and count the same expenses as Stats (rule 1).
+28. **Rows:** Total spent (`compare_total`), Expenses (`compare_count`), Per person (`compare_per_person`,
+    rule 13), Per day (`compare_per_day`, rule 14), Biggest expense (`compare_biggest`, rule 17, the amount
+    only). "–" where the rule gives nothing for that group; the row goes when it gives nothing for both.
+29. **Difference:** "<name> spent <amount> more." from the rounded totals, or "Both groups spent the same."
+30. **By category:** every category either group used, biggest combined amount first, ties by category id. Zero
+    for a group that has none. Each bar is a whole percent of the biggest amount shown for any category on either side.
+
 ## Data
 No backend change. Reads what `GroupDetailAPI.load` already selects: `expenses` (with
 `is_pending` from PR 102, `exchange_rate_to_usd`), `expense_splits`, accepted `group_members`.
@@ -152,7 +173,10 @@ default is 1,000) would be counted short, here and on the group screen.
 `stats_date_from`, `stats_date_to`, `stats_mine`, `stats_per_person`, `stats_per_day`, `stats_highlights`,
 `stats_spent_most`, `stats_spent_least`, `stats_paid_most`, `stats_biggest`, `stats_priciest_day`,
 `stats_most_added`, `stats_most_talked`, `stats_timeline`, `stats_timeline_selected`,
-`stats_share_button`, `stats_share_preview`, `stats_share_names`, `stats_share_amounts`, `stats_share_send`
+`stats_share_button`, `stats_share_preview`, `stats_share_names`, `stats_share_amounts`, `stats_share_send`,
+`stats_compare_button`, `compare_group_<groupId>`, `compare_no_groups`, `compare_difference`, `compare_total`,
+`compare_count`, `compare_per_person`, `compare_per_day`, `compare_biggest`, `compare_category_<categoryId>`,
+`compare_change`, `compare_retry`
 
 ## Acceptance flow
 Group "Tokyo trip" with A (home USD), B and C:
@@ -173,6 +197,9 @@ Group "Tokyo trip" with A (home USD), B and C:
    along and "No spending in this period." shows.
 10. Share as a picture: the preview shows A by name, not "You". Show names off → the people rows go; Show
     amounts off → no money anywhere in the picture. Share → the system sheet has the same picture.
+11. Compare: with a second group "Osaka" holding one $20.00 food expense, compare Tokyo trip with it → both
+    totals, "Tokyo trip spent $89.50 more.", and Food & Drink with an amount on both sides. Archive Osaka →
+    it is still offered, under Archived.
 
 ## Fixtures
 `shared/fixtures/groupSummary.json`, function `SpendingSummary.compute(expenses, shares, members,
@@ -191,4 +218,6 @@ None.
 - [x] Stats (Beta 8) on Android: fixture tests, acceptance steps 8-9 (emulator, 2026-12-28)
 - [x] Share as a picture on iOS: unit tests, acceptance step 10 (simulator, 2026-12-28)
 - [x] Share as a picture on Android: unit tests, acceptance step 10 (emulator, 2026-12-28)
+- [ ] Compare two groups on iOS: unit tests, acceptance step 11
+- [ ] Compare two groups on Android: unit tests, acceptance step 11
 - [x] Spec updated with anything learned

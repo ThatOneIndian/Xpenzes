@@ -6,6 +6,8 @@ import SwiftUI
 struct GroupSummarySheet: View {
     let model: GroupDetailModel
     let me: UUID?
+    /// The group's name as its screen shows it.
+    let title: String
     /// An expense was tapped; the sheet closes itself.
     let onOpenExpense: (Int) -> Void
     @Environment(PrefsStore.self) private var prefs
@@ -14,6 +16,7 @@ struct GroupSummarySheet: View {
     /// Rule 8, both included; nil until Custom is first picked.
     @State private var customRange: ClosedRange<Date>?
     @State private var showShare = false
+    @State private var showCompare = false
 
     var body: some View {
         NavigationStack {
@@ -82,6 +85,12 @@ struct GroupSummarySheet: View {
             .sheet(isPresented: $showShare) {
                 StatsShareSheet(data: data, summary: summary, stats: stats, currency: home)
             }
+            Button { showCompare = true } label: {
+                Label("Compare with another group", systemImage: "arrow.left.arrow.right")
+                    .font(Theme.body(Theme.FontSize.small, .semibold)).foregroundStyle(Theme.Colors.accent)
+            }
+            .accessibilityIdentifier("stats_compare_button")
+            .sheet(isPresented: $showCompare) { CompareGroupsSheet(data: data, title: title, me: me) }
         }
 
         if summary.count == 0 {
