@@ -29,7 +29,16 @@ Everything about one group: balances, expenses, members, invites and group setti
 6. **Invite link + QR**: show link `https://hoshizora.app/xpenzes/join/<invite_code>` (`invite-links.md`)
    and its QR; copy;
    owner can reset (confirm first: "The current link and QR code will stop working").
-7. **Group settings**: owner can rename/edit description and delete the group.
+7. **Group settings**, a sheet opened from the top of the screen (not in direct groups):
+   - The owner opens it with **Edit** (`group_edit_button`), titled "Edit group": name, description,
+     currency and Save, then **Archive group** ([archive-group](archive-group.md)), **Leave group**
+     ([leave-group](leave-group.md)) and **Delete group**.
+   - Every other member opens it with a gear (`group_settings_button`, read out as "Group
+     settings"), titled "Group settings": only Archive group and Leave group.
+   - Nothing about the group itself is at the bottom of the expense list, so these are reachable
+     without scrolling (owner, 2026-12-28).
+   - Errors and confirmations show over the sheet. Archiving, leaving or deleting closes it and goes
+     back to Groups. If I become the owner while it's open, the owner's fields appear.
 8. **Recurring list + CSV export**: see `recurring-and-export.md`.
 
 ## Behavior
@@ -66,7 +75,7 @@ RPCs `delete_expense`, `delete_group`, `reset_group_invite`.
 `category_filter_<categoryId>`, `add_expense_button`, `expense_edit_button`,
 `expense_delete_button`, `expense_added_by_text`, `view_receipt_button`, `members_button`, `invite_friend_button`,
 `remove_member_button_<userId>`, `member_add_friend_button_<userId>`, `member_accept_friend_button_<userId>`, `member_friend_status_<userId>`, `join_friends_hint`, `join_friends_hint_dismiss`, `invite_link_text`, `invite_copy_button`,
-`invite_reset_button`, `invite_qr`, `group_edit_button`, `group_delete_button`, `invite_link_button`,
+`invite_reset_button`, `invite_qr`, `group_edit_button`, `group_settings_button`, `group_delete_button`, `invite_link_button`,
 `group_save_button`, `receipt_image`, `debt_row_<debtorId>_<creditorId>`, `member_<userId>`,
 `invite_<userId>` (in the invite-friends sheet)
 
@@ -80,5 +89,6 @@ RPCs `delete_expense`, `delete_group`, `reset_group_invite`.
 ## Parity checklist
 - [x] iOS: built; logic tests (search, chips, formula, permissions, QR) pass
 - [x] Android: built; the same logic tests pass
+- [ ] Archive and Leave in the settings sheet (Beta 8): walked on both platforms as owner and member
 - [ ] Acceptance flow 1-5 and screenshots with real data (needs accounts + a group)
 - [x] Spec updated

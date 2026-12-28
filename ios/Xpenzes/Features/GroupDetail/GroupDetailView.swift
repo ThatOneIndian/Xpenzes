@@ -25,9 +25,6 @@ struct GroupDetailView: View {
     @State private var showActivity = false
     /// Rule 5: right after joining by invite, suggest adding the members as friends (once).
     @State private var showJoinHint = false
-    /// leave-group.md: the confirmation, with rule 4's owner line when I own the group.
-    @State private var confirmLeave = false
-    @State private var leaveNewOwnerName: String?
     @State private var showSummary = false
 
     init(groupID: UUID, name: String?) {
@@ -115,7 +112,9 @@ struct GroupDetailView: View {
             .sheet(isPresented: $showSummary) { GroupSummarySheet(model: model, me: me) }
             .sheet(isPresented: $showInviteLink) { InviteLinkSheet(model: model, isOwner: isOwner) }
             .sheet(isPresented: $showActivity) { ActivitySheet(groupID: model.groupID) }
-            .sheet(isPresented: $showEdit) { EditGroupSheet(model: model) { router.backToGroups() } }
+            .sheet(isPresented: $showEdit) {
+                EditGroupSheet(model: model, isOwner: isOwner, title: title, recurring: $recurring) { router.backToGroups() }
+            }
             .confirmationDialog("Remove member", isPresented: .constant(memberToRemove != nil), presenting: memberToRemove) { member in
                 Button("Remove \(member.firstName)", role: .destructive) {
                     Task { await model.removeMember(member); memberToRemove = nil }
@@ -124,20 +123,8 @@ struct GroupDetailView: View {
             } message: { member in
                 Text("Remove \(member.fullName) from the group?")
             }
-            .alert("You can't leave yet", isPresented: .constant(model.leaveBlocker != nil)) {
-                Button("OK") { model.leaveBlocker = nil }
-            } message: { Text(model.leaveBlocker?.message ?? "") }
-            .confirmationDialog(String(localized: "Leave \(title)?", bundle: .ui), isPresented: $confirmLeave, titleVisibility: .visible) {
-                Button("Leave", role: .destructive) {
-                    Task { if await model.leave(userID: me) { router.backToGroups() } }
-                }
-                .accessibilityIdentifier("leave_group_confirm_button")
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(LeaveGroupLogic.confirmMessage(newOwnerName: leaveNewOwnerName,
-                                                    stopsRepeating: recurring.contains { $0.involves(me) }))
-            }
-            .alert("Something went wrong", isPresented: .constant(model.actionError != nil)) {
+            // The edit sheet shows its own: an alert can't open under a sheet.
+            .alert("Something went wrong", isPresented: .constant(model.actionError != nil && !showEdit)) {
                 Button("OK") { model.actionError = nil }
             } message: { Text(model.actionError ?? "") }
             .screenIdentifier("group_detail_screen")
@@ -188,6 +175,11 @@ struct GroupDetailView: View {
                 if isOwner {
                     Button("Edit") { showEdit = true }
                         .accessibilityIdentifier("group_edit_button")
+                } else {
+                    // Everyone else: the same sheet with only Archive and Leave.
+                    Button { showEdit = true } label: { Image(systemName: "gearshape") }
+                        .accessibilityLabel("Group settings")
+                        .accessibilityIdentifier("group_settings_button")
                 }
             }
         }
@@ -241,13 +233,6 @@ struct GroupDetailView: View {
                         .disabled(model.balancesUpdating)
                     RecurringSection(groupID: model.groupID, items: $recurring)
                     expensesSection(data)
-                    if !isDirect {
-                        VStack(spacing: 4) {
-                            if let archived = model.isArchived { archiveButton(archived: archived) }
-                            leaveButton(data)
-                        }
-                        .padding(.top, 12)
-                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 96)
@@ -270,51 +255,6 @@ struct GroupDetailView: View {
             .padding(20)
             .animation(.default, value: model.undoable)
         }
-    }
-
-    // MARK: Archive (specs/archive-group.md)
-
-    private func archiveButton(archived: Bool) -> some View {
-        Button {
-            Task { if await model.setArchived(!archived), !archived { router.backToGroups() } }
-        } label: {
-            HStack(spacing: 8) {
-                if model.savingArchived { ProgressView().tint(Theme.Colors.accent) }
-                if archived { Label("Unarchive group", systemImage: "tray.and.arrow.up") }
-                else { Label("Archive group", systemImage: "archivebox") }
-            }
-            .font(Theme.body(Theme.FontSize.body, .semibold))
-            .foregroundStyle(Theme.Colors.accent)
-            .frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .disabled(model.savingArchived)
-        .accessibilityIdentifier(archived ? "unarchive_group_button" : "archive_group_button")
-    }
-
-    // MARK: Leave (specs/leave-group.md)
-
-    private func leaveButton(_ data: GroupDetailData) -> some View {
-        Button(role: .destructive) {
-            switch model.leaveCheck(me: me) {
-            case .blocked(let blocker):
-                model.leaveBlocker = blocker
-            case .allowed(let newOwner):
-                leaveNewOwnerName = newOwner.flatMap { id in data.members.first { $0.userID == id }?.fullName }
-                confirmLeave = true
-            case nil:
-                break
-            }
-        } label: {
-            HStack(spacing: 8) {
-                if model.leaving { ProgressView().tint(Theme.Colors.danger) }
-                Label("Leave group", systemImage: "rectangle.portrait.and.arrow.right")
-            }
-            .font(Theme.body(Theme.FontSize.body, .semibold))
-            .foregroundStyle(Theme.Colors.danger)
-            .frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .disabled(model.leaving || model.balancesUpdating)
-        .accessibilityIdentifier("leave_group_button")
     }
 
     // MARK: Members (sub-slice 5)
@@ -916,16 +856,25 @@ private struct InviteLinkSheet: View {
     }
 }
 
-/// Sub-slice 7: owner renames / edits description / deletes the group.
+/// Sub-slice 7: the owner renames / edits description / deletes the group; every member archives it
+/// for themselves or leaves. Not used for direct groups.
 private struct EditGroupSheet: View {
     let model: GroupDetailModel
-    let onDeleted: () -> Void
+    let isOwner: Bool
+    let title: String
+    /// leave-group.md rule 4 warns when leaving stops one of these.
+    @Binding var recurring: [RecurringExpense]
+    /// Archived, left or deleted: the group's screen closes too.
+    let onGone: () -> Void
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var description = ""
     @State private var saving = false
     @State private var confirmDelete = false
+    /// leave-group.md: the confirmation, with rule 4's owner line when I own the group.
+    @State private var confirmLeave = false
+    @State private var leaveNewOwnerName: String?
     /// specs/group-currency.md rule 3; nil (row hidden) until loaded, or if it can't be (rule 7).
     @State private var currency: Currency?
 
@@ -933,45 +882,129 @@ private struct EditGroupSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
-                    XTextField(placeholder: "Group name", text: $name, id: "group_name_field").textInputAutocapitalization(.words)
-                    XTextField(placeholder: "Description", text: $description, id: "group_description_field")
-                        .textInputAutocapitalization(.sentences)
-                    if let current = currency {
-                        GroupCurrencyPicker(currency: Binding(get: { current }, set: { currency = $0 }))
-                    }
-                    PrimaryButton(title: "Save", id: "group_save_button", isLoading: saving) {
-                        Task {
-                            saving = true
-                            if await model.update(name: name, description: description, defaultCurrency: currency) { dismiss() }
-                            saving = false
+                    if isOwner {
+                        XTextField(placeholder: "Group name", text: $name, id: "group_name_field").textInputAutocapitalization(.words)
+                        XTextField(placeholder: "Description", text: $description, id: "group_description_field")
+                            .textInputAutocapitalization(.sentences)
+                        if let current = currency {
+                            GroupCurrencyPicker(currency: Binding(get: { current }, set: { currency = $0 }))
+                        }
+                        PrimaryButton(title: "Save", id: "group_save_button", isLoading: saving) {
+                            Task {
+                                saving = true
+                                if await model.update(name: name, description: description, defaultCurrency: currency) { dismiss() }
+                                saving = false
+                            }
                         }
                     }
-                    Button(role: .destructive) { confirmDelete = true } label: { Text("Delete group").foregroundStyle(Theme.Colors.danger) }
-                        .padding(.top, 24)
-                        .accessibilityIdentifier("group_delete_button")
+                    VStack(spacing: 4) {
+                        if let archived = model.isArchived { archiveButton(archived: archived) }
+                        leaveButton
+                        if isOwner { deleteButton }
+                    }
+                    .padding(.top, isOwner ? 24 : 0)
                 }
                 .padding(20)
             }
             .screenBackground()
-            .navigationTitle("Edit group")
+            .navigationTitle(isOwner ? "Edit group" : "Group settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() }.disabled(model.leaving) } }
+            // Stay open while leaving, so a refusal has somewhere to show.
+            .interactiveDismissDisabled(model.leaving)
             .onAppear {
                 name = model.data?.info.name ?? ""
                 description = model.data?.info.description ?? ""
             }
-            .task { if currency == nil { currency = await GroupCurrency.load(groupID: model.groupID) } }
+            // The group screen loads them only once their section scrolls into view.
+            .task { if let items = try? await RecurringAPI.list(groupID: model.groupID) { recurring = items } }
+            .task(id: isOwner) { if isOwner, currency == nil { currency = await GroupCurrency.load(groupID: model.groupID) } }
             .confirmationDialog("Delete this group?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete group", role: .destructive) {
                     Task {
                         if await model.deleteGroup(userID: session.userID) {
-                            dismiss()
-                            onDeleted()
+                            close()
                         }
                     }
                 }
             } message: { Text("All of its expenses and receipt photos are deleted for everyone. This can't be undone.") }
+            .alert("You can't leave yet", isPresented: .constant(model.leaveBlocker != nil)) {
+                Button("OK") { model.leaveBlocker = nil }
+            } message: { Text(model.leaveBlocker?.message ?? "") }
+            .confirmationDialog(String(localized: "Leave \(title)?", bundle: .ui), isPresented: $confirmLeave, titleVisibility: .visible) {
+                Button("Leave", role: .destructive) {
+                    Task { if await model.leave(userID: session.userID) { close() } }
+                }
+                .accessibilityIdentifier("leave_group_confirm_button")
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(LeaveGroupLogic.confirmMessage(newOwnerName: leaveNewOwnerName,
+                                                    stopsRepeating: recurring.contains { $0.involves(session.userID) }))
+            }
+            .alert("Something went wrong", isPresented: .constant(model.actionError != nil)) {
+                Button("OK") { model.actionError = nil }
+            } message: { Text(model.actionError ?? "") }
         }
+    }
+
+    private func close() {
+        dismiss()
+        onGone()
+    }
+
+    // MARK: Archive (specs/archive-group.md)
+
+    private func archiveButton(archived: Bool) -> some View {
+        Button {
+            Task { if await model.setArchived(!archived), !archived { close() } }
+        } label: {
+            HStack(spacing: 8) {
+                if model.savingArchived { ProgressView().tint(Theme.Colors.accent) }
+                if archived { Label("Unarchive group", systemImage: "tray.and.arrow.up") }
+                else { Label("Archive group", systemImage: "archivebox") }
+            }
+            .font(Theme.body(Theme.FontSize.body, .semibold))
+            .foregroundStyle(Theme.Colors.accent)
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .disabled(model.savingArchived)
+        .accessibilityIdentifier(archived ? "unarchive_group_button" : "archive_group_button")
+    }
+
+    // MARK: Leave (specs/leave-group.md)
+
+    private var leaveButton: some View {
+        Button(role: .destructive) {
+            switch model.leaveCheck(me: session.userID) {
+            case .blocked(let blocker):
+                model.leaveBlocker = blocker
+            case .allowed(let newOwner):
+                leaveNewOwnerName = newOwner.flatMap { id in model.data?.members.first { $0.userID == id }?.fullName }
+                confirmLeave = true
+            case nil:
+                break
+            }
+        } label: {
+            HStack(spacing: 8) {
+                if model.leaving { ProgressView().tint(Theme.Colors.danger) }
+                Label("Leave group", systemImage: "rectangle.portrait.and.arrow.right")
+            }
+            .font(Theme.body(Theme.FontSize.body, .semibold))
+            .foregroundStyle(Theme.Colors.danger)
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .disabled(model.leaving || model.balancesUpdating)
+        .accessibilityIdentifier("leave_group_button")
+    }
+
+    private var deleteButton: some View {
+        Button(role: .destructive) { confirmDelete = true } label: {
+            Label("Delete group", systemImage: "trash")
+                .font(Theme.body(Theme.FontSize.body, .semibold))
+                .foregroundStyle(Theme.Colors.danger)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .accessibilityIdentifier("group_delete_button")
     }
 }
 
