@@ -29,8 +29,9 @@ wired up, the theme, and fixture tests passing. No features yet.
   Values are in `legacy-expo/.env.local`.
 
 ## iOS (`ios/`)
-1. SwiftUI app target `Xpenzes`, plus a unit-test target. iPhone + iPad (legacy had
-   `supportsTablet: true`).
+1. SwiftUI app target `Xpenzes`, plus a unit-test target. iPhone only for the first
+   public release (2026-12-28): no iPad layout has been tested, and iPad support needs its own App Store
+   screenshots. An iPad runs the iPhone app in its compatibility window. (Legacy had `supportsTablet: true`.)
 2. Add `supabase-swift` via Swift Package Manager. One shared client.
 3. `Theme.swift` mirroring `shared/design/tokens.json`. Bundle Outfit and Cormorant Garamond
    fonts (OFL; download from Google Fonts) and register them in Info.plist.

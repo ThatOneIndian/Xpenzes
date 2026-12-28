@@ -67,6 +67,8 @@
     <string name="choose_a_username">Choose a username</string>
     <string name="choose_photo">Choose photo</string>
     <string name="choose_who_paid">Choose who paid.</string>
+    <string name="clear_all">Clear all</string>
+    <string name="clear_all_notifications">Clear all notifications?</string>
     <string name="close">Close</string>
     <string name="code_from_the_email">Code from the email</string>
     <string name="comments">Comments</string>
@@ -185,6 +187,7 @@
     <string name="group_name">Group name</string>
     <string name="group_name_cannot_be_empty">Group name cannot be empty.</string>
     <string name="group_name_is_required">Group name is required.</string>
+    <string name="group_settings">Group settings</string>
     <string name="groups">Groups</string>
     <string name="highlights">Highlights</string>
     <string name="home">Home</string>
@@ -213,6 +216,7 @@
     <string name="leave">Leave</string>
     <string name="leave_group">Leave group</string>
     <string name="leave_n">Leave %1$s?</string>
+    <string name="legal">Legal</string>
     <string name="light">Light</string>
     <string name="link_expired">Link expired</string>
     <string name="load_more">Load more</string>
@@ -361,6 +365,7 @@
     <string name="plus_friend">+ Friend</string>
     <string name="preferences">Preferences</string>
     <string name="priciest_day">Priciest day</string>
+    <string name="privacy_policy">Privacy policy</string>
     <string name="profile">Profile</string>
     <string name="quoted_n">Quoted %1$s</string>
     <string name="read_a_receipt_on_this_device_then_assign_items_to_people">Read a receipt on this device, then assign items to people.</string>
@@ -471,6 +476,7 @@
     <string name="there">there</string>
     <string name="this_cant_be_undone">This can\'t be undone</string>
     <string name="this_cant_be_undone_2">This can\'t be undone.</string>
+    <string name="this_cant_be_undone_friend_requests_and_group_invites_stay">This can\'t be undone. Friend requests and group invites stay.</string>
     <string name="this_expense_could_not_be_loaded">This expense could not be loaded.</string>
     <string name="this_group_has_no_expenses_yet">This group has no expenses yet.</string>
     <string name="this_group_has_no_invite_link">This group has no invite link.</string>

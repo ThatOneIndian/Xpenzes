@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -212,6 +214,10 @@ fun GroupDetailScreen(
                     if (isOwner) TextButton(onClick = { showEdit = true }, modifier = Modifier.testTag("group_edit_button")) {
                         Text(str(R.string.edit), color = XpenzesColors.accent)
                     }
+                    // Everyone else: the same sheet with only Archive and Leave.
+                    else IconButton(onClick = { showEdit = true }, modifier = Modifier.testTag("group_settings_button")) {
+                        Icon(Icons.Filled.Settings, contentDescription = str(R.string.group_settings), tint = XpenzesColors.accent)
+                    }
                 }
             }
             when (val phase = state.phase) {
@@ -267,41 +273,6 @@ fun GroupDetailScreen(
                     if (data.expenses.isEmpty()) item { Text(str(R.string.no_expenses_yet_add_the_first_one), color = XpenzesColors.textMuted) }
                     else if (state.visibleExpenses.isEmpty()) item { Text(str(R.string.no_expenses_match), color = XpenzesColors.textMuted) }
                     items(state.visibleExpenses, key = { it.id }) { e -> ExpenseRow(e, data.people, me) { selected = e } }
-                    // specs/archive-group.md
-                    val archived = state.archived
-                    if (!isDirect && archived != null) item {
-                        TextButton(
-                            // Archiving goes back to the Groups list, like leaving; unarchiving stays here.
-                            onClick = { vm.setArchived(!archived) { if (!archived) onDeleted() } },
-                            enabled = !state.savingArchived,
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp)
-                                .testTag(if (archived) "unarchive_group_button" else "archive_group_button"),
-                        ) {
-                            if (state.savingArchived) CircularProgressIndicator(color = XpenzesColors.accent, strokeWidth = 2.dp,
-                                modifier = Modifier.size(18.dp).padding(end = 4.dp))
-                            Text(if (archived) str(R.string.unarchive_group) else str(R.string.archive_group),
-                                color = XpenzesColors.accent, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                    if (!isDirect) item {
-                        TextButton(
-                            onClick = {
-                                when (val check = vm.leaveCheck(me)) {
-                                    is LeaveGroupLogic.Check.Blocked -> vm.showLeaveBlocker(check.blocker)
-                                    is LeaveGroupLogic.Check.Allowed -> confirmLeave = LeaveGroupLogic.confirmLines(
-                                        check.newOwner?.let { id -> data.members.firstOrNull { it.userId == id }?.fullName },
-                                        recurring.any { it.involves(me) })
-                                    null -> {}
-                                }
-                            },
-                            enabled = !state.leaving && !balancesUpdating,
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp).testTag("leave_group_button"),
-                        ) {
-                            if (state.leaving) CircularProgressIndicator(color = XpenzesColors.danger, strokeWidth = 2.dp,
-                                modifier = Modifier.size(18.dp).padding(end = 4.dp))
-                            Text(str(R.string.leave_group), color = XpenzesColors.danger, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
                 }
             }
         }
@@ -334,7 +305,22 @@ fun GroupDetailScreen(
         onOpenExpense = { id -> showSummary = false; selected = data.expenses.firstOrNull { it.id == id } }) { showSummary = false }
     if (showInviteLink && data != null) InviteLinkSheet(data, isOwner, vm) { showInviteLink = false }
     if (showActivity && data != null) com.hoshizora.xpenzes.feature.activity.ActivitySheet(data.info.id) { showActivity = false }
-    if (showEdit && data != null) EditGroupSheet(data, vm, userId, onDismiss = { showEdit = false }, onDeleted = { showEdit = false; onDeleted() })
+    // Leaving warns about repeating expenses, and their section loads only once it scrolls into view.
+    LaunchedEffect(showEdit) {
+        if (showEdit) runCatching { RecurringApi.list(groupId) }.onSuccess { recurring = it }
+    }
+    if (showEdit && data != null) EditGroupSheet(data, vm, userId, isOwner, state.archived, state.savingArchived,
+        leaving = state.leaving, balancesUpdating = balancesUpdating,
+        onLeave = {
+            when (val check = vm.leaveCheck(me)) {
+                is LeaveGroupLogic.Check.Blocked -> vm.showLeaveBlocker(check.blocker)
+                is LeaveGroupLogic.Check.Allowed -> confirmLeave = LeaveGroupLogic.confirmLines(
+                    check.newOwner?.let { id -> data.members.firstOrNull { it.userId == id }?.fullName },
+                    recurring.any { it.involves(me) })
+                null -> {}
+            }
+        },
+        onDismiss = { showEdit = false }, onGone = { showEdit = false; onDeleted() })
     settling?.let { d ->
         if (data != null) SettleUpSheet(d, groupId, title, data, me, prefs.rates,
             onSaved = { settling = null; vm.load() }, onDismiss = { settling = null })
@@ -363,7 +349,7 @@ fun GroupDetailScreen(
         AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { confirmLeave = null },
             title = { Text(str(R.string.leave_n, title)) },
             text = { Text(lines.joinToString("\n\n")) },
-            confirmButton = { TextButton(onClick = { confirmLeave = null; vm.leave(userId, onDeleted) },
+            confirmButton = { TextButton(onClick = { confirmLeave = null; vm.leave(userId) { showEdit = false; onDeleted() } },
                 modifier = Modifier.testTag("leave_group_confirm_button")) { Text(str(R.string.leave), color = XpenzesColors.danger) } },
             dismissButton = { TextButton(onClick = { confirmLeave = null }) { Text(str(R.string.cancel)) } })
     }
@@ -715,24 +701,49 @@ private fun InviteLinkSheet(data: GroupDetailData, isOwner: Boolean, vm: GroupDe
     )
 }
 
+/**
+ * Sub-slice 7: the owner renames / edits description / deletes the group; every member archives it
+ * for themselves or leaves. Not used for direct groups.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditGroupSheet(data: GroupDetailData, vm: GroupDetailViewModel, userId: String?, onDismiss: () -> Unit, onDeleted: () -> Unit) {
+private fun EditGroupSheet(
+    data: GroupDetailData, vm: GroupDetailViewModel, userId: String?, isOwner: Boolean,
+    /** null until it has been read; the button stays hidden (archive-group.md rule 9). */
+    archived: Boolean?, savingArchived: Boolean, leaving: Boolean, balancesUpdating: Boolean,
+    onLeave: () -> Unit, onDismiss: () -> Unit,
+    /** Archived or deleted: the group's screen closes too. */
+    onGone: () -> Unit,
+) {
     var name by rememberSaveable { mutableStateOf(data.info.name) }
     var description by rememberSaveable { mutableStateOf(data.info.description.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
     // specs/group-currency.md rule 3; null (row hidden) until loaded, or if it can't be (rule 7).
     var currency by remember { mutableStateOf<Currency?>(null) }
-    LaunchedEffect(data.info.id) { if (currency == null) currency = GroupCurrency.load(data.info.id) }
-    ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
-            Text(str(R.string.edit_group), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
-            XTextField(name, { name = it }, str(R.string.group_name), "group_name_field")
-            XTextField(description, { description = it }, str(R.string.description), "group_description_field")
-            currency?.let { current -> GroupCurrencyPicker(current) { currency = it } }
-            PrimaryButton(str(R.string.save), "group_save_button", { vm.update(name, description, currency, onDismiss) })
-            TextButton(onClick = { confirmDelete = true }, modifier = Modifier.padding(top = 16.dp).testTag("group_delete_button")) {
-                Text(str(R.string.delete_group), color = XpenzesColors.danger)
+    LaunchedEffect(data.info.id, isOwner) { if (isOwner && currency == null) currency = GroupCurrency.load(data.info.id) }
+    ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
+            Text(if (isOwner) str(R.string.edit_group) else str(R.string.group_settings),
+                color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
+            if (isOwner) {
+                XTextField(name, { name = it }, str(R.string.group_name), "group_name_field")
+                XTextField(description, { description = it }, str(R.string.description), "group_description_field")
+                currency?.let { current -> GroupCurrencyPicker(current) { currency = it } }
+                PrimaryButton(str(R.string.save), "group_save_button", { vm.update(name, description, currency, onDismiss) })
+            }
+            Column(Modifier.padding(top = if (isOwner) 12.dp else 0.dp)) {
+                // specs/archive-group.md: archiving goes back to the Groups list; unarchiving stays here.
+                if (archived != null) GroupActionButton(
+                    if (archived) str(R.string.unarchive_group) else str(R.string.archive_group), XpenzesColors.accent,
+                    if (archived) "unarchive_group_button" else "archive_group_button",
+                    enabled = !savingArchived, busy = savingArchived,
+                ) { vm.setArchived(!archived) { if (!archived) onGone() } }
+                // specs/leave-group.md
+                GroupActionButton(str(R.string.leave_group), XpenzesColors.danger, "leave_group_button",
+                    enabled = !leaving && !balancesUpdating, busy = leaving, onClick = onLeave)
+                if (isOwner) GroupActionButton(str(R.string.delete_group), XpenzesColors.danger, "group_delete_button") { confirmDelete = true }
             }
         }
     }
@@ -740,7 +751,16 @@ private fun EditGroupSheet(data: GroupDetailData, vm: GroupDetailViewModel, user
         onDismissRequest = { confirmDelete = false },
         title = { Text(str(R.string.delete_this_group)) },
         text = { Text(str(R.string.all_of_its_expenses_and_receipt_photos_are_deleted_for_every)) },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteGroup(userId, onDeleted) }) { Text(str(R.string.delete_group), color = XpenzesColors.danger) } },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteGroup(userId, onGone) }) { Text(str(R.string.delete_group), color = XpenzesColors.danger) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(str(R.string.cancel)) } },
     )
+}
+
+/** A full-width text button in the edit sheet, with progress while [busy]. */
+@Composable
+private fun GroupActionButton(text: String, color: Color, tag: String, enabled: Boolean = true, busy: Boolean = false, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) {
+        if (busy) CircularProgressIndicator(color = color, strokeWidth = 2.dp, modifier = Modifier.size(18.dp).padding(end = 4.dp))
+        Text(text, color = color, fontWeight = FontWeight.SemiBold)
+    }
 }

@@ -66,6 +66,8 @@
     <string name="choose_a_username">设置用户名</string>
     <string name="choose_photo">选择照片</string>
     <string name="choose_who_paid">请选择付款人。</string>
+    <string name="clear_all">全部清除</string>
+    <string name="clear_all_notifications">清除所有通知？</string>
     <string name="close">关闭</string>
     <string name="code_from_the_email">邮件中的验证码</string>
     <string name="comments">评论</string>
@@ -184,6 +186,7 @@
     <string name="group_name">群组名称</string>
     <string name="group_name_cannot_be_empty">群组名称不能为空。</string>
     <string name="group_name_is_required">群组名称为必填项。</string>
+    <string name="group_settings">群组设置</string>
     <string name="groups">群组</string>
     <string name="highlights">亮点</string>
     <string name="home">首页</string>
@@ -212,6 +215,7 @@
     <string name="leave">退出</string>
     <string name="leave_group">退出群组</string>
     <string name="leave_n">退出%1$s？</string>
+    <string name="legal">法律信息</string>
     <string name="light">浅色</string>
     <string name="link_expired">链接已过期</string>
     <string name="load_more">加载更多</string>
@@ -358,6 +362,7 @@
     <string name="plus_friend">+ 好友</string>
     <string name="preferences">偏好设置</string>
     <string name="priciest_day">花费最多的一天</string>
+    <string name="privacy_policy">隐私政策</string>
     <string name="profile">个人资料</string>
     <string name="quoted_n">报价 %1$s</string>
     <string name="read_a_receipt_on_this_device_then_assign_items_to_people">在本设备上识别收据，然后把项目分配给成员。</string>
@@ -468,6 +473,7 @@
     <string name="there">朋友</string>
     <string name="this_cant_be_undone">此操作无法撤销</string>
     <string name="this_cant_be_undone_2">此操作无法撤销。</string>
+    <string name="this_cant_be_undone_friend_requests_and_group_invites_stay">此操作无法撤销。好友请求和群组邀请会保留。</string>
     <string name="this_expense_could_not_be_loaded">无法加载此支出。</string>
     <string name="this_group_has_no_expenses_yet">此群组还没有支出。</string>
     <string name="this_group_has_no_invite_link">此群组没有邀请链接。</string>
