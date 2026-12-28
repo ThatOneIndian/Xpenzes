@@ -53,20 +53,44 @@ enum ReceiptLogic {
     static let tipKeywords = #"\b(tip|gratuity|service\s*charge|auto\s*grat|srv\s*chg)\b"#
     static let ignoreKeywords = #"\b(visa|mastercard|amex|discover|debit|credit|cash|change|tender|tendered|card\s*#|auth\s*code|approval|aid\s*:|tvr\s*:|thank\s*you|welcome|customer\s*copy|merchant\s*copy|server\s*:|table\s*:|guests?\s*:|check\s*#|order\s*#|receipt\s*#|trans\s*#|terminal|tel\s*:|phone|www\.|http|cashier|register|points|balance|savings|you\s*saved|discount\s*total)\b"#
     static let decimalPriceEnd = #"^(.*?)\s+[$€£¥]?\s*(\d{1,5}(?:,\d{3})*\.\d{2})\s*[A-Z%]?$"#
-    static let jpyPriceEnd = #"^(.*?)\s+[¥$]?\s*(\d{2,6}(?:,\d{3})*|\d{1,3},\d{3})\s*[A-Z*]?$"#
+    static let jpyPriceEnd = #"^(.*?)(?:\s+[¥\\$*#Y]?|[¥\\])\s*(\d{2,6}(?:,\d{3})*|\d{1,3},\d{3})\s*円?\s*[A-Z*※]?[\s()※軽内外込抜税]*$"#
 
-    /// NT$/NTD/TWD/新台幣 -> TWD, ¥/JPY/円 -> JPY, € -> EUR, £ -> GBP, else USD (rule 4).
+    // Japanese receipts (spec rule 4a). No \b: Japanese has no spaces between words.
+    static let jaSubtotal = #"小計|税抜(?:合計|計|金額)"#
+    static let jaNoise = #"対象|点数|ポイント|番号|預|お?釣(?:り|銭)|^お?釣$|残高|(?:値引|割引|クーポン)(?!後)"#
+    static let jaIncludedTax = #"(?:内|うち)\s*(?:消費)?税"#
+    static let jaTaxSum = #"税(?:額)?等?合計"#
+    static let jaTax = #"消費税|外税|税額"#
+    static let jaTip = #"サービス料|奉仕料"#
+    static let jaTotal = #"合計|総計|総額|会計|請求(?:金)?額|お買上げ?(?:計|額|金額)|現計|税込計"#
+    static let jaIgnore = #"現金|クレジット|カード(?:支?払|決済|計)|^カード$|電子マネー|支払|領収|レシート|レジ(?!袋)|取引|伝票|担当|責任者|会員|客数|人数|電話|交通系|paypay|suica|pasmo|nanaco|waon|quicpay|楽天ペイ|d払い"#
+    static let jaUnitLine = #"^(?:単価|数量|@)"#
+    static let jaLooseThousands = #"(?<!\d)(\d{1,3})\s?[,.]\s?(\d{3})(?!\d)"#
+    static let jaReceipt = #"合計|小計|消費税|税込|領収|お釣|\d\s?円"#
+    static let jaHeading = #"領収[書証]|納品書|レシート|明細|いらっしゃい|ありがとう|電話|〒|\d年\d{1,2}月"#
+
+    /// NT$/NTD/TWD/新台幣 -> TWD, ¥/JPY/円 -> JPY, € -> EUR, £ -> GBP, Japanese text -> JPY, else USD (rule 4).
     static func detectCurrency(_ text: String) -> Currency {
         if test(#"NT\$|\bNTD\b|\bTWD\b|新[台臺]幣"#, text, caseInsensitive: false) { return .twd }
-        if test(#"¥|\bJPY\b|円"#, text, caseInsensitive: false) { return .jpy }
+        if test(#"[¥￥]|\bJPY\b|円|\\(?=\d)"#, text, caseInsensitive: false) { return .jpy }
         if test(#"€|\bEUR\b"#, text, caseInsensitive: false) { return .eur }
         if test(#"£|\bGBP\b"#, text, caseInsensitive: false) { return .gbp }
+        // No currency sign at all: Japanese text without dollar-like prices is yen.
+        if test(#"消費税|[\x{3041}-\x{30FA}]"#, text, caseInsensitive: false), !test(#"\$|\d\.\d{2}(?!\d)"#, text, caseInsensitive: false) { return .jpy }
         return .usd
     }
 
     /// Spec rule 2: re-run OCR in Japanese when the text has ¥, 円 or kana.
     static func looksJapanese(_ text: String) -> Bool {
-        test(#"[¥円\x{3040}-\x{30FF}]"#, text, caseInsensitive: false)
+        test(#"[¥￥円\x{3040}-\x{30FF}]"#, text, caseInsensitive: false)
+    }
+
+    /// Spec rule 2: which OCR result to parse. The Latin pass often misreads the yen sign, so the Japanese
+    /// text also wins when it reads like a Japanese receipt by itself.
+    static func pickText(latin: String, japanese: String) -> String {
+        if japanese.isEmpty || detectCurrency(latin) == .twd { return latin }
+        let kana = japanese.unicodeScalars.filter { (0x3041...0x30FA).contains($0.value) }.count
+        return looksJapanese(latin) || test(jaReceipt, japanese) || kana >= 5 ? japanese : latin
     }
 
     private static func priceValue(_ raw: String, jpy: Bool) -> Decimal {
@@ -81,20 +105,25 @@ enum ReceiptLogic {
         let currency = detectCurrency(rawText)
         // Whole-unit currencies (JPY, TWD) also accept prices without decimals.
         let jpy = currency.decimals == 0
-        let lines = rawText.components(separatedBy: .newlines)
+        // Yen receipts mix full-width digits and half-width kana: NFKC makes "￥１，２００" "¥1,200" and "ﾊﾟﾝ" "パン".
+        let text = currency == .jpy ? rawText.precomposedStringWithCompatibilityMapping : rawText
+        let lines = text.components(separatedBy: .newlines)
             // "NT$250" -> "$250", so the price patterns read Taiwan prices.
             .map { replace(#"\t+"#, in: $0, with: "   ").replacingOccurrences(of: "NT$", with: "$").trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
+            // OCR splits wide digits: "¥ 3, 162" and "¥3.162" are 3,162.
+            .map { currency == .jpy ? replace(jaLooseThousands, in: $0, with: "$1,$2") : $0 }
 
         var merchant = ""
         for line in lines.prefix(6) {
             let candidate = replace(#"[*#=_~-]+"#, in: line).trimmingCharacters(in: .whitespaces)
-            if candidate.count >= 3, candidate.count <= 40,
+            if candidate.count >= (test(#"[\x{3041}-\x{30FA}\x{4E00}-\x{9FFF}]"#, candidate) ? 2 : 3), candidate.count <= 40,
                !test(#"^\d+$"#, candidate),
                !test(#"\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}"#, candidate),
                !test(#"\d{3}[\-.\s]\d{3}[\-.\s]\d{4}"#, candidate),
                !test(#"\b(st|ave|rd|blvd|dr|ln|way|suite|ste|fl|floor|tel|phone|receipt|welcome)\b"#, candidate),
-               !test(decimalPriceEnd, candidate) {
+               !test(decimalPriceEnd, candidate), !test(jaHeading, candidate),
+               !(currency == .jpy && test(jpyPriceEnd, candidate)) {
                 merchant = candidate
                 break
             }
@@ -104,9 +133,22 @@ enum ReceiptLogic {
         var tax: Decimal = 0, tip: Decimal = 0, total: Decimal = 0, subtotal: Decimal = 0
         let limit: Decimal = jpy ? 500_000 : 10_000
 
+        var totalLabel = ""
+        // The last line without a price: the product name when the price is on its "単価" (unit price) line.
+        var product: String?
         for line in lines {
-            guard let match = groups(decimalPriceEnd, line) ?? (jpy ? groups(jpyPriceEnd, line) : nil) else { continue }
+            let unitLine = test(jaUnitLine, line)
+            if unitLine, !line.contains("¥"), !line.contains("円") { continue }
+            guard let match = groups(decimalPriceEnd, line) ?? (jpy ? groups(jpyPriceEnd, line) : nil) else {
+                if !unitLine, line.count > 1 { product = line.components(separatedBy: "   ").first?.trimmingCharacters(in: .whitespaces) }
+                continue
+            }
             var label = match[1].trimmingCharacters(in: .whitespaces)
+            if unitLine {
+                // "単価 170円" alone is a price per unit, not an amount.
+                guard label.contains(where: \.isNumber) else { continue }
+                label = product ?? label
+            }
             let price = priceValue(match[2], jpy: jpy)
             guard price > 0, price <= limit else { continue }
 
@@ -119,6 +161,14 @@ enum ReceiptLogic {
             label = replace(#"\s*@\s*[$€£¥]?\d+(\.\d{2})?$"#, in: label).trimmingCharacters(in: .whitespaces)
             guard label.count >= 2 else { continue }
 
+            if test(jaSubtotal, label) { subtotal = price; continue }
+            if test(jaNoise, label) || test(jaIncludedTax, label) { continue }
+            if test(jaTaxSum, label) { tax = max(tax, price); continue }
+            if test(jaTax, label) { tax += price; continue }
+            if test(jaTip, label) { tip += price; continue }
+            if test(jaTotal, label) { if price >= total { total = price; totalLabel = label }; continue }
+            if test(jaIgnore, label) { continue }
+
             if test(subtotalKeywords, label) { subtotal = price; continue }
             if test(taxKeywords, label) { tax = Money.round(tax + price, to: currency); continue }
             if test(tipKeywords, label) {
@@ -127,18 +177,22 @@ enum ReceiptLogic {
                 tip = Money.round(tip + price, to: currency)
                 continue
             }
-            if test(totalKeywords, label) { if price >= total { total = price }; continue }
+            if test(totalKeywords, label) { if price >= total { total = price; totalLabel = label }; continue }
             if test(ignoreKeywords, label) { continue }
             if test(#"^\d+[\-/\s:]\d+"#, label) || test(#"^[\d\s#*\-]+$"#, label) { continue }
 
             items.append(ReceiptItem(name: quantity > 1 ? "\(quantity)x \(label)" : label, price: price))
         }
 
+        // Only the total was readable: one item for the whole amount, so the receipt can still be split.
+        if items.isEmpty, total > tax + tip { items.append(ReceiptItem(name: merchant.isEmpty ? totalLabel : merchant, price: total - tax - tip)) }
         let itemsSum = items.reduce(Decimal(0)) { $0 + $1.price }
         if tax == 0, total > itemsSum + tip, subtotal > 0, abs(subtotal - itemsSum) < Decimal(string: "0.05")! {
             let inferred = total - subtotal - tip
             if inferred > 0, inferred < subtotal * Decimal(string: "0.25")! { tax = Money.round(inferred, to: currency) }
         }
+        // Tax already inside the prices, or printed twice: never add more than the total leaves room for.
+        if currency == .jpy, tax > 0, total >= itemsSum + tip, total < itemsSum + tip + tax { tax = total - itemsSum - tip }
         if total <= 0 { total = Money.round(itemsSum + tax + tip, to: currency) }
         return ScannedReceipt(merchant: merchant, items: items, tax: tax, tip: tip, total: total, currency: currency)
     }

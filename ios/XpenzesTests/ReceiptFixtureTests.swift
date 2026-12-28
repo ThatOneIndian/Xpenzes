@@ -33,6 +33,7 @@ struct ReceiptFixtureTests {
         }
         struct Rows: Decodable { let name: String; let lines: [Line]; let expected: String }
         let parseReceiptText: [Parse]
+        let parseJapaneseReceiptText: [Parse]
         let calculateMemberSplits: [SplitCase]
         let rowsFromOcrLines: [Rows]
     }
@@ -41,7 +42,7 @@ struct ReceiptFixtureTests {
     private func d(_ s: String) -> Decimal { Money.parse(s)! }
 
     @Test func parseReceiptText() {
-        for c in file.parseReceiptText {
+        for c in file.parseReceiptText + file.parseJapaneseReceiptText {
             let r = ReceiptLogic.parse(c.text)
             #expect(r.merchant == c.expected.merchant, "\(c.name): merchant")
             #expect(r.items.map(\.name) == c.expected.items.map { $0[0] }, "\(c.name): item names")
