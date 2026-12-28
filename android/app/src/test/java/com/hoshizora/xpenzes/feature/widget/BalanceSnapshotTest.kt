@@ -64,8 +64,8 @@ class BalanceSnapshotTest {
     @Test fun todayFollowsThePhonesTimeZone() {
         val snapshot = BalanceSnapshot(totals, at) // 15:45 in Tokyo
         val tokyo = ZoneId.of("Asia/Tokyo")
-        assertTrue(snapshot.isFromToday(Instant.parse("2026-12-08T14:59:00Z"), tokyo))
-        assertFalse(snapshot.isFromToday(Instant.parse("2026-12-08T15:00:00Z"), tokyo))
-        assertTrue(snapshot.isFromToday(Instant.parse("2026-12-08T15:00:00Z"), ZoneId.of("UTC")))
+        assertTrue(isSameDay(snapshot.updatedAt, Instant.parse("2026-12-08T14:59:00Z"), tokyo))
+        assertFalse(isSameDay(snapshot.updatedAt, Instant.parse("2026-12-08T15:00:00Z"), tokyo))
+        assertTrue(isSameDay(snapshot.updatedAt, Instant.parse("2026-12-08T15:00:00Z"), ZoneId.of("UTC")))
     }
 }

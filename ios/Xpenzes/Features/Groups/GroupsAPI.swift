@@ -14,7 +14,7 @@ enum Invite {
     }
 }
 
-struct GroupSummary: Identifiable, Equatable, Sendable {
+struct GroupSummary: Identifiable, Equatable, Codable, Sendable {
     let id: UUID
     let name: String
     let isDirect: Bool
@@ -36,7 +36,29 @@ extension String {
     }
 }
 
+/// Everything the Groups list loads, and what is saved for the next start (specs/saved-data.md).
+struct GroupsData: Equatable, Codable, Sendable {
+    var groups: [GroupSummary] = []
+    var debts: [PairDebt] = []
+    /// archive-group.md. nil: couldn't be read (rule 9).
+    var archivedIDs: Set<UUID>?
+    /// deleted-groups.md rule 8. nil: couldn't be read. Not saved: the days left would be old.
+    var deleted: [DeletedGroup]?
+
+    private enum CodingKeys: String, CodingKey { case groups, debts, archivedIDs }
+}
+
 enum GroupsAPI {
+    static func load(userID: UUID) async throws -> GroupsData {
+        try await Backend.requireSession()
+        async let groups = myGroups(userID: userID)
+        async let debts = BalancesAPI.pairDebts()
+        // Best effort (archive-group.md rule 9, deleted-groups.md rule 8).
+        async let archived = try? GroupArchiveAPI.archivedIDs()
+        async let deleted = try? DeletedGroupsAPI.list()
+        return GroupsData(groups: try await groups, debts: try await debts, archivedIDs: await archived, deleted: await deleted)
+    }
+
     /// Accepted groups. Direct (1:1) groups are named "You & <friend's first name>".
     static func myGroups(userID: UUID) async throws -> [GroupSummary] {
         struct MemberRow: Decodable {

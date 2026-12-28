@@ -239,7 +239,7 @@ fun GroupDetailScreen(
                                 modifier = Modifier.weight(1f).testTag("group_title"))
                             // specs/group-summary.md
                             TextButton(onClick = { showSummary = true }, modifier = Modifier.testTag("group_summary_button")) {
-                                Text(str(R.string.summary), color = XpenzesColors.accent)
+                                Text(str(R.string.stats), color = XpenzesColors.accent)
                             }
                             OutlinedButton(onClick = { onOpenChat(title) }, modifier = Modifier.testTag("group_chat_button")) {
                                 Text(str(R.string.chat), color = XpenzesColors.accent)
@@ -301,7 +301,8 @@ fun GroupDetailScreen(
     }
     cardMember?.let { m -> MemberCardSheet(m.userId, m.fullName, m.firstName) { cardMember = null } }
     if (showInviteFriends && userId != null) InviteFriendsSheet(userId, groupId, vm) { showInviteFriends = false }
-    if (showSummary && data != null) GroupSummarySheet(data, me, prefs) { showSummary = false }
+    if (showSummary && data != null) GroupSummarySheet(data, me, prefs,
+        onOpenExpense = { id -> showSummary = false; selected = data.expenses.firstOrNull { it.id == id } }) { showSummary = false }
     if (showInviteLink && data != null) InviteLinkSheet(data, isOwner, vm) { showInviteLink = false }
     if (showActivity && data != null) com.hoshizora.xpenzes.feature.activity.ActivitySheet(data.info.id) { showActivity = false }
     // Leaving warns about repeating expenses, and their section loads only once it scrolls into view.

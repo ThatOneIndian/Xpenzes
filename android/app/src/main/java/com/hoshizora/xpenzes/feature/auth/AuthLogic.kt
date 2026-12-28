@@ -55,6 +55,12 @@ object AuthGate {
         if (known) ProfileState.Exists else ProfileState.Failed(message)
 
     /**
+     * Rule 1.1: the tabs can open for the stored session's account before its token is refreshed. Only for an
+     * account whose profile was found here; [storedId] is null when nobody is signed in.
+     */
+    fun opensAtOnce(storedId: String?, knownId: String?): Boolean = storedId != null && storedId == knownId
+
+    /**
      * The stored session couldn't be refreshed (offline or a server error), so there's no user ID
      * to check the profile with. If the profile isn't known yet, show the error screen (Try again /
      * Sign out) instead of loading forever. A known profile stays as it is.

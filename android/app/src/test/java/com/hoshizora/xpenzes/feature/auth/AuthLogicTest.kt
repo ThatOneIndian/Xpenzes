@@ -102,3 +102,13 @@ class AuthApiErrorTest {
         assertEquals("You need to be signed in to join a group", AuthApiError.from(e).userMessage)
     }
 }
+
+/** specs/auth.md rule 1.1: which stored sessions open the tabs before their token is refreshed. */
+class OpensAtOnceTest {
+    @Test fun onlyTheKnownAccountThatIsStillSignedIn() {
+        assertTrue(AuthGate.opensAtOnce("alex", "alex"))
+        assertFalse(AuthGate.opensAtOnce(null, "alex")) // signed out: the known account is still remembered
+        assertFalse(AuthGate.opensAtOnce("blair", "alex"))
+        assertFalse(AuthGate.opensAtOnce(null, null))
+    }
+}
