@@ -250,7 +250,7 @@ final class HomeModel {
     func load(userID: UUID) async {
         open(userID: userID)
         if case .failed = phase { phase = .loading }
-        saved?.failed = false
+        if saved?.failed == true { saved?.failed = false } // only then: any write redraws the screen
         generation += 1
         let current = generation
         let ticket = savedScreens.ticket

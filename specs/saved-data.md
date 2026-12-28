@@ -19,7 +19,7 @@ The app opens with the last data already showing while fresh data loads, instead
 1. After each successful load, Home and Groups save what they loaded on the phone, with the time.
 2. When one of them opens with nothing loaded yet, it shows its saved data at once and loads fresh data
    behind it. The screen must not wait for anything on the network first, including the sign-in token
-   (auth rule 1.1).
+   (auth rule 1.1). No loading screen comes before it.
 3. Saved data is shown in the remembered home currency and rates (`balances.md` rule 7), never USD first.
    Totals are calculated when shown, so "this month" is always the current month.
 4. **Only real answers are saved.** A failed load, or one made without a signed-in session (the server

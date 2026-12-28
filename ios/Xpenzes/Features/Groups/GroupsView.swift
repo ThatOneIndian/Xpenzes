@@ -35,7 +35,7 @@ final class GroupsModel {
 
     func load(userID: UUID) async {
         pins = GroupPins(userID: userID).ids
-        saved?.failed = false
+        if saved?.failed == true { saved?.failed = false } // only then: any write redraws the screen
         let ticket = savedScreens.ticket
         do {
             var fresh = try await fetch(userID)
@@ -145,7 +145,8 @@ struct GroupsView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("groups_list")
             }
-            .refreshable { await reload() }
+            // Its own task: SwiftUI cancels the pull's task when the screen redraws, which cancelled the requests.
+            .refreshable { await Task { await reload() }.value }
 
             NavigationLink(value: GroupsRoute.createGroup) {
                 Label("New Group", systemImage: "plus")

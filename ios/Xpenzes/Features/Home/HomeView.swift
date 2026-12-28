@@ -27,7 +27,8 @@ struct HomeView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
             }
-            .refreshable { await reload() }
+            // Its own task: SwiftUI cancels the pull's task when the screen redraws, which cancelled the requests.
+            .refreshable { await Task { await reload() }.value }
             .screenBackground()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
