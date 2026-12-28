@@ -264,7 +264,7 @@ struct ReceiptScannerView: View {
                                         if on { receipt.items[i].assigned.removeAll { $0 == id } }
                                         else { receipt.items[i].assigned.append(id) }
                                     } label: {
-                                        Text(m.id == me ? String(localized: "You", bundle: .ui) : String(m.fullName.split(separator: " ").first ?? ""))
+                                        Text(m.id == me ? String(localized: "You", bundle: .ui) : MemberName.first(m.fullName) ?? "")
                                             .font(Theme.body(Theme.FontSize.small, .medium))
                                             .foregroundStyle(on ? Theme.Colors.background : Theme.Colors.text)
                                             .padding(.horizontal, 10).padding(.vertical, 6)

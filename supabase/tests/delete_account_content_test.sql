@@ -162,6 +162,10 @@ select da_test.check((select coalesce(jsonb_agg(to_jsonb(d) order by d::text), '
 select da_test.check((select count(*)::text from public.group_activity where group_id = da_test.id('trip'))
   = (select v from da_test.seen where k = 'activity'), 'the activity log');
 select da_test.check((select count(*) from public.get_group_messages(da_test.id('trip'), null, 100)) = 4, 'the chat still loads');
+select da_test.check(da_test.fails(format('insert into public.friends (user_id, friend_id, status) values (%L, %L, ''pending'')',
+  da_test.id('B'), da_test.id('A'))) like '%This account was deleted', 'no friend request to a deleted account');
+select da_test.check(da_test.fails(format('insert into public.friends (user_id, friend_id, status) values (%L, %L, ''pending'')',
+  da_test.id('B'), da_test.id('M'))) is null, 'a friend request to anyone else');
 reset role;
 
 -- A request by email: the owner runs it from the dashboard, signed in as nobody.

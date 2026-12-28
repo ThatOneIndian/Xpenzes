@@ -86,6 +86,7 @@ import java.io.File
 import java.math.BigDecimal
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.str
+import com.hoshizora.xpenzes.feature.comments.memberFirstName
 
 /** What the scanner hands to Add Expense (spec rule 8). */
 data class ReceiptScanResult(val merchant: String, val currency: Currency, val total: BigDecimal, val shares: Map<String, BigDecimal>, val photoJpeg: ByteArray?)
@@ -229,7 +230,7 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, extraUnits: 
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                                     members.forEach { m ->
                                         val on = m.id in item.assigned
-                                        Text(if (m.id == me) str(R.string.you) else m.fullName.split(" ").first(), style = MaterialTheme.typography.bodySmall,
+                                        Text(if (m.id == me) str(R.string.you) else memberFirstName(m.fullName).orEmpty(), style = MaterialTheme.typography.bodySmall,
                                             color = if (on) XpenzesColors.background else XpenzesColors.text,
                                             modifier = Modifier.background(if (on) XpenzesColors.accent else XpenzesColors.fill, CircleShape)
                                                 .clickable { items[index] = item.copy(assigned = if (on) item.assigned - m.id else item.assigned + m.id) }

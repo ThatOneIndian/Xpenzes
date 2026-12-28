@@ -156,6 +156,29 @@ end;
 $function$;
 revoke execute on function public._delete_account(uuid) from public, anon, authenticated;
 
+-- No friend requests to a deleted account. Older app versions still offer "+ Friend" for one in a group.
+create or replace function public._refuse_deleted_friend()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_deleted timestamptz;
+begin
+  -- The lock waits for a deletion that is running right now.
+  select u.deleted_at into v_deleted from auth.users u where u.id = new.friend_id for key share;
+  if v_deleted is not null then
+    raise exception 'This account was deleted';
+  end if;
+  return new;
+end;
+$function$;
+revoke execute on function public._refuse_deleted_friend() from public, anon, authenticated;
+drop trigger if exists refuse_deleted_friend on public.friends;
+create trigger refuse_deleted_friend before insert on public.friends
+  for each row execute function public._refuse_deleted_friend();
+
 create or replace function public.delete_my_account(p_confirmation text)
 returns text
 language plpgsql

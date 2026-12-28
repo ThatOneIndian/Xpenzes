@@ -75,6 +75,15 @@ class GroupDetailLogicTest {
         assertNull(GroupDetailLogic.friendState(null, "other", emptyList()))
     }
 
+    @Test fun deletedAccountKeepsItsNameAndHasNoFriendControl() {
+        val deleted = GroupMember(8, "other", "Deleted user")
+        assertEquals("Deleted user", deleted.firstName)
+        assertEquals("Sam", GroupMember(9, "other", "Sam Lee").firstName)
+        assertNull(GroupDetailLogic.friendState("me", deleted, emptyList()))
+        assertNull(GroupDetailLogic.friendState("me", deleted, listOf(FriendLink(1, "me", "other", "pending"))))
+        assertEquals(MemberFriendState.NotFriends, GroupDetailLogic.friendState("me", GroupMember(9, "other", "Sam Lee"), emptyList()))
+    }
+
     @Test fun creatorAlsoManagesAndIsShown() {
         val jo = GroupMember(3, "jo", "Jo Park")
         val x = e(1, "x", "alex", null).copy(createdBy = "jo")

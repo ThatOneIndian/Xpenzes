@@ -90,4 +90,15 @@ struct MemberFriendStateTests {
         #expect(GroupDetailLogic.friendState(me: me, other: me, links: []) == nil)
         #expect(GroupDetailLogic.friendState(me: nil, other: other, links: []) == nil)
     }
+
+    @Test func deletedAccount() {
+        let deleted = GroupMember(id: 1, userID: other, fullName: "Deleted user")
+        let sam = GroupMember(id: 2, userID: other, fullName: "Sam Lee")
+        #expect(deleted.firstName == "Deleted user")
+        #expect(sam.firstName == "Sam")
+        #expect(MemberName.first(" ") == nil)
+        #expect(GroupDetailLogic.friendState(me: me, member: deleted, links: []) == nil)
+        #expect(GroupDetailLogic.friendState(me: me, member: deleted, links: [link(1, me, other, "pending")]) == nil)
+        #expect(GroupDetailLogic.friendState(me: me, member: sam, links: []) == MemberFriendState.notFriends)
+    }
 }
