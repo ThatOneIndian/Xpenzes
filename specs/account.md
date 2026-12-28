@@ -99,6 +99,6 @@ Delete Account, and Sign Out.
 ## Parity checklist
 - [x] iOS: password-check order and delete outcomes tested
 - [x] Android: same tests (+ password-login detection); Settings / Profile / Delete navigation checked on the emulator
-- [ ] Privacy policy links (rule 9) opened on a device or simulator, both apps
+- [x] Privacy policy links (rule 9) opened from both places, both apps (2026-12-28, simulator and emulator)
 - [ ] Acceptance flow 1-3 with a real throwaway account
 - [x] Spec updated
