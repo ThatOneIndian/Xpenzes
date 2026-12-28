@@ -14,6 +14,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.str
+import com.hoshizora.xpenzes.feature.comments.memberFirstName
 
 /** Invite links (legacy utils/invite.ts, shared/fixtures/invite.json). */
 object Invite {
@@ -63,7 +64,7 @@ object GroupsApi {
             Backend.client.from("group_members").select(Columns.raw("group_id, profiles(full_name)")) {
                 filter { isIn("group_id", directIds); neq("user_id", userId) }
             }.decodeList<OtherRow>().associate { o ->
-                val first = o.profiles?.fullName?.trim()?.takeIf { it.isNotEmpty() }?.split(" ")?.first() ?: str(R.string.friend)
+                val first = memberFirstName(o.profiles?.fullName) ?: str(R.string.friend)
                 o.groupId to str(R.string.you_and_n, first)
             }
 

@@ -1895,6 +1895,29 @@
         }
       }
     },
+    "Apple didn't confirm. You can still delete your account, but Xpenzes stays listed in your Apple Account until you remove it at account.apple.com.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appleで確認できませんでした。アカウントは削除できますが、account.apple.com で削除するまで、Xpenzes は Apple Account の一覧に残ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 未确认。你仍可删除账号，但在 account.apple.com 移除之前，Xpenzes 会继续列在你的 Apple 账户中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 未確認。你仍可刪除帳號，但在 account.apple.com 移除之前，Xpenzes 會繼續列在你的 Apple 帳號中。"
+          }
+        }
+      }
+    },
     "Apple sign-in failed. Please try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -1914,6 +1937,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apple 登入失敗，請再試一次。"
+          }
+        }
+      }
+    },
+    "Apple will ask you to confirm, so that Xpenzes is also removed from your Apple Account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Accountからも Xpenzes を削除するため、Appleの確認画面が表示されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 会请你确认，以便同时从你的 Apple 账户中移除 Xpenzes。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 會請你確認，以便同時從你的 Apple 帳號中移除 Xpenzes。"
           }
         }
       }
@@ -4007,6 +4053,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "刪除這則訊息？"
+          }
+        }
+      }
+    },
+    "Delete without Apple?": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appleの確認なしで削除しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不经 Apple 确认就删除？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不經 Apple 確認就刪除？"
           }
         }
       }
@@ -13073,6 +13142,29 @@
         }
       }
     },
+    "Your account has been deleted. Xpenzes may still be listed in your Apple Account. To remove it, go to account.apple.com and open Sign in with Apple.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントを削除しました。Apple Account の一覧に Xpenzes が残っている場合があります。削除するには、account.apple.com で「Appleでサインイン」を開いてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的账号已删除。Xpenzes 可能仍列在你的 Apple 账户中。如要移除，请前往 account.apple.com 并打开“通过 Apple 登录”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的帳號已刪除。Xpenzes 可能仍列在你的 Apple 帳號中。如要移除，請前往 account.apple.com 並打開「使用 Apple 登入」。"
+          }
+        }
+      }
+    },
     "Your current password is incorrect.": {
       "extractionState": "manual",
       "localizations": {
@@ -13188,25 +13280,25 @@
         }
       }
     },
-    "Your profile is anonymized and stays in your groups as \"Deleted user\" so their balances stay complete. Your friendships end, groups with nobody else left are deleted, and groups you own pass to their longest-standing member.": {
+    "Your profile, chat messages, photos, comments and notes are deleted. Shared expenses stay in your groups under \"Deleted user\", so everyone's balances stay right. Your friendships end, groups with nobody else left are deleted, and groups you own pass to their longest-standing member.": {
       "extractionState": "manual",
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プロフィールは匿名化され、残高を保つためにグループ内では「Deleted user」として残ります。友達関係は解除され、他にメンバーのいないグループは削除され、あなたがオーナーのグループは最も古いメンバーに引き継がれます。"
+            "value": "プロフィール、チャットのメッセージ、写真、コメント、メモは削除されます。全員の残高を正しく保つため、共有した支出は「削除されたユーザー」としてグループに残ります。友達関係は解除され、他にメンバーのいないグループは削除され、あなたがオーナーのグループは最も古いメンバーに引き継がれます。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的个人资料将被匿名化，并以“Deleted user”的身份保留在群组中，以保证余额完整。你的好友关系将解除，没有其他成员的群组将被删除，你拥有的群组将转交给加入最久的成员。"
+            "value": "你的个人资料、聊天消息、照片、评论和备注都会被删除。为了让大家的余额保持正确，共同支出会以“已删除的用户”的名义保留在群组中。你的好友关系将解除，没有其他成员的群组将被删除，你拥有的群组将转交给加入最久的成员。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的個人資料將被匿名化，並以「Deleted user」的身分保留在群組中，以維持餘額完整。你的好友關係將解除，沒有其他成員的群組將被刪除，你擁有的群組將移交給加入最久的成員。"
+            "value": "你的個人資料、聊天訊息、照片、留言和備註都會被刪除。為了讓大家的餘額保持正確，共同支出會以「已刪除的使用者」的名義保留在群組中。你的好友關係將解除，沒有其他成員的群組將被刪除，你擁有的群組將移交給加入最久的成員。"
           }
         }
       }

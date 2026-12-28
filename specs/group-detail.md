@@ -23,7 +23,8 @@ Everything about one group: balances, expenses, members, invites and group setti
    Next to each other member (not in direct groups), a friend control (decided 2026-11-27, no
    automatic friendships): **+ Friend** sends a friend request (`friends.md` rule 2),
    **Accept** accepts the request they sent me (rule 3), **Requested** while mine is pending,
-   nothing once we're friends. Right after joining by invite link/QR, a one-time hint
+   nothing once we're friends. A deleted account reads "Deleted user" in full (never "Deleted") and
+   has no friend control. Right after joining by invite link/QR, a one-time hint
    ("You joined this group. Tap + next to someone to send them a friend request.", dismissable)
    shows while any member isn't a friend yet.
 6. **Invite link + QR**: show link `https://hoshizora.app/xpenzes/join/<invite_code>` (`invite-links.md`)

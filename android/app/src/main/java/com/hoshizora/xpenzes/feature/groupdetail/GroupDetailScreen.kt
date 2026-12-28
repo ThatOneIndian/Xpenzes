@@ -254,7 +254,7 @@ fun GroupDetailScreen(
                         Members(
                             data, me, isOwner, isDirect, onInvite = { showInviteFriends = true }, onRemove = { memberToRemove = it },
                             // Nothing until my friendships have loaded, so existing friends never flash "+ Friend".
-                            friendState = { if (state.friendLinksLoaded) GroupDetailLogic.friendState(me, it.userId, state.friendLinks) else null },
+                            friendState = { if (state.friendLinksLoaded) GroupDetailLogic.friendState(me, it, state.friendLinks) else null },
                             onAddFriend = { vm.sendFriendRequest(it, me) },
                             onAcceptFriend = { id, m -> vm.acceptFriendRequest(id, m, me) },
                             showJoinHint = showJoinHint, onDismissJoinHint = { showJoinHint = false },
