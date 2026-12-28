@@ -27,6 +27,15 @@ Legacy reference: `app/(app)/(tabs)/notifications.tsx`, `app/(app)/(tabs)/_layou
    pushes (verified 2026-12-10); the Android emulator needs a Google Play system image for FCM
    (verified 2026-12-10 on Pixel_6a, API 36). A force-stopped Android app gets no FCM messages until
    it is opened again; that is Android behavior, not a bug.
+7. **Clear all** (Beta 8): while there is at least one notification row, the "Recent activity" header
+   shows a "Clear all" button. It asks first ("Clear all notifications?" / "This can't be undone. Friend
+   requests and group invites stay." / "Clear all", "Cancel"), then deletes all my `notifications`
+   rows up to the newest one shown when the button was tapped, including older ones beyond the 100 the list loads. A row
+   that arrives after that tap stays. Friend requests and group invites are never touched. Rows disappear at once and
+   the empty state shows; if the delete fails they come back with the error at the top. No undo.
+   On iOS 26 the system shows no "Cancel" button; tapping outside the dialog cancels.
+   No backend change: `delete ... where user_id = me and id <= <newest id>` under the existing
+   delete policy.
 
 ## Native push
 Credentials (2026-12-10): APNs token key (team 3N3U6U7U32, environments Sandbox & Production) and the
@@ -116,7 +125,8 @@ uses FCM HTTP v1.
 ## Accessibility IDs
 `notifications_list`, `friend_request_accept_<id>`, `friend_request_decline_<id>`,
 `group_invite_accept_<id>`, `group_invite_decline_<id>`, `notification_row_<id>`,
-`notification_dismiss_<id>`, `tab_notifications`
+`notification_dismiss_<id>`, `notifications_clear_all_button`, `notifications_clear_all_confirm`,
+`tab_notifications`
 
 ## Acceptance flow
 1. B adds an expense involving A → A's badge increments without refreshing; the row reads
@@ -138,6 +148,10 @@ uses FCM HTTP v1.
      A muted the chat -> no push.
    - A signs out -> A's token row is gone; B's next expense pushes nothing to A's phone.
    - A uninstalls the app -> after the next push to that token, its row is deleted (P12).
+4. Clear all: A has several notifications and one pending friend request. "Clear all" -> "Cancel"
+   changes nothing. "Clear all" -> confirm: the rows go, "No recent activity." shows, the button is
+   gone, the friend request is still there. Pull to refresh and reopen the app: still empty. B adds an
+   expense: its row and the button appear. In airplane mode: confirm -> the rows come back with an error.
 
 ## Parity checklist
 - [ ] Backend push migration + edge function (`send-push`) + SQL test
@@ -153,4 +167,6 @@ uses FCM HTTP v1.
 - [x] iOS: comment push / comment row opens the expense (P13), unit tests
 - [x] Android: the same (P13), unit tests
 - [ ] P13 on real devices (acceptance flow 3, comment steps)
+- [x] iOS: Clear all (rule 7), acceptance flow 4 walked 2026-12-28 (simulator, local backend)
+- [x] Android: Clear all (rule 7), acceptance flow 4 walked 2026-12-28 (emulator, local backend)
 - [x] Spec updated

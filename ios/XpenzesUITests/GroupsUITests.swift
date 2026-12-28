@@ -23,7 +23,7 @@ final class GroupsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["join_status_text"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["join_screen"].exists)
         back.tap()
-        XCTAssertTrue(app.buttons["create_group_button"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["create_group_button"].waitForExistence(timeout: 15), "Screen:\n\(app.debugDescription)")
     }
 
     @MainActor

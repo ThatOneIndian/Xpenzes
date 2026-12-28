@@ -65,6 +65,8 @@
     <string name="choose_a_username">ユーザー名を決める</string>
     <string name="choose_photo">写真を選択</string>
     <string name="choose_who_paid">支払った人を選んでください。</string>
+    <string name="clear_all">すべて消去</string>
+    <string name="clear_all_notifications">通知をすべて消去しますか？</string>
     <string name="close">閉じる</string>
     <string name="code_from_the_email">メールに記載のコード</string>
     <string name="comments">コメント</string>
@@ -182,6 +184,7 @@
     <string name="group_name">グループ名</string>
     <string name="group_name_cannot_be_empty">グループ名を入力してください。</string>
     <string name="group_name_is_required">グループ名は必須です。</string>
+    <string name="group_settings">グループ設定</string>
     <string name="groups">グループ</string>
     <string name="home">ホーム</string>
     <string name="home_currency">基準通貨</string>
@@ -209,6 +212,7 @@
     <string name="leave">退出</string>
     <string name="leave_group">グループを退出</string>
     <string name="leave_n">%1$sを退出しますか？</string>
+    <string name="legal">法的情報</string>
     <string name="light">ライト</string>
     <string name="link_expired">リンクの有効期限切れ</string>
     <string name="load_more">さらに読み込む</string>
@@ -348,6 +352,7 @@
     <string name="plus_add_friend">+ 友達を追加</string>
     <string name="plus_friend">+ 友達</string>
     <string name="preferences">環境設定</string>
+    <string name="privacy_policy">プライバシーポリシー</string>
     <string name="profile">プロフィール</string>
     <string name="quoted_n">見積もり %1$s</string>
     <string name="read_a_receipt_on_this_device_then_assign_items_to_people">この端末でレシートを読み取り、品目を各メンバーに割り当てます。</string>
@@ -456,6 +461,7 @@
     <string name="there">ゲスト</string>
     <string name="this_cant_be_undone">元に戻すことはできません</string>
     <string name="this_cant_be_undone_2">元に戻すことはできません。</string>
+    <string name="this_cant_be_undone_friend_requests_and_group_invites_stay">元に戻すことはできません。友達リクエストとグループへの招待は残ります。</string>
     <string name="this_expense_could_not_be_loaded">この支出を読み込めませんでした。</string>
     <string name="this_group_has_no_expenses_yet">このグループにはまだ支出がありません。</string>
     <string name="this_group_has_no_invite_link">このグループには招待リンクがありません。</string>
