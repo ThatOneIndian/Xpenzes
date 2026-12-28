@@ -95,16 +95,16 @@ object BalanceWidget {
                 setTextViewText(R.id.widget_owe_label, text.getString(R.string.you_owe))
                 setTextViewText(R.id.widget_owed_total, Money.format(totals.owed, totals.currency))
                 setTextViewText(R.id.widget_owe_total, Money.format(totals.owe, totals.currency))
-                setTextViewText(R.id.widget_updated, text.getString(R.string.updated_n, updatedText(text, snapshot)))
+                setTextViewText(R.id.widget_updated, text.getString(R.string.updated_n, updatedText(text, snapshot.updatedAt)))
             }
             setOnClickPendingIntent(android.R.id.background, openHome(context))
         }
     }
 
     /** Rule 6: "3:45 PM" today (the phone's 12/24-hour setting), otherwise "Dec 8". */
-    private fun updatedText(context: Context, snapshot: BalanceSnapshot): String {
-        val date = Date.from(snapshot.updatedAt)
-        if (snapshot.isFromToday(Instant.now(), ZoneId.systemDefault())) return DateFormat.getTimeFormat(context).format(date)
+    fun updatedText(context: Context, at: Instant): String {
+        val date = Date.from(at)
+        if (isSameDay(at, Instant.now(), ZoneId.systemDefault())) return DateFormat.getTimeFormat(context).format(date)
         val locale = context.resources.configuration.locales[0]
         return java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale).format(date)
     }

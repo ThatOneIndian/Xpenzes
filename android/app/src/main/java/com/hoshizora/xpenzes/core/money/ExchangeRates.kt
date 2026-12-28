@@ -16,10 +16,11 @@ import java.net.URL
 
 /** Today's rates (specs/balances.md rule 5): live service, then fx_rates, then estimates. */
 class ExchangeRateService {
-    suspend fun todaysRates(): RatesToUsd =
-        runCatching { liveRates() }.getOrNull()
-            ?: runCatching { savedRates() }.getOrNull()
-            ?: RatesToUsd.FALLBACK
+    suspend fun todaysRates(): RatesToUsd = todaysRatesOrNull() ?: RatesToUsd.FALLBACK
+
+    /** null when neither service could be read. */
+    suspend fun todaysRatesOrNull(): RatesToUsd? =
+        runCatching { liveRates() }.getOrNull() ?: runCatching { savedRates() }.getOrNull()
 
     private suspend fun liveRates(): RatesToUsd = withContext(Dispatchers.IO) {
         val connection = URL(LIVE_URL).openConnection() as HttpURLConnection

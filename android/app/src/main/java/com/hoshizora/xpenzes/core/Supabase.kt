@@ -3,6 +3,7 @@ package com.hoshizora.xpenzes.core
 import android.content.Context
 import com.hoshizora.xpenzes.BuildConfig
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.annotations.SupabaseInternal
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.FlowType
 import io.github.jan.supabase.auth.auth
@@ -28,6 +29,10 @@ object Backend {
         appContext = context.applicationContext
     }
 
+    /** Shared with [com.hoshizora.xpenzes.feature.auth.SessionViewModel], which looks at the stored session before its token is refreshed. */
+    val sessionManager by lazy { KeystoreSessionManager(appContext) }
+
+    @OptIn(SupabaseInternal::class) // httpConfig: the only place a request can wait for the session
     val client: SupabaseClient by lazy {
         check(BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
             "Supabase config is missing. Copy android/local.properties.example to android/local.properties and fill it in."
@@ -39,12 +44,13 @@ object Backend {
                 host = "auth"
                 defaultRedirectUrl = AUTH_CALLBACK_URL
                 enableLifecycleCallbacks = false // SessionLifecycle does this without dropping the session
-                sessionManager = KeystoreSessionManager(appContext)
+                sessionManager = Backend.sessionManager
             }
             install(Postgrest)
             install(Realtime)
             install(Storage)
             install(Functions)
+            httpConfig { install(SessionGate.plugin { client.auth }) }
         }.also { SessionLifecycle.attach(it.auth) }
     }
 }

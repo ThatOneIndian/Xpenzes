@@ -30,7 +30,9 @@ Sign in, create a profile on first login, and route the user to the right place.
    1. Remember on the device the last account whose profile was found. For that account the tabs
       open at once and the check runs behind them (2026-12-26: it was a full round trip in front
       of every launch). The check finds no row → Create account. It can't run (offline) → stay in
-      the tabs, where each screen shows its own error and Try again.
+      the tabs, where each screen shows its saved data (`saved-data.md`) or its own error and Try again.
+      This doesn't wait for an expired sign-in token to be refreshed either: the tabs open for the
+      stored session's account, and requests wait for the new token (never sent without one).
    2. Any other account waits for the check, and a failed check shows the profile error.
 2. Routing gate: no session → Sign in. Session but no profile → Create account. Session and
    profile → tabs. Re-evaluate whenever auth state changes.

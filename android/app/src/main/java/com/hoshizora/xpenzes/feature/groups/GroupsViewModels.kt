@@ -1,6 +1,9 @@
 package com.hoshizora.xpenzes.feature.groups
 
+import com.hoshizora.xpenzes.core.SavedScreens
 import com.hoshizora.xpenzes.core.money.Currency
+import com.hoshizora.xpenzes.ui.components.SavedState
+import kotlinx.serialization.Serializable
 import android.app.Application
 import android.content.Context
 import androidx.core.content.edit
@@ -46,6 +49,15 @@ class InviteViewModel(app: Application) : AndroidViewModel(app) {
     private companion object { const val KEY = "pending_code" }
 }
 
+/** Everything the Groups list loads, and what is saved for the next start (specs/saved-data.md). */
+@Serializable
+data class GroupsData(
+    val groups: List<GroupSummary> = emptyList(),
+    val debts: List<PairDebt> = emptyList(),
+    /** archive-group.md. null: couldn't be read (rule 9). */
+    val archivedIds: Set<String>? = null,
+)
+
 data class GroupsUiState(
     val phase: Phase = Phase.Loading,
     val groups: List<GroupSummary> = emptyList(),
@@ -54,6 +66,8 @@ data class GroupsUiState(
     val refreshing: Boolean = false,
     /** archive-group.md */
     val archivedIds: Set<String> = emptySet(),
+    /** Set while this is what an earlier run saved; null once fresh data arrived. */
+    val saved: SavedState? = null,
 ) {
     sealed interface Phase {
         data object Loading : Phase
@@ -64,29 +78,43 @@ data class GroupsUiState(
     val sections: GroupArchive.Sections get() = GroupArchive.sections(groups, pins, archivedIds)
 }
 
-class GroupsViewModel(app: Application) : AndroidViewModel(app) {
+/** [initialUser]'s saved list shows from the first frame. */
+class GroupsViewModel(
+    app: Application,
+    initialUser: String? = null,
+    private val fetch: suspend (String) -> GroupsData = ::loadGroups,
+    private val savedScreens: SavedScreens = SavedScreens.shared,
+) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(GroupsUiState())
     val state: StateFlow<GroupsUiState> = _state.asStateFlow()
 
+    init {
+        initialUser?.let { user ->
+            savedScreens.read(SCREEN, user, GroupsData.serializer())?.let { saved ->
+                val data = saved.data
+                _state.value = GroupsUiState(GroupsUiState.Phase.Loaded, data.groups, data.debts, GroupPins(app, user).ids,
+                    archivedIds = data.archivedIds.orEmpty(), saved = SavedState(saved.savedAt))
+            }
+        }
+    }
+
     fun load(userId: String, pullToRefresh: Boolean = false) {
-        _state.update { it.copy(pins = GroupPins(getApplication(), userId).ids, refreshing = pullToRefresh) }
+        _state.update { it.copy(pins = GroupPins(getApplication(), userId).ids, refreshing = pullToRefresh, saved = it.saved?.copy(failed = false)) }
         viewModelScope.launch {
             try {
                 com.hoshizora.xpenzes.feature.groupdetail.ExpenseDeleteQueue.shared.flush() // undo-delete.md rule 5: balances without it
-                coroutineScope {
-                    val groups = async { GroupsApi.myGroups(userId) }
-                    val debts = async { BalancesApi.pairDebts() }
-                    // Best effort (archive-group.md rule 9): if it can't be read, keep what we last knew.
-                    val archived = async { runCatching { GroupArchiveApi.archivedIds() }.getOrNull() }
-                    val (g, d, a) = Triple(groups.await(), debts.await(), archived.await())
-                    _state.update {
-                        it.copy(phase = GroupsUiState.Phase.Loaded, groups = g, debts = d, archivedIds = a ?: it.archivedIds, refreshing = false)
-                    }
+                val ticket = savedScreens.ticket
+                val data = fetch(userId)
+                _state.update {
+                    // archive-group.md rule 9: if it can't be read, keep what we last knew.
+                    it.copy(phase = GroupsUiState.Phase.Loaded, groups = data.groups, debts = data.debts,
+                        archivedIds = data.archivedIds ?: it.archivedIds, refreshing = false, saved = null)
                 }
+                savedScreens.save(SCREEN, userId, GroupsData.serializer(), data.copy(archivedIds = _state.value.archivedIds), ticket)
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 _state.update {
-                    if (it.phase == GroupsUiState.Phase.Loaded) it.copy(refreshing = false)
+                    if (it.phase == GroupsUiState.Phase.Loaded) it.copy(refreshing = false, saved = it.saved?.copy(failed = true))
                     else it.copy(phase = GroupsUiState.Phase.Failed(AuthApiError.from(e).userMessage), refreshing = false)
                 }
             }
@@ -98,6 +126,16 @@ class GroupsViewModel(app: Application) : AndroidViewModel(app) {
         pins.toggle(groupId)
         _state.update { it.copy(pins = pins.ids) }
     }
+
+    private companion object { const val SCREEN = "groups" }
+}
+
+private suspend fun loadGroups(userId: String): GroupsData = coroutineScope {
+    val groups = async { GroupsApi.myGroups(userId) }
+    val debts = async { BalancesApi.pairDebts() }
+    // Best effort (archive-group.md rule 9).
+    val archived = async { runCatching { GroupArchiveApi.archivedIds() }.getOrNull() }
+    GroupsData(groups.await(), debts.await(), archived.await())
 }
 
 data class CreateGroupUiState(
