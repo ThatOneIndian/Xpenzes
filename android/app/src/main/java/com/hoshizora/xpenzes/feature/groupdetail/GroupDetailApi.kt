@@ -13,6 +13,8 @@ import com.hoshizora.xpenzes.feature.addexpense.ExpensePayer
 import com.hoshizora.xpenzes.feature.addexpense.PayerRow
 import com.hoshizora.xpenzes.feature.balances.BalancesApi
 import com.hoshizora.xpenzes.feature.balances.PairDebt
+import com.hoshizora.xpenzes.feature.comments.DELETED_USER_NAME
+import com.hoshizora.xpenzes.feature.comments.memberFirstName
 import com.hoshizora.xpenzes.feature.groups.FriendProfile
 import com.hoshizora.xpenzes.feature.groups.GroupsApi
 import com.hoshizora.xpenzes.feature.home.HomeStats
@@ -49,7 +51,8 @@ data class GroupInfo(
 )
 
 data class GroupMember(val rowId: Long, val userId: String, val fullName: String) {
-    val firstName: String get() = fullName.split(" ").first()
+    val firstName: String get() = memberFirstName(fullName).orEmpty()
+    val isDeletedUser: Boolean get() = fullName == DELETED_USER_NAME
 }
 
 data class GroupExpense(
@@ -226,11 +229,9 @@ object GroupDetailApi {
     suspend fun leave(groupId: String): LeaveGroupLogic.Outcome =
         LeaveGroupLogic.Outcome.of(Backend.client.postgrest.rpc("leave_group", buildJsonObject { put("p_group_id", groupId) }).decodeAs<String>())
 
-    /** Rule 3: owner only; removes the returned receipt photos (best effort). */
+    /** Rule 3: owner only. The group and its photos are kept for a while (specs/deleted-groups.md). */
     suspend fun deleteGroup(id: String) {
-        val paths = Backend.client.postgrest.rpc("delete_group", buildJsonObject { put("p_group_id", id) }).decodeAs<List<String>>()
-        if (paths.isNotEmpty()) runCatching { Backend.client.storage.from("receipts").delete(paths) }
-        com.hoshizora.xpenzes.feature.chat.SupabaseChatApi.cleanUpPhotos() // its chat photos (specs/chat-photos.md rule 9)
+        Backend.client.postgrest.rpc("delete_group", buildJsonObject { put("p_group_id", id) })
     }
 
     /** [defaultCurrency] null leaves it unchanged (specs/group-currency.md rule 7). */
@@ -287,6 +288,10 @@ object GroupDetailLogic {
         if (between.any { it.userId == me }) return MemberFriendState.Requested
         return MemberFriendState.NotFriends
     }
+
+    /** Rule 5: no friend control for a deleted account. */
+    fun friendState(me: String?, member: GroupMember, links: List<FriendLink>): MemberFriendState? =
+        if (member.isDeletedUser) null else friendState(me, member.userId, links)
 
     /** Search matches description, payer name or category label; the chip narrows by category. */
     fun filter(expenses: List<GroupExpense>, members: List<GroupMember>, query: String, category: String?): List<GroupExpense> {

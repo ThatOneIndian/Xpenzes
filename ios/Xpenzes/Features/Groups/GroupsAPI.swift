@@ -42,6 +42,10 @@ struct GroupsData: Equatable, Codable, Sendable {
     var debts: [PairDebt] = []
     /// archive-group.md. nil: couldn't be read (rule 9).
     var archivedIDs: Set<UUID>?
+    /// deleted-groups.md rule 8. nil: couldn't be read. Not saved: the days left would be old.
+    var deleted: [DeletedGroup]?
+
+    private enum CodingKeys: String, CodingKey { case groups, debts, archivedIDs }
 }
 
 enum GroupsAPI {
@@ -49,9 +53,10 @@ enum GroupsAPI {
         try await Backend.requireSession()
         async let groups = myGroups(userID: userID)
         async let debts = BalancesAPI.pairDebts()
-        // Best effort (archive-group.md rule 9).
+        // Best effort (archive-group.md rule 9, deleted-groups.md rule 8).
         async let archived = try? GroupArchiveAPI.archivedIDs()
-        return GroupsData(groups: try await groups, debts: try await debts, archivedIDs: await archived)
+        async let deleted = try? DeletedGroupsAPI.list()
+        return GroupsData(groups: try await groups, debts: try await debts, archivedIDs: await archived, deleted: await deleted)
     }
 
     /// Accepted groups. Direct (1:1) groups are named "You & <friend's first name>".
@@ -79,7 +84,7 @@ enum GroupsAPI {
                 .in("group_id", values: directIDs).neq("user_id", value: userID)
                 .execute().value
             for other in others {
-                let first = other.profiles?.full_name?.nilIfBlank?.split(separator: " ").first.map(String.init) ?? String(localized: "Friend", bundle: .ui)
+                let first = MemberName.first(other.profiles?.full_name) ?? String(localized: "Friend", bundle: .ui)
                 directNames[other.group_id] = String(localized: "You & \(first)", bundle: .ui)
             }
         }

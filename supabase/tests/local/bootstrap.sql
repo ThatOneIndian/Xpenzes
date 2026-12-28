@@ -22,6 +22,8 @@ create table auth.users (
   email text,
   encrypted_password text,
   phone text,
+  email_change text,
+  phone_change text,
   raw_user_meta_data jsonb,
   raw_app_meta_data jsonb,
   banned_until timestamptz,
@@ -32,6 +34,7 @@ create table auth.identities (id uuid default gen_random_uuid() primary key, use
 create table auth.mfa_factors (id uuid default gen_random_uuid() primary key, user_id uuid);
 create table auth.refresh_tokens (id bigserial primary key, user_id text);
 create table auth.sessions (id uuid default gen_random_uuid() primary key, user_id uuid);
+create table auth.one_time_tokens (id uuid primary key, user_id uuid, token_type text, token_hash text, relates_to text);
 -- Same lookup order as Supabase's auth.uid().
 create function auth.uid() returns uuid language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''),
@@ -49,7 +52,7 @@ create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean default false,
   file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects (id uuid default gen_random_uuid() primary key, bucket_id text, name text,
-  owner uuid, created_at timestamptz default now());
+  owner uuid, owner_id text, created_at timestamptz default now());
 alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql immutable as $$
   select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;

@@ -33,6 +33,7 @@ KEYWORDS |= {'selected', 'not_selected'}
 # English plural forms; CJK uses `other` only. Key: shared key.
 PLURALS = {
     'across {1} groups': {'one': 'across {1} group', 'other': 'across {1} groups'},
+    '{1} days left': {'one': '{1} day left', 'other': '{1} days left'},
     '{1} comments': {'one': '{1} comment', 'other': '{1} comments'},
     '{1} unread messages': {'one': '{1} unread message', 'other': '{1} unread messages'},
 }

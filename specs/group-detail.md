@@ -23,7 +23,8 @@ Everything about one group: balances, expenses, members, invites and group setti
    Next to each other member (not in direct groups), a friend control (decided 2026-11-27, no
    automatic friendships): **+ Friend** sends a friend request (`friends.md` rule 2),
    **Accept** accepts the request they sent me (rule 3), **Requested** while mine is pending,
-   nothing once we're friends. Right after joining by invite link/QR, a one-time hint
+   nothing once we're friends. A deleted account reads "Deleted user" in full (never "Deleted") and
+   has no friend control. Right after joining by invite link/QR, a one-time hint
    ("You joined this group. Tap + next to someone to send them a friend request.", dismissable)
    shows while any member isn't a friend yet.
 6. **Invite link + QR**: show link `https://hoshizora.app/xpenzes/join/<invite_code>` (`invite-links.md`)
@@ -54,8 +55,8 @@ Everything about one group: balances, expenses, members, invites and group setti
 2. Delete expense: confirm, show Undo for a few seconds (`undo-delete.md`), then call
    `delete_expense` and delete the returned receipt photo
    from storage (best effort).
-3. Delete group: owner only, confirm, call `delete_group`, remove returned receipt photos,
-   clear this group's local draft and pin, go back to Groups.
+3. Delete group: owner only, confirm, call `delete_group`, go back to Groups. Any member can
+   restore it for 31 days ([deleted-groups](deleted-groups.md)).
 4. Rename: name cannot be empty.
 5. Receipt photo: load via a 1-hour signed URL from the private `receipts` bucket.
 6. Realtime: subscribe to changes for this group (legacy channel `group-<groupId>`) and

@@ -104,12 +104,17 @@ object AccountApi {
     @Serializable private data class IdRow(val id: String)
     @Serializable private data class ProfileUpdate(@SerialName("full_name") val fullName: String, val username: String)
 
-    fun hasPasswordLogin(): Boolean {
-        val user = Backend.client.auth.currentUserOrNull() ?: return false
+    fun hasPasswordLogin(): Boolean = logins().let { (providers, identities) -> AccountLogic.hasPasswordLogin(providers, identities) }
+
+    fun hasAppleLogin(): Boolean = logins().let { (providers, identities) -> "apple" in providers || "apple" in identities }
+
+    /** The providers in the account's metadata, and those of its identities. */
+    private fun logins(): Pair<List<String>, List<String>> {
+        val user = Backend.client.auth.currentUserOrNull() ?: return emptyList<String>() to emptyList()
         val meta = user.appMetadata
         val providers = meta?.get("providers")?.jsonArray?.map { it.jsonPrimitive.content }
             ?: listOfNotNull(meta?.get("provider")?.jsonPrimitive?.content)
-        return AccountLogic.hasPasswordLogin(providers, user.identities.orEmpty().map { it.provider })
+        return providers to user.identities.orEmpty().map { it.provider }
     }
 
     suspend fun profile(id: String): Profile =
@@ -424,6 +429,8 @@ fun ChangePasswordScreen(session: SessionViewModel, onBack: () -> Unit) {
 fun DeleteAccountScreen(session: SessionViewModel, onBack: () -> Unit) {
     val email by session.email.collectAsStateWithLifecycle()
     val hasPassword = remember { AccountApi.hasPasswordLogin() }
+    // Rule 10: there is no Apple sheet here, so the person is told how to finish at Apple.
+    val hasApple = remember { AccountApi.hasAppleLogin() }
     var confirmation by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf(false) }
     var askFinal by remember { mutableStateOf(false) }
@@ -433,7 +440,7 @@ fun DeleteAccountScreen(session: SessionViewModel, onBack: () -> Unit) {
         Header(str(R.string.delete_account), onBack)
         Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(20.dp)) {
             Text(str(R.string.this_cant_be_undone), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text)
-            Text(str(R.string.your_profile_is_anonymized_and_stays_in_your_groups_as_delet),
+            Text(str(R.string.your_profile_chat_messages_photos_comments_and_notes_are_del),
                 color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
             Text(if (hasPassword) str(R.string.enter_your_password_to_confirm) else str(R.string.type_n_to_confirm, email ?: str(R.string.your_email)), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
             XTextField(confirmation, { confirmation = it }, if (hasPassword) str(R.string.password) else (email ?: str(R.string.email)), "delete_confirmation_field", isPassword = hasPassword)
@@ -458,7 +465,7 @@ fun DeleteAccountScreen(session: SessionViewModel, onBack: () -> Unit) {
                 // Rule 5.
                 alert = try {
                     when (AccountLogic.deleteOutcome(AccountApi.deleteAccount(confirmation))) {
-                        AccountLogic.DeleteOutcome.DELETED -> { session.accountDeleted(); null }
+                        AccountLogic.DeleteOutcome.DELETED -> { session.accountDeleted(hasApple); null }
                         AccountLogic.DeleteOutcome.WRONG_CONFIRMATION ->
                             if (hasPassword) Triple(str(R.string.incorrect_password), str(R.string.that_password_is_incorrect), false)
                             else Triple(str(R.string.email_doesnt_match), str(R.string.type_the_email_address_on_your_account_exactly), false)

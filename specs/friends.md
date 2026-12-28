@@ -12,7 +12,8 @@ Legacy reference: `app/(app)/friends.tsx`, `app/(app)/add-friend.tsx`
    row (me → them).
 3. Accepting a request (in Notifications, or from a group's member list) sets it to `accepted`
    and makes sure the reverse row exists as `accepted` too. A friendship is two rows. Group
-   members can send each other requests from the member list (`group-detail.md` rule 5).
+   members can send each other requests from the member list (`group-detail.md` rule 5). The server
+   refuses a request to a deleted account ("This account was deleted"), also from older app versions.
 4. **Add expense with a friend**: call `get_or_create_direct_group(friendId)` and open Add
    Expense for that group. Server rejects non-friends.
 5. **Remove friend**: confirm, then delete both rows.

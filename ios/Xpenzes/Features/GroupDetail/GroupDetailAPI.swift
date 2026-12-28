@@ -10,12 +10,21 @@ struct GroupInfo: Equatable, Sendable {
     var inviteCode: String?
 }
 
+enum MemberName {
+    /// First word of the name; exactly "Deleted user" (a deleted account) reads the localized
+    /// "Deleted user". Nil when there is no name.
+    static func first(_ fullName: String?) -> String? {
+        if fullName == "Deleted user" { return String(localized: "Deleted user", bundle: .ui) }
+        return fullName?.nilIfBlank?.split(separator: " ").first.map(String.init)
+    }
+}
+
 struct GroupMember: Identifiable, Equatable, Sendable {
     /// group_members row id (used to remove the member).
     let id: Int
     let userID: UUID
     let fullName: String
-    var firstName: String { fullName.split(separator: " ").first.map(String.init) ?? String(localized: "Someone", bundle: .ui) }
+    var firstName: String { MemberName.first(fullName) ?? String(localized: "Someone", bundle: .ui) }
 }
 
 struct GroupExpense: Identifiable, Equatable, Sendable {
@@ -207,11 +216,9 @@ enum GroupDetailAPI {
         return !rows.isEmpty
     }
 
-    /// Rule 3: owner only; removes the returned receipt photos (best effort).
+    /// Rule 3: owner only. The group and its photos are kept for a while (specs/deleted-groups.md).
     static func deleteGroup(id: UUID) async throws {
-        let paths: [String] = try await Backend.client.rpc("delete_group", params: ["p_group_id": id]).execute().value
-        if !paths.isEmpty { _ = try? await Backend.client.storage.from("receipts").remove(paths: paths) }
-        await ChatAPI.cleanUpPhotos() // its chat photos (specs/chat-photos.md rule 9)
+        try await Backend.client.rpc("delete_group", params: ["p_group_id": id]).execute()
     }
 
     /// `defaultCurrency` nil leaves it unchanged (specs/group-currency.md rule 7).
@@ -264,6 +271,11 @@ enum GroupDetailLogic {
 
     /// Rule 5: friends win; then a request they sent me (acceptable here); then one I sent.
     /// nil for me (or when signed out).
+    /// Rule 5: no friend control for a deleted account.
+    static func friendState(me: UUID?, member: GroupMember, links: [FriendLink]) -> MemberFriendState? {
+        member.isDeletedUser ? nil : friendState(me: me, other: member.userID, links: links)
+    }
+
     static func friendState(me: UUID?, other: UUID, links: [FriendLink]) -> MemberFriendState? {
         guard let me, other != me else { return nil }
         let between = links.filter { ($0.userID == me && $0.friendID == other) || ($0.userID == other && $0.friendID == me) }

@@ -114,7 +114,7 @@ class ChatViewModel(
 
     private val stopLive: () -> Unit
     private val stopReactions: () -> Unit
-    private val stopDeleted: () -> Unit
+    private val stopMembership: () -> Unit
     private var visible = false
     private var firstPageLoaded = false
     private var heartbeat: Job? = null
@@ -133,7 +133,7 @@ class ChatViewModel(
     init {
         stopLive = live.messages(viewModelScope, groupId, ::onLive, onJoined = ::catchUp)
         stopReactions = live.reactions(viewModelScope, groupId) { id, r, added -> applyReaction(id, r, added) }
-        stopDeleted = live.groupDeleted(viewModelScope, groupId) { close(ChatClosed.Deleted) }
+        stopMembership = if (me == null) ({}) else live.membershipEnded(viewModelScope, groupId, me) { close(ChatClosed.NoAccess) }
         online.distinctUntilChanged().onEach(::onOnline).launchIn(viewModelScope)
         load()
         loadMuted()
@@ -144,6 +144,10 @@ class ChatViewModel(
 
     private fun close(reason: ChatClosed) {
         heartbeat?.cancel()
+        // The server answers the same whether it was deleted or I'm out of it; the list of deleted groups tells.
+        if (reason == ChatClosed.NoAccess && _state.value.closed == null) viewModelScope.launch {
+            if (runCatching { api.wasGroupDeleted(groupId) }.getOrDefault(false)) close(ChatClosed.Deleted)
+        }
         _state.update { s ->
             // Both signs can arrive, in either order; knowing it was deleted wins.
             if (s.closed == ChatClosed.Deleted) s
@@ -577,5 +581,5 @@ class ChatViewModel(
         bestEffort.launch { try { api.setOpen(groupId, false) } catch (e: Throwable) { if (e is CancellationException) throw e } }
     }
 
-    override fun onCleared() { stopLive(); stopReactions(); stopDeleted() }
+    override fun onCleared() { stopLive(); stopReactions(); stopMembership() }
 }

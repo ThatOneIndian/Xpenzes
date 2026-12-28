@@ -159,9 +159,25 @@ final class ChatModel {
 
     // MARK: The group is gone (rule 20)
 
-    /// A `groups` row was deleted: deletes can't be filtered, so any group I or others delete arrives here.
-    func groupDeleted(_ id: UUID) {
-        if id == groupID { close(.deleted) }
+    /// My `group_members` row, once known. Its deletion means the group was deleted, or I left or was removed.
+    private var membershipID: Int?
+
+    func loadMembershipID() async {
+        if membershipID == nil { membershipID = try? await service.membershipID(groupID, me) }
+    }
+
+    /// Deletes can't be filtered and carry only the row's id, so everybody's arrive here.
+    func membershipEnded(_ id: Int) async {
+        guard let membershipID, id == membershipID else { return }
+        close(.noAccess)
+        await askWhyClosed()
+    }
+
+    /// The server answers the same whether the group was deleted or I'm out of it; the list of deleted
+    /// groups tells.
+    private func askWhyClosed() async {
+        guard closed == .noAccess, (try? await service.wasGroupDeleted(groupID)) == true else { return }
+        close(.deleted)
     }
 
     private func close(_ reason: Closed) {
@@ -179,7 +195,10 @@ final class ChatModel {
     /// Closes the chat when the server says I'm not in this group (any more).
     @discardableResult private func closeIfNoAccess(_ error: Error) -> Bool {
         guard ChatLogic.isNoAccess(error) else { return false }
-        close(.noAccess)
+        if closed == nil {
+            close(.noAccess)
+            Task { await askWhyClosed() }
+        }
         return true
     }
 
@@ -476,7 +495,7 @@ final class ChatModel {
         let reactionInserts = channel.postgresChange(InsertAction.self, table: "group_message_reactions", filter: filter)
         let reactionDeletes = channel.postgresChange(DeleteAction.self, table: "group_message_reactions")
         // Rule 20. Only the deleted row's id arrives, and it can't be filtered either.
-        let groupDeletes = channel.postgresChange(DeleteAction.self, table: "groups")
+        let memberDeletes = channel.postgresChange(DeleteAction.self, table: "group_members")
         self.channel = channel
         listeners = [
             Task { [weak self] in
@@ -498,10 +517,11 @@ final class ChatModel {
                 }
             },
             Task { [weak self] in
-                for await action in groupDeletes {
-                    if case .string(let text)? = action.oldRecord["id"], let id = UUID(uuidString: text) { self?.groupDeleted(id) }
+                for await action in memberDeletes {
+                    if let id = action.oldRecord["id"]?.intValue { await self?.membershipEnded(id) }
                 }
             },
+            Task { [weak self] in await self?.loadMembershipID() },
         ]
         try? await channel.subscribeWithError()
     }

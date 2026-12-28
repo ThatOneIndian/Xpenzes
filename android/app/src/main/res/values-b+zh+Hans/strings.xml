@@ -28,7 +28,6 @@
     <string name="added_by_you">由你添加</string>
     <string name="agree_and_continue">同意并继续</string>
     <string name="all_allocated">已全部分配 ✓</string>
-    <string name="all_of_its_expenses_and_receipt_photos_are_deleted_for_every">所有支出和收据照片将对所有人删除。此操作无法撤销。</string>
     <string name="all_time">全部时间</string>
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">你的好友都已在此群组中，或你还没有添加好友。</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">请在设置中允许访问相机以拍摄收据。</string>
@@ -139,6 +138,7 @@
     <string name="delete_this_group">删除此群组？</string>
     <string name="delete_this_message">删除这条消息？</string>
     <string name="delete_your_account">删除你的账号？</string>
+    <string name="deleted_by_n">由%1$s删除</string>
     <string name="deleted_user">已删除的用户</string>
     <string name="deleting">正在删除…</string>
     <string name="description">描述</string>
@@ -223,6 +223,7 @@
     <string name="invite_qr_code">邀请二维码</string>
     <string name="invited">已邀请</string>
     <string name="invited_you_to_join">邀请你加入</string>
+    <string name="it_disappears_for_everyone_with_its_expenses_chat_and_photos">该群组及其支出、聊天和照片将对所有人消失。31 天内，任何成员都可以在“群组”的“最近删除”中恢复它。之后将永久删除。</string>
     <string name="items">项目</string>
     <string name="join_n_on_xpenzes_n2">在 Xpenzes 上加入“%1$s”：%2$s</string>
     <string name="joining_group">正在加入群组…</string>
@@ -265,6 +266,9 @@
         <item quantity="other">%1$s 条评论</item>
     </plurals>
     <string name="n_d_ago">%1$s 天前</string>
+    <plurals name="n_days_left">
+        <item quantity="other">剩余 %1$s 天</item>
+    </plurals>
     <string name="n_deleted_a_payment_n2_paid_n3_4">%1$s 删除了一笔付款：%2$s 向 %3$s 支付了 %4$s</string>
     <string name="n_deleted_n2_n3">%1$s 删除了“%2$s”（%3$s）</string>
     <string name="n_edited_a_payment_n2_paid_n3_4">%1$s 编辑了一笔付款：%2$s 向 %3$s 支付了 %4$s</string>
@@ -390,6 +394,7 @@
     <string name="receipt_attached">已附收据 ✓</string>
     <string name="receipt_changed">收据已更改</string>
     <string name="recent_activity">最近动态</string>
+    <string name="recently_deleted_n">最近删除（%1$s）</string>
     <string name="record_payment">记录付款</string>
     <string name="remaining_n">剩余：%1$s</string>
     <string name="remaining_n_percent">剩余：%1$s%%</string>
@@ -415,6 +420,8 @@
     <string name="reset_invite_link">重置邀请链接？</string>
     <string name="reset_link">重置链接</string>
     <string name="reset_password">重置密码</string>
+    <string name="restore">恢复</string>
+    <string name="restore_n">恢复%1$s</string>
     <string name="s_100_percent_allocated">已分配 100%% ✓</string>
     <string name="s_1_expense">1 笔支出</string>
     <string name="s_1_pending_expense_isnt_counted_yet">1 笔待定支出尚未计入。</string>
@@ -502,6 +509,7 @@
     <string name="this_cant_be_undone_2">此操作无法撤销。</string>
     <string name="this_cant_be_undone_friend_requests_and_group_invites_stay">此操作无法撤销。好友请求和群组邀请会保留。</string>
     <string name="this_expense_could_not_be_loaded">无法加载此支出。</string>
+    <string name="this_group_cant_be_restored_anymore">此群组已无法恢复。</string>
     <string name="this_group_has_no_expenses_yet">此群组还没有支出。</string>
     <string name="this_group_has_no_invite_link">此群组没有邀请链接。</string>
     <string name="this_group_was_deleted">此群组已被删除。</string>
@@ -602,12 +610,13 @@
     <string name="youll_have_a_few_seconds_to_undo">你有几秒钟时间可以撤销。</string>
     <string name="youll_no_longer_see_this_groups_expenses_or_chat_your_past_e">你将无法再查看此群组的支出和聊天。你过去的支出会保留在群组中。</string>
     <string name="your_account_has_been_deleted_sorry_to_see_you_go">你的账号已删除。很遗憾看到你离开！</string>
+    <string name="your_account_has_been_deleted_xpenzes_may_still_be_listed_in">你的账号已删除。Xpenzes 可能仍列在你的 Apple 账户中。如要移除，请前往 account.apple.com 并打开“通过 Apple 登录”。</string>
     <string name="your_current_password_is_incorrect">当前密码错误。</string>
     <string name="your_email">你的邮箱</string>
     <string name="your_home_currency_could_not_be_saved">无法保存主要货币。</string>
     <string name="your_new_password_needs_at_least_n_characters">新密码至少需要 %1$s 个字符。</string>
     <string name="your_password_has_been_updated">你的密码已更新。</string>
-    <string name="your_profile_is_anonymized_and_stays_in_your_groups_as_delet">你的个人资料将被匿名化，并以“Deleted user”的身份保留在群组中，以保证余额完整。你的好友关系将解除，没有其他成员的群组将被删除，你拥有的群组将转交给加入最久的成员。</string>
+    <string name="your_profile_chat_messages_photos_comments_and_notes_are_del">你的个人资料、聊天消息、照片、评论和备注都会被删除。为了让大家的余额保持正确，共同支出会以“已删除的用户”的名义保留在群组中。你的好友关系将解除，没有其他成员的群组将被删除，你拥有的群组将转交给加入最久的成员。</string>
     <string name="your_share_of_this_months_expenses_will_show_up_here">你本月分摊的支出会显示在这里。</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">共同支出会保留，只是你和%1$s不再是好友。</string>
     <string name="youre_offline_messages_will_send_when_youre_back_online">你已离线。恢复联网后将发送消息。</string>

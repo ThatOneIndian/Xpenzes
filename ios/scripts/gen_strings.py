@@ -31,6 +31,7 @@ SPEC = re.compile(r'%%|%(?:\d+\$)?(@|lld|ld|d)')
 # English plural forms (CJK has none). Key: iOS key.
 PLURALS = {
     'across %lld groups': {'one': 'across %lld group', 'other': 'across %lld groups'},
+    '%lld days left': {'one': '%lld day left', 'other': '%lld days left'},
     '%lld comments': {'one': '%lld comment', 'other': '%lld comments'},
     '%lld unread messages': {'one': '%lld unread message', 'other': '%lld unread messages'},
 }

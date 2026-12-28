@@ -144,7 +144,7 @@ final class GroupDetailModel {
     }
 
     func friendState(of member: GroupMember, me: UUID?) -> MemberFriendState? {
-        GroupDetailLogic.friendState(me: me, other: member.userID, links: friendLinks)
+        GroupDetailLogic.friendState(me: me, member: member, links: friendLinks)
     }
 
     /// Rule 5: send a friend request to another member (friends.md rule 2).
@@ -192,12 +192,10 @@ final class GroupDetailModel {
         return ok
     }
 
-    /// Rule 3: also clears this group's pin and local expense draft.
-    func deleteGroup(userID: UUID?) async -> Bool {
+    /// Rule 3. Its pin and draft stay on the phone for a restore (deleted-groups.md rule 4).
+    func deleteGroup() async -> Bool {
         await finishDeletes()
-        let ok = await perform { try await GroupDetailAPI.deleteGroup(id: groupID) }
-        if ok { forgetGroupLocally(userID: userID) }
-        return ok
+        return await perform { try await GroupDetailAPI.deleteGroup(id: groupID) }
     }
 
     private func forgetGroupLocally(userID: UUID?) {

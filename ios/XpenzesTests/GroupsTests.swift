@@ -77,6 +77,29 @@ struct GroupArchiveTests {
     }
 }
 
+/// specs/deleted-groups.md rule 3: what `get_deleted_groups` returns, as the row shows it.
+@Suite("Deleted groups")
+struct DeletedGroupTests {
+    func group(name: String?, by: String?) throws -> DeletedGroup {
+        func json(_ text: String?) -> String { text.map { "\"\($0)\"" } ?? "null" }
+        return try JSONDecoder().decode(DeletedGroup.self, from: Data("""
+            {"group_id": "00000000-0000-0000-0000-000000000001", "name": \(json(name)), "deleted_at": "2026-12-28T03:00:00+00:00",
+             "deleted_by_name": \(json(by)), "days_left": 31}
+            """.utf8))
+    }
+
+    @Test func row() throws {
+        let row = try group(name: "Trip", by: "Ana Lee")
+        #expect(row.name == "Trip" && row.deletedBy == "Ana Lee" && row.daysLeft == 31)
+    }
+
+    @Test func missingNames() throws {
+        #expect(try group(name: " ", by: nil).name == "Unnamed Group")
+        #expect(try group(name: "Trip", by: nil).deletedBy == nil)
+        #expect(try group(name: "Trip", by: "Deleted user").deletedBy == nil)
+    }
+}
+
 @MainActor
 @Suite("Invite routing")
 struct AppRouterTests {

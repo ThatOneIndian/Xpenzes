@@ -273,11 +273,8 @@ select ec_test.act('C');
 insert into ec_test.vars select 'cc', ec_test.post(ec_test.v('e1'), 'from C before leaving');
 select ec_test.check(public.delete_my_account('c-ec-' || substr(ec_test.id('C')::text, 1, 8) || '@example.invalid') = 'deleted', 'C deletes the account');
 reset role;
-select ec_test.check(exists (select 1 from public.expense_comments where id = ec_test.v('cc')), 'comment of a deleted account stays');
+select ec_test.check(not exists (select 1 from public.expense_comments where id = ec_test.v('cc')), 'comments of a deleted account are deleted');
 select ec_test.act('A');
-select ec_test.check((select p.full_name from public.expense_comments c join public.profiles p on p.id = c.author_id
-  where c.id = ec_test.v('cc')) = 'Deleted user', 'author embed shows Deleted user');
-select ec_test.check((select body from public.expense_comments where id = ec_test.v('cc')) = 'from C before leaving', 'A can still read it');
 insert into ec_test.vars select 'nd', ec_test.post(ec_test.v('e1'), 'after C is gone');
 reset role;
 select ec_test.check(ec_test.cn('C', ec_test.v('nd')) = 0, 'deleted account not notified');
@@ -297,10 +294,16 @@ insert into ec_test.vars select 'ch', ec_test.post(ec_test.v('eh'), 'solo note')
 select ec_test.check((select count(*) from public.expense_comments) = 1, 'X sees only the comment of its own group');
 select public.delete_group(ec_test.id('H'));
 reset role;
+-- Its 31 days are over (specs/deleted-groups.md).
+update public.groups set deleted_at = now() - interval '31 days' where deleted_at is not null;
+select public.purge_deleted_groups();
 select ec_test.check(not exists (select 1 from public.expense_comments where group_id = ec_test.id('H') or expense_id = ec_test.v('eh')), 'delete_group removes its comments');
 select ec_test.act('A');
 select public.delete_group(ec_test.id('G'));
 reset role;
+-- Its 31 days are over (specs/deleted-groups.md).
+update public.groups set deleted_at = now() - interval '31 days' where deleted_at is not null;
+select public.purge_deleted_groups();
 select ec_test.check(not exists (select 1 from public.expense_comments where group_id = ec_test.id('G')), 'delete_group G removes its comments');
 select ec_test.check(not exists (select 1 from public.expense_comments c where not exists (select 1 from public.expenses e where e.id = c.expense_id)
   or not exists (select 1 from public.groups g where g.id = c.group_id)), 'no orphan comments');
@@ -503,8 +506,7 @@ select ec_test.check(ec_test.plan('count', format('select e.id, (select count(*)
 select ec_test.act('Q2');
 select ec_test.check(public.delete_my_account('q2-ec-' || substr(ec_test.id('Q2')::text, 1, 8) || '@example.invalid') = 'deleted', 'Q2 deletes the account');
 select ec_test.act('Q1');
-select ec_test.check((select p.full_name from public.expense_comments c left join public.profiles p on p.id = c.author_id
-  where c.id = ec_test.v('cq2')) = 'Deleted user', 'left-join embed shows Deleted user');
+select ec_test.check(not exists (select 1 from public.expense_comments where id = ec_test.v('cq2')), 'the comment is gone');
 select ec_test.check((select count(*) from public.expense_comments c left join public.profiles p on p.id = c.author_id where c.expense_id = ec_test.v('k1'))
   = (select count(*) from public.expense_comments where expense_id = ec_test.v('k1')), 'embed drops no rows');
 -- QY is alone in L: deleting the account deletes L and its comments
