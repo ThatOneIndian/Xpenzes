@@ -19,7 +19,7 @@ struct SpendingSummary: Equatable {
     }
 
     enum Period: String, CaseIterable, Identifiable {
-        case all, month
+        case all, month, custom
         var id: String { rawValue }
     }
 
@@ -39,17 +39,18 @@ struct SpendingSummary: Equatable {
     }
 
     /// Rule 1: what the summary counts.
-    static func isCounted(_ expense: GroupExpense, since: Date?) -> Bool {
-        !expense.isSettlement && !expense.isPending && inPeriod(expense, since: since)
+    static func isCounted(_ expense: GroupExpense, since: Date?, until: Date? = nil) -> Bool {
+        !expense.isSettlement && !expense.isPending && inPeriod(expense, since: since, until: until)
     }
 
-    private static func inPeriod(_ expense: GroupExpense, since: Date?) -> Bool {
-        since.map { expense.createdAt >= $0 } ?? true
+    private static func inPeriod(_ expense: GroupExpense, since: Date?, until: Date?) -> Bool {
+        (since.map { expense.createdAt >= $0 } ?? true) && (until.map { expense.createdAt < $0 } ?? true)
     }
 
     /// - Parameters:
     ///   - members: current members, in the group's member order.
     ///   - since: start of the period; nil is all time.
+    ///   - until: end of the period, not included; nil is open (rule 8).
     ///   - scale: the home currency's decimals.
     ///   - toHome: an amount of this expense (its total or a share), in the home currency.
     static func compute(
@@ -57,13 +58,14 @@ struct SpendingSummary: Equatable {
         shares: [ExpenseShare],
         members: [UUID],
         since: Date?,
+        until: Date? = nil,
         scale: Int,
         toHome: (GroupExpense, Decimal) -> Decimal
     ) -> SpendingSummary {
         var summary = SpendingSummary()
-        let counted = expenses.filter { isCounted($0, since: since) }
+        let counted = expenses.filter { isCounted($0, since: since, until: until) }
         summary.count = counted.count
-        summary.pendingCount = expenses.filter { !$0.isSettlement && $0.isPending && inPeriod($0, since: since) }.count
+        summary.pendingCount = expenses.filter { !$0.isSettlement && $0.isPending && inPeriod($0, since: since, until: until) }.count
 
         var total: Decimal = 0
         var paid: [UUID: Decimal] = [:]

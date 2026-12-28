@@ -26,6 +26,8 @@ struct GroupDetailView: View {
     /// Rule 5: right after joining by invite, suggest adding the members as friends (once).
     @State private var showJoinHint = false
     @State private var showSummary = false
+    /// Tapped in Stats; opens once that sheet is gone (one sheet at a time).
+    @State private var expenseFromStats: Int?
 
     init(groupID: UUID, name: String?) {
         _model = State(initialValue: GroupDetailModel(groupID: groupID))
@@ -109,7 +111,9 @@ struct GroupDetailView: View {
             .alert("Permission Denied", isPresented: $notInvolved) { Button("OK") {} } message: {
                 Text("Only the two people in this debt can settle it.")
             }
-            .sheet(isPresented: $showSummary) { GroupSummarySheet(model: model, me: me) }
+            .sheet(isPresented: $showSummary, onDismiss: openExpenseFromStats) {
+                GroupSummarySheet(model: model, me: me) { expenseFromStats = $0 }
+            }
             .sheet(isPresented: $showInviteLink) { InviteLinkSheet(model: model, isOwner: isOwner) }
             .sheet(isPresented: $showActivity) { ActivitySheet(groupID: model.groupID) }
             .sheet(isPresented: $showEdit) {
@@ -145,6 +149,12 @@ struct GroupDetailView: View {
     /// the group couldn't load: stay on the group, no sheet.
     private func openPendingExpense() {
         guard let id = router.takePendingExpense(for: model.groupID) else { return }
+        if let expense = model.data?.expenses.first(where: { $0.id == id }) { selectedExpense = expense }
+    }
+
+    private func openExpenseFromStats() {
+        guard let id = expenseFromStats else { return }
+        expenseFromStats = nil
         if let expense = model.data?.expenses.first(where: { $0.id == id }) { selectedExpense = expense }
     }
 
@@ -210,7 +220,7 @@ struct GroupDetailView: View {
                         Spacer()
                         // specs/group-summary.md
                         Button { showSummary = true } label: {
-                            Label("Summary", systemImage: "chart.pie")
+                            Label("Stats", systemImage: "chart.pie")
                                 .font(Theme.body(Theme.FontSize.small, .medium))
                         }
                         .accessibilityIdentifier("group_summary_button")

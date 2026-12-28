@@ -29,7 +29,7 @@ Build order (each is one vertical slice, iOS then Android):
 | 17 | [pay-links](pay-links.md) | none | ☐ | ☐ |
 | 18 | [pending-expenses](pending-expenses.md) | none | ☑ | ☑ |
 | 19 | [leave-group](leave-group.md) | none | ◐ built, not walked | ◐ built, not walked |
-| 20 | [group-summary](group-summary.md) | none | ☑ | ☑ |
+| 20 | [group-summary](group-summary.md) (Stats) | none | ☑ | ☑ |
 | 21 | [activity-log](activity-log.md) | none | ☑ | ☑ |
 | 22 | [reactions-mentions](reactions-mentions.md) | none | ◐ feature-tested, two-account walk not done | ◐ feature-tested, two-account walk not done |
 | 23 | [undo-delete](undo-delete.md) | none | ☑ | ☑ |
