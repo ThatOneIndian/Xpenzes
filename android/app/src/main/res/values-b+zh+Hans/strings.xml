@@ -27,7 +27,6 @@
     <string name="added_by_n">由%1$s添加</string>
     <string name="added_by_you">由你添加</string>
     <string name="all_allocated">已全部分配 ✓</string>
-    <string name="all_of_its_expenses_and_receipt_photos_are_deleted_for_every">所有支出和收据照片将对所有人删除。此操作无法撤销。</string>
     <string name="all_time">全部时间</string>
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">你的好友都已在此群组中，或你还没有添加好友。</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">请在设置中允许访问相机以拍摄收据。</string>
@@ -127,6 +126,7 @@
     <string name="delete_this_group">删除此群组？</string>
     <string name="delete_this_message">删除这条消息？</string>
     <string name="delete_your_account">删除你的账号？</string>
+    <string name="deleted_by_n">由%1$s删除</string>
     <string name="deleted_user">已删除的用户</string>
     <string name="deleting">正在删除…</string>
     <string name="description">描述</string>
@@ -208,6 +208,7 @@
     <string name="invite_qr_code">邀请二维码</string>
     <string name="invited">已邀请</string>
     <string name="invited_you_to_join">邀请你加入</string>
+    <string name="it_disappears_for_everyone_with_its_expenses_chat_and_photos">该群组及其支出、聊天和照片将对所有人消失。31 天内，任何成员都可以在“群组”的“最近删除”中恢复它。之后将永久删除。</string>
     <string name="items">项目</string>
     <string name="join_n_on_xpenzes_n2">在 Xpenzes 上加入“%1$s”：%2$s</string>
     <string name="joining_group">正在加入群组…</string>
@@ -249,6 +250,9 @@
         <item quantity="other">%1$s 条评论</item>
     </plurals>
     <string name="n_d_ago">%1$s 天前</string>
+    <plurals name="n_days_left">
+        <item quantity="other">剩余 %1$s 天</item>
+    </plurals>
     <string name="n_deleted_a_payment_n2_paid_n3_4">%1$s 删除了一笔付款：%2$s 向 %3$s 支付了 %4$s</string>
     <string name="n_deleted_n2_n3">%1$s 删除了“%2$s”（%3$s）</string>
     <string name="n_edited_a_payment_n2_paid_n3_4">%1$s 编辑了一笔付款：%2$s 向 %3$s 支付了 %4$s</string>
@@ -373,6 +377,7 @@
     <string name="receipt_attached">已附收据 ✓</string>
     <string name="receipt_changed">收据已更改</string>
     <string name="recent_activity">最近动态</string>
+    <string name="recently_deleted_n">最近删除（%1$s）</string>
     <string name="record_payment">记录付款</string>
     <string name="remaining_n">剩余：%1$s</string>
     <string name="remaining_n_percent">剩余：%1$s%%</string>
@@ -397,6 +402,8 @@
     <string name="reset_invite_link">重置邀请链接？</string>
     <string name="reset_link">重置链接</string>
     <string name="reset_password">重置密码</string>
+    <string name="restore">恢复</string>
+    <string name="restore_n">恢复%1$s</string>
     <string name="s_100_percent_allocated">已分配 100%% ✓</string>
     <string name="s_1_expense">1 笔支出</string>
     <string name="s_1_pending_expense_isnt_counted_yet">1 笔待定支出尚未计入。</string>
@@ -477,6 +484,7 @@
     <string name="this_cant_be_undone_2">此操作无法撤销。</string>
     <string name="this_cant_be_undone_friend_requests_and_group_invites_stay">此操作无法撤销。好友请求和群组邀请会保留。</string>
     <string name="this_expense_could_not_be_loaded">无法加载此支出。</string>
+    <string name="this_group_cant_be_restored_anymore">此群组已无法恢复。</string>
     <string name="this_group_has_no_expenses_yet">此群组还没有支出。</string>
     <string name="this_group_has_no_invite_link">此群组没有邀请链接。</string>
     <string name="this_group_was_deleted">此群组已被删除。</string>

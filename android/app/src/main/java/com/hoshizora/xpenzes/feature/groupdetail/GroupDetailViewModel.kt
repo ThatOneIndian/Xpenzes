@@ -221,11 +221,10 @@ class GroupDetailViewModel(
         }
     }
 
-    /** Rule 3: also clears this group's pin and local expense draft. */
-    fun deleteGroup(userId: String?, onDeleted: () -> Unit) = perform(after = onDeleted) {
+    /** Rule 3. Its pin and draft stay on the phone for a restore (deleted-groups.md rule 4). */
+    fun deleteGroup(onDeleted: () -> Unit) = perform(after = onDeleted) {
         deletes.flush()
         GroupDetailApi.deleteGroup(groupId)
-        forgetGroupLocally(userId)
     }
 
     private fun forgetGroupLocally(userId: String?) {

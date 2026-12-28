@@ -750,8 +750,8 @@ private fun EditGroupSheet(
     if (confirmDelete) AlertDialog(modifier = Modifier.exposeTestTags(), 
         onDismissRequest = { confirmDelete = false },
         title = { Text(str(R.string.delete_this_group)) },
-        text = { Text(str(R.string.all_of_its_expenses_and_receipt_photos_are_deleted_for_every)) },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteGroup(userId, onGone) }) { Text(str(R.string.delete_group), color = XpenzesColors.danger) } },
+        text = { Text(str(R.string.it_disappears_for_everyone_with_its_expenses_chat_and_photos)) },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteGroup(onGone) }) { Text(str(R.string.delete_group), color = XpenzesColors.danger) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(str(R.string.cancel)) } },
     )
 }

@@ -297,10 +297,16 @@ insert into ec_test.vars select 'ch', ec_test.post(ec_test.v('eh'), 'solo note')
 select ec_test.check((select count(*) from public.expense_comments) = 1, 'X sees only the comment of its own group');
 select public.delete_group(ec_test.id('H'));
 reset role;
+-- Its 31 days are over (specs/deleted-groups.md).
+update public.groups set deleted_at = now() - interval '31 days' where deleted_at is not null;
+select public.purge_deleted_groups();
 select ec_test.check(not exists (select 1 from public.expense_comments where group_id = ec_test.id('H') or expense_id = ec_test.v('eh')), 'delete_group removes its comments');
 select ec_test.act('A');
 select public.delete_group(ec_test.id('G'));
 reset role;
+-- Its 31 days are over (specs/deleted-groups.md).
+update public.groups set deleted_at = now() - interval '31 days' where deleted_at is not null;
+select public.purge_deleted_groups();
 select ec_test.check(not exists (select 1 from public.expense_comments where group_id = ec_test.id('G')), 'delete_group G removes its comments');
 select ec_test.check(not exists (select 1 from public.expense_comments c where not exists (select 1 from public.expenses e where e.id = c.expense_id)
   or not exists (select 1 from public.groups g where g.id = c.group_id)), 'no orphan comments');

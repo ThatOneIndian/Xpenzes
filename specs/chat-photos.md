@@ -55,10 +55,10 @@ and the photo handling of [receipt-scan](receipt-scan.md). Rules there apply unl
    private and there are no public or signed links; the app downloads with the user's session. The
    uploader can also read their own file. Photos already on screen elsewhere stay until the
    deletion arrives (realtime).
-9. **Removing files:** the paths of deleted messages, and of all photos of a deleted group, are
-   noted for the person who deleted them (`chat_photo_deletions`). The app removes the noted files
-   and then their rows after deleting a message or group, best effort; anything left is tried
-   again the next time. A file uploaded for a message that never got sent stays, readable only by
+9. **Removing files:** the paths of deleted messages are noted for the person who deleted them
+   (`chat_photo_deletions`). The app removes the noted files and then their rows after deleting a
+   message, best effort; anything left is tried again the next time. The photos of a deleted group
+   stay while it can be restored; the server removes them after that (`deleted-groups.md` rule 5). A file uploaded for a message that never got sent stays, readable only by
    its uploader.
 10. **Loading:** a photo downloads when it scrolls into view, and is kept in memory for the session
     (about 64 MB, least recently used goes first). My own sent photo isn't downloaded again.

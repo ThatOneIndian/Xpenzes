@@ -27,7 +27,6 @@
     <string name="added_by_n">%1$sさんが追加</string>
     <string name="added_by_you">あなたが追加</string>
     <string name="all_allocated">すべて割り当て済み ✓</string>
-    <string name="all_of_its_expenses_and_receipt_photos_are_deleted_for_every">すべての支出とレシート写真が全員から削除されます。元に戻すことはできません。</string>
     <string name="all_time">全期間</string>
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">友達全員がすでにこのグループにいるか、まだ友達がいません。</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">レシートを撮影するには、設定でカメラへのアクセスを許可してください。</string>
@@ -127,6 +126,7 @@
     <string name="delete_this_group">このグループを削除しますか？</string>
     <string name="delete_this_message">このメッセージを削除しますか？</string>
     <string name="delete_your_account">アカウントを削除しますか？</string>
+    <string name="deleted_by_n">%1$sさんが削除</string>
     <string name="deleted_user">削除されたユーザー</string>
     <string name="deleting">削除中…</string>
     <string name="description">説明</string>
@@ -208,6 +208,7 @@
     <string name="invite_qr_code">招待QRコード</string>
     <string name="invited">招待済み</string>
     <string name="invited_you_to_join">からグループに招待されました</string>
+    <string name="it_disappears_for_everyone_with_its_expenses_chat_and_photos">支出、チャット、写真も含めて、全員の画面から消えます。31日間は、どのメンバーでも「グループ」の「最近削除した項目」から復元できます。その後は完全に削除されます。</string>
     <string name="items">品目</string>
     <string name="join_n_on_xpenzes_n2">Xpenzesで「%1$s」に参加しよう：%2$s</string>
     <string name="joining_group">グループに参加中…</string>
@@ -249,6 +250,9 @@
         <item quantity="other">コメント%1$s件</item>
     </plurals>
     <string name="n_d_ago">%1$s日前</string>
+    <plurals name="n_days_left">
+        <item quantity="other">残り%1$s日</item>
+    </plurals>
     <string name="n_deleted_a_payment_n2_paid_n3_4">%1$sさんが支払いを削除しました：%2$sさんが%3$sさんに%4$s</string>
     <string name="n_deleted_n2_n3">%1$sさんが「%2$s」を削除しました（%3$s）</string>
     <string name="n_edited_a_payment_n2_paid_n3_4">%1$sさんが支払いを編集しました：%2$sさんが%3$sさんに%4$s</string>
@@ -373,6 +377,7 @@
     <string name="receipt_attached">レシート添付済み ✓</string>
     <string name="receipt_changed">レシートを変更</string>
     <string name="recent_activity">最近のアクティビティ</string>
+    <string name="recently_deleted_n">最近削除した項目（%1$s）</string>
     <string name="record_payment">支払いを記録</string>
     <string name="remaining_n">残り：%1$s</string>
     <string name="remaining_n_percent">残り：%1$s%%</string>
@@ -397,6 +402,8 @@
     <string name="reset_invite_link">招待リンクをリセットしますか？</string>
     <string name="reset_link">リンクをリセット</string>
     <string name="reset_password">パスワードを再設定</string>
+    <string name="restore">復元</string>
+    <string name="restore_n">%1$sを復元</string>
     <string name="s_100_percent_allocated">100%% 割り当て済み ✓</string>
     <string name="s_1_expense">1件の支出</string>
     <string name="s_1_pending_expense_isnt_counted_yet">未確定の支出1件はまだ含まれていません。</string>
@@ -477,6 +484,7 @@
     <string name="this_cant_be_undone_2">元に戻すことはできません。</string>
     <string name="this_cant_be_undone_friend_requests_and_group_invites_stay">元に戻すことはできません。友達リクエストとグループへの招待は残ります。</string>
     <string name="this_expense_could_not_be_loaded">この支出を読み込めませんでした。</string>
+    <string name="this_group_cant_be_restored_anymore">このグループはもう復元できません。</string>
     <string name="this_group_has_no_expenses_yet">このグループにはまだ支出がありません。</string>
     <string name="this_group_has_no_invite_link">このグループには招待リンクがありません。</string>
     <string name="this_group_was_deleted">このグループは削除されました。</string>
