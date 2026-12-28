@@ -12,11 +12,14 @@ final class SessionStore {
     var notice: (title: String, message: String)?
 
     /// True when the account can sign in with email + password (not Google-only); legacy hasPasswordLogin.
-    var hasPasswordLogin: Bool {
+    var hasPasswordLogin: Bool { hasLogin("email") }
+    var hasAppleLogin: Bool { hasLogin("apple") }
+
+    private func hasLogin(_ provider: String) -> Bool {
         guard let user else { return false }
         let providers = (user.appMetadata["providers"]?.arrayValue?.compactMap(\.stringValue))
             ?? [user.appMetadata["provider"]?.stringValue].compactMap { $0 }
-        return providers.contains("email") || (user.identities ?? []).contains { $0.provider == "email" }
+        return providers.contains(provider) || (user.identities ?? []).contains { $0.provider == provider }
     }
     /// The Google / Apple account name, pre-filled on Create account.
     var suggestedName: String {

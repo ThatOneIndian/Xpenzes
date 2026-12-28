@@ -46,8 +46,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     val notice = MutableStateFlow<Pair<String, String>?>(null)
 
     /** The server deleted the account: clear the local session only and say so on Sign in. */
-    fun accountDeleted() {
-        notice.value = str(R.string.account_deleted) to str(R.string.your_account_has_been_deleted_sorry_to_see_you_go)
+    fun accountDeleted(hadApple: Boolean) {
+        notice.value = str(R.string.account_deleted) to
+            if (hadApple) str(R.string.your_account_has_been_deleted_xpenzes_may_still_be_listed_in) else str(R.string.your_account_has_been_deleted_sorry_to_see_you_go)
         viewModelScope.launch {
             runCatching { client.auth.signOut(SignOutScope.LOCAL) }
             prefs.edit { remove(RECOVERY_PENDING) }

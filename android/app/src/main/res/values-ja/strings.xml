@@ -550,12 +550,13 @@
     <string name="youll_have_a_few_seconds_to_undo">数秒以内なら元に戻せます。</string>
     <string name="youll_no_longer_see_this_groups_expenses_or_chat_your_past_e">このグループの支出やチャットは表示されなくなります。過去の支出はグループに残ります。</string>
     <string name="your_account_has_been_deleted_sorry_to_see_you_go">アカウントを削除しました。ご利用ありがとうございました。</string>
+    <string name="your_account_has_been_deleted_xpenzes_may_still_be_listed_in">アカウントを削除しました。Apple Account の一覧に Xpenzes が残っている場合があります。削除するには、account.apple.com で「Appleでサインイン」を開いてください。</string>
     <string name="your_current_password_is_incorrect">現在のパスワードが正しくありません。</string>
     <string name="your_email">あなたのメールアドレス</string>
     <string name="your_home_currency_could_not_be_saved">基準通貨を保存できませんでした。</string>
     <string name="your_new_password_needs_at_least_n_characters">新しいパスワードは%1$s文字以上にしてください。</string>
     <string name="your_password_has_been_updated">パスワードを更新しました。</string>
-    <string name="your_profile_is_anonymized_and_stays_in_your_groups_as_delet">プロフィールは匿名化され、残高を保つためにグループ内では「Deleted user」として残ります。友達関係は解除され、他にメンバーのいないグループは削除され、あなたがオーナーのグループは最も古いメンバーに引き継がれます。</string>
+    <string name="your_profile_chat_messages_photos_comments_and_notes_are_del">プロフィール、チャットのメッセージ、写真、コメント、メモは削除されます。全員の残高を正しく保つため、共有した支出は「削除されたユーザー」としてグループに残ります。友達関係は解除され、他にメンバーのいないグループは削除され、あなたがオーナーのグループは最も古いメンバーに引き継がれます。</string>
     <string name="your_share_of_this_months_expenses_will_show_up_here">今月のあなたの負担額がここに表示されます。</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">共有した支出は残ります。%1$sさんと友達ではなくなるだけです。</string>
     <string name="youre_offline_messages_will_send_when_youre_back_online">オフラインです。オンラインに戻るとメッセージが送信されます。</string>

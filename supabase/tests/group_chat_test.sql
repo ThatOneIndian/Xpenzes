@@ -501,7 +501,7 @@ select gc_test.check((select count(*) from public.group_chat_push_queue where gr
 select gc_test.check((select array_agg(recipient_id order by recipient_id) from public.group_chat_push_queue where group_id = gc_test.id('g_push'))
   = (select array_agg(v order by v) from gc_test.ids where k in ('B', 'E')), 'recipients are B and E (not author, muted, open, deleted, pending)');
 select gc_test.check((select message_count = 1 and first_message_id = gc_test.v('p1') and last_message_id = gc_test.v('p1') from public.group_chat_push_queue where recipient_id = gc_test.id('B') and group_id = gc_test.id('g_push')), 'first row counters');
-select gc_test.check((select payload ? 'kind' and (select count(*) from jsonb_object_keys(payload)) = 9 from public.group_chat_push_queue where recipient_id = gc_test.id('B') and group_id = gc_test.id('g_push')), 'payload has the nine keys');
+select gc_test.check((select payload ? 'kind' and (select count(*) from jsonb_object_keys(payload)) = 10 from public.group_chat_push_queue where recipient_id = gc_test.id('B') and group_id = gc_test.id('g_push')), 'payload has the ten keys');
 select gc_test.check((select payload ->> 'kind' = 'chat_message' and payload ->> 'group_id' = gc_test.id('g_push')::text
   and payload ->> 'group_name' = $n$GC Push %s %I 'q'$n$ and jsonb_typeof(payload -> 'is_direct') = 'boolean' and (payload -> 'is_direct') = 'false'::jsonb
   and payload ->> 'sender' = $n$Gc W %s %I '"$n$ and payload ->> 'sender_id' = gc_test.id('W')::text
@@ -618,12 +618,12 @@ reset role;
 select gc_test.check(not exists (select 1 from public.groups where id = gc_test.id('g_solo'))
   and not exists (select 1 from public.group_messages where group_id = gc_test.id('g_solo'))
   and not exists (select 1 from public.group_chat_reads where group_id = gc_test.id('g_solo')), 'empty group removed with its chat');
--- an account in a group with other members: messages stay, shown as "Deleted user"
+-- an account in a group with other members: messages show as deleted, by "Deleted user"
 select gc_test.act('Z');
 insert into gc_test.vars select 'mz', gc_test.post('g_main', 'from Z before leaving');
 select gc_test.check(public.delete_my_account('z-gc-' || substr(gc_test.id('Z')::text, 1, 8) || '@example.invalid') = 'deleted', 'Z deletes the account');
 reset role;
-select gc_test.check(exists (select 1 from public.group_messages where id = gc_test.v('mz') and body = 'from Z before leaving'), 'message of a deleted account stays');
+select gc_test.check(exists (select 1 from public.group_messages where id = gc_test.v('mz') and body = '' and deleted_at is not null), 'message of a deleted account is deleted');
 select gc_test.act('A');
 select gc_test.check((select author_name from public.get_group_messages(gc_test.id('g_main'), null, 100) where id = gc_test.v('mz')) = 'Deleted user', 'author_name is Deleted user');
 select gc_test.check((select count(*) from public.get_group_messages(gc_test.id('g_main'), null, 100)) = 11 + 1, 'paging drops no rows for a deleted author (12 messages)');
