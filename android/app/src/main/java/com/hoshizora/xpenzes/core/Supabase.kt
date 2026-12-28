@@ -15,8 +15,9 @@ import io.github.jan.supabase.storage.Storage
 const val URL_SCHEME = "hoshizora-xpenzes"
 /** Shared invite links (specs/invite-links.md); App Links filter in AndroidManifest.xml. */
 const val INVITE_BASE_URL = "https://hoshizora.app/xpenzes"
-/** Pages on the website (specs/chat-safety.md). */
+/** The terms of use (specs/chat-safety.md). */
 const val TERMS_URL = "https://xpenzes.hoshizora.app/terms.html"
+/** Linked from Settings and the sign-in screen (specs/account.md rule 9). */
 const val PRIVACY_POLICY_URL = "https://xpenzes.hoshizora.app/privacy.html"
 const val AUTH_CALLBACK_URL = "$URL_SCHEME://auth/callback"
 const val PASSWORD_RESET_URL = "$URL_SCHEME://auth/reset"

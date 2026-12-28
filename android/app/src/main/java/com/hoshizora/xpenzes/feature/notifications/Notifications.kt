@@ -18,12 +18,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -43,10 +45,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
+import com.hoshizora.xpenzes.core.AppScope
 import com.hoshizora.xpenzes.core.Backend
 import com.hoshizora.xpenzes.core.onJoined
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import com.hoshizora.xpenzes.ui.components.MessageText
+import com.hoshizora.xpenzes.ui.components.exposeTestTags
 import com.hoshizora.xpenzes.ui.theme.DisplayFont
 import com.hoshizora.xpenzes.ui.theme.Radii
 import com.hoshizora.xpenzes.ui.theme.XpenzesColors
@@ -96,7 +100,13 @@ object NotificationsApi {
         /** notifications.md P13: a comment row opens its expense when tapped. */
         val commentTarget: CommentTarget? get() = CommentTarget.from(kind, params)
     }
-    data class Inbox(val requests: List<FriendRequest> = emptyList(), val invites: List<GroupInvite> = emptyList(), val items: List<Item> = emptyList())
+    data class Inbox(val requests: List<FriendRequest> = emptyList(), val invites: List<GroupInvite> = emptyList(), val items: List<Item> = emptyList()) {
+        /** Rule 7: without the notification rows up to [id]. Requests, invites and newer rows stay. */
+        fun clearing(id: Long) = copy(items = items.filter { it.id > id })
+
+        /** Rule 7: a failed "Clear all" puts its rows back, keeping any that arrived meanwhile. */
+        fun restoring(cleared: List<Item>) = copy(items = (items + cleared).distinctBy { it.id }.sortedByDescending { it.createdAt })
+    }
 
     @Serializable private data class Profile(@SerialName("full_name") val fullName: String? = null, val username: String? = null)
     @Serializable private data class RequestRow(val id: Long, @SerialName("user_id") val userId: String, val profiles: Profile? = null)
@@ -159,6 +169,11 @@ object NotificationsApi {
     suspend fun declineInvite(i: GroupInvite) { Backend.client.from("group_members").delete { filter { eq("id", i.id) } } }
     suspend fun dismiss(item: Item) { Backend.client.from("notifications").delete { filter { eq("id", item.id) } } }
 
+    /** Rule 7: every row of mine up to [id], also those beyond the 100 the list loads. */
+    suspend fun clearAll(me: String, id: Long) {
+        Backend.client.from("notifications").delete { filter { eq("user_id", me); lte("id", id) } }
+    }
+
     suspend fun unreadCount(me: String): Long =
         Backend.client.from("notifications").select(Columns.list("id")) {
             count(Count.EXACT); head = true
@@ -219,12 +234,16 @@ fun NotificationsScreen(userId: String?, badge: NotificationBadgeViewModel, onOp
     var inbox by remember { mutableStateOf<NotificationsApi.Inbox?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
+    // Newest row when "Clear all" was tapped; non-null while the confirmation shows.
+    var confirmClearUpTo by remember { mutableStateOf<Long?>(null) }
+    // Rows up to this id are cleared, so a load that was already running can't bring them back.
+    var clearedUpTo by remember(userId) { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
     suspend fun load() {
         val me = userId ?: run { inbox = NotificationsApi.Inbox(); return }
         runCatching { NotificationsApi.load(me) }
             .onSuccess { box ->
-                inbox = box; error = null
+                inbox = clearedUpTo?.let(box::clearing) ?: box; error = null
                 // Rule 4: viewing the list marks it read; the badge clears.
                 if (box.items.any { !it.isRead }) runCatching { NotificationsApi.markAllRead(me) }
                 badge.clear()
@@ -236,10 +255,40 @@ fun NotificationsScreen(userId: String?, badge: NotificationBadgeViewModel, onOp
         load()
     }
     val safety = rememberSafetyActions(onBlocked = { scope.launch { load() } })
+    // Rule 7: optimistic; the rows come back with the error if the delete fails.
+    fun clearAll(id: Long) {
+        val me = userId ?: return
+        val before = inbox ?: return
+        val cleared = before.items.filter { it.id <= id }
+        val previous = clearedUpTo
+        clearedUpTo = id; inbox = before.clearing(id); error = null
+        // AppScope: leaving the screen right after confirming must not cancel the delete.
+        val request = AppScope.async { runCatching { NotificationsApi.clearAll(me, id) } }
+        scope.launch {
+            request.await()
+                .onSuccess { badge.refresh() }
+                .onFailure { clearedUpTo = previous; inbox = inbox?.restoring(cleared); error = AuthApiError.from(it).userMessage }
+        }
+    }
     LifecycleResumeEffect(userId) { val job = scope.launch { load() }; onPauseOrDispose { job.cancel() } }
     // Rule 5: a new notification while this screen is showing reloads the list (and marks it read).
     val unread by badge.unread.collectAsState()
     LaunchedEffect(unread) { if (unread > 0 && inbox != null) load() }
+
+    confirmClearUpTo?.let { id ->
+        AlertDialog(
+            modifier = Modifier.exposeTestTags(),
+            onDismissRequest = { confirmClearUpTo = null },
+            title = { Text(str(R.string.clear_all_notifications)) },
+            text = { Text(str(R.string.this_cant_be_undone_friend_requests_and_group_invites_stay)) },
+            confirmButton = {
+                TextButton(onClick = { confirmClearUpTo = null; clearAll(id) }, modifier = Modifier.testTag("notifications_clear_all_confirm")) {
+                    Text(str(R.string.clear_all), color = XpenzesColors.danger)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmClearUpTo = null }) { Text(str(R.string.cancel)) } },
+        )
+    }
 
     Column(Modifier.fillMaxSize().testTag("notifications_screen")) {
         Text(str(R.string.notifications), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text,
@@ -270,7 +319,16 @@ fun NotificationsScreen(userId: String?, badge: NotificationBadgeViewModel, onOp
                             onAccept = { run { NotificationsApi.acceptInvite(i) } }, onDecline = { run { NotificationsApi.declineInvite(i) } })
                     }
                 }
-                item { Section(str(R.string.recent_activity)) }
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Section(str(R.string.recent_activity), Modifier.weight(1f))
+                        box.items.maxOfOrNull { it.id }?.let { newest ->
+                            TextButton(onClick = { confirmClearUpTo = newest }, modifier = Modifier.testTag("notifications_clear_all_button")) {
+                                Text(str(R.string.clear_all), color = XpenzesColors.accent)
+                            }
+                        }
+                    }
+                }
                 if (box.items.isEmpty()) item { Empty(str(R.string.no_recent_activity)) }
                 items(box.items, key = { "n${it.id}" }) { n ->
                     // P13: a comment row opens its expense; other rows do nothing on tap.
@@ -288,7 +346,7 @@ fun NotificationsScreen(userId: String?, badge: NotificationBadgeViewModel, onOp
     }
 }
 
-@Composable private fun Section(t: String) = Text(t, color = XpenzesColors.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+@Composable private fun Section(t: String, modifier: Modifier = Modifier) = Text(t, color = XpenzesColors.text, fontWeight = FontWeight.SemiBold, modifier = modifier.padding(top = 8.dp))
 @Composable private fun Empty(t: String) = Text(t, color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
 
 @Composable

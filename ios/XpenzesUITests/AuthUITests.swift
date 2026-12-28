@@ -15,6 +15,7 @@ final class AuthUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["sign_in_screen"].exists)
         XCTAssertTrue(app.secureTextFields["password_field"].exists)
         XCTAssertTrue(app.buttons["sign_in_button"].exists)
+        XCTAssertTrue(app.buttons["auth_privacy_policy_link"].exists) // account.md rule 9
 
         // Empty submit shows the local error.
         app.buttons["sign_in_button"].tap()

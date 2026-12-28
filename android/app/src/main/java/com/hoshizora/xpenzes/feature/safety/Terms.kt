@@ -18,7 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.hoshizora.xpenzes.R
@@ -26,6 +26,7 @@ import com.hoshizora.xpenzes.core.PRIVACY_POLICY_URL
 import com.hoshizora.xpenzes.core.TERMS_URL
 import com.hoshizora.xpenzes.core.l10n.str
 import com.hoshizora.xpenzes.feature.auth.SessionViewModel
+import com.hoshizora.xpenzes.feature.paylinks.PayLinkActions
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.MessageText
 import com.hoshizora.xpenzes.ui.components.PrimaryButton
@@ -74,7 +75,7 @@ fun TermsScreen(session: SessionViewModel) {
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val links = LocalUriHandler.current
+    val context = LocalContext.current
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp).testTag("terms_screen"),
@@ -91,8 +92,8 @@ fun TermsScreen(session: SessionViewModel) {
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            LinkButton(str(R.string.terms_of_use), "terms_link", { links.openUri(TERMS_URL) })
-            LinkButton(str(R.string.privacy_policy), "terms_privacy_link", { links.openUri(PRIVACY_POLICY_URL) })
+            LinkButton(str(R.string.terms_of_use), "terms_link", { PayLinkActions.open(context, TERMS_URL) })
+            LinkButton(str(R.string.privacy_policy), "terms_privacy_link", { PayLinkActions.open(context, PRIVACY_POLICY_URL) })
         }
         if (failed) MessageText(str(R.string.couldnt_save_your_choice_check_your_connection_and_try_again), isError = true, tag = "terms_error")
         PrimaryButton(str(R.string.agree_and_continue), "terms_agree_button", {

@@ -72,6 +72,8 @@
     <string name="choose_a_username">設定使用者名稱</string>
     <string name="choose_photo">選擇照片</string>
     <string name="choose_who_paid">請選擇付款人。</string>
+    <string name="clear_all">全部清除</string>
+    <string name="clear_all_notifications">要清除所有通知嗎？</string>
     <string name="close">關閉</string>
     <string name="code_from_the_email">電子郵件中的驗證碼</string>
     <string name="comments">留言</string>
@@ -482,6 +484,7 @@
     <string name="this_cant_be_posted_because_it_may_be_offensive_please_chang">內容可能具有冒犯性，無法發布。請修改後再試。</string>
     <string name="this_cant_be_undone">此動作無法復原</string>
     <string name="this_cant_be_undone_2">此動作無法復原。</string>
+    <string name="this_cant_be_undone_friend_requests_and_group_invites_stay">此動作無法復原。好友邀請和群組邀請會保留。</string>
     <string name="this_expense_could_not_be_loaded">無法載入這筆支出。</string>
     <string name="this_group_has_no_expenses_yet">這個群組還沒有支出。</string>
     <string name="this_group_has_no_invite_link">這個群組沒有邀請連結。</string>

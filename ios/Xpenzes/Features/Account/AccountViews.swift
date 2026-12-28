@@ -151,7 +151,11 @@ struct SettingsView: View {
                     NavigationLink { DeleteAccountView() } label: { Text("Delete account").foregroundStyle(Theme.Colors.danger) }
                         .accessibilityIdentifier("delete_account_button")
                 }
+                // Rule 9.
                 Section(header: Text("Legal").foregroundStyle(Theme.Colors.textMuted)) {
+                    Link(destination: AppConfig.privacyPolicyURL) { Text("Privacy policy").foregroundStyle(Theme.Colors.text) }
+                        .accessibilityIdentifier("privacy_policy_button")
+                    // specs/chat-safety.md, Terms.
                     Link(destination: AppConfig.termsURL) { Text("Terms of use").foregroundStyle(Theme.Colors.text) }
                         .accessibilityIdentifier("terms_of_use_button")
                 }

@@ -45,11 +45,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hoshizora.xpenzes.core.AppAppearance
 import com.hoshizora.xpenzes.core.AppearanceStore
 import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.PRIVACY_POLICY_URL
+import com.hoshizora.xpenzes.core.TERMS_URL
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
 import com.hoshizora.xpenzes.feature.auth.AuthValidation
 import com.hoshizora.xpenzes.feature.auth.SessionViewModel
 import com.hoshizora.xpenzes.feature.balances.PrefsViewModel
+import com.hoshizora.xpenzes.feature.paylinks.PayLinkActions
 import com.hoshizora.xpenzes.feature.paylinks.PayMethodsScreen
 import com.hoshizora.xpenzes.ui.components.PrimaryButton
 import com.hoshizora.xpenzes.ui.components.XTextField
@@ -286,10 +289,11 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
             if (AccountApi.hasPasswordLogin()) RowButton(str(R.string.change_password), "change_password_button", onClick = onChangePassword)
             RowButton(str(R.string.blocked_people), "blocked_people_button", onClick = onBlockedPeople)
             RowButton(str(R.string.delete_account), "delete_account_button", danger = true, onClick = onDelete)
-            RowButton(str(R.string.sign_out), "sign_out_button", danger = true, onClick = session::signOut)
-            val links = androidx.compose.ui.platform.LocalUriHandler.current
+            // Rule 9.
             Text(str(R.string.legal), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-            RowButton(str(R.string.terms_of_use), "terms_of_use_button", onClick = { links.openUri(com.hoshizora.xpenzes.core.TERMS_URL) })
+            RowButton(str(R.string.privacy_policy), "privacy_policy_button", onClick = { PayLinkActions.open(context, PRIVACY_POLICY_URL) })
+            RowButton(str(R.string.terms_of_use), "terms_of_use_button", onClick = { PayLinkActions.open(context, TERMS_URL) })
+            RowButton(str(R.string.sign_out), "sign_out_button", danger = true, onClick = session::signOut)
         }
     }
     error?.let { AlertDialog(modifier = Modifier.exposeTestTags(), onDismissRequest = { error = null }, title = { Text(str(R.string.error)) }, text = { Text(it) },
