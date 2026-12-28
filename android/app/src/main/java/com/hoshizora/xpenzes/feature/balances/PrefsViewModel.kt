@@ -53,14 +53,17 @@ class PrefsViewModel(app: Application) : AndroidViewModel(app) {
         store.edit { putString(SavedPrefs.KEY, SavedPrefs.of(userId, p.homeCurrency, p.rates).encode()) }
     }
 
-    suspend fun load(userId: String) = coroutineScope {
-        // Rule 7: this account's last currency and rates until the new ones arrive; another account
-        // starts from the defaults.
+    /** Rule 7: this account's last currency and rates until the new ones arrive; another account starts from the defaults. */
+    fun restore(userId: String) {
         if (_prefs.value.loadedFor != userId) {
             _prefs.value = SavedPrefs.decode(store.getString(SavedPrefs.KEY, null), userId)
                 ?.let { Prefs(Currency.of(it.currency), it.ratesToUsd()) } ?: Prefs()
         }
-        val rates = async { rateService.todaysRates() }
+    }
+
+    suspend fun load(userId: String) = coroutineScope {
+        restore(userId)
+        val rates = async { rateService.todaysRatesOrNull() }
         val row = runCatching {
             Backend.client.from("profiles").select(Columns.list("home_currency")) {
                 filter { eq("id", userId) }
@@ -69,9 +72,9 @@ class PrefsViewModel(app: Application) : AndroidViewModel(app) {
         val fresh = rates.await()
         // Currency and rates change together: a new currency at old rates shows wrong totals.
         _prefs.update {
-            // Unreadable (offline): keep the last known currency.
+            // Unreadable (offline): keep the last known currency, and the last known rates.
             val home = if (row != null) Currency.of(row.homeCurrency) else it.homeCurrency
-            it.copy(homeCurrency = home, rates = fresh, loadedFor = userId)
+            it.copy(homeCurrency = home, rates = fresh ?: it.rates, loadedFor = userId)
         }
         if (row != null) save(userId)
     }

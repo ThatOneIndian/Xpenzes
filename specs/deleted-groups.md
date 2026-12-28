@@ -42,7 +42,8 @@ everyone at once, waits 31 days in a "Recently deleted" list, and is then gone f
    the longest-standing one becomes its owner (the `leave-group.md` rule 3.2 choice). If nobody else is
    left in it, it is deleted for good at once.
 8. **Robustness.** The list is loaded on its own, best effort: if it can't be read, the Groups tab
-   keeps what it last knew. If restoring fails, an alert says why and the list reloads. Deleting twice
+   keeps what it last knew. It is not part of the saved data (`saved-data.md`), whose days left would be
+   old, so it appears once the fresh data arrives. If restoring fails, an alert says why and the list reloads. Deleting twice
    (a retry after a lost answer) succeeds.
 9. **Older apps (Beta 7 and before)** keep working: a group they delete is kept for 31 days too. Their
    confirmation still says it can't be undone, they have no list, and an open chat notices within 30
@@ -84,8 +85,8 @@ the chat open.
 - [x] Migration, `schema.sql`, SQL test (`supabase/tests/deleted_groups_test.sql`)
 - [ ] Migration applied to production, edge function `purge-files` deployed
 - [x] Android implemented, unit tests written
-- [ ] Android acceptance flow on emulator
+- [x] Android acceptance flow on emulator (2026-12-28, local backend)
 - [x] iOS implemented, unit tests written
-- [ ] iOS acceptance flow on simulator
+- [x] iOS acceptance flow on simulator (2026-12-28, local backend; the old invite link was not opened there, only refused by the server)
 - [x] ja / zh-Hans / zh-Hant strings (machine-translated, like the rest)
-- [ ] Spec updated with anything learned
+- [x] Spec updated with anything learned

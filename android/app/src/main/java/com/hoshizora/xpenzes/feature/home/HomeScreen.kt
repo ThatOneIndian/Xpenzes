@@ -59,6 +59,8 @@ import com.hoshizora.xpenzes.feature.widget.BalanceTotals
 import com.hoshizora.xpenzes.feature.widget.BalanceWidget
 import com.hoshizora.xpenzes.ui.components.MessageText
 import com.hoshizora.xpenzes.ui.components.PrimaryButton
+import com.hoshizora.xpenzes.ui.components.SavedDataNotice
+import com.hoshizora.xpenzes.ui.components.SavedDataSpinner
 import com.hoshizora.xpenzes.ui.theme.DisplayFont
 import com.hoshizora.xpenzes.ui.theme.FontSizes
 import com.hoshizora.xpenzes.ui.theme.Radii
@@ -73,21 +75,24 @@ import com.hoshizora.xpenzes.core.l10n.strPlural
 @Composable
 fun HomeScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onFriends: () -> Unit,
                onOpenGroup: (String, String?) -> Unit = { _, _ -> }) {
-    val vm: HomeViewModel = viewModel()
-    val state by vm.state.collectAsStateWithLifecycle()
     val userId by session.userId.collectAsStateWithLifecycle()
+    // Created with the account's saved data, currency and rates, so the first frame has them (specs/saved-data.md).
+    val vm: HomeViewModel = viewModel { userId?.let(prefsVm::restore); HomeViewModel(userId) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val reconnects by session.reconnects.collectAsStateWithLifecycle()
     val prefs by prefsVm.prefs.collectAsStateWithLifecycle()
 
     // Rule 4: refresh whenever the tab is shown again.
-    LifecycleResumeEffect(userId) {
+    LifecycleResumeEffect(userId, reconnects) {
         userId?.let { vm.load(it) }
         onPauseOrDispose { }
     }
 
     // specs/balance-widget.md rule 3.1: once both the debts and the home currency belong to this account.
+    // Never from saved data: old totals would get a new "Updated" time.
     val context = LocalContext.current
-    val widgetTotals = userId?.takeIf { state.phase == HomeUiState.Phase.Loaded && prefs.loadedFor == it }?.let { id ->
-        BalanceSummary.summarize(state.debts, id, prefs.converter::value).let { BalanceTotals(it.owed, it.owe, prefs.homeCurrency) }
+    val widgetTotals = userId?.takeIf { state.phase == HomeUiState.Phase.Loaded && state.saved == null && prefs.loadedFor == it }?.let { id ->
+        BalanceSummary.summarize(state.data.debts, id, prefs.converter::value).let { BalanceTotals(it.owed, it.owe, prefs.homeCurrency) }
     }
     LaunchedEffect(widgetTotals) { widgetTotals?.let { BalanceWidget.save(context, it) } }
 
@@ -98,6 +103,7 @@ fun HomeScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onFriends: ()
         ) {
             Text(str(R.string.xpenzes), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text)
             Spacer(Modifier.weight(1f))
+            SavedDataSpinner(state.saved)
             IconButton(onClick = onFriends, modifier = Modifier.testTag("home_friends_button").semantics { contentDescription = str(R.string.friends) }) {
                 Icon(Icons.Filled.Person, contentDescription = null, tint = XpenzesColors.text)
             }
@@ -119,7 +125,10 @@ fun HomeScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onFriends: ()
                         MessageText(phase.message, isError = true)
                         PrimaryButton(str(R.string.try_again), "retry_button", { userId?.let { vm.load(it) } })
                     }
-                    HomeUiState.Phase.Loaded -> HomeContent(state, userId, prefs.homeCurrency, prefs.converter, onOpenGroup)
+                    HomeUiState.Phase.Loaded -> {
+                        SavedDataNotice(state.saved)
+                        HomeContent(state.data, userId, prefs.homeCurrency, prefs.converter, onOpenGroup)
+                    }
                 }
             }
         }
@@ -128,19 +137,19 @@ fun HomeScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onFriends: ()
 
 @Composable
 private fun HomeContent(
-    state: HomeUiState,
+    data: HomeData,
     userId: String?,
     home: Currency,
     converter: HomeConverter,
     onOpenGroup: (String, String?) -> Unit,
 ) {
-    val summary = userId?.let { BalanceSummary.summarize(state.debts, it, converter::value) } ?: BalanceSummary()
-    val stats = HomeStats.compute(state.activity, HomeStats.startOfMonth()) { a, c, r -> converter.value(a, c, r) }
+    val summary = userId?.let { BalanceSummary.summarize(data.debts, it, converter::value) } ?: BalanceSummary()
+    val stats = HomeStats.compute(data.activity, HomeStats.startOfMonth()) { a, c, r -> converter.value(a, c, r) }
 
     Card {
-        Text(str(R.string.welcome_back_n, state.firstName.lowercase()), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold,
+        Text(str(R.string.welcome_back_n, data.firstName.lowercase()), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold,
             fontSize = FontSizes.heading, color = XpenzesColors.text, modifier = Modifier.fillMaxWidth())
-        if (!state.hasGroups) {
+        if (!data.hasGroups) {
             Text(str(R.string.create_or_join_a_group_to_start_splitting_expenses), color = XpenzesColors.textMuted,
                 style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("home_empty"))
         }
@@ -154,10 +163,10 @@ private fun HomeContent(
     }
 
     // pending-expenses.md rule 8: pending expenses I paid or added; tap opens the group.
-    if (state.toFinalize.isNotEmpty()) Card(Modifier.testTag("home_to_finalize_row")) {
-        Text("⏳ " + str(R.string.to_finalize_n, state.toFinalize.size.toString()), color = XpenzesColors.text,
+    if (data.toFinalize.isNotEmpty()) Card(Modifier.testTag("home_to_finalize_row")) {
+        Text("⏳ " + str(R.string.to_finalize_n, data.toFinalize.size.toString()), color = XpenzesColors.text,
             fontSize = FontSizes.title, fontWeight = FontWeight.Medium, modifier = Modifier.fillMaxWidth())
-        state.toFinalize.forEach { item ->
+        data.toFinalize.forEach { item ->
             Row(verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().clickable { onOpenGroup(item.groupId, item.groupName) }.testTag("home_to_finalize_item_${item.id}")) {
                 Column(Modifier.weight(1f)) {
@@ -197,12 +206,12 @@ private fun HomeContent(
     }
 
     // Rule 5: net per person across all groups, above "Balance by currency".
-    val people = userId?.let { PeopleNet.byPerson(state.debts, it, home, converter::value) }.orEmpty()
+    val people = userId?.let { PeopleNet.byPerson(data.debts, it, home, converter::value) }.orEmpty()
     if (people.isNotEmpty()) {
         Card {
             Text(str(R.string.by_person), color = XpenzesColors.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth())
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("home_people_list")) {
-                people.forEach { p -> PersonNetRow(state.names[p.id] ?: str(R.string.someone), p, home) }
+                people.forEach { p -> PersonNetRow(data.names[p.id] ?: str(R.string.someone), p, home) }
             }
         }
     }

@@ -27,6 +27,7 @@ object Invite {
     fun code(url: String?): String? = url?.let { CODE.find(it)?.groupValues?.get(1) }
 }
 
+@Serializable
 data class GroupSummary(val id: String, val name: String, val isDirect: Boolean)
 
 @Serializable

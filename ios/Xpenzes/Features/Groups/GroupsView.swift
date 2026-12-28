@@ -14,24 +14,47 @@ final class GroupsModel {
     private(set) var deleted: [DeletedGroup] = []
     private(set) var restoringID: UUID?
     var restoreError: String?
+    /// Set while this is what an earlier run saved; nil once fresh data arrived.
+    private(set) var saved: SavedState?
+    @ObservationIgnored private let fetch: @Sendable (UUID) async throws -> GroupsData
+    @ObservationIgnored private let savedScreens: SavedScreens
+
+    private static let screen = "groups"
+
+    init(fetch: @escaping @Sendable (UUID) async throws -> GroupsData = { try await GroupsAPI.load(userID: $0) },
+         savedScreens: SavedScreens = .shared) {
+        self.fetch = fetch
+        self.savedScreens = savedScreens
+    }
+
+    /// Shows this account's saved list at once, if there is one and nothing is loaded yet.
+    func open(userID: UUID) {
+        guard phase == .loading,
+              let stored = savedScreens.read(GroupsData.self, screen: Self.screen, userID: userID) else { return }
+        pins = GroupPins(userID: userID).ids
+        (groups, debts, archivedIDs) = (stored.data.groups, stored.data.debts, stored.data.archivedIDs ?? [])
+        saved = SavedState(savedAt: stored.savedAt)
+        phase = .loaded
+    }
 
     func load(userID: UUID) async {
         pins = GroupPins(userID: userID).ids
+        if saved?.failed == true { saved?.failed = false } // only then: any write redraws the screen
+        let ticket = savedScreens.ticket
         do {
-            async let groups = GroupsAPI.myGroups(userID: userID)
-            async let debts = BalancesAPI.pairDebts()
-            // Best effort (archive-group.md rule 9): if it can't be read, keep what we last knew.
-            async let archived = try? GroupArchiveAPI.archivedIDs()
-            async let deleted = try? DeletedGroupsAPI.list() // the same (deleted-groups.md rule 8)
-            let loaded = try await (groups, debts)
-            if let archived = await archived { archivedIDs = archived }
-            if let deleted = await deleted { self.deleted = deleted }
-            (self.groups, self.debts) = loaded
+            var fresh = try await fetch(userID)
+            // archive-group.md rule 9, deleted-groups.md rule 8: if it can't be read, keep what we last knew.
+            archivedIDs = fresh.archivedIDs ?? archivedIDs
+            fresh.archivedIDs = archivedIDs
+            deleted = fresh.deleted ?? deleted
+            (groups, debts) = (fresh.groups, fresh.debts)
+            saved = nil
             phase = .loaded
+            savedScreens.save(fresh, screen: Self.screen, userID: userID, ticket: ticket)
         } catch is CancellationError {
             return
         } catch {
-            if phase != .loaded { phase = .failed(AuthAPIError.from(error).userMessage) }
+            if phase == .loaded { saved?.failed = true } else { phase = .failed(AuthAPIError.from(error).userMessage) }
         }
     }
 
@@ -74,6 +97,7 @@ struct GroupsView: View {
             list
                 .navigationTitle("Groups")
                 .toolbar {
+                    SavedDataSpinner(saved: model.saved)
                     ToolbarItem(placement: .topBarTrailing) {
                         NavigationLink { AddFriendView() } label: { Label("Add friend", systemImage: "person.badge.plus") }
                             .accessibilityIdentifier("add_friend_button")
@@ -105,6 +129,7 @@ struct GroupsView: View {
                         MessageText(text: message, kind: .error).padding(.top, 40)
                         PrimaryButton(title: "Try again", id: "retry_button") { Task { await reload() } }
                     case .loaded:
+                        SavedDataNotice(saved: model.saved)
                         if model.groups.isEmpty {
                             Text("You aren't in any groups yet. Create one!")
                                 .font(Theme.body()).foregroundStyle(Theme.Colors.textMuted)
@@ -153,7 +178,8 @@ struct GroupsView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("groups_list")
             }
-            .refreshable { await reload() }
+            // Its own task: SwiftUI cancels the pull's task when the screen redraws, which cancelled the requests.
+            .refreshable { await Task { await reload() }.value }
 
             NavigationLink(value: GroupsRoute.createGroup) {
                 Label("New Group", systemImage: "plus")
@@ -166,7 +192,7 @@ struct GroupsView: View {
             .padding(20)
         }
         .screenBackground()
-        .onAppear { Task { await reload() }; chatUnread.refresh() }
+        .onAppear { showSaved(); Task { await reload() }; chatUnread.refresh() }
         .alert("Something went wrong", isPresented: Binding(get: { model.restoreError != nil }, set: { if !$0 { model.restoreError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(model.restoreError ?? "") }
@@ -187,6 +213,13 @@ struct GroupsView: View {
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier(id)
+    }
+
+    /// specs/saved-data.md rules 2 and 3.
+    private func showSaved() {
+        guard let id = session.userID else { return }
+        if prefs.loadedFor != id { prefs.restore(userID: id) }
+        model.open(userID: id)
     }
 
     private func reload() async {

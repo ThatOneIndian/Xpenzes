@@ -20,13 +20,15 @@ struct HomeView: View {
                         }
                         .padding(.top, 40)
                     case .loaded:
+                        SavedDataNotice(saved: model.saved)
                         content
                     }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
             }
-            .refreshable { await reload() }
+            // Its own task: SwiftUI cancels the pull's task when the screen redraws, which cancelled the requests.
+            .refreshable { await Task { await reload() }.value }
             .screenBackground()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -37,6 +39,7 @@ struct HomeView: View {
                 }
                 // iOS 26 wraps bar items in Liquid Glass and squeezed the title to "…".
                 .withoutGlassBackground()
+                SavedDataSpinner(saved: model.saved)
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
                         FriendsView()
@@ -50,12 +53,19 @@ struct HomeView: View {
             .toolbarBackground(Theme.Colors.background, for: .navigationBar)
         }
         // Rule 4: refresh whenever the tab is shown again.
-        .onAppear { Task { await reload() } }
+        .onAppear { showSaved(); Task { await reload() } }
         // specs/balance-widget.md rule 3.1.
         .onChange(of: widgetTotals, initial: true) { _, totals in
             if let totals { BalanceWidgetUpdater.shared.save(totals) }
         }
         .screenIdentifier("home_screen")
+    }
+
+    /// specs/saved-data.md rules 2 and 3: before the first frame, with the remembered currency and rates.
+    private func showSaved() {
+        guard let id = session.userID else { return }
+        if prefs.loadedFor != id { prefs.restore(userID: id) }
+        model.open(userID: id)
     }
 
     private func reload() async {
@@ -64,27 +74,28 @@ struct HomeView: View {
         await model.load(userID: id)
     }
 
-    /// The totals on screen, once both the debts and the home currency belong to this account.
+    /// The totals on screen, once both the debts and the home currency belong to this account. Never from
+    /// saved data: old totals would get a new "Updated" time.
     private var widgetTotals: BalanceTotals? {
-        guard let id = session.userID, model.phase == .loaded, model.userID == id, prefs.loadedFor == id else { return nil }
-        let summary = BalanceSummary.summarize(model.debts, for: id, value: prefs.converter.value)
+        guard let id = session.userID, model.phase == .loaded, model.saved == nil, model.userID == id, prefs.loadedFor == id else { return nil }
+        let summary = BalanceSummary.summarize(model.data.debts, for: id, value: prefs.converter.value)
         return BalanceTotals(owed: summary.owed, owe: summary.owe, currency: prefs.homeCurrency)
     }
 
     // MARK: Loaded content
 
     @ViewBuilder private var content: some View {
-        let summary = session.userID.map { BalanceSummary.summarize(model.debts, for: $0, value: prefs.converter.value) } ?? BalanceSummary()
-        let stats = HomeStats.compute(model.activity, monthStart: HomeStats.startOfMonth(.now)) { prefs.converter.value($0, $1, savedRateToUSD: $2) }
+        let summary = session.userID.map { BalanceSummary.summarize(model.data.debts, for: $0, value: prefs.converter.value) } ?? BalanceSummary()
+        let stats = HomeStats.compute(model.data.activity, monthStart: HomeStats.startOfMonth(.now)) { prefs.converter.value($0, $1, savedRateToUSD: $2) }
         let home = prefs.homeCurrency
 
         Card {
-            Text("Welcome back, \(model.firstName.lowercased()).")
+            Text("Welcome back, \(model.data.firstName.lowercased()).")
                 .font(Theme.display(Theme.FontSize.heading, .semibold))
                 .foregroundStyle(Theme.Colors.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            if !model.hasGroups {
+            if !model.data.hasGroups {
                 Text("Create or join a group to start splitting expenses.")
                     .font(Theme.body()).foregroundStyle(Theme.Colors.textMuted)
                     .accessibilityIdentifier("home_empty")
@@ -101,15 +112,15 @@ struct HomeView: View {
         }
 
         // pending-expenses.md rule 8: pending expenses I paid or added; tap opens the group.
-        if !model.toFinalize.isEmpty {
+        if !model.data.toFinalize.isEmpty {
             Card {
                 HStack {
                     Image(systemName: "hourglass").foregroundStyle(Theme.Colors.warning)
-                    Text("To finalize: \(model.toFinalize.count)")
+                    Text("To finalize: \(model.data.toFinalize.count)")
                         .font(Theme.body(Theme.FontSize.title, .medium)).foregroundStyle(Theme.Colors.text)
                     Spacer()
                 }
-                ForEach(model.toFinalize) { item in
+                ForEach(model.data.toFinalize) { item in
                     Button {
                         router.selectedTab = .groups
                         router.groupsPath = [.group(id: item.groupID, name: item.groupName)]
@@ -171,14 +182,14 @@ struct HomeView: View {
         }
 
         // Rule 5: net per person across all groups, above "Balance by currency".
-        let people = session.userID.map { BalanceSummary.byPerson(model.debts, for: $0, home: home, value: prefs.converter.value) } ?? []
+        let people = session.userID.map { BalanceSummary.byPerson(model.data.debts, for: $0, home: home, value: prefs.converter.value) } ?? []
         if !people.isEmpty {
             Card {
                 Text("By person").font(Theme.body(Theme.FontSize.title, .medium)).foregroundStyle(Theme.Colors.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(spacing: 12) {
                     ForEach(people) { person in
-                        PersonNetRow(name: model.names[person.id] ?? String(localized: "Someone", bundle: .ui), person: person, currency: home)
+                        PersonNetRow(name: model.data.names[person.id] ?? String(localized: "Someone", bundle: .ui), person: person, currency: home)
                     }
                 }
                 .accessibilityElement(children: .contain)
