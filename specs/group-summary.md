@@ -189,6 +189,6 @@ None.
 - [ ] Screenshots of both attached to the PR
 - [x] Stats (Beta 8) on iOS: fixture tests, acceptance steps 8-9 (simulator, 2026-12-28)
 - [x] Stats (Beta 8) on Android: fixture tests, acceptance steps 8-9 (emulator, 2026-12-28)
-- [ ] Share as a picture on iOS: unit tests, acceptance step 10
-- [ ] Share as a picture on Android: unit tests, acceptance step 10
+- [x] Share as a picture on iOS: unit tests, acceptance step 10 (simulator, 2026-12-28)
+- [x] Share as a picture on Android: unit tests, acceptance step 10 (emulator, 2026-12-28)
 - [x] Spec updated with anything learned
