@@ -185,6 +185,7 @@
     <string name="group_name">Group name</string>
     <string name="group_name_cannot_be_empty">Group name cannot be empty.</string>
     <string name="group_name_is_required">Group name is required.</string>
+    <string name="group_settings">Group settings</string>
     <string name="groups">Groups</string>
     <string name="home">Home</string>
     <string name="home_currency">Home currency</string>

@@ -184,6 +184,7 @@
     <string name="group_name">グループ名</string>
     <string name="group_name_cannot_be_empty">グループ名を入力してください。</string>
     <string name="group_name_is_required">グループ名は必須です。</string>
+    <string name="group_settings">グループ設定</string>
     <string name="groups">グループ</string>
     <string name="home">ホーム</string>
     <string name="home_currency">基準通貨</string>

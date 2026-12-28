@@ -184,6 +184,7 @@
     <string name="group_name">群組名稱</string>
     <string name="group_name_cannot_be_empty">群組名稱不能空白。</string>
     <string name="group_name_is_required">群組名稱為必填。</string>
+    <string name="group_settings">群組設定</string>
     <string name="groups">群組</string>
     <string name="home">首頁</string>
     <string name="home_currency">主要貨幣</string>

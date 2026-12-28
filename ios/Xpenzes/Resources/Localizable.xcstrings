@@ -5258,6 +5258,29 @@
         }
       }
     },
+    "Group settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループ設定"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群组设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群組設定"
+          }
+        }
+      }
+    },
     "Groups": {
       "extractionState": "manual",
       "localizations": {
