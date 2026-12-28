@@ -96,7 +96,7 @@ Delete Account, and Sign Out.
       at account.apple.com.
    5. **Android** has no Apple sheet: it deletes as usual and always shows the 10.4 message.
    Older app versions delete as before, without revoking.
-11. Settings also has "Blocked people" (`blocked_people_button`) and, under "Legal", "Terms of use" (`terms_of_use_button`):
+11. Settings also has, under "Account", "Blocked people" (`blocked_people_button`) and, under "Legal", "Terms of use" (`terms_of_use_button`):
     [chat-safety](chat-safety.md).
 
 ## Data

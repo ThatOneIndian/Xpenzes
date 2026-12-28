@@ -42,6 +42,6 @@ Build order (each is one vertical slice, iOS then Android):
 | 30 | [chat-photos](chat-photos.md) | none | ☑ | ☑ |
 | 31 | [saved-data](saved-data.md) (open with the last data) | none | ☑ | ☑ |
 | 32 | [deleted-groups](deleted-groups.md) (31 days to restore) | none | ☑ | ☑ |
-| 34 | [chat-safety](chat-safety.md) (report, block, word filter, terms of use) | none | ◐ built, not walked | ◐ built, not walked |
+| 34 | [chat-safety](chat-safety.md) (report, block, word filter, terms of use) | none | ☑ | ☑ |
 
 Legacy paths are relative to `legacy-expo/`.

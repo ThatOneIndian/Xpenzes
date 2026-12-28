@@ -120,7 +120,10 @@ None: the rules live on the server and are covered by the SQL test.
 - Which account is the moderator (the owner decides; until then reports are only in the table).
 
 ## Parity checklist
-- [ ] iOS implemented, unit tests pass, acceptance flow passes on simulator
-- [ ] Android implemented, unit tests pass, acceptance flow passes on emulator
+- [x] iOS implemented, unit tests pass, acceptance flow passes on simulator
+- [x] Android implemented, unit tests pass, acceptance flow passes on emulator
 - [ ] Screenshots of both attached to the PR
-- [ ] Spec updated with anything learned
+- [x] Spec updated with anything learned
+
+Walked 2026-12-28 on iPhone 17e and QA_Pixel (local backend). Not walked: comment and expense reports from the iPhone, reports
+from the member card, blocking from a chat message on the iPhone, push delivery.

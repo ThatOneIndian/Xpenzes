@@ -217,6 +217,7 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
             }
             RowButton(str(R.string.edit_profile), "profile_button", onClick = onProfile)
             RowButton(str(R.string.how_to_pay_me), "pay_methods_button", onClick = { showPayMethods = true })
+            RowButton(str(R.string.blocked_people), "blocked_people_button", onClick = onBlockedPeople)
             Text(str(R.string.preferences), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
             Box {
                 Row(Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).clickable { currencyOpen = true }
@@ -292,7 +293,6 @@ fun SettingsScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onProfile
             }
             Text(str(R.string.security), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
             if (AccountApi.hasPasswordLogin()) RowButton(str(R.string.change_password), "change_password_button", onClick = onChangePassword)
-            RowButton(str(R.string.blocked_people), "blocked_people_button", onClick = onBlockedPeople)
             RowButton(str(R.string.delete_account), "delete_account_button", danger = true, onClick = onDelete)
             // Rule 9.
             Text(str(R.string.legal), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
