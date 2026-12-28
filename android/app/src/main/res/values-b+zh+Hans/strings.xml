@@ -209,6 +209,7 @@
     <string name="leave">退出</string>
     <string name="leave_group">退出群组</string>
     <string name="leave_n">退出%1$s？</string>
+    <string name="legal">法律信息</string>
     <string name="light">浅色</string>
     <string name="link_expired">链接已过期</string>
     <string name="load_more">加载更多</string>
@@ -348,6 +349,7 @@
     <string name="plus_add_friend">+ 添加好友</string>
     <string name="plus_friend">+ 好友</string>
     <string name="preferences">偏好设置</string>
+    <string name="privacy_policy">隐私政策</string>
     <string name="profile">个人资料</string>
     <string name="quoted_n">报价 %1$s</string>
     <string name="read_a_receipt_on_this_device_then_assign_items_to_people">在本设备上识别收据，然后把项目分配给成员。</string>

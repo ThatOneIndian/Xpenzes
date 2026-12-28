@@ -122,7 +122,7 @@ Supabase dashboard setup (not in migrations):
 `verify_reset_code_button`,
 `new_password_field`, `confirm_password_field`, `save_password_button`,
 `auth_mode_toggle` (sign in <-> sign up link; the primary button is `sign_in_button` or
-`sign_up_button` depending on the mode), `reset_confirmation`, `send_new_link_button`,
+`sign_up_button` depending on the mode), `auth_privacy_policy_link` (account.md rule 9), `reset_confirmation`, `send_new_link_button`,
 `retry_button` (profile check failed), `sign_out_button`, `error_message` / `info_message`.
 Screens: `sign_in_screen`, `forgot_password_screen`, `set_new_password_screen`,
 `reset_link_invalid_screen`, `create_profile_screen`, `profile_error_screen`, `loading_screen`.

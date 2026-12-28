@@ -41,6 +41,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.hoshizora.xpenzes.core.PRIVACY_POLICY_URL
+import com.hoshizora.xpenzes.feature.paylinks.PayLinkActions
 import com.hoshizora.xpenzes.ui.ScreenViewModelScope
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.LogoMark
@@ -123,6 +125,8 @@ private fun SignInScreen(vm: SignInViewModel, state: SignInUiState, onForgotPass
         GoogleButton(isLoading = state.isGoogleLoading, enabled = !state.isBusy) {
             vm.signInWithGoogle { hashedNonce -> fetchGoogleIdToken(context, hashedNonce) }
         }
+        // specs/account.md rule 9.
+        LinkButton(str(R.string.privacy_policy), "auth_privacy_policy_link") { PayLinkActions.open(context, PRIVACY_POLICY_URL) }
     }
 }
 
