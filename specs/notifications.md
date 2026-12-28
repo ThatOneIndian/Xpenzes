@@ -33,6 +33,7 @@ Legacy reference: `app/(app)/(tabs)/notifications.tsx`, `app/(app)/(tabs)/_layou
    rows up to the newest one shown when the button was tapped, including older ones beyond the 100 the list loads. A row
    that arrives after that tap stays. Friend requests and group invites are never touched. Rows disappear at once and
    the empty state shows; if the delete fails they come back with the error at the top. No undo.
+   On iOS 26 the system shows no "Cancel" button; tapping outside the dialog cancels.
    No backend change: `delete ... where user_id = me and id <= <newest id>` under the existing
    delete policy.
 
@@ -166,6 +167,6 @@ uses FCM HTTP v1.
 - [x] iOS: comment push / comment row opens the expense (P13), unit tests
 - [x] Android: the same (P13), unit tests
 - [ ] P13 on real devices (acceptance flow 3, comment steps)
-- [ ] iOS: Clear all (rule 7)
-- [ ] Android: Clear all (rule 7)
+- [x] iOS: Clear all (rule 7), acceptance flow 4 walked 2026-12-28 (simulator, local backend)
+- [x] Android: Clear all (rule 7), acceptance flow 4 walked 2026-12-28 (emulator, local backend)
 - [x] Spec updated
