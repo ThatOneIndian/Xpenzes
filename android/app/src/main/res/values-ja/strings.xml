@@ -211,6 +211,7 @@
     <string name="leave">退出</string>
     <string name="leave_group">グループを退出</string>
     <string name="leave_n">%1$sを退出しますか？</string>
+    <string name="legal">法的情報</string>
     <string name="light">ライト</string>
     <string name="link_expired">リンクの有効期限切れ</string>
     <string name="load_more">さらに読み込む</string>
@@ -350,6 +351,7 @@
     <string name="plus_add_friend">+ 友達を追加</string>
     <string name="plus_friend">+ 友達</string>
     <string name="preferences">環境設定</string>
+    <string name="privacy_policy">プライバシーポリシー</string>
     <string name="profile">プロフィール</string>
     <string name="quoted_n">見積もり %1$s</string>
     <string name="read_a_receipt_on_this_device_then_assign_items_to_people">この端末でレシートを読み取り、品目を各メンバーに割り当てます。</string>

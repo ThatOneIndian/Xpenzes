@@ -211,6 +211,7 @@
     <string name="leave">退出</string>
     <string name="leave_group">退出群組</string>
     <string name="leave_n">要退出%1$s嗎？</string>
+    <string name="legal">法律資訊</string>
     <string name="light">淺色</string>
     <string name="link_expired">連結已過期</string>
     <string name="load_more">載入更多</string>
@@ -350,6 +351,7 @@
     <string name="plus_add_friend">+ 新增好友</string>
     <string name="plus_friend">+ 好友</string>
     <string name="preferences">偏好設定</string>
+    <string name="privacy_policy">隱私權政策</string>
     <string name="profile">個人資料</string>
     <string name="quoted_n">報價 %1$s</string>
     <string name="read_a_receipt_on_this_device_then_assign_items_to_people">在這台裝置上辨識收據，再把項目分配給成員。</string>

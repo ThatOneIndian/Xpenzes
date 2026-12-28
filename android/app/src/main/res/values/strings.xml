@@ -212,6 +212,7 @@
     <string name="leave">Leave</string>
     <string name="leave_group">Leave group</string>
     <string name="leave_n">Leave %1$s?</string>
+    <string name="legal">Legal</string>
     <string name="light">Light</string>
     <string name="link_expired">Link expired</string>
     <string name="load_more">Load more</string>
@@ -353,6 +354,7 @@
     <string name="plus_add_friend">+ Add Friend</string>
     <string name="plus_friend">+ Friend</string>
     <string name="preferences">Preferences</string>
+    <string name="privacy_policy">Privacy policy</string>
     <string name="profile">Profile</string>
     <string name="quoted_n">Quoted %1$s</string>
     <string name="read_a_receipt_on_this_device_then_assign_items_to_people">Read a receipt on this device, then assign items to people.</string>
