@@ -494,6 +494,7 @@
     <string name="the_new_password_and_confirmation_must_be_the_same">新密码与确认密码必须一致。</string>
     <string name="the_passwords_dont_match">两次输入的密码不一致。</string>
     <string name="the_percentages_dont_add_up_to_100_percent_remaining_n_perce">百分比之和不等于 100%%。剩余：%1$s%%</string>
+    <string name="the_text_was_read_but_no_prices_were_found_take_a_straight_c">已读取到文字，但没有找到金额。请正对收据近距离重拍，或手动输入收据内容。</string>
     <string name="the_total_you_actually_paid_tax_included">你实际支付的总额（含税）。</string>
     <string name="there">朋友</string>
     <string name="this_cant_be_posted_because_it_may_be_offensive_please_chang">内容可能具有冒犯性，无法发布。请修改后再试。</string>

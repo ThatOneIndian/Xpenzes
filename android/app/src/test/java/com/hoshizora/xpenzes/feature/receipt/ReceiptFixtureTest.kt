@@ -19,7 +19,7 @@ class ReceiptFixtureTest {
     private fun cases(k: String) = file.getValue(k).jsonArray.map { it.jsonObject }
     private fun eq(msg: String, expected: String, actual: BigDecimal) = assertEquals(msg, 0, BigDecimal(expected).compareTo(actual))
 
-    @Test fun parseReceiptText() = cases("parseReceiptText").forEach { c ->
+    @Test fun parseReceiptText() = (cases("parseReceiptText") + cases("parseJapaneseReceiptText")).forEach { c ->
         val name = c.getValue("name").jsonPrimitive.content
         val e = c.getValue("expected").jsonObject
         val r = ReceiptLogic.parse(c.getValue("text").jsonPrimitive.content)
