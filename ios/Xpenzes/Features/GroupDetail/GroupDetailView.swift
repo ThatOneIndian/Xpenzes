@@ -919,28 +919,9 @@ private struct EditGroupSheet: View {
             // The group screen loads them only once their section scrolls into view.
             .task { if let items = try? await RecurringAPI.list(groupID: model.groupID) { recurring = items } }
             .task(id: isOwner) { if isOwner, currency == nil { currency = await GroupCurrency.load(groupID: model.groupID) } }
-            .confirmationDialog("Delete this group?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete group", role: .destructive) {
-                    Task {
-                        if await model.deleteGroup(userID: session.userID) {
-                            close()
-                        }
-                    }
-                }
-            } message: { Text("All of its expenses and receipt photos are deleted for everyone. This can't be undone.") }
             .alert("You can't leave yet", isPresented: .constant(model.leaveBlocker != nil)) {
                 Button("OK") { model.leaveBlocker = nil }
             } message: { Text(model.leaveBlocker?.message ?? "") }
-            .confirmationDialog(String(localized: "Leave \(title)?", bundle: .ui), isPresented: $confirmLeave, titleVisibility: .visible) {
-                Button("Leave", role: .destructive) {
-                    Task { if await model.leave(userID: session.userID) { close() } }
-                }
-                .accessibilityIdentifier("leave_group_confirm_button")
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(LeaveGroupLogic.confirmMessage(newOwnerName: leaveNewOwnerName,
-                                                    stopsRepeating: recurring.contains { $0.involves(session.userID) }))
-            }
             .alert("Something went wrong", isPresented: .constant(model.actionError != nil)) {
                 Button("OK") { model.actionError = nil }
             } message: { Text(model.actionError ?? "") }
@@ -995,6 +976,17 @@ private struct EditGroupSheet: View {
         }
         .disabled(model.leaving || model.balancesUpdating)
         .accessibilityIdentifier("leave_group_button")
+        // On the button itself, so it opens there and not at the top of the sheet.
+        .confirmationDialog(String(localized: "Leave \(title)?", bundle: .ui), isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button("Leave", role: .destructive) {
+                Task { if await model.leave(userID: session.userID) { close() } }
+            }
+            .accessibilityIdentifier("leave_group_confirm_button")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(LeaveGroupLogic.confirmMessage(newOwnerName: leaveNewOwnerName,
+                                                stopsRepeating: recurring.contains { $0.involves(session.userID) }))
+        }
     }
 
     private var deleteButton: some View {
@@ -1005,6 +997,15 @@ private struct EditGroupSheet: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
         .accessibilityIdentifier("group_delete_button")
+        .confirmationDialog("Delete this group?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete group", role: .destructive) {
+                Task {
+                    if await model.deleteGroup(userID: session.userID) {
+                        close()
+                    }
+                }
+            }
+        } message: { Text("All of its expenses and receipt photos are deleted for everyone. This can't be undone.") }
     }
 }
 

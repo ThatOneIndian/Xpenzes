@@ -89,6 +89,6 @@ RPCs `delete_expense`, `delete_group`, `reset_group_invite`.
 ## Parity checklist
 - [x] iOS: built; logic tests (search, chips, formula, permissions, QR) pass
 - [x] Android: built; the same logic tests pass
-- [ ] Archive and Leave in the settings sheet (Beta 8): walked on both platforms as owner and member
+- [x] Archive and Leave in the settings sheet (Beta 8): walked on both platforms as owner and member (2026-12-28)
 - [ ] Acceptance flow 1-5 and screenshots with real data (needs accounts + a group)
 - [x] Spec updated
