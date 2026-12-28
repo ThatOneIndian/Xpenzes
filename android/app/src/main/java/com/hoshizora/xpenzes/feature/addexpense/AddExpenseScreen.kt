@@ -51,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -98,7 +99,8 @@ fun AddExpenseScreen(groupId: String, expenseId: Long?, userId: String?, prefs: 
     val vm: AddExpenseViewModel = viewModel(key = "add-$groupId-$expenseId-$copyFrom") { AddExpenseViewModel(app, groupId, expenseId, copyFrom) }
     val s by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.load(userId) }
-    var showScanner by remember { mutableStateOf(false) }
+    // Saved: Android may close the app while the camera is in front. The scanner has to be back to receive the photo.
+    var showScanner by rememberSaveable { mutableStateOf(false) }
     var amountFocused by remember { mutableStateOf(false) }
     // Rule 13: the field keeps its own cursor so an operator key leaves it after the symbol. Text set
     // from elsewhere (draft, receipt scan, evaluation on blur) puts the cursor at the end.

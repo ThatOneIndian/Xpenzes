@@ -470,6 +470,7 @@
     <string name="the_new_password_and_confirmation_must_be_the_same">新密碼與確認密碼必須相同。</string>
     <string name="the_passwords_dont_match">兩次輸入的密碼不一致。</string>
     <string name="the_percentages_dont_add_up_to_100_percent_remaining_n_perce">百分比加總不等於 100%%。剩餘：%1$s%%</string>
+    <string name="the_text_was_read_but_no_prices_were_found_take_a_straight_c">已讀取到文字，但找不到金額。請正對收據近距離重拍，或手動輸入收據內容。</string>
     <string name="the_total_you_actually_paid_tax_included">你實際支付的總額（含稅）。</string>
     <string name="there">朋友</string>
     <string name="this_cant_be_undone">此動作無法復原</string>

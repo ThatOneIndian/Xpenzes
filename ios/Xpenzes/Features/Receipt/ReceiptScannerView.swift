@@ -13,7 +13,7 @@ struct ReceiptScanResult: Equatable {
     var photoJPEG: Data?
 }
 
-/// On-device OCR (spec rule 2): Apple Vision; Latin first, Japanese if the text looks Japanese.
+/// On-device OCR (spec rule 2): Apple Vision; Latin and Japanese, `ReceiptLogic.pickText` chooses.
 enum ReceiptOCR {
     static func lines(from image: CGImage, languages: [String]) async throws -> [OcrLine] {
         try await withCheckedThrowingContinuation { continuation in
@@ -39,12 +39,9 @@ enum ReceiptOCR {
 
     static func text(from image: UIImage) async throws -> String {
         guard let cg = image.normalizedUp().cgImage else { return "" }
-        var text = ReceiptLogic.rows(from: try await lines(from: cg, languages: ["en-US"]))
-        if ReceiptLogic.looksJapanese(text) {
-            let japanese = ReceiptLogic.rows(from: try await lines(from: cg, languages: ["ja-JP", "en-US"]))
-            if !japanese.isEmpty { text = japanese }
-        }
-        return text
+        let latin = ReceiptLogic.rows(from: try await lines(from: cg, languages: ["en-US"]))
+        let japanese = ReceiptLogic.rows(from: try await lines(from: cg, languages: ["ja-JP", "en-US"]))
+        return ReceiptLogic.pickText(latin: latin, japanese: japanese)
     }
 }
 
@@ -193,9 +190,12 @@ struct ReceiptScannerView: View {
 
     private func load(text: String, photo: UIImage?) {
         let parsed = ReceiptLogic.parse(text)
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !parsed.items.isEmpty || parsed.total > 0 else {
+        guard !parsed.items.isEmpty || parsed.total > 0 else {
             step = .choose
-            alert = (String(localized: "Nothing Found", bundle: .ui), String(localized: "Could not detect any readable text on the receipt. Try a clearer photo with good lighting.", bundle: .ui))
+            let noText = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            alert = (String(localized: "Nothing Found", bundle: .ui), noText
+                ? String(localized: "Could not detect any readable text on the receipt. Try a clearer photo with good lighting.", bundle: .ui)
+                : String(localized: "The text was read, but no prices were found. Take a straight, close photo, or type the receipt text.", bundle: .ui))
             return
         }
         receipt = parsed
