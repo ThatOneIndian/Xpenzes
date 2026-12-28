@@ -32,8 +32,8 @@ the main Groups list into an "Archived" section, and can be brought back at any 
 6. **Pins.** An archived group's pin is ignored, not removed: unarchiving puts it back among the
    pinned groups.
 7. **Order.** Archived groups keep the list's own order.
-8. **Leaving, being removed, or the group being deleted** clears the archived state. Joining again
-   starts unarchived.
+8. **Leaving or being removed** clears the archived state. Joining again starts unarchived. A deleted
+   group that is restored is archived again for those who had archived it (`deleted-groups.md`).
 9. **Robustness.** The archived state is loaded on its own, best effort. If it can't be read, the
    Groups list keeps what it last knew (at first: nothing archived, so no group goes missing) and
    group detail hides the button. If saving fails, the usual "Something went wrong" alert shows and

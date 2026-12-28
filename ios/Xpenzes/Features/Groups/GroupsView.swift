@@ -10,6 +10,10 @@ final class GroupsModel {
     private(set) var pins: [UUID] = []
     /// archive-group.md
     private(set) var archivedIDs: Set<UUID> = []
+    /// deleted-groups.md
+    private(set) var deleted: [DeletedGroup] = []
+    private(set) var restoringID: UUID?
+    var restoreError: String?
 
     func load(userID: UUID) async {
         pins = GroupPins(userID: userID).ids
@@ -18,8 +22,10 @@ final class GroupsModel {
             async let debts = BalancesAPI.pairDebts()
             // Best effort (archive-group.md rule 9): if it can't be read, keep what we last knew.
             async let archived = try? GroupArchiveAPI.archivedIDs()
+            async let deleted = try? DeletedGroupsAPI.list() // the same (deleted-groups.md rule 8)
             let loaded = try await (groups, debts)
             if let archived = await archived { archivedIDs = archived }
+            if let deleted = await deleted { self.deleted = deleted }
             (self.groups, self.debts) = loaded
             phase = .loaded
         } catch is CancellationError {
@@ -27,6 +33,21 @@ final class GroupsModel {
         } catch {
             if phase != .loaded { phase = .failed(AuthAPIError.from(error).userMessage) }
         }
+    }
+
+    /// deleted-groups.md rule 4: the reload moves it from the deleted list back among the groups.
+    func restore(_ id: UUID, userID: UUID) async {
+        guard restoringID == nil else { return }
+        restoringID = id
+        do {
+            if try await !DeletedGroupsAPI.restore(groupID: id) {
+                restoreError = String(localized: "This group can't be restored anymore.", bundle: .ui)
+            }
+        } catch {
+            restoreError = AuthAPIError.from(error).userMessage
+        }
+        await load(userID: userID)
+        restoringID = nil
     }
 
     func togglePin(_ id: UUID, userID: UUID) {
@@ -45,6 +66,7 @@ struct GroupsView: View {
     @Environment(ChatUnreadStore.self) private var chatUnread
     @State private var model = GroupsModel()
     @State private var showArchived = false
+    @State private var showDeleted = false
 
     var body: some View {
         @Bindable var router = router
@@ -100,7 +122,7 @@ struct GroupsView: View {
                                      onPin: { if let id = session.userID { model.togglePin(group.id, userID: id) } })
                         }
                         if !sections.archived.isEmpty {
-                            archivedToggle(count: sections.archived.count)
+                            sectionToggle("Archived (\(sections.archived.count))", icon: "archivebox", id: "archived_groups_toggle", isOpen: $showArchived)
                             if showArchived {
                                 ForEach(sections.archived, id: \.archivedRowID) { group in
                                     GroupRow(group: group,
@@ -109,6 +131,18 @@ struct GroupsView: View {
                                              isPinned: false,
                                              unread: chatUnread.count(for: group.id),
                                              onPin: nil)
+                                }
+                            }
+                        }
+                        if !model.deleted.isEmpty {
+                            sectionToggle("Recently deleted (\(model.deleted.count))", icon: "trash", id: "deleted_groups_toggle", isOpen: $showDeleted)
+                            if showDeleted {
+                                ForEach(model.deleted, id: \.rowID) { group in
+                                    DeletedGroupRow(group: group, isRestoring: model.restoringID == group.id,
+                                                    isEnabled: model.restoringID == nil) {
+                                        guard let id = session.userID else { return }
+                                        Task { await model.restore(group.id, userID: id) }
+                                    }
                                 }
                             }
                         }
@@ -133,22 +167,26 @@ struct GroupsView: View {
         }
         .screenBackground()
         .onAppear { Task { await reload() }; chatUnread.refresh() }
+        .alert("Something went wrong", isPresented: Binding(get: { model.restoreError != nil }, set: { if !$0 { model.restoreError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(model.restoreError ?? "") }
     }
 
-    private func archivedToggle(count: Int) -> some View {
-        Button { withAnimation { showArchived.toggle() } } label: {
+    /// Shows or hides the groups under it (archive-group.md, deleted-groups.md).
+    private func sectionToggle(_ title: LocalizedStringKey, icon: String, id: String, isOpen: Binding<Bool>) -> some View {
+        Button { withAnimation { isOpen.wrappedValue.toggle() } } label: {
             HStack(spacing: 8) {
-                Image(systemName: "archivebox")
-                Text("Archived (\(count))")
+                Image(systemName: icon)
+                Text(title)
                 Spacer()
-                Image(systemName: showArchived ? "chevron.up" : "chevron.down")
+                Image(systemName: isOpen.wrappedValue ? "chevron.up" : "chevron.down")
             }
             .font(Theme.body(Theme.FontSize.body, .medium))
             .foregroundStyle(Theme.Colors.textMuted)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .accessibilityIdentifier("archived_groups_toggle")
+        .accessibilityIdentifier(id)
     }
 
     private func reload() async {
@@ -201,6 +239,47 @@ private struct GroupRow: View {
         .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.lg))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.lg)
             .stroke(isPinned ? Theme.Colors.accent.opacity(0.5) : Theme.Colors.border, lineWidth: 1))
+    }
+}
+
+/// deleted-groups.md rule 3: doesn't open, only comes back.
+private struct DeletedGroupRow: View {
+    let group: DeletedGroup
+    let isRestoring: Bool
+    let isEnabled: Bool
+    let onRestore: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(group.name).font(Theme.body(Theme.FontSize.title, .semibold)).lineLimit(1)
+                Text("\(group.daysLeft) days left").font(Theme.body(Theme.FontSize.small))
+                if let name = group.deletedBy {
+                    Text("Deleted by \(name)").font(Theme.body(Theme.FontSize.small)).lineLimit(1)
+                }
+            }
+            .foregroundStyle(Theme.Colors.textMuted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if isRestoring {
+                ProgressView().tint(Theme.Colors.accent).frame(minWidth: 44, minHeight: 44)
+            } else {
+                Button(action: onRestore) {
+                    Text("Restore").font(Theme.body(Theme.FontSize.body, .semibold))
+                        .foregroundStyle(Theme.Colors.accent)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .disabled(!isEnabled)
+                .accessibilityLabel("Restore \(group.name)")
+                .accessibilityIdentifier("restore_group_button_\(group.id.uuidString.lowercased())")
+            }
+        }
+        .padding(16)
+        .background(Theme.Colors.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.lg))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.lg).stroke(Theme.Colors.border, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("deleted_group_row_\(group.id.uuidString.lowercased())")
     }
 }
 

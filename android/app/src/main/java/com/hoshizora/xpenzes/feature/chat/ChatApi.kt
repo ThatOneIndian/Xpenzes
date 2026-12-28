@@ -83,6 +83,7 @@ internal data class UnreadDto(
     @SerialName("photo_height") val photoHeight: Int,
 )
 @Serializable private data class PhotoDeletion(val path: String)
+@Serializable private data class MemberId(val id: Long)
 @Serializable private data class MessageChange(val body: String, val mentions: List<String>)
 @Serializable private data class ProfileName(@SerialName("full_name") val fullName: String? = null)
 
@@ -108,7 +109,10 @@ interface ChatApi {
     suspend fun sendPhoto(groupId: String, body: String, mentions: List<String>, photo: ChatPhotoRef): ChatMessage =
         throw UnsupportedOperationException("sendPhoto")
 
-    /** Rule 9: removes the files of messages and groups I deleted. Best effort, never throws (except cancellation). */
+    /** Rule 20: this group is one I could restore (specs/deleted-groups.md). */
+    suspend fun wasGroupDeleted(groupId: String): Boolean = false
+
+    /** Rule 9: removes the files of messages I deleted. Best effort, never throws (except cancellation). */
     suspend fun cleanUpPhotos() {}
 }
 
@@ -149,6 +153,9 @@ object SupabaseChatApi : ChatApi {
             table.select(Columns.raw(SELECT)) { filter { eq("photo_path", photo.path) } }.decodeSingle<MessageDto>().toMessage()
         }
     }
+
+    override suspend fun wasGroupDeleted(groupId: String): Boolean =
+        com.hoshizora.xpenzes.feature.groups.DeletedGroupsApi.list().any { it.id.equals(groupId, ignoreCase = true) }
 
     override suspend fun cleanUpPhotos() {
         try {
@@ -203,8 +210,8 @@ interface ChatLive {
     /** Reactions added / removed in the group (specs/reactions-mentions.md R5): (messageId, reaction, added). */
     fun reactions(scope: CoroutineScope, groupId: String, onReaction: (Long, Reaction, Boolean) -> Unit): () -> Unit = {}
 
-    /** The group itself was deleted (rule 20). */
-    fun groupDeleted(scope: CoroutineScope, groupId: String, onDeleted: () -> Unit): () -> Unit = {}
+    /** I'm no longer in the group: it was deleted, or I left or was removed (rule 20). */
+    fun membershipEnded(scope: CoroutineScope, groupId: String, userId: String, onEnded: () -> Unit): () -> Unit = {}
 }
 
 object SupabaseChatLive : ChatLive {
@@ -242,11 +249,19 @@ object SupabaseChatLive : ChatLive {
         return { AppScope.launch { runCatching { Backend.client.realtime.removeChannel(ch) } } }
     }
 
-    override fun groupDeleted(scope: CoroutineScope, groupId: String, onDeleted: () -> Unit): () -> Unit {
-        val ch = Backend.client.channel("group-chat-deleted-$groupId-${java.util.UUID.randomUUID()}")
-        // Deletes can't be filtered; the old record is only the deleted group's id.
-        ch.postgresChangeFlow<PostgresAction.Delete>(schema = "public") { table = "groups" }
-            .onEach { if (it.oldRecord["id"]?.jsonPrimitive?.contentOrNull.equals(groupId, ignoreCase = true)) onDeleted() }.launchIn(scope)
+    override fun membershipEnded(scope: CoroutineScope, groupId: String, userId: String, onEnded: () -> Unit): () -> Unit {
+        val ch = Backend.client.channel("group-chat-member-$groupId-${java.util.UUID.randomUUID()}")
+        // Deletes can't be filtered; the old record is only the row's id, so know mine.
+        var mine: Long? = null
+        ch.postgresChangeFlow<PostgresAction.Delete>(schema = "public") { table = "group_members" }
+            .onEach { action -> if (mine != null && action.oldRecord["id"]?.jsonPrimitive?.longOrNull == mine) onEnded() }.launchIn(scope)
+        scope.launch {
+            runCatching {
+                mine = Backend.client.from("group_members").select(Columns.list("id")) {
+                    filter { eq("group_id", groupId); eq("user_id", userId) }
+                }.decodeList<MemberId>().firstOrNull()?.id
+            }
+        }
         scope.launch { runCatching { ch.subscribe() } }
         return { AppScope.launch { runCatching { Backend.client.realtime.removeChannel(ch) } } }
     }

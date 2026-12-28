@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -73,6 +74,8 @@ import com.hoshizora.xpenzes.ui.theme.XpenzesColors
 import java.math.BigDecimal
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.str
+import com.hoshizora.xpenzes.core.l10n.strPlural
+import com.hoshizora.xpenzes.ui.components.exposeTestTags
 
 @Composable
 private fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
@@ -110,6 +113,7 @@ fun GroupsScreen(
         onPauseOrDispose { }
     }
     var showArchived by rememberSaveable { mutableStateOf(false) }
+    var showDeleted by rememberSaveable { mutableStateOf(false) }
     val sections = state.sections
     val summary = userId?.let { BalanceSummary.summarize(state.debts, it, prefs.converter::value) }
 
@@ -156,7 +160,7 @@ fun GroupsScreen(
                             }
                             if (sections.archived.isNotEmpty()) {
                                 item(key = "archived_groups_toggle") {
-                                    ArchivedToggle(sections.archived.size, showArchived) { showArchived = !showArchived }
+                                    SectionToggle(str(R.string.archived_n, sections.archived.size), "archived_groups_toggle", showArchived) { showArchived = !showArchived }
                                 }
                                 if (showArchived) items(sections.archived, key = { it.id }) { group ->
                                     GroupRow(
@@ -168,6 +172,16 @@ fun GroupsScreen(
                                         onOpen = { onOpenGroup(group) },
                                         onPin = null,
                                     )
+                                }
+                            }
+                            if (state.deleted.isNotEmpty()) {
+                                item(key = "deleted_groups_toggle") {
+                                    SectionToggle(str(R.string.recently_deleted_n, state.deleted.size), "deleted_groups_toggle", showDeleted) { showDeleted = !showDeleted }
+                                }
+                                if (showDeleted) items(state.deleted, key = { "deleted_${it.id}" }) { group ->
+                                    DeletedGroupRow(group, restoring = state.restoringId == group.id, enabled = state.restoringId == null) {
+                                        userId?.let { vm.restore(group.id, it) }
+                                    }
                                 }
                             }
                         }
@@ -183,19 +197,59 @@ fun GroupsScreen(
             text = { Text(str(R.string.new_group), fontWeight = FontWeight.SemiBold) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp).testTag("create_group_button"),
         )
+        state.restoreError?.let { message ->
+            AlertDialog(
+                modifier = Modifier.exposeTestTags(),
+                onDismissRequest = vm::clearRestoreError,
+                text = { Text(message) },
+                confirmButton = { TextButton(onClick = vm::clearRestoreError) { Text(str(R.string.ok)) } },
+            )
+        }
     }
 }
 
-/** archive-group.md: shows or hides the archived groups. */
+/** Shows or hides the groups under it (archive-group.md, deleted-groups.md). */
 @Composable
-private fun ArchivedToggle(count: Int, expanded: Boolean, onToggle: () -> Unit) {
+private fun SectionToggle(title: String, tag: String, expanded: Boolean, onToggle: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onToggle).testTag("archived_groups_toggle"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onToggle).testTag(tag),
     ) {
-        Text(str(R.string.archived_n, count), color = XpenzesColors.textMuted, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Text(title, color = XpenzesColors.textMuted, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null,
             tint = XpenzesColors.textMuted)
+    }
+}
+
+/** deleted-groups.md rule 3: doesn't open, only comes back. */
+@Composable
+private fun DeletedGroupRow(group: DeletedGroup, restoring: Boolean, enabled: Boolean, onRestore: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(XpenzesColors.surface, RoundedCornerShape(Radii.lg))
+            .border(1.dp, XpenzesColors.border, RoundedCornerShape(Radii.lg))
+            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)
+            .testTag("deleted_group_row_${group.id}"),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+            Text(group.name, color = XpenzesColors.textMuted, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(strPlural(R.plurals.n_days_left, group.daysLeft), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
+            group.deletedBy?.let {
+                Text(str(R.string.deleted_by_n, it), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (restoring) CircularProgressIndicator(color = XpenzesColors.accent, strokeWidth = 2.dp, modifier = Modifier.padding(horizontal = 24.dp).size(20.dp))
+        else {
+            val label = str(R.string.restore_n, group.name)
+            TextButton(onClick = onRestore, enabled = enabled,
+                modifier = Modifier.testTag("restore_group_button_${group.id}").semantics { contentDescription = label }) {
+                Text(str(R.string.restore), color = XpenzesColors.accent)
+            }
+        }
     }
 }
 

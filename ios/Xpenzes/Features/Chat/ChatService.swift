@@ -18,6 +18,10 @@ struct ChatService: Sendable {
     var sendPhoto: @Sendable (_ groupID: UUID, _ body: String, _ mentions: [UUID], _ photo: ChatPhotoRef) async throws -> ChatMessage
         = { _, _, _, _ in throw CancellationError() }
     var cleanUpPhotos: @Sendable () async -> Void = {}
+    /// Rule 20: the group is one I could restore (specs/deleted-groups.md).
+    var wasGroupDeleted: @Sendable (_ groupID: UUID) async throws -> Bool = { _ in false }
+    /// The id of my `group_members` row (rule 20).
+    var membershipID: @Sendable (_ groupID: UUID, _ userID: UUID) async throws -> Int? = { _, _ in nil }
 
     static let live = ChatService(
         page: { try await ChatAPI.page(groupID: $0, beforeID: $1, limit: $2) },
@@ -31,7 +35,9 @@ struct ChatService: Sendable {
         profileName: { try await ChatAPI.profileName(userID: $0) },
         uploadPhoto: { try await ChatAPI.uploadPhoto(path: $0, jpeg: $1) },
         sendPhoto: { try await ChatAPI.sendPhoto(groupID: $0, body: $1, mentions: $2, photo: $3) },
-        cleanUpPhotos: { await ChatAPI.cleanUpPhotos() })
+        cleanUpPhotos: { await ChatAPI.cleanUpPhotos() },
+        wasGroupDeleted: { id in try await DeletedGroupsAPI.list().contains { $0.id == id } },
+        membershipID: { try await ChatAPI.membershipID(groupID: $0, userID: $1) })
 }
 
 enum ChatAPI {
@@ -73,7 +79,14 @@ enum ChatAPI {
         }
     }
 
-    /// Rule 9: removes the files of messages and groups I deleted, then their notes. Best effort;
+    static func membershipID(groupID: UUID, userID: UUID) async throws -> Int? {
+        struct Row: Decodable { let id: Int }
+        let rows: [Row] = try await Backend.client.from("group_members").select("id")
+            .eq("group_id", value: groupID).eq("user_id", value: userID).execute().value
+        return rows.first?.id
+    }
+
+    /// Rule 9: removes the files of messages I deleted, then their notes. Best effort;
     /// what fails is noted on the server and tried again the next time.
     static func cleanUpPhotos() async {
         struct Row: Decodable { let path: String }

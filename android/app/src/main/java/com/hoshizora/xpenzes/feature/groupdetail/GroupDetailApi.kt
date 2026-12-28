@@ -226,11 +226,9 @@ object GroupDetailApi {
     suspend fun leave(groupId: String): LeaveGroupLogic.Outcome =
         LeaveGroupLogic.Outcome.of(Backend.client.postgrest.rpc("leave_group", buildJsonObject { put("p_group_id", groupId) }).decodeAs<String>())
 
-    /** Rule 3: owner only; removes the returned receipt photos (best effort). */
+    /** Rule 3: owner only. The group and its photos are kept for a while (specs/deleted-groups.md). */
     suspend fun deleteGroup(id: String) {
-        val paths = Backend.client.postgrest.rpc("delete_group", buildJsonObject { put("p_group_id", id) }).decodeAs<List<String>>()
-        if (paths.isNotEmpty()) runCatching { Backend.client.storage.from("receipts").delete(paths) }
-        com.hoshizora.xpenzes.feature.chat.SupabaseChatApi.cleanUpPhotos() // its chat photos (specs/chat-photos.md rule 9)
+        Backend.client.postgrest.rpc("delete_group", buildJsonObject { put("p_group_id", id) })
     }
 
     /** [defaultCurrency] null leaves it unchanged (specs/group-currency.md rule 7). */

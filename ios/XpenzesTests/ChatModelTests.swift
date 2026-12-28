@@ -19,6 +19,8 @@ struct ChatModelTests {
         var failProfile = false
         /// The group is gone: every chat call answers like the server does.
         var gone = false
+        /// ... because it was deleted, not because I left.
+        var inDeletedList = false
         private func check() throws { if gone { throw ChatModelTests.noAccess } }
         var mutedOnServer = false
         private(set) var pageCalls: [Int?] = []
@@ -95,7 +97,9 @@ struct ChatModelTests {
                     if holdProfile { await hold() }
                     if failProfile { throw Boom() }
                     return profiles[id]
-                })
+                },
+                wasGroupDeleted: { [self] _ in inDeletedList },
+                membershipID: { _, _ in 7 })
         }
     }
 
@@ -111,9 +115,11 @@ struct ChatModelTests {
         let fake = Fake(); fake.append(1); let m = model(fake)
         await m.load()
         m.draft = "half typed"
-        m.groupDeleted(UUID())
+        fake.inDeletedList = true
+        await m.loadMembershipID()
+        await m.membershipEnded(8)           // someone else's row, maybe in another group
         #expect(m.closed == nil && m.draft == "half typed")
-        m.groupDeleted(T.group)
+        await m.membershipEnded(7)
         #expect(m.closed == .deleted && m.draft.isEmpty)
         m.draft = "more"
         #expect(!m.canSend)
@@ -128,8 +134,23 @@ struct ChatModelTests {
         m.draft = "hello?"
         await m.send()
         #expect(m.closed == .noAccess && m.pending.isEmpty && m.actionError == nil)
-        m.groupDeleted(T.group)              // the realtime event came later: now the reason is known
-        #expect(m.closed == .deleted)
+    }
+
+    @Test func aMissedDeletionIsNamedToo() async {
+        let fake = Fake(); let m = model(fake)
+        await m.load()
+        fake.gone = true; fake.inDeletedList = true
+        m.draft = "hello?"
+        await m.send()
+        #expect(await Wait.until { m.closed == .deleted })
+    }
+
+    @Test func beingRemovedIsNotCalledADeletion() async {
+        let fake = Fake(); let m = model(fake)
+        await m.load()
+        await m.loadMembershipID()
+        await m.membershipEnded(7)
+        #expect(m.closed == .noAccess)
     }
 
     @Test func theHeartbeatNoticesAMissedDeletionAndStops() async {

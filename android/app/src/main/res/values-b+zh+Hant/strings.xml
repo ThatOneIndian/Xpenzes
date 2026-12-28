@@ -27,7 +27,6 @@
     <string name="added_by_n">由%1$s新增</string>
     <string name="added_by_you">由你新增</string>
     <string name="all_allocated">已全部分配 ✓</string>
-    <string name="all_of_its_expenses_and_receipt_photos_are_deleted_for_every">所有支出和收據照片將對所有人刪除。此動作無法復原。</string>
     <string name="all_time">全部期間</string>
     <string name="all_your_friends_are_already_in_this_group_or_you_havent_add">你的好友都已在這個群組中，或你還沒有新增好友。</string>
     <string name="allow_camera_access_in_settings_to_photograph_receipts">請在設定中允許取用相機以拍攝收據。</string>
@@ -123,6 +122,7 @@
     <string name="delete_this_group">要刪除這個群組嗎？</string>
     <string name="delete_this_message">刪除這則訊息？</string>
     <string name="delete_your_account">要刪除你的帳號嗎？</string>
+    <string name="deleted_by_n">由%1$s刪除</string>
     <string name="deleted_user">已刪除的使用者</string>
     <string name="deleting">正在刪除…</string>
     <string name="description">說明</string>
@@ -201,6 +201,7 @@
     <string name="invite_qr_code">邀請 QR 碼</string>
     <string name="invited">已邀請</string>
     <string name="invited_you_to_join">邀請你加入</string>
+    <string name="it_disappears_for_everyone_with_its_expenses_chat_and_photos">該群組及其支出、聊天和照片將對所有人消失。31 天內，任何成員都可以在「群組」的「最近刪除」中復原它。之後將永久刪除。</string>
     <string name="items">項目</string>
     <string name="join_n_on_xpenzes_n2">在 Xpenzes 上加入「%1$s」：%2$s</string>
     <string name="joining_group">正在加入群組…</string>
@@ -238,6 +239,9 @@
         <item quantity="other">%1$s 則留言</item>
     </plurals>
     <string name="n_d_ago">%1$s 天前</string>
+    <plurals name="n_days_left">
+        <item quantity="other">剩餘 %1$s 天</item>
+    </plurals>
     <string name="n_deleted_a_payment_n2_paid_n3_4">%1$s 刪除了一筆付款：%2$s 付給 %3$s %4$s</string>
     <string name="n_deleted_n2_n3">%1$s 刪除了「%2$s」（%3$s）</string>
     <string name="n_edited_a_payment_n2_paid_n3_4">%1$s 編輯了一筆付款：%2$s 付給 %3$s %4$s</string>
@@ -357,6 +361,7 @@
     <string name="receipt_attached">已附收據 ✓</string>
     <string name="receipt_changed">收據已變更</string>
     <string name="recent_activity">最近動態</string>
+    <string name="recently_deleted_n">最近刪除（%1$s）</string>
     <string name="record_payment">記錄付款</string>
     <string name="remaining_n">剩餘：%1$s</string>
     <string name="remaining_n_percent">剩餘：%1$s%%</string>
@@ -381,6 +386,8 @@
     <string name="reset_invite_link">要重設邀請連結嗎？</string>
     <string name="reset_link">重設連結</string>
     <string name="reset_password">重設密碼</string>
+    <string name="restore">復原</string>
+    <string name="restore_n">復原%1$s</string>
     <string name="s_100_percent_allocated">已分配 100%% ✓</string>
     <string name="s_1_expense">1 筆支出</string>
     <string name="s_1_pending_expense_isnt_counted_yet">1 筆待定支出尚未計入。</string>
@@ -456,6 +463,7 @@
     <string name="this_cant_be_undone">此動作無法復原</string>
     <string name="this_cant_be_undone_2">此動作無法復原。</string>
     <string name="this_expense_could_not_be_loaded">無法載入這筆支出。</string>
+    <string name="this_group_cant_be_restored_anymore">此群組已無法復原。</string>
     <string name="this_group_has_no_expenses_yet">這個群組還沒有支出。</string>
     <string name="this_group_has_no_invite_link">這個群組沒有邀請連結。</string>
     <string name="this_group_was_deleted">此群組已被刪除。</string>

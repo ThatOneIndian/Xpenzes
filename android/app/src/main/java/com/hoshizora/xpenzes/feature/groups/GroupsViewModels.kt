@@ -54,6 +54,10 @@ data class GroupsUiState(
     val refreshing: Boolean = false,
     /** archive-group.md */
     val archivedIds: Set<String> = emptySet(),
+    /** deleted-groups.md */
+    val deleted: List<DeletedGroup> = emptyList(),
+    val restoringId: String? = null,
+    val restoreError: String? = null,
 ) {
     sealed interface Phase {
         data object Loading : Phase
@@ -78,9 +82,12 @@ class GroupsViewModel(app: Application) : AndroidViewModel(app) {
                     val debts = async { BalancesApi.pairDebts() }
                     // Best effort (archive-group.md rule 9): if it can't be read, keep what we last knew.
                     val archived = async { runCatching { GroupArchiveApi.archivedIds() }.getOrNull() }
+                    val deleted = async { runCatching { DeletedGroupsApi.list() }.getOrNull() } // the same (deleted-groups.md rule 8)
                     val (g, d, a) = Triple(groups.await(), debts.await(), archived.await())
+                    val gone = deleted.await()
                     _state.update {
-                        it.copy(phase = GroupsUiState.Phase.Loaded, groups = g, debts = d, archivedIds = a ?: it.archivedIds, refreshing = false)
+                        it.copy(phase = GroupsUiState.Phase.Loaded, groups = g, debts = d, archivedIds = a ?: it.archivedIds,
+                            deleted = gone ?: it.deleted, refreshing = false)
                     }
                 }
             } catch (e: Throwable) {
@@ -92,6 +99,24 @@ class GroupsViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /** deleted-groups.md rule 4: the reload moves it from the deleted list back among the groups. */
+    fun restore(groupId: String, userId: String) {
+        if (_state.value.restoringId != null) return
+        _state.update { it.copy(restoringId = groupId) }
+        viewModelScope.launch {
+            val error = try {
+                if (DeletedGroupsApi.restore(groupId)) null else str(R.string.this_group_cant_be_restored_anymore)
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                AuthApiError.from(e).userMessage
+            }
+            _state.update { it.copy(restoringId = null, restoreError = error) }
+            load(userId)
+        }
+    }
+
+    fun clearRestoreError() = _state.update { it.copy(restoreError = null) }
 
     fun togglePin(groupId: String, userId: String) {
         val pins = GroupPins(getApplication(), userId)

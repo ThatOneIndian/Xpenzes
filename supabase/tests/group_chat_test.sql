@@ -603,6 +603,9 @@ select gc_test.check(exists (select 1 from public.group_messages where group_id 
 select gc_test.act('OW');
 select public.delete_group(gc_test.id('g_cascade'));
 reset role;
+-- Its 31 days are over (specs/deleted-groups.md).
+update public.groups set deleted_at = now() - interval '31 days' where deleted_at is not null;
+select public.purge_deleted_groups();
 select gc_test.check(not exists (select 1 from public.group_messages where group_id = gc_test.id('g_cascade'))
   and not exists (select 1 from public.group_chat_reads where group_id = gc_test.id('g_cascade'))
   and not exists (select 1 from public.group_chat_push_queue where group_id = gc_test.id('g_cascade')), 'delete_group cascades to messages, reads and queue');
@@ -914,6 +917,9 @@ select gc_test.post('qg4', 'last words');
 select public.mark_group_chat_read(gc_test.id('qg4'));
 select public.delete_group(gc_test.id('qg4'));
 reset role;
+-- Its 31 days are over (specs/deleted-groups.md).
+update public.groups set deleted_at = now() - interval '31 days' where deleted_at is not null;
+select public.purge_deleted_groups();
 select gc_test.check(not exists (select 1 from public.group_messages where group_id = gc_test.id('qg4'))
   and not exists (select 1 from public.group_chat_reads where group_id = gc_test.id('qg4')), 'delete_group removed 106 messages and reads');
 

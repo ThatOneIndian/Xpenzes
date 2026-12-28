@@ -964,13 +964,13 @@ private struct EditGroupSheet: View {
             .confirmationDialog("Delete this group?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete group", role: .destructive) {
                     Task {
-                        if await model.deleteGroup(userID: session.userID) {
+                        if await model.deleteGroup() {
                             dismiss()
                             onDeleted()
                         }
                     }
                 }
-            } message: { Text("All of its expenses and receipt photos are deleted for everyone. This can't be undone.") }
+            } message: { Text("It disappears for everyone, with its expenses, chat and photos. Any member can restore it from Recently deleted in Groups for 31 days. After that it's gone for good.") }
         }
     }
 }

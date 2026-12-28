@@ -40,5 +40,6 @@ Build order (each is one vertical slice, iOS then Android):
 | 28 | [expense-notes](expense-notes.md) | none | ☑ | ☑ |
 | 29 | [multiple-payers](multiple-payers.md) | none | ☑ | ☑ |
 | 30 | [chat-photos](chat-photos.md) | none | ☑ | ☑ |
+| 31 | [deleted-groups](deleted-groups.md) (31 days to restore) | none | ◐ built, not walked | ◐ built, not walked |
 
 Legacy paths are relative to `legacy-expo/`.

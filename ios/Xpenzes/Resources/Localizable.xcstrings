@@ -778,6 +778,47 @@
         }
       }
     },
+    "%lld days left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld day left"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld days left"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "残り%lld日"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余 %lld 天"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩餘 %lld 天"
+          }
+        }
+      }
+    },
     "%lld expenses": {
       "extractionState": "manual",
       "localizations": {
@@ -1620,29 +1661,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已全部分配 ✓"
-          }
-        }
-      }
-    },
-    "All of its expenses and receipt photos are deleted for everyone. This can't be undone.": {
-      "extractionState": "manual",
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "すべての支出とレシート写真が全員から削除されます。元に戻すことはできません。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "所有支出和收据照片将对所有人删除。此操作无法撤销。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "所有支出和收據照片將對所有人刪除。此動作無法復原。"
           }
         }
       }
@@ -3878,6 +3896,29 @@
         }
       }
     },
+    "Deleted by %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@さんが削除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由%@删除"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由%@刪除"
+          }
+        }
+      }
+    },
     "Deleted user": {
       "extractionState": "manual",
       "localizations": {
@@ -5599,6 +5640,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "已邀請"
+          }
+        }
+      }
+    },
+    "It disappears for everyone, with its expenses, chat and photos. Any member can restore it from Recently deleted in Groups for 31 days. After that it's gone for good.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支出、チャット、写真も含めて、全員の画面から消えます。31日間は、どのメンバーでも「グループ」の「最近削除した項目」から復元できます。その後は完全に削除されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该群组及其支出、聊天和照片将对所有人消失。31 天内，任何成员都可以在“群组”的“最近删除”中恢复它。之后将永久删除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "該群組及其支出、聊天和照片將對所有人消失。31 天內，任何成員都可以在「群組」的「最近刪除」中復原它。之後將永久刪除。"
           }
         }
       }
@@ -8133,6 +8197,29 @@
         }
       }
     },
+    "Recently deleted (%lld)": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近削除した項目（%lld）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近删除（%lld）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近刪除（%lld）"
+          }
+        }
+      }
+    },
     "Record payment": {
       "extractionState": "manual",
       "localizations": {
@@ -8681,6 +8768,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "重設密碼"
+          }
+        }
+      }
+    },
+    "Restore": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復原"
+          }
+        }
+      }
+    },
+    "Restore %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を復元"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復原%@"
           }
         }
       }
@@ -10291,6 +10424,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法載入這筆支出。"
+          }
+        }
+      }
+    },
+    "This group can't be restored anymore.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このグループはもう復元できません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此群组已无法恢复。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此群組已無法復原。"
           }
         }
       }
