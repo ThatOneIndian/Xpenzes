@@ -66,6 +66,8 @@
     <string name="choose_a_username">Choose a username</string>
     <string name="choose_photo">Choose photo</string>
     <string name="choose_who_paid">Choose who paid.</string>
+    <string name="clear_all">Clear all</string>
+    <string name="clear_all_notifications">Clear all notifications?</string>
     <string name="close">Close</string>
     <string name="code_from_the_email">Code from the email</string>
     <string name="comments">Comments</string>
@@ -458,6 +460,7 @@
     <string name="there">there</string>
     <string name="this_cant_be_undone">This can\'t be undone</string>
     <string name="this_cant_be_undone_2">This can\'t be undone.</string>
+    <string name="this_cant_be_undone_friend_requests_and_group_invites_stay">This can\'t be undone. Friend requests and group invites stay.</string>
     <string name="this_expense_could_not_be_loaded">This expense could not be loaded.</string>
     <string name="this_group_has_no_expenses_yet">This group has no expenses yet.</string>
     <string name="this_group_has_no_invite_link">This group has no invite link.</string>
