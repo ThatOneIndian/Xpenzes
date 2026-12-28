@@ -1,23 +1,41 @@
-# Group spending summary
+# Group stats (spending summary)
 
 Status: REVIEWED (2026-12-15). Owner picked it for Beta 6 (idea 7) and decided that pending
 expenses stay out of totals until finalized (`pending-expenses.md` rule 2).
+Beta 8 (2026-12-28): the screen becomes **Stats**, with the new stats and a custom date range (rules 8-20).
+The owner asked for it 2026-12-26; still to come as their own slices: share as a picture, compare two groups.
 Legacy reference: none (new). Builds on `home.md` (spending by category) and
 `pending-expenses.md` (stacked on PR 102).
 
 ## Purpose
 One screen per group that answers "how much did we spend, on what, and who paid what compared
-with their share?".
+with their share?", plus the fun facts: who spent the most, the priciest day, the biggest expense.
 
 ## Screens & states
-- **Entry:** a "Summary" button in the group header, next to Chat (`group_summary_button`).
+- **Entry:** a "Stats" button in the group header, next to Chat (`group_summary_button`).
   Direct (1:1) groups have it too.
-- **Summary sheet**, titled "Spending summary":
-  1. Period picker: **All time** (default) | **This month**.
+- **Stats sheet**, titled "Stats". Cards, top to bottom: period, total, highlights, spending over
+  time, who paid what, by category. A stat with nothing to say is left out, never shown as "none".
+  1. Period picker: **All time** (default) | **This month** | **Custom**. Custom shows two date
+     fields under it, "From" (`stats_date_from`) and "To" (`stats_date_to`) (rule 8).
   2. Total card: "Total spent" in the home currency (`summary_total`), "<n> expenses" under it
      (`summary_count`), and the note "In <HOME>. Settle-ups and pending expenses aren't counted."
      When the period has pending expenses, a warning line: "1 pending expense isn't counted
      yet." / "<n> pending expenses aren't counted yet." (`summary_pending_note`).
+     When I am a member, a line "You paid <x> · Your share <y>" (`stats_mine`), and when they
+     apply "<x> per person" (`stats_per_person`) and "<x> per day over <n> days" (`stats_per_day`).
+  - **Highlights** (`stats_highlights`): one row per stat, label on the left, names or the
+    expense's description with the amount on the right: "Spent the most" (`stats_spent_most`),
+    "Spent the least" (`stats_spent_least`), "Paid the most" (`stats_paid_most`), "Biggest expense"
+    (`stats_biggest`), "Priciest day" (`stats_priciest_day`), "Most expenses added"
+    (`stats_most_added`, with the count), "Most talked about" (`stats_most_talked`, with "1
+    comment" / "<n> comments"). Under the title: "Spent is each person's share. Paid is what they
+    put in up front." Tapping Biggest expense or Most talked about closes Stats and opens that
+    expense. The card is left out when it has no rows.
+  - **Spending over time** (`stats_timeline`): a bar per day, month or year (rule 15), zero bars
+    included. The first and last bar are labelled underneath. One bar is always picked, at first
+    the highest (the earliest on a tie); its date and amount show above the bars
+    (`stats_timeline_selected`), and tapping another bar picks it.
   3. **Who paid what** (`summary_people_list`): one row per person (`summary_person_<userId>`):
      name ("You" for me, first name for others, "Former member" for someone no longer in the
      group), "Paid <x> · Share <y>", and on the right the difference: green "+<amount>" when
@@ -25,8 +43,8 @@ with their share?".
      A caption under the title: "Share is each person's part of the spending. Settle-ups aren't
      counted, so this isn't what anyone owes."
   4. **By category** (`summary_category_list`): one row per category
-     (`summary_category_<categoryId>`): icon, label, amount, whole percent of the total, and a
-     bar the width of that percent.
+     (`summary_category_<categoryId>`): icon, label, amount, whole percent of the total, a
+     bar the width of that percent, and when rule 18 names someone, "Most: <names>".
   5. Empty (no counted expenses in the period): "No spending in this period." (`summary_empty`)
      instead of sections 3 and 4. The total shows zero; the pending note can still show.
 - No loading or error state of its own: it is computed from the group data the group screen
@@ -62,15 +80,56 @@ with their share?".
 7. Settle-ups are left out on purpose: the summary is about spending, not balances. Balances
    stay on the group screen.
 
+### Stats (Beta 8)
+All of these use the counted expenses of the chosen period (rule 1) in the home currency (rule 2),
+summed at full precision and rounded once for display.
+
+8. **Custom range.** From and To are whole days on the device's calendar, both included: counted when
+   `created_at` >= the start of From and < the start of the day after To. It opens on the day of the
+   group's oldest expense (today with none) to today. Neither can be in the future. Moving From past To
+   moves To to the same day, and the reverse. Pending counts (rule 6) follow the range too.
+9. **Spent is the share, paid is what was put in.** As in rule 4.
+10. **Ties.** Everyone tied is named, in the order of rule 4.4 before sorting (members in group order,
+    then former members by id), and the amount shown is the top one's. If everybody in the comparison is
+    tied, the stat is left out. For shares, two people are tied when they differ by no more than one
+    minor unit per counted expense (that expense's currency, converted), or round to the same amount:
+    the leftover cent of an equal split must not make anyone the top spender.
+11. **Spent the most:** the biggest share. **Paid the most:** the biggest paid amount (ties: same rounded
+    amount). Both compare the rows of rule 4.4, former members included, and need at least two rows and an
+    amount above zero.
+12. **Spent the least:** the smallest share among current members whose share rounds above zero. Needs at
+    least three of them (with two it only repeats rule 11).
+13. **Per person:** total / number of people whose share rounds above zero, former members included. Needs two.
+14. **Per day:** total / days from the first counted expense's day to the last's, both included, on the
+    device's calendar. Left out when that is one day.
+15. **Over time:** the same first and last day. Up to 31 days: a bar per day. Longer, touching up to 24
+    calendar months: per month. Longer still: per year. Left out when it is one day.
+16. **Priciest day:** the day with the biggest rounded sum, the earliest on a tie. Needs spending on two days.
+    A day is when the expense was **added** (`created_at`): expenses have no date of their own.
+17. **Biggest expense:** the biggest rounded converted amount; on a tie the earliest added, then the lowest
+    id. Needs two counted expenses.
+18. **Top spender per category:** rule 11's comparison on the shares in that category's counted expenses
+    (the tolerance of rule 10 counts only those). Shown on the rows of rule 5.
+19. **Most expenses added:** `created_by`, or `paid_by` when that is missing. Compares the rows of rule 4.4
+    plus anyone else who added one, by count; same tie rule, exact. Needs two people.
+20. **Most talked about:** the counted expense with the most comments, at least one; ties as in rule 17.
+
 ## Data
 No backend change. Reads what `GroupDetailAPI.load` already selects: `expenses` (with
 `is_pending` from PR 102, `exchange_rate_to_usd`), `expense_splits`, accepted `group_members`.
 RLS already limits these to members of the group.
+Stats also use `created_by` and `expense_comments(count)`, already selected.
+Known limit: the group's expenses load in one request, so a group past the server's row cap (Supabase's
+default is 1,000) would be counted short, here and on the group screen.
 
 ## Accessibility IDs
-`group_summary_button`, `summary_period_all`, `summary_period_month`, `summary_total`,
+`group_summary_button`, `summary_period_all`, `summary_period_month`, `summary_period_custom`, `summary_total`,
 `summary_count`, `summary_pending_note`, `summary_people_list`, `summary_person_<userId>`,
 `summary_category_list`, `summary_category_<categoryId>`, `summary_empty`
+
+`stats_date_from`, `stats_date_to`, `stats_mine`, `stats_per_person`, `stats_per_day`, `stats_highlights`,
+`stats_spent_most`, `stats_spent_least`, `stats_paid_most`, `stats_biggest`, `stats_priciest_day`,
+`stats_most_added`, `stats_most_talked`, `stats_timeline`, `stats_timeline_selected`
 
 ## Acceptance flow
 Group "Tokyo trip" with A (home USD), B and C:
@@ -84,11 +143,17 @@ Group "Tokyo trip" with A (home USD), B and C:
 5. Switch to "This month" → only this month's expenses; an older expense drops out.
 6. Change home currency to JPY in Settings → every amount re-renders in yen with no decimals.
 7. Remove C from the group → C's row reads "Former member" and still shows their share.
+8. Stats: with "Dinner" and "Taxi" from steps 1-2 → "Spent the most: A, B $39.75", "Spent the least:
+   C $30.00", "Paid the most: A $90.00", "Biggest expense: Dinner $90.00", "$36.50 per person", and no
+   "Spent the most" while only the equally split Dinner exists. Tapping Biggest expense opens Dinner.
+9. Custom: From and To on the day of an expense → it counts; From set to the day after → To moves
+   along and "No spending in this period." shows.
 
 ## Fixtures
 `shared/fixtures/groupSummary.json`, function `SpendingSummary.compute(expenses, shares, members,
 since, toHome)`. Each expense carries `homeRate` (home units per unit of its currency), so the
 test's converter is `amount × homeRate`.
+`shared/fixtures/groupStats.json`, function `GroupStats.compute`, for rules 8-20: the time zone decides the days.
 
 ## Open questions
 None.
@@ -97,4 +162,6 @@ None.
 - [ ] iOS implemented, unit tests pass (CI), acceptance flow on simulator
 - [ ] Android implemented, unit tests pass (CI), acceptance flow on emulator
 - [ ] Screenshots of both attached to the PR
+- [ ] Stats (Beta 8) on iOS: fixture tests, acceptance steps 8-9
+- [ ] Stats (Beta 8) on Android: fixture tests, acceptance steps 8-9
 - [x] Spec updated with anything learned

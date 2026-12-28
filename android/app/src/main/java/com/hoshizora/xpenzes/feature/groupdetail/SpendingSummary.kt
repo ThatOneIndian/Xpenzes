@@ -23,7 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +48,8 @@ import com.hoshizora.xpenzes.ui.theme.XpenzesColors
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Pure numbers for a group's spending summary (specs/group-summary.md,
@@ -67,7 +71,7 @@ data class SpendingSummary(
 
     data class CategoryRow(val id: String, val amount: BigDecimal)
 
-    enum class Period(val tag: String) { ALL("all"), MONTH("month") }
+    enum class Period(val tag: String) { ALL("all"), MONTH("month"), CUSTOM("custom") }
 
     /** Whole percent of the total (rule 5); 0 when nothing was spent. */
     fun percent(row: CategoryRow): Int =
@@ -75,14 +79,17 @@ data class SpendingSummary(
         else row.amount.multiply(BigDecimal(100)).divide(total, 0, RoundingMode.HALF_UP).toInt()
 
     companion object {
-        private fun inPeriod(e: GroupExpense, since: Instant?) = since == null || !e.createdAt.isBefore(since)
+        private fun inPeriod(e: GroupExpense, since: Instant?, until: Instant?) =
+            (since == null || !e.createdAt.isBefore(since)) && (until == null || e.createdAt.isBefore(until))
 
         /** Rule 1: what the summary counts. */
-        fun isCounted(e: GroupExpense, since: Instant?) = !e.isSettlement && !e.isPending && inPeriod(e, since)
+        fun isCounted(e: GroupExpense, since: Instant?, until: Instant? = null) =
+            !e.isSettlement && !e.isPending && inPeriod(e, since, until)
 
         /**
          * @param members current members, in the group's member order.
          * @param since start of the period; null is all time.
+         * @param until end of the period, not included; null is open (rule 8).
          * @param scale the home currency's decimals.
          * @param toHome an amount of this expense (its total or a share), in the home currency.
          */
@@ -92,11 +99,12 @@ data class SpendingSummary(
             members: List<String>,
             since: Instant?,
             scale: Int,
+            until: Instant? = null,
             toHome: (GroupExpense, BigDecimal) -> BigDecimal,
         ): SpendingSummary {
             fun round(v: BigDecimal) = v.setScale(scale, RoundingMode.HALF_UP)
-            val counted = expenses.filter { isCounted(it, since) }
-            val pendingCount = expenses.count { !it.isSettlement && it.isPending && inPeriod(it, since) }
+            val counted = expenses.filter { isCounted(it, since, until) }
+            val pendingCount = expenses.count { !it.isSettlement && it.isPending && inPeriod(it, since, until) }
 
             var total = BigDecimal.ZERO
             val paid = mutableMapOf<String, BigDecimal>()
@@ -135,36 +143,71 @@ data class SpendingSummary(
     }
 }
 
-/** specs/group-summary.md: total, who paid what vs. their share, and spending by category. */
+/**
+ * specs/group-summary.md, the Stats sheet: total, highlights, spending over time, who paid what vs.
+ * their share, and spending by category.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onDismiss: () -> Unit) {
+fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onOpenExpense: (Long) -> Unit, onDismiss: () -> Unit) {
     var period by rememberSaveable { mutableStateOf(SpendingSummary.Period.ALL) }
     val home = prefs.homeCurrency
     val converter = prefs.converter
-    val summary = SpendingSummary.compute(
-        data.expenses, data.shares, data.members.map { it.userId },
-        since = if (period == SpendingSummary.Period.MONTH) HomeStats.startOfMonth() else null, scale = home.decimals,
-    ) { e, amount -> converter.value(amount, e.currency, e.rateToUsd) }
+    // Rule 8, both days included. Epoch days, so they survive rotation; opened on the oldest expense to today.
+    val zone = ZoneId.systemDefault()
+    var fromDay by rememberSaveable {
+        val oldest = data.expenses.minOfOrNull { it.createdAt }?.atZone(zone)?.toLocalDate() ?: LocalDate.now(zone)
+        mutableLongStateOf(minOf(oldest, LocalDate.now(zone)).toEpochDay())
+    }
+    var toDay by rememberSaveable { mutableLongStateOf(LocalDate.now(zone).toEpochDay()) }
+    val (since, until) = when (period) {
+        SpendingSummary.Period.ALL -> null to null
+        SpendingSummary.Period.MONTH -> HomeStats.startOfMonth() to null
+        SpendingSummary.Period.CUSTOM -> GroupStats.bounds(LocalDate.ofEpochDay(fromDay), LocalDate.ofEpochDay(toDay), zone)
+    }
+    val (summary, stats) = remember(data, home, converter, since, until, zone) {
+        val members = data.members.map { it.userId }
+        val toHome = { e: GroupExpense, amount: BigDecimal -> converter.value(amount, e.currency, e.rateToUsd) }
+        val summary = SpendingSummary.compute(data.expenses, data.shares, members, since, home.decimals, until, toHome)
+        summary to GroupStats.compute(data.expenses, data.shares, members, summary, since, until, home.decimals, zone, toHome)
+    }
+    val nameOf = { id: String ->
+        if (id == me) str(R.string.you)
+        else data.members.firstOrNull { it.userId == id }?.firstName ?: str(R.string.former_member)
+    }
 
     ModalBottomSheet(modifier = Modifier.exposeTestTags(), onDismissRequest = onDismiss, containerColor = XpenzesColors.surface) {
         Column(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp),
         ) {
-            Text(str(R.string.spending_summary), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
+            Text(str(R.string.stats), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.SemiBold)
 
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 SpendingSummary.Period.entries.forEach { option ->
                     val on = period == option
                     Text(
-                        str(if (option == SpendingSummary.Period.ALL) R.string.all_time else R.string.this_month),
+                        str(when (option) {
+                            SpendingSummary.Period.ALL -> R.string.all_time
+                            SpendingSummary.Period.MONTH -> R.string.this_month
+                            SpendingSummary.Period.CUSTOM -> R.string.custom
+                        }),
                         color = if (on) XpenzesColors.background else XpenzesColors.text, fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.background(if (on) XpenzesColors.accent else XpenzesColors.fill, CircleShape)
                             .clickable { period = option }.semantics { selected = on }
                             .padding(horizontal = 14.dp, vertical = 8.dp).testTag("summary_period_${option.tag}"),
                     )
+                }
+            }
+
+            if (period == SpendingSummary.Period.CUSTOM) Column {
+                // Moving one end past the other takes the other along.
+                StatsDateField(R.string.from, "stats_date_from", LocalDate.ofEpochDay(fromDay)) {
+                    fromDay = it.toEpochDay(); toDay = maxOf(toDay, fromDay)
+                }
+                StatsDateField(R.string.to, "stats_date_to", LocalDate.ofEpochDay(toDay)) {
+                    toDay = it.toEpochDay(); fromDay = minOf(fromDay, toDay)
                 }
             }
 
@@ -176,6 +219,11 @@ fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onDismis
                     color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("summary_count"))
                 Text(str(R.string.in_n_settle_ups_and_pending_expenses_arent_counted, home.code),
                     color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
+                val mine = summary.people.firstOrNull { it.userId == me && !it.isFormer }
+                if (mine != null && summary.count > 0) StatsLine(
+                    str(R.string.you_paid_n_your_share_n2, Money.format(mine.paid, home), Money.format(mine.share, home)), "stats_mine")
+                stats.perPerson?.let { StatsLine(str(R.string.n_per_person, Money.format(it.amount, home)), "stats_per_person") }
+                stats.perDay?.let { StatsLine(str(R.string.n_per_day_over_n2_days, Money.format(it.amount, home), it.days), "stats_per_day") }
                 if (summary.pendingCount > 0) Text(
                     "⏳ " + if (summary.pendingCount == 1) str(R.string.s_1_pending_expense_isnt_counted_yet)
                     else str(R.string.n_pending_expenses_arent_counted_yet, summary.pendingCount),
@@ -187,16 +235,16 @@ fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onDismis
                 Text(str(R.string.no_spending_in_this_period), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("summary_empty"))
             } else {
+                StatsHighlights(stats, data.expenses, home, nameOf, onOpenExpense)
+                stats.timeline?.let { StatsTimeline(it, home) }
+
                 SummaryCard {
                     Text(str(R.string.who_paid_what), color = XpenzesColors.text, fontSize = FontSizes.title, fontWeight = FontWeight.Medium)
                     Text(str(R.string.share_is_each_persons_part_of_the_spending_settle_ups_arent), color = XpenzesColors.textMuted,
                         style = MaterialTheme.typography.labelSmall)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp).testTag("summary_people_list")) {
                         summary.people.forEach { p ->
-                            val name = when {
-                                p.userId == me -> str(R.string.you)
-                                else -> data.members.firstOrNull { it.userId == p.userId }?.firstName ?: str(R.string.former_member)
-                            }
+                            val name = nameOf(p.userId)
                             val netColor = when (p.net.signum()) { 1 -> XpenzesColors.success; -1 -> XpenzesColors.danger; else -> XpenzesColors.textMuted }
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().testTag("summary_person_${p.userId}")) {
                                 Column(Modifier.weight(1f)) {
@@ -226,6 +274,10 @@ fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onDismis
                                 Box(Modifier.fillMaxWidth().height(6.dp).background(XpenzesColors.fill, CircleShape)) {
                                     if (percent > 0) Box(Modifier.fillMaxWidth(percent / 100f).height(6.dp).background(c.color, CircleShape))
                                 }
+                                stats.categoryLeaders[row.id]?.let {
+                                    Text(str(R.string.most_n, it.ids.joinToString { id -> nameOf(id) }), color = XpenzesColors.textMuted,
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
                             }
                         }
                     }
@@ -237,7 +289,11 @@ fun GroupSummarySheet(data: GroupDetailData, me: String?, prefs: Prefs, onDismis
 }
 
 @Composable
-private fun SummaryCard(content: @Composable () -> Unit) {
+private fun StatsLine(text: String, tag: String) =
+    Text(text, color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag(tag))
+
+@Composable
+internal fun SummaryCard(content: @Composable () -> Unit) {
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.fillMaxWidth()
