@@ -477,6 +477,7 @@
     <string name="the_new_password_and_confirmation_must_be_the_same">新しいパスワードと確認用パスワードを一致させてください。</string>
     <string name="the_passwords_dont_match">パスワードが一致しません。</string>
     <string name="the_percentages_dont_add_up_to_100_percent_remaining_n_perce">パーセンテージの合計が100%%になりません。残り：%1$s%%</string>
+    <string name="the_text_was_read_but_no_prices_were_found_take_a_straight_c">文字は読み取れましたが、金額が見つかりませんでした。レシートを正面から近くで撮り直すか、内容を入力してください。</string>
     <string name="the_total_you_actually_paid_tax_included">実際に支払った合計額(税込み)。</string>
     <string name="there">ゲスト</string>
     <string name="this_cant_be_undone">元に戻すことはできません</string>

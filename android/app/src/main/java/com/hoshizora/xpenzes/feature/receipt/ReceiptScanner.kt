@@ -91,7 +91,7 @@ import com.hoshizora.xpenzes.feature.comments.memberFirstName
 /** What the scanner hands to Add Expense (spec rule 8). */
 data class ReceiptScanResult(val merchant: String, val currency: Currency, val total: BigDecimal, val shares: Map<String, BigDecimal>, val photoJpeg: ByteArray?)
 
-/** On-device OCR (spec rule 2): ML Kit, Latin first, Japanese when the text looks Japanese. */
+/** On-device OCR (spec rule 2): ML Kit, Latin and Japanese; [ReceiptLogic.pickText] chooses. */
 object ReceiptOcr {
     private suspend fun lines(image: InputImage, japanese: Boolean): List<OcrLine> {
         val recognizer = TextRecognition.getClient(if (japanese) JapaneseTextRecognizerOptions.Builder().build() else TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -106,22 +106,33 @@ object ReceiptOcr {
 
     suspend fun text(bitmap: Bitmap): String {
         val image = InputImage.fromBitmap(bitmap, 0)
-        var text = ReceiptLogic.rows(lines(image, japanese = false))
-        if (ReceiptLogic.looksJapanese(text)) {
-            val ja = ReceiptLogic.rows(lines(image, japanese = true))
-            if (ja.isNotBlank()) text = ja
-        }
-        return text
+        val latin = ReceiptLogic.rows(lines(image, japanese = false))
+        val japanese = ReceiptLogic.rows(lines(image, japanese = true))
+        return ReceiptLogic.pickText(latin, japanese)
     }
 }
 
+/** Long side in pixels: sharp enough to read, without holding a 50 or 200 megapixel photo in memory. */
+private const val MAX_SCAN_SIDE = 4000
+
 private suspend fun loadBitmap(context: Context, uri: Uri): Bitmap = withContext(Dispatchers.IO) {
     if (Build.VERSION.SDK_INT >= 28) {
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { d, _, _ ->
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { d, info, _ ->
             d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val longSide = maxOf(info.size.width, info.size.height)
+            if (longSide > MAX_SCAN_SIDE) {
+                val scale = MAX_SCAN_SIDE.toFloat() / longSide
+                d.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
+            }
         }
     } else {
-        context.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it) } ?: error("Not an image")
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, bounds) }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / inSampleSize > MAX_SCAN_SIDE) inSampleSize *= 2
+        }
+        context.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, options) } ?: error("Not an image")
     }
 }
 
@@ -152,7 +163,11 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, extraUnits: 
 
     fun load(text: String, bitmap: Bitmap?) {
         val parsed = ReceiptLogic.parse(text)
-        if (text.isBlank() || (parsed.items.isEmpty() && parsed.total.signum() <= 0)) { step = "choose"; alert = str(R.string.nothing_found) to noText; return }
+        if (parsed.items.isEmpty() && parsed.total.signum() <= 0) {
+            step = "choose"
+            alert = str(R.string.nothing_found) to (if (text.isBlank()) noText else str(R.string.the_text_was_read_but_no_prices_were_found_take_a_straight_c))
+            return
+        }
         merchant = parsed.merchant; currency = parsed.currency
         items.clear(); priceTexts.clear()
         // Default: everything assigned to me, so a solo receipt needs no taps.
@@ -164,8 +179,8 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, extraUnits: 
     fun read(uri: Uri) {
         step = "reading"
         scope.launch {
-            runCatching { val bmp = loadBitmap(context, uri); bmp to ReceiptOcr.text(bmp) }
-                .onSuccess { (bmp, text) -> load(text, bmp) }
+            // Parsing is inside too: whatever a photo contains must end in the message, never in a crash.
+            runCatching { val bmp = loadBitmap(context, uri); load(ReceiptOcr.text(bmp), bmp) }
                 .onFailure { step = "choose"; alert = str(R.string.couldnt_read_receipt) to noText }
         }
     }

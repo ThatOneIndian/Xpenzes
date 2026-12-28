@@ -10819,6 +10819,29 @@
         }
       }
     },
+    "The text was read, but no prices were found. Take a straight, close photo, or type the receipt text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字は読み取れましたが、金額が見つかりませんでした。レシートを正面から近くで撮り直すか、内容を入力してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已读取到文字，但没有找到金额。请正对收据近距离重拍，或手动输入收据内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已讀取到文字，但找不到金額。請正對收據近距離重拍，或手動輸入收據內容。"
+          }
+        }
+      }
+    },
     "The total you actually paid, tax included.": {
       "extractionState": "manual",
       "localizations": {

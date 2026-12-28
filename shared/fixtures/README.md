@@ -19,7 +19,7 @@ Conventions:
 | `csv.json` | `csvCell`, `toCsv` | `utils/csv.ts` |
 | `categories.json` | `guessCategory`, `getCategory` | `utils/categories.ts` |
 | `invite.json` | `buildInviteUrl`, `parseInviteCode` | `utils/invite.ts` |
-| `receipt.json` | `parseReceiptText`, `calculateMemberSplits`, `rowsFromOcrLines` | `utils/receiptScanner.ts` |
+| `receipt.json` | `parseReceiptText`, `calculateMemberSplits`, `rowsFromOcrLines`; `parseJapaneseReceiptText` (same parser, native only, 2026-12-28, `specs/receipt-scan.md` rule 4a) | `utils/receiptScanner.ts` |
 | `amountMath.json` | `AmountExpression.evaluate`, `hasOperator` (native only, 2026-11-29) | none (new) |
 | `customSplit.json` | `ExpenseMath.splitRemaining`, `percentSplitRemaining`, % mode `validate` + `splitsForSave` (native only, 2026-11-29); maths in custom shares: `evaluatedShareText`, custom mode `validate` + `splitsForSave` (2026-12-22); shares mode `validate` + `splitsForSave` (2026-12-22) | none (new) |
 | `duplicateExpense.json` | `ExpenseCopy.form`, `ExpenseCopy.keepsPayers` (native only, 2026-12-22, `specs/duplicate-expense.md` rules 3-4) | none (new) |
