@@ -13,6 +13,8 @@ import com.hoshizora.xpenzes.core.money.RatesToUsd
 import com.hoshizora.xpenzes.core.text.UserText
 import com.hoshizora.xpenzes.feature.addexpense.ExpenseMath.SplitMode
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
+import com.hoshizora.xpenzes.feature.comments.DELETED_USER_NAME
+import com.hoshizora.xpenzes.feature.comments.memberDisplayName
 import com.hoshizora.xpenzes.feature.groups.GroupCurrency
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
@@ -85,7 +87,13 @@ object ExpenseNote {
     fun isTooLong(text: String): Boolean = UserText.length(trim(text)) > MAX_LENGTH
 }
 
-data class ExpenseMember(val id: String, val fullName: String)
+data class ExpenseMember(val id: String, val fullName: String) {
+    val displayName: String get() = memberDisplayName(fullName)
+    val isDeletedUser: Boolean get() = fullName == DELETED_USER_NAME
+}
+
+/** Rule 19: a new expense starts with everyone but deleted accounts, who can still be ticked. */
+internal fun List<ExpenseMember>.startingInvolved(): Set<String> = filterNot { it.isDeletedUser }.map { it.id }.toSet()
 
 data class AddExpenseUiState(
     val loading: Boolean = true,
@@ -303,7 +311,7 @@ class AddExpenseViewModel(
                 else if (copyFrom != null) loadCopy(copyFrom, members, me)
                 else {
                     val draft = ExpenseDraft.load(getApplication(), groupId)
-                    _state.update { it.copy(paidBy = me ?: members.firstOrNull()?.id, involved = members.map { m -> m.id }.toSet()) }
+                    _state.update { it.copy(paidBy = me ?: members.firstOrNull()?.id, involved = members.startingInvolved()) }
                     draft?.let { restore(it, members) }
                     val draftCurrency = draft?.let { GroupCurrency.draftCurrency(it.description, it.amount, it.currency) }
                     val currency = GroupCurrency.starting(draftCurrency, groupDefault?.await())

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hoshizora.xpenzes.core.AppScope
 import com.hoshizora.xpenzes.core.text.UserText
+import com.hoshizora.xpenzes.feature.groups.GroupGone
 import com.hoshizora.xpenzes.feature.mentions.MentionCandidate
 import com.hoshizora.xpenzes.feature.mentions.MentionDirectory
 import com.hoshizora.xpenzes.feature.mentions.MentionDirectoryApi
@@ -33,15 +34,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
-/** Why the chat closed (rule 20): the group is known to be deleted, or it is that or I'm out of it. */
-enum class ChatClosed { Deleted, NoAccess }
-
 enum class ComposerError { RateLimit, CouldntUpdate, CouldntDelete, CouldntReact, Offensive, NoContact }
 
 data class ChatUiState(
     val phase: Phase = Phase.Loading,
     /** Set once the group is gone; nothing is sent after that. */
-    val closed: ChatClosed? = null,
+    val closed: GroupGone? = null,
     /** Server messages, oldest first. */
     val messages: List<ChatMessage> = emptyList(),
     /** Own messages not on the server yet, oldest first. */
@@ -132,7 +130,7 @@ class ChatViewModel(
     init {
         stopLive = live.messages(viewModelScope, groupId, ::onLive, onJoined = ::catchUp)
         stopReactions = live.reactions(viewModelScope, groupId) { id, r, added -> applyReaction(id, r, added) }
-        stopMembership = if (me == null) ({}) else live.membershipEnded(viewModelScope, groupId, me) { close(ChatClosed.NoAccess) }
+        stopMembership = if (me == null) ({}) else live.membershipEnded(viewModelScope, groupId, me) { close(GroupGone.NoAccess) }
         online.distinctUntilChanged().onEach(::onOnline).launchIn(viewModelScope)
         load()
         loadMuted()
@@ -141,22 +139,22 @@ class ChatViewModel(
 
     // The group is gone (rule 20)
 
-    private fun close(reason: ChatClosed) {
+    private fun close(reason: GroupGone) {
         heartbeat?.cancel()
         // The server answers the same whether it was deleted or I'm out of it; the list of deleted groups tells.
-        if (reason == ChatClosed.NoAccess && _state.value.closed == null) viewModelScope.launch {
-            if (runCatching { api.wasGroupDeleted(groupId) }.getOrDefault(false)) close(ChatClosed.Deleted)
+        if (reason == GroupGone.NoAccess && _state.value.closed == null) viewModelScope.launch {
+            if (runCatching { api.wasGroupDeleted(groupId) }.getOrDefault(false)) close(GroupGone.Deleted)
         }
         _state.update { s ->
             // Both signs can arrive, in either order; knowing it was deleted wins.
-            if (s.closed == ChatClosed.Deleted) s
+            if (s.closed == GroupGone.Deleted) s
             else s.copy(closed = reason, pending = emptyList(), text = "", photo = null, editing = null, picks = emptyList(), composerError = null)
         }
     }
 
     /** Closes the chat when the server says I'm not in this group (any more). */
     private fun closeIfNoAccess(e: Throwable): Boolean =
-        ChatErrors.isNoAccess(e).also { if (it) close(ChatClosed.NoAccess) }
+        ChatErrors.isNoAccess(e).also { if (it) close(GroupGone.NoAccess) }
 
     private fun loadDirectory() {
         val api = directoryApi ?: return

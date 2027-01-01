@@ -203,7 +203,7 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, extraUnits: 
     fun split() = ReceiptLogic.split(current(), nonNegative(tax), nonNegative(tip),
         if (equalExtras) ReceiptLogic.ExtraDistribution.EQUAL else ReceiptLogic.ExtraDistribution.PROPORTIONAL, currency,
         extraUnits.turnOrder(members.map { it.id }, currency))
-    fun name(id: String) = if (id == me) str(R.string.you) else members.firstOrNull { it.id == id }?.fullName ?: str(R.string.someone)
+    fun name(id: String) = if (id == me) str(R.string.you) else members.firstOrNull { it.id == id }?.displayName ?: str(R.string.someone)
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().exposeTestTags().background(XpenzesColors.background).imePadding().testTag("receipt_scanner")) {

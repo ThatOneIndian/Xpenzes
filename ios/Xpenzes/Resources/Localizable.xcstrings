@@ -2884,6 +2884,29 @@
         }
       }
     },
+    "Choose who paid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払った人を選んでください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择付款人。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請選擇付款人。"
+          }
+        }
+      }
+    },
     "Clear all": {
       "extractionState": "manual",
       "localizations": {

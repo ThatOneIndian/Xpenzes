@@ -9,9 +9,12 @@ import com.hoshizora.xpenzes.core.Backend
 import com.hoshizora.xpenzes.core.onJoined
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.feature.auth.AuthApiError
+import com.hoshizora.xpenzes.feature.groups.DeletedGroupsApi
 import com.hoshizora.xpenzes.feature.groups.FriendProfile
 import com.hoshizora.xpenzes.feature.groups.GroupArchiveApi
+import com.hoshizora.xpenzes.feature.groups.GroupGone
 import com.hoshizora.xpenzes.feature.groups.GroupPins
+import com.hoshizora.xpenzes.feature.groups.goneReason
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
@@ -51,6 +54,8 @@ data class GroupDetailUiState(
     /** archive-group.md: null until it has been read; the button stays hidden (rule 9). */
     val archived: Boolean? = null,
     val savingArchived: Boolean = false,
+    /** Rule 9: set once the group is deleted or I'm out of it; the screen then shows only a notice. */
+    val closed: GroupGone? = null,
 ) {
     sealed interface Phase {
         data object Loading : Phase
@@ -75,6 +80,8 @@ class GroupDetailViewModel(
 
     private var channel: RealtimeChannel? = null
     private var refreshJob: Job? = null
+    /** I'm deleting or leaving it from here, which goes back to Groups without the notice. */
+    private var goingOnPurpose = false
 
     init {
         viewModelScope.launch { deletes.state.collect { d -> _state.update { it.copy(deletes = d) } } }
@@ -83,6 +90,7 @@ class GroupDetailViewModel(
     }
 
     fun load() {
+        if (_state.value.closed != null) return
         loadArchived()
         viewModelScope.launch { reload() }
     }
@@ -96,11 +104,20 @@ class GroupDetailViewModel(
             if (waiting?.groupId == groupId && data.expenses.none { it.id == waiting.expenseId }) deletes.dropWaiting()
         } catch (e: Throwable) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            val reason = goneReason(e) { DeletedGroupsApi.list().any { it.id.equals(groupId, ignoreCase = true) } }
+            if (reason != null) { close(reason); return }
             _state.update {
                 if (it.phase == GroupDetailUiState.Phase.Loaded) it
                 else it.copy(phase = GroupDetailUiState.Phase.Failed(AuthApiError.from(e).userMessage))
             }
         }
+    }
+
+    /** Rule 9. */
+    private fun close(reason: GroupGone) {
+        if (goingOnPurpose) return
+        if (deletes.state.value.waiting?.groupId == groupId) deletes.dropWaiting() // nothing left to delete it from
+        _state.update { it.copy(closed = reason, actionError = null, leaveBlocker = null) }
     }
 
     fun onQuery(v: String) = _state.update { it.copy(query = v) }
@@ -142,6 +159,12 @@ class GroupDetailViewModel(
             table = "group_members"
             filter("group_id", FilterOperator.EQ, groupId)
         }.onEach { refreshSoon() }.launchIn(viewModelScope)
+        // Only the deleted row's id arrives, and it can't be filtered: someone left, or the group is gone.
+        ch.postgresChangeFlow<PostgresAction.Delete>(schema = "public") { table = "group_members" }
+            .onEach { action ->
+                val id = action.oldRecord["id"]?.jsonPrimitive?.longOrNull
+                if (id != null && _state.value.loaded?.members?.any { it.rowId == id } == true) refreshSoon()
+            }.launchIn(viewModelScope)
         ch.onJoined(viewModelScope, skipFirst = true) { refreshSoon() }
         channel = ch
         viewModelScope.launch { runCatching { ch.subscribe() } }
@@ -224,7 +247,13 @@ class GroupDetailViewModel(
     /** Rule 3. Its pin and draft stay on the phone for a restore (deleted-groups.md rule 4). */
     fun deleteGroup(onDeleted: () -> Unit) = perform(after = onDeleted) {
         deletes.flush()
-        GroupDetailApi.deleteGroup(groupId)
+        goingOnPurpose = true
+        try {
+            GroupDetailApi.deleteGroup(groupId)
+        } catch (e: Throwable) {
+            goingOnPurpose = false
+            throw e
+        }
     }
 
     private fun forgetGroupLocally(userId: String?) {
@@ -277,13 +306,16 @@ class GroupDetailViewModel(
         viewModelScope.launch {
             try {
                 deletes.flush()
+                goingOnPurpose = true
                 when (val outcome = GroupDetailApi.leave(groupId)) {
                     LeaveGroupLogic.Outcome.Left -> { forgetGroupLocally(userId); onLeft(); return@launch }
                     is LeaveGroupLogic.Outcome.Blocked -> _state.update { it.copy(leaveBlocker = outcome.blocker) }
                     LeaveGroupLogic.Outcome.NotAllowed -> showError(str(R.string.you_cant_leave_this_group))
                 }
+                goingOnPurpose = false
                 load()
             } catch (e: Throwable) {
+                goingOnPurpose = false
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 _state.update { it.copy(actionError = AuthApiError.from(e).userMessage) }
             } finally {

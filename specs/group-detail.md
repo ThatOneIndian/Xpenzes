@@ -65,6 +65,16 @@ Everything about one group: balances, expenses, members, invites and group setti
    description, invites, invite link, owner edit or member removal (verified in legacy).
 8. Balances list only debts between current members; a foreign single-currency debt shows
    "≈ <home amount>", a mixed one its per-currency formula ("€20.00 EUR + $10.00 USD").
+9. **The group is gone while its screen is open** (someone deleted it, or I was removed): the screen,
+   and any sheet or dialog over it, gives way to the chat's notice (`group-chat.md` rule 20) with "Back
+   to groups". Notice (`group_closed`), button (`group_closed_back`); the back button works as usual.
+   - Noticed when the group can no longer be read: on a realtime DELETE of a member's `group_members`
+     row, on pull to refresh, and when the screen or the app comes back to the front.
+   - An expired sign-in can't read the group either, so the notice shows only once
+     `get_deleted_groups` has answered; it also tells which of the two texts applies. If it can't
+     answer, the screen stays as it was.
+   - Deleting or leaving the group myself goes straight back to Groups, without the notice.
+10. At the accessibility text sizes (iOS) the title has its own line, with Stats and Chat under it.
 
 ## Data
 `groups`, `group_members` (+ `profiles.full_name`), `expenses`, `expense_splits`,
@@ -78,7 +88,7 @@ RPCs `delete_expense`, `delete_group`, `reset_group_invite`.
 `remove_member_button_<userId>`, `member_add_friend_button_<userId>`, `member_accept_friend_button_<userId>`, `member_friend_status_<userId>`, `join_friends_hint`, `join_friends_hint_dismiss`, `invite_link_text`, `invite_copy_button`,
 `invite_reset_button`, `invite_qr`, `group_edit_button`, `group_settings_button`, `group_delete_button`, `invite_link_button`,
 `group_save_button`, `receipt_image`, `debt_row_<debtorId>_<creditorId>`, `member_<userId>`,
-`invite_<userId>` (in the invite-friends sheet)
+`group_closed`, `group_closed_back`, `invite_<userId>` (in the invite-friends sheet)
 
 ## Acceptance flow
 1. Open "Tokyo trip" as owner A → expenses listed newest first.
@@ -92,4 +102,5 @@ RPCs `delete_expense`, `delete_group`, `reset_group_invite`.
 - [x] Android: built; the same logic tests pass
 - [x] Archive and Leave in the settings sheet (Beta 8): walked on both platforms as owner and member (2026-12-28)
 - [ ] Acceptance flow 1-5 and screenshots with real data (needs accounts + a group)
+- [ ] Rule 9 (Beta 8 fixes): walked on both platforms
 - [x] Spec updated

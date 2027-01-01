@@ -261,15 +261,6 @@ struct NotificationsView: View {
             .safetyDialogs($safety) { Task { await load() } }
             .refreshable { await load() }
             .accessibilityIdentifier("notifications_list")
-            .confirmationDialog("Clear all notifications?",
-                                isPresented: Binding(get: { confirmClearUpTo != nil }, set: { if !$0 { confirmClearUpTo = nil } }),
-                                titleVisibility: .visible, presenting: confirmClearUpTo) { id in
-                Button("Clear all", role: .destructive) { Task { await clearAll(upTo: id) } }
-                    .accessibilityIdentifier("notifications_clear_all_confirm")
-                Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text("This can't be undone. Friend requests and group invites stay.")
-            }
         }
         .onAppear { Task { await load() } }
         // A new notification while this tab is showing: reload so the row appears (and is marked read).
@@ -327,6 +318,15 @@ struct NotificationsView: View {
                     .buttonStyle(.borderless)
                     .textCase(nil)
                     .accessibilityIdentifier("notifications_clear_all_button")
+                    .confirmationDialog("Clear all notifications?",
+                                        isPresented: Binding(get: { confirmClearUpTo != nil }, set: { if !$0 { confirmClearUpTo = nil } }),
+                                        titleVisibility: .visible, presenting: confirmClearUpTo) { id in
+                        Button("Clear all", role: .destructive) { Task { await clearAll(upTo: id) } }
+                            .accessibilityIdentifier("notifications_clear_all_confirm")
+                        Button("Cancel", role: .cancel) {}
+                    } message: { _ in
+                        Text("This can't be undone. Friend requests and group invites stay.")
+                    }
             }
         }
     }

@@ -82,6 +82,7 @@ import com.hoshizora.xpenzes.feature.balances.Prefs
 import com.hoshizora.xpenzes.feature.groups.FriendProfile
 import com.hoshizora.xpenzes.feature.groups.GroupCurrency
 import com.hoshizora.xpenzes.feature.groups.GroupCurrencyPicker
+import com.hoshizora.xpenzes.feature.groups.GroupGoneNotice
 import com.hoshizora.xpenzes.feature.groups.Invite
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.MessageText
@@ -157,6 +158,19 @@ fun GroupDetailScreen(
         data == null -> initialName ?: str(R.string.group)
         isDirect -> str(R.string.you_and_n, data.members.firstOrNull { it.userId != me }?.firstName ?: str(R.string.friend))
         else -> data.info.name
+    }
+
+    // Rule 9: nothing else of the group, its sheets and dialogs included.
+    state.closed?.let { reason ->
+        Column(Modifier.fillMaxSize().testTag("group_detail_screen")) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
+                IconButton(onClick = onBack, modifier = Modifier.testTag("back_button")) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = str(R.string.back), tint = XpenzesColors.text)
+                }
+            }
+            GroupGoneNotice(reason, "group", onDeleted)
+        }
+        return
     }
 
     var chatOpened by rememberSaveable { mutableStateOf(false) }
@@ -336,7 +350,7 @@ fun GroupDetailScreen(
         AlertDialog(modifier = Modifier.exposeTestTags(), 
             onDismissRequest = { memberToRemove = null },
             title = { Text(str(R.string.remove_member)) },
-            text = { Text(str(R.string.remove_n_from_the_group, m.fullName)) },
+            text = { Text(str(R.string.remove_n_from_the_group, m.displayName)) },
             confirmButton = { TextButton(onClick = { vm.removeMember(m); memberToRemove = null }) { Text(str(R.string.remove), color = XpenzesColors.danger) } },
             dismissButton = { TextButton(onClick = { memberToRemove = null }) { Text(str(R.string.cancel)) } },
         )
@@ -565,7 +579,7 @@ private fun ExpenseSheet(e: GroupExpense, groupId: String, data: GroupDetailData
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.imePadding().padding(horizontal = 20.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState())) {
             Text("${category.emoji} ${category.label}", color = category.color, style = MaterialTheme.typography.bodySmall)
             Text(e.description, fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = XpenzesColors.text)
-            Text(str(R.string.paid_by_n_n2, GroupDetailLogic.payerLabel(e, members.firstOrNull { it.userId == e.paidBy }?.fullName ?: str(R.string.unknown_member)), dateFormat.format(e.createdAt)),
+            Text(str(R.string.paid_by_n_n2, GroupDetailLogic.payerLabel(e, members.firstOrNull { it.userId == e.paidBy }?.displayName ?: str(R.string.unknown_member)), dateFormat.format(e.createdAt)),
                 color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall)
             GroupDetailLogic.addedByText(e, members, me)?.let {
                 Text(it, color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall,
@@ -588,7 +602,7 @@ private fun ExpenseSheet(e: GroupExpense, groupId: String, data: GroupDetailData
                     Text(str(R.string.paid_by), color = XpenzesColors.text, fontWeight = FontWeight.SemiBold)
                     e.payers.forEach { p ->
                         Row(Modifier.testTag("expense_payer_${p.userId}")) {
-                            Text(if (p.userId == me) str(R.string.you) else members.firstOrNull { it.userId == p.userId }?.fullName ?: str(R.string.someone), color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                            Text(if (p.userId == me) str(R.string.you) else members.firstOrNull { it.userId == p.userId }?.displayName ?: str(R.string.someone), color = XpenzesColors.text, modifier = Modifier.weight(1f))
                             Text(Money.format(p.amount, e.currency), color = XpenzesColors.textMuted)
                         }
                     }
@@ -597,7 +611,7 @@ private fun ExpenseSheet(e: GroupExpense, groupId: String, data: GroupDetailData
             }
             shares.forEach { s ->
                 Row {
-                    Text(if (s.userId == me) str(R.string.you) else members.firstOrNull { it.userId == s.userId }?.fullName ?: str(R.string.someone), color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                    Text(if (s.userId == me) str(R.string.you) else members.firstOrNull { it.userId == s.userId }?.displayName ?: str(R.string.someone), color = XpenzesColors.text, modifier = Modifier.weight(1f))
                     Text(PendingLogic.amountText(s.amount, e.currency, e.isPending), color = XpenzesColors.textMuted)
                 }
             }

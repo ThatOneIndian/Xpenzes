@@ -78,6 +78,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.feature.groups.GroupGone
+import com.hoshizora.xpenzes.feature.groups.GroupGoneNotice
 import com.hoshizora.xpenzes.core.l10n.str
 import com.hoshizora.xpenzes.feature.mentions.MentionStyle
 import com.hoshizora.xpenzes.feature.mentions.MentionSuggestions
@@ -124,20 +126,11 @@ fun ChatScreen(groupId: String, title: String, userId: String?, onBack: () -> Un
 
 /** Rule 20. The group screen behind the chat is gone too, so every way out leads to the groups list. */
 @Composable
-private fun ClosedNotice(reason: ChatClosed, title: String, onLeave: () -> Unit) {
+private fun ClosedNotice(reason: GroupGone, title: String, onLeave: () -> Unit) {
     BackHandler(onBack = onLeave)
     Column(Modifier.fillMaxSize().testTag("chat_screen")) {
         TopBar(title, onBack = null)
-        Column(
-            Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                str(if (reason == ChatClosed.Deleted) R.string.this_group_was_deleted else R.string.this_group_was_deleted_or_youre_no_longer_in_it),
-                color = XpenzesColors.text, textAlign = TextAlign.Center, modifier = Modifier.testTag("chat_closed"),
-            )
-            LinkButton(str(R.string.back_to_groups), "chat_closed_back", onLeave)
-        }
+        GroupGoneNotice(reason, "chat", onLeave)
     }
 }
 

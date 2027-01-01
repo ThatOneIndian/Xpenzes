@@ -161,6 +161,9 @@ optional note (`expense-notes.md`).
        same person the extra unit twice; later expenses even it out.
     6. **Repeating** expenses take turns as well: the server swaps the extra units between
        members with (almost) equal shares each time it creates one.
+19. **Deleted accounts** still in the group ("Deleted user") start unticked on a new expense, since
+    nobody would pay their share; everyone else starts ticked. They can still be ticked, and a draft
+    keeps what was ticked. Editing an existing expense keeps its people as saved.
 - **Several people paying**: the "Paid by" picker's last entry; see [multiple-payers](multiple-payers.md).
 
 ## Data

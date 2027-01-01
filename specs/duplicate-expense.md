@@ -28,6 +28,8 @@ already filled in from an earlier one, to change what's different and save.
 4. **Split**, read from the saved shares as in `add-expense.md` rules 11 and 15.5:
    1. The people with a share above 0 who are still members are involved. Members who joined later are
       not. If none of them is left, everyone is involved, equally.
+      A deleted account ("Deleted user") counts as someone who left, here and in rule 3; it can still
+      be ticked.
    2. If the original shares were all within one minor unit, it's Equal, among the people in 4.1.
    3. Otherwise it's Custom with each person's saved amount. When someone with a share has left,
       their amount isn't given to anyone: the form shows it as "Remaining" and it can't be saved

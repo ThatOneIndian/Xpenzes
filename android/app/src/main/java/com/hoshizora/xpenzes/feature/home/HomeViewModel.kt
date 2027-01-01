@@ -28,6 +28,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.OffsetDateTime
 import com.hoshizora.xpenzes.R
+import com.hoshizora.xpenzes.feature.comments.memberDisplayName
 import com.hoshizora.xpenzes.ui.components.SavedState
 import com.hoshizora.xpenzes.core.l10n.str
 
@@ -70,7 +71,7 @@ object HomeApi {
         return Backend.client.from("profiles").select(Columns.list("id", "full_name", "username")) {
             filter { isIn("id", ids.toList()) }
         }.decodeList<PersonRow>().mapNotNull { r ->
-            listOfNotNull(r.fullName, r.username).map { it.trim() }.firstOrNull { it.isNotEmpty() }?.let { r.id to it }
+            listOfNotNull(r.fullName, r.username).map { it.trim() }.firstOrNull { it.isNotEmpty() }?.let { r.id to memberDisplayName(it) }
         }.toMap()
     }
 

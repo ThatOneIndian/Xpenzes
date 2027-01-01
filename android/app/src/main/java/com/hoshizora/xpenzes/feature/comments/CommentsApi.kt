@@ -29,6 +29,9 @@ import java.time.OffsetDateTime
 /** Anonymized profiles (`delete_my_account`) keep this exact name. */
 const val DELETED_USER_NAME = "Deleted user"
 
+/** The whole name to show, with a deleted account's translated. */
+fun memberDisplayName(fullName: String): String = if (fullName == DELETED_USER_NAME) str(R.string.deleted_user) else fullName
+
 /** First word of the name; a deleted account reads the localized "Deleted user". Null when there is no name. */
 fun memberFirstName(fullName: String?): String? =
     if (fullName == DELETED_USER_NAME) str(R.string.deleted_user)

@@ -15,8 +15,10 @@ import com.hoshizora.xpenzes.feature.addexpense.PayerRow
 import com.hoshizora.xpenzes.feature.balances.BalancesApi
 import com.hoshizora.xpenzes.feature.balances.PairDebt
 import com.hoshizora.xpenzes.feature.comments.DELETED_USER_NAME
+import com.hoshizora.xpenzes.feature.comments.memberDisplayName
 import com.hoshizora.xpenzes.feature.comments.memberFirstName
 import com.hoshizora.xpenzes.feature.groups.FriendProfile
+import com.hoshizora.xpenzes.feature.groups.GroupNotVisibleException
 import com.hoshizora.xpenzes.feature.groups.GroupsApi
 import com.hoshizora.xpenzes.feature.home.HomeStats
 import io.github.jan.supabase.postgrest.from
@@ -53,6 +55,8 @@ data class GroupInfo(
 
 data class GroupMember(val rowId: Long, val userId: String, val fullName: String) {
     val firstName: String get() = memberFirstName(fullName).orEmpty()
+    /** The whole name to show; a deleted account's is translated. */
+    val displayName: String get() = memberDisplayName(fullName)
     val isDeletedUser: Boolean get() = fullName == DELETED_USER_NAME
 }
 
@@ -170,7 +174,7 @@ object GroupDetailApi {
         val info = async {
             client.from("groups").select(Columns.list("name", "description", "created_by", "is_direct", "invite_code")) {
                 filter { eq("id", groupId) }
-            }.decodeSingle<InfoRow>()
+            }.decodeList<InfoRow>().firstOrNull() ?: throw GroupNotVisibleException()
         }
         val members = async {
             client.from("group_members").select(Columns.raw("id, user_id, profiles(full_name)")) {

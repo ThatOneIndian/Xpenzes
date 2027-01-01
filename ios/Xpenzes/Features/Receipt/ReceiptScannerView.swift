@@ -304,7 +304,7 @@ struct ReceiptScannerView: View {
                     VStack(spacing: 6) {
                         ForEach(split.shares, id: \.id) { share in
                             HStack {
-                                Text(share.id == me?.uuidString ? String(localized: "You", bundle: .ui) : members.first { $0.id.uuidString == share.id }?.fullName ?? String(localized: "Someone", bundle: .ui))
+                                Text(share.id == me?.uuidString ? String(localized: "You", bundle: .ui) : members.first { $0.id.uuidString == share.id }?.displayName ?? String(localized: "Someone", bundle: .ui))
                                 Spacer()
                                 Text(Money.format(share.amount, receipt.currency))
                             }

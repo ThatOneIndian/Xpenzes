@@ -284,7 +284,7 @@ private fun CurrencyPicker(current: Currency, onPick: (Currency) -> Unit) {
 @Composable
 private fun PayerPicker(s: AddExpenseUiState, me: String?, onPick: (String) -> Unit, onSeveral: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    fun name(id: String?) = if (id == me) str(R.string.you) else s.members.firstOrNull { it.id == id }?.fullName ?: str(R.string.choose)
+    fun name(id: String?) = if (id == me) str(R.string.you) else s.members.firstOrNull { it.id == id }?.displayName ?: str(R.string.choose)
     Box {
         Row(Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).clickable { open = true }
             .padding(14.dp).testTag("payer_picker")) {
@@ -309,7 +309,7 @@ private fun PayerAmounts(s: AddExpenseUiState, me: String?, onAmount: (String, S
             val text = s.payerAmounts[m.id].orEmpty()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth().background(XpenzesColors.surface, RoundedCornerShape(Radii.md)).padding(12.dp)) {
-                Text(if (m.id == me) str(R.string.you) else m.fullName, color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                Text(if (m.id == me) str(R.string.you) else m.displayName, color = XpenzesColors.text, modifier = Modifier.weight(1f))
                 BasicTextField(
                     value = text, onValueChange = { onAmount(m.id, it) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = if (s.currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal),
@@ -351,7 +351,7 @@ private fun SplitSection(s: AddExpenseUiState, me: String?, vm: AddExpenseViewMo
                 IconButton(onClick = { vm.toggle(m.id) }, modifier = Modifier.testTag("member_toggle_${m.id}")) {
                     Icon(Icons.Filled.CheckCircle, if (on) str(R.string.included) else str(R.string.not_included), tint = if (on) XpenzesColors.accent else XpenzesColors.border)
                 }
-                Text(if (m.id == me) str(R.string.you) else m.fullName, color = XpenzesColors.text, modifier = Modifier.weight(1f))
+                Text(if (m.id == me) str(R.string.you) else m.displayName, color = XpenzesColors.text, modifier = Modifier.weight(1f))
                 if (s.mode == SplitMode.CUSTOM && on) {
                     CustomShareField(m.id, s.custom[m.id].orEmpty(), s.currency, vm, onShareFocus)
                 } else if (s.mode == SplitMode.PERCENT && on) {

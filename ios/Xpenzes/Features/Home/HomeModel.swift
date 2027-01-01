@@ -22,7 +22,7 @@ enum HomeAPI {
             .execute().value
         return Dictionary(uniqueKeysWithValues: rows.compactMap { row in
             [row.full_name, row.username].compactMap { $0?.trimmingCharacters(in: .whitespaces) }
-                .first { !$0.isEmpty }.map { (row.id, $0) }
+                .first { !$0.isEmpty }.map { (row.id, MemberName.full($0)) }
         })
     }
 

@@ -258,7 +258,7 @@ struct AddExpenseView: View {
         VStack(alignment: .leading, spacing: 10) {
             Menu {
                 ForEach(model.members) { m in
-                    Button(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.fullName) { model.pickPayer(m.id) }
+                    Button(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.displayName) { model.pickPayer(m.id) }
                 }
                 if model.canHaveSeveralPayers {
                     Button("Several people") { model.pickSeveralPayers() }
@@ -300,7 +300,7 @@ struct AddExpenseView: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(model.members) { m in
                 HStack(spacing: 12) {
-                    Text(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.fullName).foregroundStyle(Theme.Colors.text)
+                    Text(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.displayName).foregroundStyle(Theme.Colors.text)
                     Spacer()
                     TextField("0", text: Binding(
                         get: { model.payerAmounts[m.id] ?? "" },
@@ -327,7 +327,7 @@ struct AddExpenseView: View {
         if model.severalPayers { return String(localized: "Several people", bundle: .ui) }
         guard let paidBy = model.paidBy else { return String(localized: "Choose", bundle: .ui) }
         if paidBy == session.userID { return String(localized: "You", bundle: .ui) }
-        return model.members.first { $0.id == paidBy }?.fullName ?? String(localized: "Someone", bundle: .ui)
+        return model.members.first { $0.id == paidBy }?.displayName ?? String(localized: "Someone", bundle: .ui)
     }
 
     private func modeLabel(_ mode: ExpenseMath.SplitMode) -> LocalizedStringKey {
@@ -396,7 +396,7 @@ struct AddExpenseView: View {
                             .font(.title3).foregroundStyle(on ? Theme.Colors.accent : Theme.Colors.textMuted)
                     }
                     .accessibilityIdentifier("member_toggle_\(m.id.uuidString.lowercased())")
-                    Text(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.fullName).foregroundStyle(Theme.Colors.text)
+                    Text(m.id == session.userID ? String(localized: "You", bundle: .ui) : m.displayName).foregroundStyle(Theme.Colors.text)
                     Spacer()
                     if model.mode == .custom && on {
                         customShareField(m.id)
