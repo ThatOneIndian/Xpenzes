@@ -82,7 +82,7 @@ class BalancesFixtureTest {
             val rates = homeRates["USD"]?.takeIf { home != Currency.USD }
                 ?.let { RatesToUsd.FALLBACK.with(home, BigDecimal.ONE.divide(it, java.math.MathContext.DECIMAL128)) }
                 ?: RatesToUsd.FALLBACK
-            val summary = BalanceSummary.summarize(debts, c.getValue("userId").jsonPrimitive.content, HomeConverter(home, rates)::value)
+            val summary = BalanceSummary.summarize(debts, c.getValue("userId").jsonPrimitive.content, home, HomeConverter(home, rates)::value)
             val expected = c.getValue("expected").jsonObject
             val name = c.getValue("name").jsonPrimitive.content
             assertMoney(expected.getValue("owed").jsonPrimitive.content, summary.owed, name)

@@ -161,6 +161,7 @@ final class SessionStore {
 
     /// After the account is deleted on the server: clear the local session only.
     func signOutLocally() async {
+        PushManager.shared.pendingRoute = nil // a tapped push must not carry over to the next user
         try? await client.auth.signOut(scope: .local)
         defaults.removeObject(forKey: Self.recoveryPendingKey)
         recovery = .none

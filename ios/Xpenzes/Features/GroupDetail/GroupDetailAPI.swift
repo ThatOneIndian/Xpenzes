@@ -159,10 +159,13 @@ enum GroupDetailAPI {
             .select("id, user_id, profiles(full_name)").eq("group_id", value: groupID).eq("status", value: "accepted")
             .order("id", ascending: true) // oldest first (leave-group.md rule 3.2)
             .execute().value
-        async let expenses: [ExpenseRow] = client.from("expenses")
+        async let expenses: [ExpenseRow] = Paging.all { from, to in
+            try await Backend.client.from("expenses")
             .select("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, payers, note, expense_comments(count), expense_splits(user_id, amount_owed::text)")
             .eq("group_id", value: groupID).order("created_at", ascending: false)
+            .order("id", ascending: false).range(from: from, to: to)
             .execute().value
+        }
         async let debts = BalancesAPI.pairDebts(groupIDs: [groupID])
 
         let infoRow = try await info

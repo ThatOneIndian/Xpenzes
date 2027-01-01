@@ -68,6 +68,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun accountDeleted(hadApple: Boolean) {
         notice.value = str(R.string.account_deleted) to
             if (hadApple) str(R.string.your_account_has_been_deleted_xpenzes_may_still_be_listed_in) else str(R.string.your_account_has_been_deleted_sorry_to_see_you_go)
+        com.hoshizora.xpenzes.feature.notifications.PushRouter.take() // a tapped push must not carry over to the next user
         viewModelScope.launch {
             client.auth.signOutOrClear(SignOutScope.LOCAL)
             prefs.edit { remove(RECOVERY_PENDING) }

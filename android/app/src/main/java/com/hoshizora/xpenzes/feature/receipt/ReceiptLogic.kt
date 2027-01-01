@@ -24,6 +24,9 @@ object ReceiptLogic {
     private val SUBTOTAL = re("""\b(sub\s*total|subtotal|sub-total|net\s*amount|food\s*total|item\s*total)\b""")
     private val TAX = re("""\b(sales\s*tax|state\s*tax|city\s*tax|local\s*tax|tax|vat|gst|hst|pst)\b""")
     private val TIP = re("""\b(tip|gratuity|service\s*charge|auto\s*grat|srv\s*chg)\b""")
+    private val SUGGESTED_TIP = re("""\b(15|18|20|22|25)\s*%|\bsuggested\b""")
+    /** A percentage the restaurant added itself, not a suggestion. */
+    private val CHARGED_TIP = re("""\b(auto|automatic|mandatory|service\s*charge|srv\s*chg)\b""")
     private val IGNORE = re("""\b(visa|mastercard|amex|discover|debit|credit|cash|change|tender|tendered|card\s*#|auth\s*code|approval|aid\s*:|tvr\s*:|thank\s*you|welcome|customer\s*copy|merchant\s*copy|server\s*:|table\s*:|guests?\s*:|check\s*#|order\s*#|receipt\s*#|trans\s*#|terminal|tel\s*:|phone|www\.|http|cashier|register|points|balance|savings|you\s*saved|discount\s*total)\b""")
     private val DECIMAL_PRICE_END = re("""^(.*?)\s+[$€£¥]?\s*(\d{1,5}(?:,\d{3})*\.\d{2})\s*[A-Z%]?$""")
     private val JPY_PRICE_END = re("""^(.*?)(?:\s+[¥\\$*#Y]?|[¥\\])\s*(\d{2,6}(?:,\d{3})*|\d{1,3},\d{3})\s*円?\s*[A-Z*※]?[\s()※軽内外込抜税]*$""")
@@ -42,6 +45,7 @@ object ReceiptLogic {
     private val JA_UNIT_LINE = re("""^(?:単価|数量|@|\d[\d,.]*\s?円)""")
     private val JA_LOOSE_THOUSANDS = re("""(?<!\d)(\d{1,3})\s?[,.]\s?(\d{3})(?!\d)""")
     private val JA_RECEIPT = re("""合計|小計|消費税|税込|領収|お釣|\d\s?円""")
+    private val JA_MARKS = "計税内外円点個数額".map { it.toString() }.toSet()
     private val JA_TEXT = re("""[ぁ-ヺ一-鿿]""")
 
     /** NT$/NTD/TWD/新台幣 -> TWD, ¥/JPY/円 -> JPY, € -> EUR, £ -> GBP, Japanese text -> JPY, else USD. */
@@ -93,7 +97,7 @@ object ReceiptLogic {
                 !re("""\d{3}[\-.\s]\d{3}[\-.\s]\d{4}""").containsMatchIn(c) &&
                 !re("""\b(st|ave|rd|blvd|dr|ln|way|suite|ste|fl|floor|tel|phone|receipt|welcome)\b""").containsMatchIn(c) &&
                 !DECIMAL_PRICE_END.containsMatchIn(c) && !JA_HEADING.containsMatchIn(c) &&
-                !(currency == Currency.JPY && JPY_PRICE_END.containsMatchIn(c))) { merchant = c; break }
+                !(jpy && JPY_PRICE_END.containsMatchIn(c))) { merchant = c; break }
         }
 
         val items = mutableListOf<ReceiptItem>()
@@ -124,7 +128,8 @@ object ReceiptLogic {
             }
             label = label.replace(Regex("""[.\-_]{2,}\s*$"""), "").trim()
             label = label.replace(Regex("""\s*@\s*[$€£¥]?\d+(\.\d{2})?$"""), "").trim()
-            if (label.length < 2) continue
+            // One character can be a whole name in Japanese and Chinese (茶, 卵), except column marks.
+            if (label.length < 2 && !(JA_TEXT.containsMatchIn(label) && label !in JA_MARKS)) continue
             when {
                 JA_SUBTOTAL.containsMatchIn(label) -> { subtotal = price; continue }
                 JA_NOISE.containsMatchIn(label) || JA_INCLUDED_TAX.containsMatchIn(label) -> continue
@@ -136,7 +141,7 @@ object ReceiptLogic {
                 SUBTOTAL.containsMatchIn(label) -> { subtotal = price; continue }
                 TAX.containsMatchIn(label) -> { tax = Money.round(tax + price, currency); continue }
                 TIP.containsMatchIn(label) -> {
-                    if (re("""\b(15|18|20|22|25)\s*%|\bsuggested\b""").containsMatchIn(line)) continue
+                    if (SUGGESTED_TIP.containsMatchIn(line) && !CHARGED_TIP.containsMatchIn(line)) continue
                     tip = Money.round(tip + price, currency); continue
                 }
                 TOTAL.containsMatchIn(label) -> { if (price >= total) { total = price; totalLabel = label }; continue }

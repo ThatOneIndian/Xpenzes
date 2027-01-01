@@ -14,6 +14,9 @@ enum class Currency(val code: String, val symbol: String, val decimals: Int, val
     /** Whole dollars: there is no NT$ coin below 1, and prices are whole numbers. */
     TWD("TWD", "NT$", 0, BigDecimal("0.03125"));
 
+    /** Half a minor unit: less than this rounds to zero (specs/balances.md rule 3). */
+    val halfUnit: BigDecimal = BigDecimal("0.5").movePointLeft(decimals)
+
     companion object {
         /** Case-insensitive; unknown or missing codes are treated as USD (legacy behavior). */
         fun of(code: String?): Currency = entries.firstOrNull { it.code == (code ?: "USD").uppercase() } ?: USD

@@ -624,7 +624,7 @@ final class AddExpenseModel {
             return
         }
         guard let mainPayer else {
-            alert = ("Missing Info", "Choose who paid.")
+            alert = (String(localized: "Missing Info", bundle: .ui), String(localized: "Choose who paid.", bundle: .ui))
             return
         }
         isSaving = true

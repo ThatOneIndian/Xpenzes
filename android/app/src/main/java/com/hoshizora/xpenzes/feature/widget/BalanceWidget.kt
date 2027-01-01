@@ -130,7 +130,7 @@ object BalanceWidget {
         val debts = async { BalancesApi.pairDebts() }
         val rates = async { ExchangeRateService().todaysRates() }
         val converter = HomeConverter(Currency.of(home.await()), rates.await())
-        val summary = BalanceSummary.summarize(debts.await(), userId, converter::value)
+        val summary = BalanceSummary.summarize(debts.await(), userId, converter.home, converter::value)
         BalanceTotals(summary.owed, summary.owe, converter.home)
     }
 

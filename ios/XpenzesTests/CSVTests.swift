@@ -39,5 +39,6 @@ struct CSVFixtureTests {
         shared.payers = [ExpensePayer(userID: alex.userID, amount: 600), ExpensePayer(userID: UUID(), amount: 400)]
         #expect(GroupCSV.build(expenses: [shared], members: [alex, sam], shares: []).contains(",Alex Kim 600 + Former member 400,1000,JPY,"))
         #expect(GroupCSV.fileName(group: "Tokyo Trip!", date: date).hasPrefix("xpenzes-tokyo-trip--"))
+        #expect(GroupCSV.fileName(group: "京都旅行 2026", date: date).hasPrefix("xpenzes-京都旅行-2026-"))
     }
 }

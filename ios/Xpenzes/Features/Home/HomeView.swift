@@ -78,15 +78,15 @@ struct HomeView: View {
     /// saved data: old totals would get a new "Updated" time.
     private var widgetTotals: BalanceTotals? {
         guard let id = session.userID, model.phase == .loaded, model.saved == nil, model.userID == id, prefs.loadedFor == id else { return nil }
-        let summary = BalanceSummary.summarize(model.data.debts, for: id, value: prefs.converter.value)
+        let summary = BalanceSummary.summarize(model.data.debts, for: id, home: prefs.homeCurrency, value: prefs.converter.value)
         return BalanceTotals(owed: summary.owed, owe: summary.owe, currency: prefs.homeCurrency)
     }
 
     // MARK: Loaded content
 
     @ViewBuilder private var content: some View {
-        let summary = session.userID.map { BalanceSummary.summarize(model.data.debts, for: $0, value: prefs.converter.value) } ?? BalanceSummary()
-        let stats = HomeStats.compute(model.data.activity, monthStart: HomeStats.startOfMonth(.now)) { prefs.converter.value($0, $1, savedRateToUSD: $2) }
+        let summary = session.userID.map { BalanceSummary.summarize(model.data.debts, for: $0, home: prefs.homeCurrency, value: prefs.converter.value) } ?? BalanceSummary()
+        let stats = HomeStats.compute(model.data.activity, monthStart: HomeStats.startOfMonth(.now), home: prefs.homeCurrency) { prefs.converter.value($0, $1, savedRateToUSD: $2) }
         let home = prefs.homeCurrency
 
         Card {

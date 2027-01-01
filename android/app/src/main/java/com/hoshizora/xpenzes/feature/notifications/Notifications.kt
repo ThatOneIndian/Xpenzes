@@ -207,7 +207,7 @@ class NotificationBadgeViewModel : ViewModel() {
 
     fun refresh() {
         val me = userId ?: return
-        viewModelScope.launch { runCatching { NotificationsApi.unreadCount(me) }.onSuccess { _unread.value = it } }
+        viewModelScope.launch { runCatching { NotificationsApi.unreadCount(me) }.onSuccess { if (me == userId) _unread.value = it } }
     }
 
     fun clear() { _unread.value = 0 }

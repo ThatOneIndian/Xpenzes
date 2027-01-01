@@ -27,6 +27,8 @@
 -- specs/chat-safety.md).
 -- migrations/20270101120000_delete_confirmation.sql (delete_my_account asks for what the app asks for;
 -- specs/account.md rule 4).
+-- migrations/20270102120000_expense_checks_and_repeats.sql (anchor_day, group_members_stop_repeats,
+-- expenses_check_money, expense_splits_check_money; specs/recurring-and-export.md rules 2 and 2a).
 
 -- Extensions in use: pgcrypto, uuid-ossp, pg_net (extensions schema), pg_cron, supabase_vault.
 
@@ -141,7 +143,9 @@ create table public.recurring_expenses (
   next_run date not null,
   created_at timestamptz not null default now(),
   note text                                           -- copied to every expense it creates (20261222120000)
-    constraint recurring_expenses_note_length check (char_length(note) between 1 and 1000)
+    constraint recurring_expenses_note_length check (char_length(note) between 1 and 1000),
+  anchor_day smallint not null default extract(day from current_date)  -- the day a monthly one repeats on (20270102120000)
+    constraint recurring_expenses_anchor_day_valid check (anchor_day between 1 and 31)
 );
 
 create table public.friends (
@@ -415,6 +419,7 @@ alter table public.expenses enable row level security;
 alter table public.expense_splits enable row level security;
 alter table public.recurring_expenses enable row level security;
 alter table public.friends enable row level security;
+alter table public.payment_methods enable row level security;
 alter table public.notifications enable row level security;
 alter table public.expense_comments enable row level security;
 alter table public.group_activity enable row level security;
@@ -692,6 +697,12 @@ create policy "Users remove noted chat photos" on storage.objects for delete to 
 --   for each row execute function group_members_not_deleted();      -- nobody joins a deleted group
 -- create trigger group_members_rotate_invite after delete on public.group_members
 --   for each row execute function rotate_invite_on_member_removal();  -- removed by someone else -> new invite code
+-- create trigger group_members_stop_repeats after delete on public.group_members
+--   for each row when (old.status = 'accepted') execute function group_members_stop_repeats();
+-- create trigger expenses_check_money before insert or update of amount, currency, category, payers on public.expenses
+--   for each row execute function expenses_check_money();
+-- create trigger expense_splits_check_money before insert or update of amount_owed on public.expense_splits
+--   for each row execute function expense_splits_check_money();
 -- create trigger payment_methods_before_update before update on public.payment_methods
 --   for each row execute function payment_methods_before_update();   -- stamps updated_at, keeps id/user_id/created_at
 -- create trigger profiles_clear_payment_methods after update of full_name, username on public.profiles
@@ -2619,6 +2630,18 @@ as $$
 $$;
 revoke all on function public._rotate_extra_units(uuid, text, jsonb) from public, anon, authenticated;
 
+-- The same day next month, or that month's last day when it is shorter (31 Jan, 28 Feb, 31 Mar).
+create or replace function public._next_month_day(p_from date, p_day integer)
+returns date
+language sql
+immutable
+set search_path to 'public'
+as $$
+  select (date_trunc('month', p_from) + interval '1 month')::date
+         + least(p_day, extract(day from date_trunc('month', p_from) + interval '2 months' - interval '1 day')::int) - 1;
+$$;
+revoke execute on function public._next_month_day(date, integer) from public, anon, authenticated;
+
 create or replace function public.process_recurring_expenses()
 returns integer
 language plpgsql
@@ -2657,7 +2680,7 @@ begin
       select * into v_row from public.expenses where id = v_expense_id;
       perform public._log_expense_activity('added', v_row, null, p_recurring => true);  -- specs/activity-log.md
       v_created := v_created + 1;
-      v_next := case r.frequency when 'weekly' then v_next + 7 else (v_next + interval '1 month')::date end;
+      v_next := case r.frequency when 'weekly' then v_next + 7 else public._next_month_day(v_next, r.anchor_day) end;
     end loop;
 
     update public.recurring_expenses set next_run = v_next where id = r.id;
@@ -2666,6 +2689,79 @@ begin
   return v_created;
 end;
 $function$;
+revoke execute on function public.process_recurring_expenses() from public, anon, authenticated;  -- cron only
+
+-- specs/recurring-and-export.md rule 2a: a repeating expense stops when someone it charges, or its payer, is
+-- removed from the group. leave_group does the same for someone who leaves. Deleting a group moves its
+-- members out (specs/deleted-groups.md); its repeating expenses wait for a restore.
+create or replace function public.group_members_stop_repeats()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+begin
+  delete from public.recurring_expenses r
+  where r.group_id = old.group_id
+    and not exists (select 1 from public.groups g where g.id = old.group_id and g.deleted_at is not null)
+    and (r.paid_by = old.user_id
+         or exists (select 1 from jsonb_array_elements(r.splits) s
+                    where lower(s ->> 'user_id') = old.user_id::text
+                      and coalesce((s ->> 'amount_owed')::numeric, 0) > 0));
+  return null;
+end;
+$$;
+revoke execute on function public.group_members_stop_repeats() from public, anon, authenticated;
+
+-- Backstop behind the expense RPCs (specs/add-expense.md): amounts are whole minor units of a currency the
+-- apps know (no half yen), and a payment never turns into an expense or the other way round.
+create or replace function public.expenses_check_money()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  v_decimals integer := public._currency_decimals(new.currency);
+begin
+  if tg_op = 'INSERT' or new.currency is distinct from old.currency then
+    if upper(coalesce(new.currency, 'USD')) not in ('USD', 'EUR', 'GBP', 'JPY', 'TWD') then
+      raise exception 'This currency isn''t supported';
+    end if;
+  end if;
+  if tg_op = 'INSERT' or new.currency is distinct from old.currency or new.amount is distinct from old.amount
+     or new.payers is distinct from old.payers then
+    if new.amount <> round(new.amount, v_decimals)
+       or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(new.payers) = 'array' then new.payers else '[]'::jsonb end) p
+                  where (p ->> 'amount_paid')::numeric <> round((p ->> 'amount_paid')::numeric, v_decimals)) then
+      raise exception 'The amount has too many decimals for this currency';
+    end if;
+  end if;
+  if tg_op = 'UPDATE' and (coalesce(new.category, '') = 'settlement') <> (coalesce(old.category, '') = 'settlement') then
+    raise exception 'A payment can''t be changed into an expense';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.expenses_check_money() from public, anon, authenticated;
+
+create or replace function public.expense_splits_check_money()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+begin
+  if exists (select 1 from public.expenses e
+             where e.id = new.expenses_id
+               and new.amount_owed <> round(new.amount_owed, public._currency_decimals(e.currency))) then
+    raise exception 'A share has too many decimals for this currency';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.expense_splits_check_money() from public, anon, authenticated;
+
 
 create or replace function public.request_fx_rates()
  returns void language plpgsql security definer set search_path to 'public', 'extensions'
@@ -2677,6 +2773,7 @@ begin
   insert into public.fx_rate_requests (request_id) values (v_id);
 end;
 $function$;
+revoke execute on function public.request_fx_rates() from public, anon, authenticated;  -- cron only
 
 create or replace function public.store_fx_rates()
  returns integer language plpgsql security definer set search_path to 'public', 'extensions'
@@ -2712,6 +2809,7 @@ begin
   return v_saved;
 end;
 $function$;
+revoke execute on function public.store_fx_rates() from public, anon, authenticated;  -- cron only
 
 -- Account deletion (20261228120000, specs/account.md rule 6)
 -- What someone wrote or uploaded, in every group they are or were in (specs/account.md rule 6).

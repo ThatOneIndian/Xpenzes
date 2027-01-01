@@ -51,6 +51,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -139,7 +141,7 @@ private suspend fun loadBitmap(context: Context, uri: Uri): Bitmap = withContext
 /** At most 2000 px on the long side, JPEG quality 70 (legacy kept uploads small). */
 private fun Bitmap.receiptJpeg(): ByteArray {
     val scale = minOf(1f, 2000f / maxOf(width, height))
-    val resized = if (scale < 1f) scale((width * scale).toInt(), (height * scale).toInt()) else this
+    val resized = if (scale < 1f) scale((width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1)) else this
     return ByteArrayOutputStream().also { resized.compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
 }
 
@@ -159,6 +161,8 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, extraUnits: 
     var tip by remember { mutableStateOf("") }
     var equalExtras by remember { mutableStateOf(false) }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
+    var finishing by remember { mutableStateOf(false) }
+    val amountKeyboard = if (currency.decimals == 0) KeyboardType.Number else KeyboardType.Decimal
     val noText = str(R.string.could_not_detect_any_readable_text_on_the_receipt_try_a_clea)
 
     fun load(text: String, bitmap: Bitmap?) {
@@ -239,6 +243,7 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, extraUnits: 
                                     BasicTextField(item.name, { items[index] = item.copy(name = it) }, textStyle = TextStyle(color = XpenzesColors.text),
                                         cursorBrush = SolidColor(XpenzesColors.accent), modifier = Modifier.weight(1f).testTag("receipt_item_name_$index"))
                                     BasicTextField(priceTexts[item.id] ?: "", { priceTexts[item.id] = it }, textStyle = TextStyle(color = XpenzesColors.text, textAlign = TextAlign.End),
+                                        keyboardOptions = KeyboardOptions(keyboardType = amountKeyboard), singleLine = true,
                                         cursorBrush = SolidColor(XpenzesColors.accent), modifier = Modifier.width(80.dp).testTag("receipt_item_price_$index"))
                                     IconButton(onClick = { items.removeAt(index) }) { Icon(Icons.Filled.Close, str(R.string.remove_item), tint = XpenzesColors.danger) }
                                 }
@@ -260,11 +265,11 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, extraUnits: 
                             // Visible labels: once filled ("0.00") the placeholders disappear (matches iOS).
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(str(R.string.tax), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
-                                XTextField(tax, { tax = it }, str(R.string.tax), "receipt_tax_field")
+                                XTextField(tax, { tax = it }, str(R.string.tax), "receipt_tax_field", keyboardType = amountKeyboard)
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(str(R.string.tip), color = XpenzesColors.textMuted, style = MaterialTheme.typography.labelSmall)
-                                XTextField(tip, { tip = it }, str(R.string.tip), "receipt_tip_field")
+                                XTextField(tip, { tip = it }, str(R.string.tip), "receipt_tip_field", keyboardType = amountKeyboard)
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -283,7 +288,14 @@ fun ReceiptScannerDialog(members: List<ExpenseMember>, me: String?, extraUnits: 
                             when {
                                 items.isEmpty() -> alert = str(R.string.no_items) to str(R.string.add_at_least_one_item)
                                 s.shares.isEmpty() -> alert = str(R.string.nobody_assigned) to str(R.string.assign_at_least_one_item_to_someone)
-                                else -> { onDone(ReceiptScanResult(merchant, currency, s.totalCalculated, s.byId, photo?.receiptJpeg())); onDismiss() }
+                                !finishing -> {
+                                    finishing = true
+                                    scope.launch {
+                                        // Shrinking a big photo takes a moment; don't freeze the screen for it.
+                                        val jpeg = withContext(Dispatchers.Default) { runCatching { photo?.receiptJpeg() }.getOrNull() }
+                                        onDone(ReceiptScanResult(merchant, currency, s.totalCalculated, s.byId, jpeg)); onDismiss()
+                                    }
+                                }
                             }
                         })
                     }

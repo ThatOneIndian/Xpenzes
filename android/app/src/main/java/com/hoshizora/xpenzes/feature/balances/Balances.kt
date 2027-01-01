@@ -77,13 +77,11 @@ data class BalanceSummary(
     val netByGroup: Map<String, BigDecimal> = emptyMap(),
 ) {
     companion object {
-        private val THRESHOLD = BigDecimal("0.005")
-
         /**
          * Groups are netted first: owed €10 and owing €4 in one group counts as owed €6.
          * [value] is a debt's worth in the home currency ([HomeConverter.value]: saved rates).
          */
-        fun summarize(debts: List<PairDebt>, userId: String, value: (PairDebt) -> BigDecimal): BalanceSummary {
+        fun summarize(debts: List<PairDebt>, userId: String, home: Currency, value: (PairDebt) -> BigDecimal): BalanceSummary {
             val net = mutableMapOf<String, BigDecimal>()
             debts.filter { it.creditorId == userId || it.debtorId == userId }.forEach { d ->
                 val value = value(d)
@@ -92,7 +90,7 @@ data class BalanceSummary(
             var owed = BigDecimal.ZERO
             var owe = BigDecimal.ZERO
             net.values.forEach { v ->
-                if (v > THRESHOLD) owed += v else if (v < THRESHOLD.negate()) owe += v.negate()
+                if (v >= home.halfUnit) owed += v else if (v <= home.halfUnit.negate()) owe += v.negate()
             }
             return BalanceSummary(owed, owe, net)
         }
@@ -118,8 +116,7 @@ object PeopleNet {
             net[other] = (net[other] ?: BigDecimal.ZERO) + if (d.creditorId == userId) amount else amount.negate()
             groups.getOrPut(other) { mutableSetOf() } += d.groupId
         }
-        val threshold = BigDecimal("0.5").movePointLeft(home.decimals)
-        return net.filter { it.value.abs() >= threshold }
+        return net.filter { it.value.abs() >= home.halfUnit }
             .map { PersonNet(it.key, it.value, groups[it.key]?.size ?: 0) }
             .sortedWith(compareByDescending<PersonNet> { it.net.abs() }.thenBy { it.id })
     }

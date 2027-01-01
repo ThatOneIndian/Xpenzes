@@ -88,7 +88,7 @@ struct BalancesFixtureTests {
             let home = Currency(code: c.homeCurrency ?? "USD")
             if home != .usd, let usdToHome = c.homeRates["USD"].flatMap(Money.parse) { rates.set(1 / usdToHome, for: home) }
             let converter = HomeConverter(home: home, rates: rates)
-            let summary = BalanceSummary.summarize(debts, for: Self.uuid(c.userId), value: converter.value)
+            let summary = BalanceSummary.summarize(debts, for: Self.uuid(c.userId), home: home, value: converter.value)
             #expect(summary.owed == Money.parse(c.expected.owed)!, "\(c.name)")
             #expect(summary.owe == Money.parse(c.expected.owe)!, "\(c.name)")
         }

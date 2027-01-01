@@ -7,9 +7,12 @@ Legacy reference: `app/(app)/group/[id].tsx`, `utils/csv.ts`; server:
 ## Behavior
 **Recurring**
 1. Choosing weekly or monthly in Add Expense makes the server store a `recurring_expenses`
-   row (next run = today + 7 days, or + 1 month).
+   row (next run = today + 7 days, or + 1 month). A monthly one keeps its day: added on the 31st it
+   runs on 28 February and on 31 March again (`anchor_day`, 2027-01-02).
 2. A daily server job (06:00 UTC) creates the due expenses with the same splits, using a
    fresh FX rate when one from the last 3 days exists. The apps do nothing for this.
+   2a. It stops when its payer or someone it charges is removed from the group (2027-01-02), as when they
+   leave (`leave-group.md` rule 3.3).
 3. Group detail lists the group's recurring items. "Stop Repeating" confirms
    (`Stop adding "<desc>" every week|month? Past expenses stay.`) then deletes the row.
 
@@ -20,8 +23,10 @@ Legacy reference: `app/(app)/group/[id].tsx`, `utils/csv.ts`; server:
    order (from legacy): Date (UTC, YYYY-MM-DD), Description, Category (label), Paid by (full
    name, "Former member" if gone; several payers: `multiple-payers.md` rule 8), Amount (currency precision), Currency, Rate to USD,
    Amount (USD) (2 decimals), Status ("Pending" for a pending expense, else blank; added 2026-12-14,
-   `pending-expenses.md` rule 9), then "<full name> owes" per current member (blank if no split).
-   File name `xpenzes-<group-slug>-<date>.csv`.
+   `pending-expenses.md` rule 9), then "<full name> owes" per current member, then per
+   former member who still has an expense or share (blank if no split).
+   File name `xpenzes-<group-slug>-<date>.csv`; the slug keeps letters and digits of every language.
+   The file starts with a UTF-8 mark (BOM), so Excel reads Japanese and Chinese (both 2027-01-02).
 6. The group screen shows a "Repeating" section: description, "<amount> weekly|monthly •
    next <date>", and Stop.
 

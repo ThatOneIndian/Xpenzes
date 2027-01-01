@@ -5,7 +5,10 @@ import android.content.Context
 import androidx.core.content.edit
 import com.hoshizora.xpenzes.core.Backend
 import com.hoshizora.xpenzes.core.INVITE_BASE_URL
+import com.hoshizora.xpenzes.feature.groupdetail.GroupDetailApi
 import io.github.jan.supabase.postgrest.from
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.serialization.SerialName
@@ -92,7 +95,13 @@ object GroupsApi {
             select(Columns.list("id"))
         }.decodeSingle<Created>()
         val members = listOf(NewMember(group.id, creator, "accepted")) + inviting.map { NewMember(group.id, it, "pending") }
-        Backend.client.from("group_members").insert(members)
+        try {
+            Backend.client.from("group_members").insert(members)
+        } catch (e: Throwable) {
+            // Don't leave a group nobody is in behind.
+            withContext(NonCancellable) { runCatching { GroupDetailApi.deleteGroup(group.id) } }
+            throw e
+        }
         return group.id
     }
 

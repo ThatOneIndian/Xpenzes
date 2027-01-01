@@ -5,6 +5,22 @@ import Testing
 /// specs/balances.md rule 4: past expenses and debts convert at their saved rates.
 @Suite("Saved-rate conversion")
 struct HomeConverterTests {
+    /// balances.md rule 3: what shows as ¥0 isn't a debt.
+    @Test func lessThanHalfAYenIsZero() {
+        let me = UUID(), sam = UUID()
+        var rates = RatesToUSD.fallback
+        rates.set(Decimal(string: "0.01")!, for: .jpy)
+        func owed(_ usd: String, _ home: Currency) -> Decimal {
+            let debt = PairDebt(groupID: UUID(), debtorID: sam, creditorID: me, currency: nil, amount: Decimal(string: usd)!,
+                                amountUSD: Decimal(string: usd)!, breakdown: [:])
+            return BalanceSummary.summarize([debt], for: me, home: home, value: HomeConverter(home: home, rates: rates).value).owed
+        }
+        #expect(owed("0.004", .jpy) == 0) // ¥0.4
+        #expect(owed("0.006", .jpy) > 0) // ¥0.6 rounds to ¥1
+        #expect(owed("0.006", .usd) > 0)
+        #expect(owed("0.004", .usd) == 0)
+    }
+
     /// Today: 1 JPY = 0.006 USD, 1 EUR = 1.2 USD.
     var today: RatesToUSD {
         var r = RatesToUSD.fallback
@@ -52,7 +68,7 @@ struct HomeConverterTests {
         ]
         a.paid = [.init(amount: 2000, currency: .jpy, rateToUSD: Decimal(string: "0.0062"))]
         let c = HomeConverter(home: .usd, rates: today)
-        let stats = HomeStats.compute(a, monthStart: start) { c.value($0, $1, savedRateToUSD: $2) }
+        let stats = HomeStats.compute(a, monthStart: start, home: c.home) { c.value($0, $1, savedRateToUSD: $2) }
         #expect(stats.monthByCategory.first?.amount == Decimal(string: "12.5")!) // 6.5 + 6.0
         #expect(stats.lifetimePaid == Decimal(string: "12.4")!)                  // 2000 × 0.0062
     }

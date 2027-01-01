@@ -78,6 +78,7 @@ struct BalanceSummary: Equatable {
     static func summarize(
         _ debts: [PairDebt],
         for userID: UUID,
+        home: Currency,
         value: (PairDebt) -> Decimal
     ) -> BalanceSummary {
         var summary = BalanceSummary()
@@ -85,9 +86,9 @@ struct BalanceSummary: Equatable {
             let value = value(debt)
             summary.netByGroup[debt.groupID, default: 0] += debt.creditorID == userID ? value : -value
         }
-        let threshold = Decimal(string: "0.005")!
+        let threshold = home.halfUnit
         for net in summary.netByGroup.values {
-            if net > threshold { summary.owed += net } else if net < -threshold { summary.owe += -net }
+            if net >= threshold { summary.owed += net } else if net <= -threshold { summary.owe += -net }
         }
         return summary
     }
@@ -115,15 +116,8 @@ extension BalanceSummary {
             net[other, default: 0] += debt.creditorID == userID ? amount : -amount
             groups[other, default: []].insert(debt.groupID)
         }
-        let threshold = Decimal(5) / (currencyFactor(home) * 10)
-        return net.filter { abs($0.value) >= threshold }
+        return net.filter { abs($0.value) >= home.halfUnit }
             .map { PersonNet(id: $0.key, net: $0.value, groupCount: groups[$0.key]?.count ?? 0) }
             .sorted { abs($0.net) != abs($1.net) ? abs($0.net) > abs($1.net) : $0.id.uuidString < $1.id.uuidString }
-    }
-
-    private static func currencyFactor(_ currency: Currency) -> Decimal {
-        var factor = Decimal(1)
-        for _ in 0..<currency.decimals { factor *= 10 }
-        return factor
     }
 }

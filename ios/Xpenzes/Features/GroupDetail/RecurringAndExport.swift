@@ -63,7 +63,7 @@ enum GroupCSV {
     }
 
     static func fileName(group: String, date: Date = .now) -> String {
-        let safe = group.lowercased().replacing(/[^a-z0-9]+/, with: "-")
+        let safe = group.lowercased().replacing(/[^\p{L}\p{N}]+/, with: "-")
         return "xpenzes-\(safe.isEmpty ? "group" : safe)-\(date.formatted(.iso8601.year().month().day())).csv"
     }
 
@@ -71,7 +71,7 @@ enum GroupCSV {
     static func write(_ csv: String, name: String) throws -> URL {
         let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: name)
         try? FileManager.default.removeItem(at: url)
-        try Data(csv.utf8).write(to: url)
+        try Data(("\u{FEFF}" + csv).utf8).write(to: url) // the mark lets Excel read Japanese and Chinese
         return url
     }
 }

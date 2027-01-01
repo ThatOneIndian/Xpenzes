@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.hoshizora.xpenzes.core.Backend
 import com.hoshizora.xpenzes.core.BigDecimalAsText
 import com.hoshizora.xpenzes.core.SavedScreens
+import com.hoshizora.xpenzes.core.allRows
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.core.money.Money
 import com.hoshizora.xpenzes.feature.addexpense.PayerRow
@@ -13,6 +14,7 @@ import com.hoshizora.xpenzes.feature.balances.BalancesApi
 import com.hoshizora.xpenzes.feature.balances.PairDebt
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -82,7 +84,7 @@ object HomeApi {
     suspend fun toFinalize(userId: String): List<PendingItem> =
         Backend.client.from("expenses").select(Columns.raw("id, group_id, description, amount::text, currency, groups(name, is_direct)")) {
             filter { eq("is_pending", true); or { eq("paid_by", userId); eq("created_by", userId) } }
-            order("created_at", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+            order("created_at", Order.DESCENDING)
         }.decodeList<PendingRow>().mapNotNull { r ->
             Money.parse(r.amount)?.let {
                 PendingItem(r.id, r.groupId, if (r.groups?.isDirect == true) null else r.groups?.name, r.description ?: "", it, Currency.of(r.currency))
@@ -99,21 +101,30 @@ object HomeApi {
     suspend fun activity(userId: String): MyExpenseActivity = coroutineScope {
         val paid = async {
             // pending-expenses.md rule 2: pending expenses aren't counted until finalized.
-            Backend.client.from("expenses").select(Columns.raw("amount::text, currency, exchange_rate_to_usd::text, payers")) {
-                filter { eq("paid_by", userId); eq("is_pending", false) }
-            }.decodeList<PaidRow>()
+            allRows { from, to ->
+                Backend.client.from("expenses").select(Columns.raw("amount::text, currency, exchange_rate_to_usd::text, payers")) {
+                    filter { eq("paid_by", userId); eq("is_pending", false) }
+                    order("id", Order.ASCENDING); range(from, to)
+                }.decodeList<PaidRow>()
+            }
         }
         // Expenses someone else paid most of and the user paid part of (never pending).
         val paidPart = async {
-            Backend.client.from("expenses").select(Columns.raw("amount::text, currency, exchange_rate_to_usd::text, payers")) {
-                filter { neq("paid_by", userId); filter("payers", FilterOperator.CS, """[{"user_id":"$userId"}]""") }
-            }.decodeList<PaidRow>()
+            allRows { from, to ->
+                Backend.client.from("expenses").select(Columns.raw("amount::text, currency, exchange_rate_to_usd::text, payers")) {
+                    filter { neq("paid_by", userId); filter("payers", FilterOperator.CS, """[{"user_id":"$userId"}]""") }
+                    order("id", Order.ASCENDING); range(from, to)
+                }.decodeList<PaidRow>()
+            }
         }
         val shares = async {
-            Backend.client.from("expense_splits")
-                .select(Columns.raw("amount_owed::text, expenses!inner(currency, exchange_rate_to_usd::text, category, description, created_at)")) {
-                    filter { eq("user_id", userId); eq("expenses.is_pending", false) }
-                }.decodeList<ShareRow>()
+            allRows { from, to ->
+                Backend.client.from("expense_splits")
+                    .select(Columns.raw("amount_owed::text, expenses!inner(currency, exchange_rate_to_usd::text, category, description, created_at)")) {
+                        filter { eq("user_id", userId); eq("expenses.is_pending", false) }
+                        order("id", Order.ASCENDING); range(from, to)
+                    }.decodeList<ShareRow>()
+            }
         }
         MyExpenseActivity(
             paid = (paid.await() + paidPart.await()).mapNotNull { it.paidBy(userId) },

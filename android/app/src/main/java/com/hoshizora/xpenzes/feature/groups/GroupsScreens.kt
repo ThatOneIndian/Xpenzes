@@ -122,7 +122,7 @@ fun GroupsScreen(
     var showArchived by rememberSaveable { mutableStateOf(false) }
     var showDeleted by rememberSaveable { mutableStateOf(false) }
     val sections = state.sections
-    val summary = userId?.let { BalanceSummary.summarize(state.debts, it, prefs.converter::value) }
+    val summary = userId?.let { BalanceSummary.summarize(state.debts, it, prefs.homeCurrency, prefs.converter::value) }
 
     Box(Modifier.fillMaxSize().testTag("groups_screen")) {
         Column(Modifier.fillMaxSize()) {

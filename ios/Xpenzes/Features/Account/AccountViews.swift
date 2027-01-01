@@ -56,10 +56,11 @@ enum AccountAPI {
 
     static func saveProfile(userID: UUID, fullName: String, username: String, email: String, currentEmail: String?) async throws {
         struct Update: Encodable { let full_name: String; let username: String }
-        try await Backend.client.from("profiles").update(Update(full_name: fullName, username: username))
-            .eq("id", value: userID).execute()
+        // The account first: it can refuse the email address, and then nothing else should have changed.
         let changedEmail = email.lowercased() != (currentEmail ?? "").lowercased() ? email : nil
         _ = try await Backend.client.auth.update(user: UserAttributes(email: changedEmail, data: ["full_name": .string(fullName)]))
+        try await Backend.client.from("profiles").update(Update(full_name: fullName, username: username))
+            .eq("id", value: userID).execute()
         _ = try? await Backend.client.auth.refreshSession()
     }
 

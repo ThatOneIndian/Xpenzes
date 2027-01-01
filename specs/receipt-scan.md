@@ -24,7 +24,9 @@ expense.
 4. Parse rows (`parseReceiptText`): merchant, items, tax, tip, total, currency
    (NT$/NTD/TWD/新台幣 → TWD, ¥/JPY/円 → JPY, € → EUR, £ → GBP, else USD). `NT$250` is read as
    the price 250; JPY and TWD prices may have no decimals and are rounded to whole units. Skip payment/footer lines and
-   suggested-tip lines. If there's no total line, total = items + tax + tip.
+   suggested-tip lines ("18% Tip"); an auto or mandatory gratuity or a service charge counts as tip even
+   with a percentage. A single Japanese or Chinese character can be an item name (茶), except column
+   marks like 計. If there's no total line, total = items + tax + tip.
    4a. Japanese receipts: the same parser also knows 小計 (subtotal), 消費税 / 外税 (tax), サービス料
    (tip) and 合計 / 総計 / お会計 (total), and skips payment and footer lines (お預り, お釣り, 現金,
    クレジット, ポイント, 点数, 値引, …) and the per-rate base lines (8%対象). Tax that is already inside

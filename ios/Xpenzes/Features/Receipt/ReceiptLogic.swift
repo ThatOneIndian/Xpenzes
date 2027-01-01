@@ -51,6 +51,9 @@ enum ReceiptLogic {
     static let subtotalKeywords = #"\b(sub\s*total|subtotal|sub-total|net\s*amount|food\s*total|item\s*total)\b"#
     static let taxKeywords = #"\b(sales\s*tax|state\s*tax|city\s*tax|local\s*tax|tax|vat|gst|hst|pst)\b"#
     static let tipKeywords = #"\b(tip|gratuity|service\s*charge|auto\s*grat|srv\s*chg)\b"#
+    static let suggestedTip = #"\b(15|18|20|22|25)\s*%|\bsuggested\b"#
+    /// A percentage the restaurant added itself, not a suggestion.
+    static let chargedTip = #"\b(auto|automatic|mandatory|service\s*charge|srv\s*chg)\b"#
     static let ignoreKeywords = #"\b(visa|mastercard|amex|discover|debit|credit|cash|change|tender|tendered|card\s*#|auth\s*code|approval|aid\s*:|tvr\s*:|thank\s*you|welcome|customer\s*copy|merchant\s*copy|server\s*:|table\s*:|guests?\s*:|check\s*#|order\s*#|receipt\s*#|trans\s*#|terminal|tel\s*:|phone|www\.|http|cashier|register|points|balance|savings|you\s*saved|discount\s*total)\b"#
     static let decimalPriceEnd = #"^(.*?)\s+[$€£¥]?\s*(\d{1,5}(?:,\d{3})*\.\d{2})\s*[A-Z%]?$"#
     static let jpyPriceEnd = #"^(.*?)(?:\s+[¥\\$*#Y]?|[¥\\])\s*(\d{2,6}(?:,\d{3})*|\d{1,3},\d{3})\s*円?\s*[A-Z*※]?[\s()※軽内外込抜税]*$"#
@@ -64,6 +67,7 @@ enum ReceiptLogic {
     static let jaTip = #"サービス料|奉仕料"#
     static let jaTotal = #"[合音台]\s?計|総計|総額|会計|請求(?:金)?額|お買上げ?(?:計|額|金額)|現計|税込計"#
     static let jaIgnore = #"現金|クレジット|カード(?:支?払|決済|計)|^カード$|電子マネー|支払|領収|レシート|レジ(?!袋)|取引|伝票|担当|責任者|会員|客数|人数|電話|交通系|paypay|suica|pasmo|nanaco|waon|quicpay|楽天ペイ|d払い"#
+    static let jaMarks: Set<String> = ["計", "税", "内", "外", "円", "点", "個", "数", "額"]
     static let jaText = #"[\x{3041}-\x{30FA}\x{4E00}-\x{9FFF}]"#
     static let jaUnitLine = #"^(?:単価|数量|@|\d[\d,.]*\s?円)"#
     static let jaLooseThousands = #"(?<!\d)(\d{1,3})\s?[,.]\s?(\d{3})(?!\d)"#
@@ -124,7 +128,7 @@ enum ReceiptLogic {
                !test(#"\d{3}[\-.\s]\d{3}[\-.\s]\d{4}"#, candidate),
                !test(#"\b(st|ave|rd|blvd|dr|ln|way|suite|ste|fl|floor|tel|phone|receipt|welcome)\b"#, candidate),
                !test(decimalPriceEnd, candidate), !test(jaHeading, candidate),
-               !(currency == .jpy && test(jpyPriceEnd, candidate)) {
+               !(jpy && test(jpyPriceEnd, candidate)) {
                 merchant = candidate
                 break
             }
@@ -165,7 +169,8 @@ enum ReceiptLogic {
             }
             label = replace(#"[.\-_]{2,}\s*$"#, in: label).trimmingCharacters(in: .whitespaces)
             label = replace(#"\s*@\s*[$€£¥]?\d+(\.\d{2})?$"#, in: label).trimmingCharacters(in: .whitespaces)
-            guard label.count >= 2 else { continue }
+            // One character can be a whole name in Japanese and Chinese (茶, 卵), except column marks.
+            guard label.count >= 2 || (test(jaText, label) && !jaMarks.contains(label)) else { continue }
 
             if test(jaSubtotal, label) { subtotal = price; continue }
             if test(jaNoise, label) || test(jaIncludedTax, label) { continue }
@@ -179,7 +184,7 @@ enum ReceiptLogic {
             if test(taxKeywords, label) { tax = Money.round(tax + price, to: currency); continue }
             if test(tipKeywords, label) {
                 // Suggested-tip helper lines ("18% Tip 4.50").
-                if test(#"\b(15|18|20|22|25)\s*%|\bsuggested\b"#, line) { continue }
+                if test(suggestedTip, line), !test(chargedTip, line) { continue }
                 tip = Money.round(tip + price, to: currency)
                 continue
             }

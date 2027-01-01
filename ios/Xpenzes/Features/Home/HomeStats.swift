@@ -54,6 +54,7 @@ struct HomeStats: Equatable {
     static func compute(
         _ activity: MyExpenseActivity,
         monthStart: Date,
+        home: Currency,
         toHome: (Decimal, Currency, Decimal?) -> Decimal
     ) -> HomeStats {
         var stats = HomeStats()
@@ -65,10 +66,9 @@ struct HomeStats: Equatable {
         where share.createdAt >= monthStart && !isSettlement(category: share.category, description: share.description) {
             byCategory[share.category ?? "general", default: 0] += toHome(share.amount, share.currency, share.rateToUSD)
         }
-        let threshold = Decimal(string: "0.005")!
         stats.monthByCategory = byCategory
             .map { id, amount in CategoryRow(id: id, amount: amount) }
-            .filter { $0.amount > threshold }
+            .filter { $0.amount >= home.halfUnit }
             .sorted { $0.amount > $1.amount }
 
         var nets: [Currency: Decimal] = [:]

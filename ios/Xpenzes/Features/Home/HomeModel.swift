@@ -37,7 +37,7 @@ enum HomeAPI {
     /// Expenses the user paid and the user's shares. RLS limits both to accepted groups.
     /// Money is selected as text (`::text`) so it never passes through Double.
     static func activity(userID: UUID) async throws -> MyExpenseActivity {
-        struct PaidRow: Decodable {
+        struct PaidRow: Decodable, Sendable {
             let amount: String?; let currency: String?; let exchange_rate_to_usd: String?; let payers: [PayerRow]?
             /// multiple-payers.md rule 7: only what this person paid.
             func paid(by user: UUID) -> Decimal? {
@@ -45,8 +45,8 @@ enum HomeAPI {
                 return several.isEmpty ? Money.parse(amount) : several.first { $0.userID == user }?.amount
             }
         }
-        struct ShareRow: Decodable {
-            struct Expense: Decodable {
+        struct ShareRow: Decodable, Sendable {
+            struct Expense: Decodable, Sendable {
                 let currency: String?
                 let exchange_rate_to_usd: String?
                 let category: String?
@@ -57,20 +57,29 @@ enum HomeAPI {
             let expenses: Expense
         }
         // pending-expenses.md rule 2: pending expenses aren't counted until finalized.
-        async let paidRows: [PaidRow] = Backend.client.from("expenses")
-            .select("amount::text, currency, exchange_rate_to_usd::text, payers").eq("paid_by", value: userID)
-            .eq("is_pending", value: false)
-            .execute().value
+        async let paidRows: [PaidRow] = Paging.all { from, to in
+            try await Backend.client.from("expenses")
+                .select("amount::text, currency, exchange_rate_to_usd::text, payers").eq("paid_by", value: userID)
+                .eq("is_pending", value: false)
+                .order("id", ascending: true).range(from: from, to: to)
+                .execute().value
+        }
         // Expenses someone else paid most of and the user paid part of (never pending).
-        async let paidPartRows: [PaidRow] = Backend.client.from("expenses")
-            .select("amount::text, currency, exchange_rate_to_usd::text, payers").neq("paid_by", value: userID)
-            .contains("payers", value: "[{\"user_id\":\"\(userID.uuidString.lowercased())\"}]")
-            .execute().value
-        async let shareRows: [ShareRow] = Backend.client.from("expense_splits")
-            .select("amount_owed::text, expenses!inner(currency, exchange_rate_to_usd::text, category, description, created_at)")
-            .eq("user_id", value: userID)
-            .eq("expenses.is_pending", value: false)
-            .execute().value
+        async let paidPartRows: [PaidRow] = Paging.all { from, to in
+            try await Backend.client.from("expenses")
+                .select("amount::text, currency, exchange_rate_to_usd::text, payers").neq("paid_by", value: userID)
+                .contains("payers", value: "[{\"user_id\":\"\(userID.uuidString.lowercased())\"}]")
+                .order("id", ascending: true).range(from: from, to: to)
+                .execute().value
+        }
+        async let shareRows: [ShareRow] = Paging.all { from, to in
+            try await Backend.client.from("expense_splits")
+                .select("amount_owed::text, expenses!inner(currency, exchange_rate_to_usd::text, category, description, created_at)")
+                .eq("user_id", value: userID)
+                .eq("expenses.is_pending", value: false)
+                .order("id", ascending: true).range(from: from, to: to)
+                .execute().value
+        }
 
         var activity = MyExpenseActivity()
         activity.paid = try await (paidRows + paidPartRows).compactMap { row in

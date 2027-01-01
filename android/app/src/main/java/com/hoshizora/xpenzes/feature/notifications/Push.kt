@@ -204,6 +204,8 @@ object PushPermission {
 /** The "default" channel (P6) and the notification shown while the app is open (P4). */
 object PushNotifications {
     const val CHANNEL_ID = "default"
+    /** Messages without a tag must not replace each other. */
+    private val untagged = java.util.concurrent.atomic.AtomicInteger()
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -236,7 +238,7 @@ object PushNotifications {
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
-        context.getSystemService(NotificationManager::class.java)?.notify(tag, 0, notification)
+        context.getSystemService(NotificationManager::class.java)?.notify(tag, if (tag == null) untagged.incrementAndGet() else 0, notification)
     }
 }
 

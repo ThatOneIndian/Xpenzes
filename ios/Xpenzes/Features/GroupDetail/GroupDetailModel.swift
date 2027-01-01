@@ -69,7 +69,7 @@ final class GroupDetailModel {
 
     func startLive() async {
         guard channel == nil else { return }
-        let channel = Backend.client.channel("group-\(groupID.uuidString.lowercased())")
+        let channel = Backend.client.channel("group-\(groupID.uuidString.lowercased())-\(UUID().uuidString.lowercased())")
         let expenses = channel.postgresChange(AnyAction.self, table: "expenses",
                                               filter: .eq("group_id", value: groupID.uuidString.lowercased()))
         // Deletes can't be filtered by group; check whether the row was one of ours.

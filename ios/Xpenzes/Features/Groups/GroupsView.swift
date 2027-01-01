@@ -136,7 +136,7 @@ struct GroupsView: View {
                                 .padding(.top, 40)
                                 .accessibilityIdentifier("groups_empty")
                         }
-                        let summary = session.userID.map { BalanceSummary.summarize(model.debts, for: $0, value: prefs.converter.value) }
+                        let summary = session.userID.map { BalanceSummary.summarize(model.debts, for: $0, home: prefs.homeCurrency, value: prefs.converter.value) }
                         let sections = model.sections
                         ForEach(sections.active) { group in
                             GroupRow(group: group,
@@ -450,6 +450,7 @@ struct JoinGroupView: View {
         .screenIdentifier("join_screen")
         .navigationBarBackButtonHidden(error == nil)
         .task(id: code) {
+            error = nil // another link opened while this one showed its error
             do {
                 let id = try await GroupsAPI.join(code: code)
                 router.replaceJoin(withGroup: id)

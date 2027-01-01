@@ -49,7 +49,7 @@ struct HomeStatsTests {
             share("40", .usd, "general", description: "💸 Settled up"),    // legacy settlement marker
             share("4", .usd, nil),                                         // no category -> general
         ]
-        let stats = HomeStats.compute(a, monthStart: monthStart, toHome: toHome)
+        let stats = HomeStats.compute(a, monthStart: monthStart, home: .usd, toHome: toHome)
         #expect(stats.monthByCategory.map(\.id) == ["food", "transport", "general"])
         #expect(stats.monthByCategory.map(\.amount) == [20, 7, 4])
         #expect(stats.monthTotal == 31)
@@ -59,7 +59,7 @@ struct HomeStatsTests {
         var a = MyExpenseActivity()
         a.paid = [.init(amount: 30, currency: .usd), .init(amount: 10, currency: .eur)]
         a.shares = [share("10", .usd), share("10", .eur), share("0.004", .gbp)]
-        let stats = HomeStats.compute(a, monthStart: monthStart, toHome: toHome)
+        let stats = HomeStats.compute(a, monthStart: monthStart, home: .usd, toHome: toHome)
         #expect(stats.lifetimePaid == 50)
         #expect(stats.currencyNets == [.init(currency: .usd, net: 20)]) // EUR nets to 0, GBP below a cent
     }

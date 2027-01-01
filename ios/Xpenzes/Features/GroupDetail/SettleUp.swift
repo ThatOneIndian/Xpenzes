@@ -64,12 +64,13 @@ enum SettleLogic {
 
     static func description(debtor: String, creditor: String) -> String { "💸 Settle: \(debtor) ➔ \(creditor)" }
 
-    static func settlementMessage(amount: Decimal, currency: Currency, group: String) -> String {
-        "Just posted a settlement payment of \(Money.format(amount, currency)) with you in \(group)."
+    /// `group` is nil for a 1:1 group, whose name people never see.
+    static func settlementMessage(amount: Decimal, currency: Currency, group: String?) -> String {
+        "Just posted a settlement payment of \(Money.format(amount, currency)) with you" + (group.map { " in \($0)." } ?? ".")
     }
 
-    static func reminderMessage(from sender: String, amount: Decimal, currency: Currency, group: String) -> String {
-        "\(sender) sent a friendly reminder: you owe \(Money.format(amount, currency)) in \(group)."
+    static func reminderMessage(from sender: String, amount: Decimal, currency: Currency, group: String?) -> String {
+        "\(sender) sent a friendly reminder: you owe \(Money.format(amount, currency))" + (group.map { " in \($0)." } ?? ".")
     }
 }
 
@@ -122,7 +123,7 @@ enum SettleAPI {
         String(String.UnicodeScalarView(text.unicodeScalars.prefix(500)))
     }
 
-    static func settlementRow(to user: UUID, from sender: UUID, groupID: UUID, groupName: String,
+    static func settlementRow(to user: UUID, from sender: UUID, groupID: UUID, groupName: String?,
                               amount: Decimal, currency: Currency, expenseID: Int?) -> NotificationRow {
         // localization.md "Client calls": an unreadable expense id still notifies, as the old English-only row.
         NotificationRow(user_id: user, sender_id: sender, type: "settlement", kind: expenseID == nil ? nil : "settlement",
@@ -131,7 +132,7 @@ enum SettleAPI {
                         group_id: groupID)
     }
 
-    static func reminderRow(to debtor: UUID, from sender: UUID, groupID: UUID, groupName: String, senderName: String,
+    static func reminderRow(to debtor: UUID, from sender: UUID, groupID: UUID, groupName: String?, senderName: String,
                             amount: Decimal, currency: Currency) -> NotificationRow {
         NotificationRow(user_id: debtor, sender_id: sender, type: "reminder", kind: "reminder",
                         params: .reminder(amount: ExpenseMath.text(Money.round(amount, to: currency), currency), currency: currency.code),
@@ -184,6 +185,8 @@ enum SettleAPI {
 struct SettleUpSheet: View {
     let debt: PairDebt
     let groupName: String
+    /// Nil for a 1:1 group: people never see its stored name.
+    private var messageGroup: String? { model.data?.info.isDirect == true ? nil : groupName }
     let model: GroupDetailModel
     let me: UUID?
     @Environment(PrefsStore.self) private var prefs
@@ -376,7 +379,7 @@ struct SettleUpSheet: View {
         // Rule 5: the payment is saved; a failed (or impossible) notification must not undo it.
         // An unreadable expense id (nil) still notifies with the English-only row (localization.md "Client calls").
         let other = debt.debtorID == me ? debt.creditorID : debt.debtorID
-        try? await SettleAPI.notify(SettleAPI.settlementRow(to: other, from: me, groupID: model.groupID, groupName: groupName,
+        try? await SettleAPI.notify(SettleAPI.settlementRow(to: other, from: me, groupID: model.groupID, groupName: messageGroup,
                                                            amount: amount, currency: currency, expenseID: expenseID))
         await model.load()
         dismiss()
@@ -388,7 +391,7 @@ struct SettleUpSheet: View {
         defer { reminding = false }
         do {
             try await SettleAPI.notify(SettleAPI.reminderRow(
-                to: debt.debtorID, from: me, groupID: model.groupID, groupName: groupName, senderName: firstName(me),
+                to: debt.debtorID, from: me, groupID: model.groupID, groupName: messageGroup, senderName: firstName(me),
                 amount: debt.amount, currency: currency))
             reminded = true
         } catch {

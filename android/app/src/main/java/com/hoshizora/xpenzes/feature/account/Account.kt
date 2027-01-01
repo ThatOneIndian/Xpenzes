@@ -130,11 +130,12 @@ object AccountApi {
             .decodeList<IdRow>().isNotEmpty()
 
     suspend fun saveProfile(id: String, fullName: String, username: String, email: String, currentEmail: String?) {
-        Backend.client.from("profiles").update(ProfileUpdate(fullName, username)) { filter { eq("id", id) } }
+        // The account first: it can refuse the email address, and then nothing else should have changed.
         Backend.client.auth.updateUser {
             if (!email.equals(currentEmail, ignoreCase = true)) this.email = email
             data { put("full_name", fullName) }
         }
+        Backend.client.from("profiles").update(ProfileUpdate(fullName, username)) { filter { eq("id", id) } }
         runCatching { Backend.client.auth.refreshCurrentSession() }
     }
 
