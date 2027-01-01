@@ -52,6 +52,7 @@
     <string name="block_n">Block %1$s</string>
     <string name="block_n_2">Block %1$s?</string>
     <string name="blocked_people">Blocked people</string>
+    <string name="both_groups_spent_the_same">Both groups spent the same.</string>
     <string name="by_category">By category</string>
     <string name="by_person">By person</string>
     <string name="camera_access_needed">Camera Access Needed</string>
@@ -71,6 +72,7 @@
     <string name="choose_a_new_password_for_your_account">Choose a new password for your account.</string>
     <string name="choose_a_password_thats_different_from_your_current_one">Choose a password that\'s different from your current one.</string>
     <string name="choose_a_username">Choose a username</string>
+    <string name="choose_another_group">Choose another group</string>
     <string name="choose_photo">Choose photo</string>
     <string name="choose_who_paid">Choose who paid.</string>
     <string name="clear_all">Clear all</string>
@@ -79,6 +81,9 @@
     <string name="code_from_the_email">Code from the email</string>
     <string name="comments">Comments</string>
     <string name="comments_can_be_at_most_1000_characters">Comments can be at most 1000 characters.</string>
+    <string name="compare_groups">Compare groups</string>
+    <string name="compare_n_with">Compare %1$s with</string>
+    <string name="compare_with_another_group">Compare with another group</string>
     <string name="complete_your_profile">Complete your profile</string>
     <string name="confirm_new_password">Confirm new password</string>
     <string name="confirmation_needed">Confirmation Needed</string>
@@ -303,6 +308,7 @@
     <string name="n_recorded_that_n2_paid_n3_4">%1$s recorded that %2$s paid %3$s %4$s</string>
     <string name="n_sent_a_friendly_reminder_you_owe_n2">%1$s sent a friendly reminder: you owe %2$s.</string>
     <string name="n_sent_a_friendly_reminder_you_owe_n2_in_n3">%1$s sent a friendly reminder: you owe %2$s in %3$s.</string>
+    <string name="n_spent_n2_more">%1$s spent %2$s more.</string>
     <plurals name="n_unread_messages">
         <item quantity="one">%1$s unread message</item>
         <item quantity="other">%1$s unread messages</item>
@@ -376,6 +382,8 @@
     <string name="pending">Pending</string>
     <string name="pending_use_finalize_once_its_paid">Pending. Use Finalize once it\'s paid.</string>
     <string name="people_in_your_groups_wont_see_it_in_settle_up_any_more">People in your groups won\'t see it in Settle Up any more.</string>
+    <string name="per_day">Per day</string>
+    <string name="per_person">Per person</string>
     <string name="percentages_must_be_numbers_from_0_to_100">Percentages must be numbers from 0 to 100.</string>
     <string name="permission_denied">Permission Denied</string>
     <string name="photo">Photo</string>
@@ -629,6 +637,7 @@
     <string name="your_profile_chat_messages_photos_comments_and_notes_are_del">Your profile, chat messages, photos, comments and notes are deleted. Shared expenses stay in your groups under \"Deleted user\", so everyone\'s balances stay right. Your friendships end, groups with nobody else left are deleted, and groups you own pass to their longest-standing member.</string>
     <string name="your_share_of_this_months_expenses_will_show_up_here">Your share of this month\'s expenses will show up here.</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">Your shared expenses stay; you just won\'t be friends with %1$s any more.</string>
+    <string name="youre_not_in_any_other_groups_yet">You\'re not in any other groups yet.</string>
     <string name="youre_offline_messages_will_send_when_youre_back_online">You\'re offline. Messages will send when you\'re back online.</string>
     <string name="youre_part_of_a_pending_expense_in_this_group_finalize_or_de">You\'re part of a pending expense in this group. Finalize or delete it first.</string>
     <string name="youre_sending_messages_too_fast_wait_a_moment_and_try_again">You\'re sending messages too fast. Wait a moment and try again.</string>

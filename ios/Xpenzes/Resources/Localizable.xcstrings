@@ -714,6 +714,29 @@
         }
       }
     },
+    "%@ spent %@ more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@の支出が%2$@多いです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@多花了%2$@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@多花了%2$@。"
+          }
+        }
+      }
+    },
     "%@ weekly • next %@": {
       "extractionState": "manual",
       "localizations": {
@@ -2355,6 +2378,29 @@
         }
       }
     },
+    "Both groups spent the same.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2つのグループの支出は同じです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两个群组的支出相同。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "兩個群組的支出相同。"
+          }
+        }
+      }
+    },
     "By category": {
       "extractionState": "manual",
       "localizations": {
@@ -2792,6 +2838,29 @@
         }
       }
     },
+    "Choose another group": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のグループを選ぶ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择其他群组"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇其他群組"
+          }
+        }
+      }
+    },
     "Choose photo": {
       "extractionState": "manual",
       "localizations": {
@@ -2949,6 +3018,75 @@
           "stringUnit": {
             "state": "translated",
             "value": "留言最多 1000 個字元。"
+          }
+        }
+      }
+    },
+    "Compare %@ with": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@と比較するグループ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择要与%@比较的群组"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇要與%@比較的群組"
+          }
+        }
+      }
+    },
+    "Compare groups": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループを比較"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "比较群组"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "比較群組"
+          }
+        }
+      }
+    },
+    "Compare with another group": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のグループと比較"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与其他群组比较"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "與其他群組比較"
           }
         }
       }
@@ -8565,6 +8703,52 @@
         }
       }
     },
+    "Per day": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1日あたり"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日均"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每日平均"
+          }
+        }
+      }
+    },
+    "Per person": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1人あたり"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人均"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每人平均"
+          }
+        }
+      }
+    },
     "Percentages must be numbers from 0 to 100.": {
       "extractionState": "manual",
       "localizations": {
@@ -13966,6 +14150,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "你將無法再查看此群組的支出和聊天。你過去的支出會保留在群組中。"
+          }
+        }
+      }
+    },
+    "You're not in any other groups yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかに参加しているグループはまだありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你还没有加入其他群组。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你還沒有加入其他群組。"
           }
         }
       }
