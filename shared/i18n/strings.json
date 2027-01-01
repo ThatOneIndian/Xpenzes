@@ -643,5 +643,11 @@
   "You can report content and block people at any time.": ["内容の報告や相手のブロックはいつでもできます。", "你可以随时举报内容和屏蔽他人。", "你可以隨時檢舉內容和封鎖他人。"],
   "We remove content that breaks the rules and can suspend accounts.": ["ルールに違反する内容は削除し、アカウントを停止することがあります。", "我们会移除违规内容，并可能停用账号。", "我們會移除違規內容，並可能停用帳號。"],
   "Agree and continue": ["同意して続ける", "同意并继续", "同意並繼續"],
-  "Couldn't save your choice. Check your connection and try again.": ["同意を保存できませんでした。接続を確認して、もう一度お試しください。", "无法保存你的选择。请检查网络连接后重试。", "無法儲存你的選擇。請檢查網路連線後再試。"]
+  "Couldn't save your choice. Check your connection and try again.": ["同意を保存できませんでした。接続を確認して、もう一度お試しください。", "无法保存你的选择。请检查网络连接后重试。", "無法儲存你的選擇。請檢查網路連線後再試。"],
+  "Share as a picture": ["画像で共有", "分享为图片", "分享為圖片"],
+  "Share stats": ["統計を共有", "分享统计", "分享統計"],
+  "Show names": ["名前を表示", "显示姓名", "顯示姓名"],
+  "Show amounts": ["金額を表示", "显示金额", "顯示金額"],
+  "Made with Xpenzes": ["Xpenzesで作成", "由 Xpenzes 制作", "由 Xpenzes 製作"],
+  "Could not create the picture.": ["画像を作成できませんでした。", "无法创建图片。", "無法建立圖片。"]
 }

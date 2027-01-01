@@ -91,6 +91,7 @@
     <string name="copy">Copy</string>
     <string name="copy_link">Copy link</string>
     <string name="could_not_create_the_csv_file">Could not create the CSV file.</string>
+    <string name="could_not_create_the_picture">Could not create the picture.</string>
     <string name="could_not_detect_any_readable_text_on_the_receipt_try_a_clea">Could not detect any readable text on the receipt. Try a clearer photo with good lighting.</string>
     <string name="could_not_load_the_receipt_photo">Could not load the receipt photo.</string>
     <string name="could_not_save_your_home_currency_please_try_again">Could not save your home currency. Please try again.</string>
@@ -238,6 +239,7 @@
     <string name="link_expired">Link expired</string>
     <string name="load_more">Load more</string>
     <string name="loading_earlier_messages">Loading earlier messages…</string>
+    <string name="made_with_xpenzes">Made with Xpenzes</string>
     <string name="members">Members</string>
     <string name="merchant">Merchant</string>
     <string name="message">Message</string>
@@ -453,12 +455,16 @@
     <string name="several_people">Several people</string>
     <string name="sexual_content">Sexual content</string>
     <string name="share">Share</string>
+    <string name="share_as_a_picture">Share as a picture</string>
     <string name="share_is_each_persons_part_of_the_spending_settle_ups_arent">Share is each person\'s part of the spending. Settle-ups aren\'t counted, so this isn\'t what anyone owes.</string>
+    <string name="share_stats">Share stats</string>
     <string name="shares">Shares</string>
     <string name="shares_must_be_numbers_from_0_to_1000">Shares must be numbers from 0 to 1000.</string>
     <string name="shares_scale_with_tax_so_they_add_up_to_the_total">Shares scale with tax so they add up to the total.</string>
     <string name="shopping">Shopping</string>
     <string name="show_all">Show all</string>
+    <string name="show_amounts">Show amounts</string>
+    <string name="show_names">Show names</string>
     <string name="show_only_since_you_were_last_even">Show only since you were last even</string>
     <string name="shown_in_n">Shown in %1$s</string>
     <string name="sign_in">Sign In</string>

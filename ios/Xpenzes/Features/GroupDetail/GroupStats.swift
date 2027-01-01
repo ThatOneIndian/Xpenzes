@@ -46,6 +46,8 @@ struct GroupStats: Equatable {
 
     /// Counted expenses.
     var count = 0
+    /// Start of the first and last counted expense's day.
+    var days: ClosedRange<Date>?
     var spentMost: Leader?
     var spentLeast: Leader?
     var paidMost: Leader?
@@ -136,7 +138,8 @@ struct GroupStats: Equatable {
         stats.sharers = owed.values.filter { round($0) > 0 }.count
         if stats.sharers >= 2 { stats.perPerson = round(total / Decimal(stats.sharers)) }
 
-        if let first = byDay.keys.min(), let last = byDay.keys.max(), first < last {
+        if let first = byDay.keys.min(), let last = byDay.keys.max() { stats.days = first...last }
+        if let days = stats.days, case let (first, last) = (days.lowerBound, days.upperBound), first < last {
             let days = (calendar.dateComponents([.day], from: first, to: last).day ?? 0) + 1
             stats.perDay = PerDay(amount: round(total / Decimal(days)), days: days)
             stats.timeline = timeline(byDay, first: first, last: last, days: days, scale: scale, calendar: calendar)

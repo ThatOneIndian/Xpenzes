@@ -3,7 +3,8 @@
 Status: REVIEWED (2026-12-15). Owner picked it for Beta 6 (idea 7) and decided that pending
 expenses stay out of totals until finalized (`pending-expenses.md` rule 2).
 Beta 8 (2026-12-28): the screen becomes **Stats**, with the new stats and a custom date range (rules 8-20).
-The owner asked for it 2026-12-26; still to come as their own slices: share as a picture, compare two groups.
+The owner asked for it 2026-12-26; sharing as a picture is
+rules 21-25; still to come as its own slice: compare two groups.
 Legacy reference: none (new). Builds on `home.md` (spending by category) and
 `pending-expenses.md` (stacked on PR 102).
 
@@ -24,6 +25,8 @@ with their share?", plus the fun facts: who spent the most, the priciest day, th
      yet." / "<n> pending expenses aren't counted yet." (`summary_pending_note`).
      When I am a member, a line "You paid <x> · Your share <y>" (`stats_mine`), and when they
      apply "<x> per person" (`stats_per_person`) and "<x> per day over <n> days" (`stats_per_day`).
+  - **Share as a picture** (`stats_share_button`), under the total card, when at least one expense is
+    counted. Opens the share sheet below.
   - **Highlights** (`stats_highlights`): one row per stat, label on the left, names or the
     expense's description with the amount on the right: "Spent the most" (`stats_spent_most`),
     "Spent the least" (`stats_spent_least`), "Paid the most" (`stats_paid_most`), "Biggest expense"
@@ -47,6 +50,9 @@ with their share?", plus the fun facts: who spent the most, the priciest day, th
      bar the width of that percent, and when rule 18 names someone, "Most: <names>".
   5. Empty (no counted expenses in the period): "No spending in this period." (`summary_empty`)
      instead of sections 3 and 4. The total shows zero; the pending note can still show.
+- **Share sheet**, titled "Share stats": the picture as it will be sent (`stats_share_preview`),
+  switches "Show names" (`stats_share_names`) and "Show amounts" (`stats_share_amounts`), both on at
+  first, and a "Share" button (`stats_share_send`) that opens the system share sheet with a PNG.
 - No loading or error state of its own: it is computed from the group data the group screen
   already loaded, and it updates when that data refreshes (realtime, pull to refresh).
 
@@ -114,6 +120,22 @@ summed at full precision and rounded once for display.
     plus anyone else who added one, by count; same tie rule, exact. Needs two people.
 20. **Most talked about:** the counted expense with the most comments, at least one; ties as in rule 17.
 
+### Share as a picture (Beta 8)
+21. **What it shows**, for the period chosen in Stats: the group's name; the days from the first counted
+    expense to the last ("Dec 1, 2026 – Dec 5, 2026", or one date); the total, the number of expenses and
+    the per-person average; the rows Spent the most, Paid the most, Biggest expense, Priciest day and Most
+    expenses added, when they apply; the three biggest categories with their percent and amount; and
+    "Made with Xpenzes". Spent the least is left out on purpose: it is fine in the group, less so in public.
+22. **Names.** People are named by first name, me included: "You" means nothing to whoever gets the
+    picture. A friend (1:1) group is titled "<first name> & <first name>".
+23. **Show names off** drops the rows that name people, and titles a friend group "Stats". Expense
+    descriptions and the group's own name stay: the preview shows them, and they are the user's to check.
+24. **Show amounts off** drops every amount: the number of expenses takes the total's place, and
+    categories keep their percent.
+25. **Nothing leaves the phone** until the user picks an app in the system share sheet. The picture follows
+    the app's light or dark mode, ignores the phone's text size (so it always fits), and is made on the
+    device. If it can't be made: "Could not create the picture."
+
 ## Data
 No backend change. Reads what `GroupDetailAPI.load` already selects: `expenses` (with
 `is_pending` from PR 102, `exchange_rate_to_usd`), `expense_splits`, accepted `group_members`.
@@ -129,7 +151,8 @@ default is 1,000) would be counted short, here and on the group screen.
 
 `stats_date_from`, `stats_date_to`, `stats_mine`, `stats_per_person`, `stats_per_day`, `stats_highlights`,
 `stats_spent_most`, `stats_spent_least`, `stats_paid_most`, `stats_biggest`, `stats_priciest_day`,
-`stats_most_added`, `stats_most_talked`, `stats_timeline`, `stats_timeline_selected`
+`stats_most_added`, `stats_most_talked`, `stats_timeline`, `stats_timeline_selected`,
+`stats_share_button`, `stats_share_preview`, `stats_share_names`, `stats_share_amounts`, `stats_share_send`
 
 ## Acceptance flow
 Group "Tokyo trip" with A (home USD), B and C:
@@ -148,6 +171,8 @@ Group "Tokyo trip" with A (home USD), B and C:
    "Spent the most" while only the equally split Dinner exists. Tapping Biggest expense opens Dinner.
 9. Custom: From and To on the day of an expense → it counts; From set to the day after → To moves
    along and "No spending in this period." shows.
+10. Share as a picture: the preview shows A by name, not "You". Show names off → the people rows go; Show
+    amounts off → no money anywhere in the picture. Share → the system sheet has the same picture.
 
 ## Fixtures
 `shared/fixtures/groupSummary.json`, function `SpendingSummary.compute(expenses, shares, members,
@@ -164,4 +189,6 @@ None.
 - [ ] Screenshots of both attached to the PR
 - [x] Stats (Beta 8) on iOS: fixture tests, acceptance steps 8-9 (simulator, 2026-12-28)
 - [x] Stats (Beta 8) on Android: fixture tests, acceptance steps 8-9 (emulator, 2026-12-28)
+- [x] Share as a picture on iOS: unit tests, acceptance step 10 (simulator, 2026-12-28)
+- [x] Share as a picture on Android: unit tests, acceptance step 10 (emulator, 2026-12-28)
 - [x] Spec updated with anything learned
