@@ -12,6 +12,9 @@ import java.time.temporal.ChronoUnit
  * Amounts are in the home currency, rounded to `scale`. A stat that says nothing is null.
  */
 data class GroupStats(
+    /** The first and last counted expense's day. */
+    val firstDay: LocalDate? = null,
+    val lastDay: LocalDate? = null,
     val spentMost: Leader? = null,
     val spentLeast: Leader? = null,
     val paidMost: Leader? = null,
@@ -106,6 +109,8 @@ data class GroupStats(
             val mostAdded = added.values.maxOrNull()?.let { most -> Adder(adders.filter { added[it] == most }, most) }
 
             return GroupStats(
+                firstDay = first,
+                lastDay = last,
                 spentMost = leader(people, owed, tolerance(counted)),
                 spentLeast = if (sharing.size >= 3) leader(sharing, owed, tolerance(counted), lowest = true) else null,
                 paidMost = leader(people, paid, BigDecimal.ZERO),

@@ -3229,6 +3229,29 @@
         }
       }
     },
+    "Could not create the picture.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像を作成できませんでした。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法创建图片。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法建立圖片。"
+          }
+        }
+      }
+    },
     "Could not detect any readable text on the receipt. Try a clearer photo with good lighting.": {
       "extractionState": "manual",
       "localizations": {
@@ -6606,6 +6629,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在載入較早的訊息…"
+          }
+        }
+      }
+    },
+    "Made with Xpenzes": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xpenzesで作成"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由 Xpenzes 制作"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由 Xpenzes 製作"
           }
         }
       }
@@ -10221,6 +10267,29 @@
         }
       }
     },
+    "Share as a picture": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像で共有"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享为图片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享為圖片"
+          }
+        }
+      }
+    },
     "Share is each person's part of the spending. Settle-ups aren't counted, so this isn't what anyone owes.": {
       "extractionState": "manual",
       "localizations": {
@@ -10240,6 +10309,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "分攤額是每個人應負擔的支出部分。不含結清，因此這不是任何人的欠款。"
+          }
+        }
+      }
+    },
+    "Share stats": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統計を共有"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享统计"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享統計"
           }
         }
       }
@@ -10355,6 +10447,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "顯示全部"
+          }
+        }
+      }
+    },
+    "Show amounts": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "金額を表示"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示金额"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示金額"
+          }
+        }
+      }
+    },
+    "Show names": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前を表示"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示姓名"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示姓名"
           }
         }
       }
