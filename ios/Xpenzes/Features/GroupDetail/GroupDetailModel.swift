@@ -144,7 +144,7 @@ final class GroupDetailModel {
     }
 
     func friendState(of member: GroupMember, me: UUID?) -> MemberFriendState? {
-        GroupDetailLogic.friendState(me: me, other: member.userID, links: friendLinks)
+        GroupDetailLogic.friendState(me: me, member: member, links: friendLinks)
     }
 
     /// Rule 5: send a friend request to another member (friends.md rule 2).

@@ -1688,6 +1688,29 @@
         }
       }
     },
+    "Agree and continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意して続ける"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意并继续"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意並繼續"
+          }
+        }
+      }
+    },
     "All allocated ✓": {
       "extractionState": "manual",
       "localizations": {
@@ -1895,6 +1918,29 @@
         }
       }
     },
+    "Apple didn't confirm. You can still delete your account, but Xpenzes stays listed in your Apple Account until you remove it at account.apple.com.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appleで確認できませんでした。アカウントは削除できますが、account.apple.com で削除するまで、Xpenzes は Apple Account の一覧に残ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 未确认。你仍可删除账号，但在 account.apple.com 移除之前，Xpenzes 会继续列在你的 Apple 账户中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 未確認。你仍可刪除帳號，但在 account.apple.com 移除之前，Xpenzes 會繼續列在你的 Apple 帳號中。"
+          }
+        }
+      }
+    },
     "Apple sign-in failed. Please try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -1914,6 +1960,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apple 登入失敗，請再試一次。"
+          }
+        }
+      }
+    },
+    "Apple will ask you to confirm, so that Xpenzes is also removed from your Apple Account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Accountからも Xpenzes を削除するため、Appleの確認画面が表示されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 会请你确认，以便同时从你的 Apple 账户中移除 Xpenzes。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 會請你確認，以便同時從你的 Apple 帳號中移除 Xpenzes。"
           }
         }
       }
@@ -2125,6 +2194,52 @@
         }
       }
     },
+    "Be respectful. No harassment, threats, hate speech or sexual content.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相手を尊重しましょう。嫌がらせ、脅迫、ヘイトスピーチ、性的な内容は禁止です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尊重他人。禁止骚扰、威胁、仇恨言论和色情内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尊重他人。禁止騷擾、威脅、仇恨言論和色情內容。"
+          }
+        }
+      }
+    },
+    "Before you continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ご利用の前に"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续之前"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繼續之前"
+          }
+        }
+      }
+    },
     "Biggest expense": {
       "extractionState": "manual",
       "localizations": {
@@ -2144,6 +2259,98 @@
           "stringUnit": {
             "state": "translated",
             "value": "最大一筆支出"
+          }
+        }
+      }
+    },
+    "Block": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロック"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏蔽"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "封鎖"
+          }
+        }
+      }
+    },
+    "Block %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@さんをブロック"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏蔽%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "封鎖%@"
+          }
+        }
+      }
+    },
+    "Block %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@さんをブロックしますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要屏蔽%@吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要封鎖%@嗎？"
+          }
+        }
+      }
+    },
+    "Blocked people": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロックした人"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已屏蔽的人"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已封鎖的人"
           }
         }
       }
@@ -3252,6 +3459,29 @@
         }
       }
     },
+    "Couldn't block %@. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@さんをブロックできませんでした。もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法屏蔽%@。请重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法封鎖%@。請再試一次。"
+          }
+        }
+      }
+    },
     "Couldn't delete your comment.": {
       "extractionState": "manual",
       "localizations": {
@@ -3340,6 +3570,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法載入動態。"
+          }
+        }
+      }
+    },
+    "Couldn't load blocked people.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロックした人を読み込めませんでした。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载已屏蔽的人。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法載入已封鎖的人。"
           }
         }
       }
@@ -3501,6 +3754,75 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法連線到伺服器。請檢查網路連線後再試一次。"
+          }
+        }
+      }
+    },
+    "Couldn't save your choice. Check your connection and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意を保存できませんでした。接続を確認して、もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法保存你的选择。请检查网络连接后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法儲存你的選擇。請檢查網路連線後再試。"
+          }
+        }
+      }
+    },
+    "Couldn't send your report. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "報告を送信できませんでした。もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法提交举报。请重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法送出檢舉。請再試一次。"
+          }
+        }
+      }
+    },
+    "Couldn't unblock %@. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@さんのブロックを解除できませんでした。もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法取消屏蔽%@。请重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法解除封鎖%@。請再試一次。"
           }
         }
       }
@@ -4034,6 +4356,29 @@
         }
       }
     },
+    "Delete without Apple?": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appleの確認なしで削除しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不经 Apple 确认就删除？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不經 Apple 確認就刪除？"
+          }
+        }
+      }
+    },
     "Delete your account?": {
       "extractionState": "manual",
       "localizations": {
@@ -4168,6 +4513,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "說明（選填）"
+          }
+        }
+      }
+    },
+    "Details (optional)": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細（任意）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "详细说明（可选）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細說明（選填）"
           }
         }
       }
@@ -5483,6 +5851,52 @@
         }
       }
     },
+    "Harassment or bullying": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "嫌がらせ・いじめ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "骚扰或欺凌"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "騷擾或霸凌"
+          }
+        }
+      }
+    },
+    "Hate speech": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヘイトスピーチ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仇恨言论"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仇恨言論"
+          }
+        }
+      }
+    },
     "Highlights": {
       "extractionState": "manual",
       "localizations": {
@@ -6491,6 +6905,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "每月"
+          }
+        }
+      }
+    },
+    "More options": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他のオプション"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多选项"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多選項"
           }
         }
       }
@@ -7526,6 +7963,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "好"
+          }
+        }
+      }
+    },
+    "Only post text and photos you have the right to share.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有する権利のある文章と写真だけを投稿してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只发布你有权分享的文字和照片。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只發布你有權分享的文字和照片。"
           }
         }
       }
@@ -9025,6 +9485,29 @@
         }
       }
     },
+    "Report": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "報告"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檢舉"
+          }
+        }
+      }
+    },
     "Requested": {
       "extractionState": "manual",
       "localizations": {
@@ -9577,6 +10060,29 @@
         }
       }
     },
+    "Send report": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "報告を送信"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提交举报"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送出檢舉"
+          }
+        }
+      }
+    },
     "Sending…": {
       "extractionState": "manual",
       "localizations": {
@@ -9711,6 +10217,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "多人"
+          }
+        }
+      }
+    },
+    "Sexual content": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "性的な内容"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "色情内容"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "色情內容"
           }
         }
       }
@@ -10106,6 +10635,29 @@
         }
       }
     },
+    "Something else": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他"
+          }
+        }
+      }
+    },
     "Something went wrong": {
       "extractionState": "manual",
       "localizations": {
@@ -10148,6 +10700,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "發生錯誤，請再試一次。"
+          }
+        }
+      }
+    },
+    "Spam or scam": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スパム・詐欺"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "垃圾信息或诈骗"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "垃圾訊息或詐騙"
           }
         }
       }
@@ -10612,6 +11187,52 @@
         }
       }
     },
+    "Terms of use": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用規約"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用条款"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用條款"
+          }
+        }
+      }
+    },
+    "Thanks for telling us": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ご報告ありがとうございます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "感谢你的反馈"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "感謝你的回報"
+          }
+        }
+      }
+    },
     "That amount rounds to %@. Enter a larger amount.": {
       "extractionState": "manual",
       "localizations": {
@@ -10957,6 +11578,29 @@
         }
       }
     },
+    "This can't be posted because it may be offensive. Please change it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不適切な表現が含まれている可能性があるため投稿できません。内容を変更してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容可能具有冒犯性，无法发布。请修改后再试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "內容可能具有冒犯性，無法發布。請修改後再試。"
+          }
+        }
+      }
+    },
     "This can't be undone": {
       "extractionState": "manual",
       "localizations": {
@@ -11160,6 +11804,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "此群組已被刪除。"
+          }
+        }
+      }
+    },
+    "This is no longer there.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すでに削除されています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该内容已不存在。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這項內容已不存在。"
           }
         }
       }
@@ -11900,6 +12567,29 @@
         }
       }
     },
+    "Unblock": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロック解除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消屏蔽"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解除封鎖"
+          }
+        }
+      }
+    },
     "Undo": {
       "extractionState": "manual",
       "localizations": {
@@ -12383,6 +13073,52 @@
         }
       }
     },
+    "Violence or threats": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暴力・脅迫"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暴力或威胁"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暴力或威脅"
+          }
+        }
+      }
+    },
+    "We remove content that breaks the rules and can suspend accounts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ルールに違反する内容は削除し、アカウントを停止することがあります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我们会移除违规内容，并可能停用账号。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我們會移除違規內容，並可能停用帳號。"
+          }
+        }
+      }
+    },
     "We'll email you a code to set a new one.": {
       "extractionState": "manual",
       "localizations": {
@@ -12402,6 +13138,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "我們會寄送驗證碼到你的電子郵件，用來設定新密碼。"
+          }
+        }
+      }
+    },
+    "We'll look at your report and remove anything that breaks the Terms of use.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "報告の内容を確認し、利用規約に違反するものは削除します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我们会查看你的举报，并移除违反使用条款的内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我們會查看你的檢舉，並移除違反使用條款的內容。"
           }
         }
       }
@@ -12544,6 +13303,29 @@
         }
       }
     },
+    "Why are you reporting this?": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "報告する理由を選んでください"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你为什么要举报？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你為什麼要檢舉？"
+          }
+        }
+      }
+    },
     "Xpenzes": {
       "extractionState": "manual",
       "localizations": {
@@ -12563,6 +13345,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Xpenzes"
+          }
+        }
+      }
+    },
+    "Xpenzes is for sharing costs with people you know. To use it, you agree to the Terms of use. The main rules:": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xpenzesは、知っている人と費用を分担するためのアプリです。ご利用には利用規約への同意が必要です。主なルール："
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xpenzes 用于与你认识的人分摊费用。使用前需同意使用条款。主要规则："
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xpenzes 用於與你認識的人分攤費用。使用前需同意使用條款。主要規則："
           }
         }
       }
@@ -12797,6 +13602,52 @@
         }
       }
     },
+    "You can report content and block people at any time.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容の報告や相手のブロックはいつでもできます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你可以随时举报内容和屏蔽他人。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你可以隨時檢舉內容和封鎖他人。"
+          }
+        }
+      }
+    },
+    "You can't contact this person.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この人に連絡することはできません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你无法联系此人。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你無法聯絡這個人。"
+          }
+        }
+      }
+    },
     "You can't disconnect your only way to sign in.": {
       "extractionState": "manual",
       "localizations": {
@@ -12885,6 +13736,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "結清金額不能超過欠款。"
+          }
+        }
+      }
+    },
+    "You haven't blocked anyone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロックしている人はいません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你还没有屏蔽任何人。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你還沒有封鎖任何人。"
           }
         }
       }
@@ -13023,6 +13897,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "之後將無法再使用 %@ 登入。"
+          }
+        }
+      }
+    },
+    "You won't see their messages or comments, and neither of you can send the other friend requests or direct messages. Shared expenses and balances stay. They won't be told.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相手のメッセージやコメントは表示されなくなり、お互いに友達リクエストやダイレクトメッセージを送れなくなります。共有した支出と残高は残ります。相手には通知されません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你将看不到对方的消息和评论，双方也无法互相发送好友请求或私信。共同支出和余额会保留。对方不会收到通知。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你將看不到對方的訊息和留言，雙方也無法互相傳送好友邀請或私訊。共同支出和餘額會保留。對方不會收到通知。"
           }
         }
       }
@@ -13188,6 +14085,29 @@
         }
       }
     },
+    "You've sent a lot of reports today. Try again tomorrow.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本日の報告数が上限に達しました。明日もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你今天提交的举报过多。请明天再试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你今天送出的檢舉過多。請明天再試。"
+          }
+        }
+      }
+    },
     "Your account has been deleted. Sorry to see you go!": {
       "extractionState": "manual",
       "localizations": {
@@ -13207,6 +14127,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的帳號已刪除。很遺憾看到你離開！"
+          }
+        }
+      }
+    },
+    "Your account has been deleted. Xpenzes may still be listed in your Apple Account. To remove it, go to account.apple.com and open Sign in with Apple.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントを削除しました。Apple Account の一覧に Xpenzes が残っている場合があります。削除するには、account.apple.com で「Appleでサインイン」を開いてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的账号已删除。Xpenzes 可能仍列在你的 Apple 账户中。如要移除，请前往 account.apple.com 并打开“通过 Apple 登录”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的帳號已刪除。Xpenzes 可能仍列在你的 Apple 帳號中。如要移除，請前往 account.apple.com 並打開「使用 Apple 登入」。"
           }
         }
       }
@@ -13326,25 +14269,25 @@
         }
       }
     },
-    "Your profile is anonymized and stays in your groups as \"Deleted user\" so their balances stay complete. Your friendships end, groups with nobody else left are deleted, and groups you own pass to their longest-standing member.": {
+    "Your profile, chat messages, photos, comments and notes are deleted. Shared expenses stay in your groups under \"Deleted user\", so everyone's balances stay right. Your friendships end, groups with nobody else left are deleted, and groups you own pass to their longest-standing member.": {
       "extractionState": "manual",
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プロフィールは匿名化され、残高を保つためにグループ内では「Deleted user」として残ります。友達関係は解除され、他にメンバーのいないグループは削除され、あなたがオーナーのグループは最も古いメンバーに引き継がれます。"
+            "value": "プロフィール、チャットのメッセージ、写真、コメント、メモは削除されます。全員の残高を正しく保つため、共有した支出は「削除されたユーザー」としてグループに残ります。友達関係は解除され、他にメンバーのいないグループは削除され、あなたがオーナーのグループは最も古いメンバーに引き継がれます。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的个人资料将被匿名化，并以“Deleted user”的身份保留在群组中，以保证余额完整。你的好友关系将解除，没有其他成员的群组将被删除，你拥有的群组将转交给加入最久的成员。"
+            "value": "你的个人资料、聊天消息、照片、评论和备注都会被删除。为了让大家的余额保持正确，共同支出会以“已删除的用户”的名义保留在群组中。你的好友关系将解除，没有其他成员的群组将被删除，你拥有的群组将转交给加入最久的成员。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的個人資料將被匿名化，並以「Deleted user」的身分保留在群組中，以維持餘額完整。你的好友關係將解除，沒有其他成員的群組將被刪除，你擁有的群組將移交給加入最久的成員。"
+            "value": "你的個人資料、聊天訊息、照片、留言和備註都會被刪除。為了讓大家的餘額保持正確，共同支出會以「已刪除的使用者」的名義保留在群組中。你的好友關係將解除，沒有其他成員的群組將被刪除，你擁有的群組將移交給加入最久的成員。"
           }
         }
       }

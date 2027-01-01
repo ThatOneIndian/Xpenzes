@@ -199,6 +199,7 @@ struct NotificationsView: View {
     @State private var inbox = NotificationsAPI.Inbox()
     @State private var loaded = false
     @State private var error: String?
+    @State private var safety: SafetyRequest?
     /// Newest row when "Clear all" was tapped; non-nil while the confirmation shows.
     @State private var confirmClearUpTo: Int?
     /// Rows up to this id are cleared, so a load that was already running can't bring them back.
@@ -215,6 +216,7 @@ struct NotificationsView: View {
                             actionButtons(accept: "friend_request_accept_\(r.id)", decline: "friend_request_decline_\(r.id)",
                                           onAccept: { try await NotificationsAPI.acceptFriend(r, me: session.userID!) },
                                           onDecline: { try await NotificationsAPI.declineFriend(r) })
+                            PersonMenuButton(person: SafetyPerson(id: r.senderID, name: r.name), request: $safety)
                         }
                     }
                 }
@@ -254,6 +256,7 @@ struct NotificationsView: View {
             .overlay { if !loaded && error == nil { ProgressView() } }
             .screenBackground()
             .navigationTitle("Notifications")
+            .safetyDialogs($safety) { Task { await load() } }
             .refreshable { await load() }
             .accessibilityIdentifier("notifications_list")
             .confirmationDialog("Clear all notifications?",

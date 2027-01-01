@@ -2,6 +2,7 @@ package com.hoshizora.xpenzes.feature.comments
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hoshizora.xpenzes.feature.safety.SafetyError
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.str
 import com.hoshizora.xpenzes.feature.mentions.MentionCandidate
@@ -192,7 +193,7 @@ class CommentsViewModel(
                 }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
-                val message = str(if (editing == null) R.string.couldnt_post_your_comment else R.string.couldnt_update_your_comment)
+                val message = SafetyError.from(e)?.message ?: str(if (editing == null) R.string.couldnt_post_your_comment else R.string.couldnt_update_your_comment)
                 _state.update { it.copy(inFlight = false, actionError = message) }
             }
         }

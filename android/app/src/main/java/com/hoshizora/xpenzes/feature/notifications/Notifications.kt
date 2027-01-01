@@ -81,6 +81,9 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import com.hoshizora.xpenzes.R
 import com.hoshizora.xpenzes.core.l10n.RelativeTime
+import com.hoshizora.xpenzes.feature.safety.PersonMenuButton
+import com.hoshizora.xpenzes.feature.safety.SafetyPerson
+import com.hoshizora.xpenzes.feature.safety.rememberSafetyActions
 import com.hoshizora.xpenzes.core.l10n.str
 import kotlinx.serialization.json.JsonObject
 
@@ -251,6 +254,7 @@ fun NotificationsScreen(userId: String?, badge: NotificationBadgeViewModel, onOp
         runCatching { action() }.onFailure { error = AuthApiError.from(it).userMessage }
         load()
     }
+    val safety = rememberSafetyActions(onBlocked = { scope.launch { load() } })
     // Rule 7: optimistic; the rows come back with the error if the delete fails.
     fun clearAll(id: Long) {
         val me = userId ?: return
@@ -304,6 +308,7 @@ fun NotificationsScreen(userId: String?, badge: NotificationBadgeViewModel, onOp
                     Row_("👋", r.name, str(R.string.wants_to_be_friends)) {
                         Actions("friend_request_accept_${r.id}", "friend_request_decline_${r.id}",
                             onAccept = { run { NotificationsApi.acceptFriend(r, userId!!) } }, onDecline = { run { NotificationsApi.declineFriend(r) } })
+                        PersonMenuButton(SafetyPerson(r.senderId, r.name), safety)
                     }
                 }
                 item { Section(str(R.string.group_invites)) }

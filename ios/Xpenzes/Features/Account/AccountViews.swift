@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import Supabase
 
@@ -14,6 +15,13 @@ enum AccountLogic {
         if new != confirmation { return (String(localized: "Passwords Don't Match", bundle: .ui), String(localized: "The new password and confirmation must be the same.", bundle: .ui)) }
         if new == current { return (String(localized: "Same Password", bundle: .ui), String(localized: "Choose a password that's different from your current one.", bundle: .ui)) }
         return nil
+    }
+
+    /// Rule 10: Apple's own list still shows the app when the sign-in couldn't be revoked.
+    static func deletedMessage(hadApple: Bool, appleRevoked: Bool) -> String {
+        hadApple && !appleRevoked
+            ? String(localized: "Your account has been deleted. Xpenzes may still be listed in your Apple Account. To remove it, go to account.apple.com and open Sign in with Apple.", bundle: .ui)
+            : String(localized: "Your account has been deleted. Sorry to see you go!", bundle: .ui)
     }
 
     enum DeleteOutcome: Equatable { case deleted, wrongConfirmation, tooManyAttempts, unknown(String) }
@@ -58,8 +66,21 @@ enum AccountAPI {
         return true
     }
 
-    static func deleteAccount(confirmation: String) async throws -> String {
-        try await Backend.client.rpc("delete_my_account", params: ["p_confirmation": confirmation]).execute().value
+    /// Rules 5 and 10. With a code from the Apple sheet the delete-account edge function deletes the
+    /// account and revokes Sign in with Apple. If the function can't be reached, the account is still
+    /// deleted the usual way; repeating a deletion that did go through answers "deleted" again.
+    static func deleteAccount(confirmation: String, appleCode: String?) async throws -> (result: String, appleRevoked: Bool) {
+        if let appleCode {
+            struct Request: Encodable { let confirmation: String; let apple_code: String }
+            struct Answer: Decodable { let result: String; let apple_revoked: Bool }
+            do {
+                let answer: Answer = try await Backend.client.functions.invoke(
+                    "delete-account", options: FunctionInvokeOptions(body: Request(confirmation: confirmation, apple_code: appleCode)))
+                return (answer.result, answer.apple_revoked)
+            } catch {}
+        }
+        let result: String = try await Backend.client.rpc("delete_my_account", params: ["p_confirmation": confirmation]).execute().value
+        return (result, false)
     }
 }
 
@@ -91,6 +112,7 @@ struct SettingsView: View {
                     }
                     NavigationLink("Edit profile") { ProfileView() }.accessibilityIdentifier("profile_button")
                     NavigationLink("How to pay me") { PayMethodsScreen() }.accessibilityIdentifier("pay_methods_button")
+                    NavigationLink("Blocked people") { BlockedPeopleView() }.accessibilityIdentifier("blocked_people_button")
                 }
                 Section(header: Text("Preferences").foregroundStyle(Theme.Colors.textMuted)) {
                     Picker("Home currency", selection: Binding(
@@ -154,6 +176,9 @@ struct SettingsView: View {
                 Section(header: Text("Legal").foregroundStyle(Theme.Colors.textMuted)) {
                     Link(destination: AppConfig.privacyPolicyURL) { Text("Privacy policy").foregroundStyle(Theme.Colors.text) }
                         .accessibilityIdentifier("privacy_policy_button")
+                    // specs/chat-safety.md, Terms.
+                    Link(destination: AppConfig.termsURL) { Text("Terms of use").foregroundStyle(Theme.Colors.text) }
+                        .accessibilityIdentifier("terms_of_use_button")
                 }
                 Section {
                     Button(role: .destructive) { Task { await session.signOut() } } label: { Text("Sign out").foregroundStyle(Theme.Colors.danger) }
@@ -304,15 +329,22 @@ struct DeleteAccountView: View {
     @State private var confirmation = ""
     @State private var deleting = false
     @State private var askFinal = false
+    @State private var askWithoutApple = false
     @State private var alert: (title: String, message: String)?
+    @State private var apple = AppleIDAuthorizer()
 
     var body: some View {
         let hasPassword = session.hasPasswordLogin
+        let asksApple = session.hasAppleLogin && SocialAuth.appleSignInEnabled
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("This can't be undone").font(Theme.display(28, .semibold)).foregroundStyle(Theme.Colors.text)
-                Text("Your profile is anonymized and stays in your groups as \"Deleted user\" so their balances stay complete. Your friendships end, groups with nobody else left are deleted, and groups you own pass to their longest-standing member.")
+                Text("Your profile, chat messages, photos, comments and notes are deleted. Shared expenses stay in your groups under \"Deleted user\", so everyone's balances stay right. Your friendships end, groups with nobody else left are deleted, and groups you own pass to their longest-standing member.")
                     .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                if asksApple {
+                    Text("Apple will ask you to confirm, so that Xpenzes is also removed from your Apple Account.")
+                        .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
+                }
                 Text(hasPassword ? String(localized: "Enter your password to confirm", bundle: .ui)
                      : String(localized: "Type \(session.email ?? String(localized: "your email", bundle: .ui)) to confirm", bundle: .ui))
                     .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.textMuted)
@@ -335,19 +367,36 @@ struct DeleteAccountView: View {
         .screenBackground()
         .navigationTitle("Delete account")
         .confirmationDialog("Delete your account?", isPresented: $askFinal, titleVisibility: .visible) {
-            Button("Delete account", role: .destructive) { Task { await delete(hasPassword: hasPassword) } }
+            Button("Delete account", role: .destructive) { Task { await confirmed(hasPassword: hasPassword, asksApple: asksApple) } }
         } message: { Text("This is permanent.") }
+        .confirmationDialog("Delete without Apple?", isPresented: $askWithoutApple, titleVisibility: .visible) {
+            Button("Delete account", role: .destructive) { Task { await delete(hasPassword: hasPassword, appleCode: nil) } }
+        } message: { Text("Apple didn't confirm. You can still delete your account, but Xpenzes stays listed in your Apple Account until you remove it at account.apple.com.") }
         .alert(alert?.title ?? "", isPresented: .constant(alert != nil)) { Button("OK") { alert = nil } } message: { Text(alert?.message ?? "") }
     }
 
+    /// Rule 10: revoking Sign in with Apple needs a fresh one-time code, which only its sheet gives.
+    private func confirmed(hasPassword: Bool, asksApple: Bool) async {
+        guard asksApple else { return await delete(hasPassword: hasPassword, appleCode: nil) }
+        deleting = true
+        let authorization = try? await apple.authorize(hashedNonce: SocialAuth.sha256(SocialAuth.makeNonce()))
+        deleting = false
+        let code = (authorization?.credential as? ASAuthorizationAppleIDCredential)?.authorizationCode
+            .flatMap { String(data: $0, encoding: .utf8) }
+        if let code { await delete(hasPassword: hasPassword, appleCode: code) } else { askWithoutApple = true }
+    }
+
     /// Rule 5.
-    private func delete(hasPassword: Bool) async {
+    private func delete(hasPassword: Bool, appleCode: String?) async {
         deleting = true
         defer { deleting = false }
+        let hadApple = session.hasAppleLogin
         do {
-            switch AccountLogic.deleteOutcome(try await AccountAPI.deleteAccount(confirmation: confirmation)) {
+            let answer = try await AccountAPI.deleteAccount(confirmation: confirmation, appleCode: appleCode)
+            switch AccountLogic.deleteOutcome(answer.result) {
             case .deleted:
-                session.notice = (String(localized: "Account Deleted", bundle: .ui), String(localized: "Your account has been deleted. Sorry to see you go!", bundle: .ui))
+                session.notice = (String(localized: "Account Deleted", bundle: .ui),
+                                  AccountLogic.deletedMessage(hadApple: hadApple, appleRevoked: answer.appleRevoked))
                 await session.signOutLocally()
             case .wrongConfirmation:
                 alert = hasPassword ? (String(localized: "Incorrect Password", bundle: .ui), String(localized: "That password is incorrect.", bundle: .ui))

@@ -14,7 +14,7 @@ struct ChatModelTests {
         /// Server rows (any order).
         var server: [ChatMessage] = []
         var nextID = 1000
-        var failPage = false, failSend: Error?, failEdit = false, failDelete = false, failMute = false
+        var failPage = false, failSend: Error?, failEdit = false, refuseEdit = false, failDelete = false, failMute = false
         var holdOlderPage = false, holdSend = false, holdProfile = false, holdEdit = false, holdMute = false
         var failProfile = false
         /// The group is gone: every chat call answers like the server does.
@@ -74,6 +74,7 @@ struct ChatModelTests {
                     note { _editCalls += 1 }
                     if holdEdit { await hold() }
                     if failEdit { throw Boom() }
+                    if refuseEdit { throw PostgrestError(code: "OC422", message: "offensive") }
                     let old = server.first { $0.id == id }!
                     return ChatMessage(id: id, groupID: T.group, authorID: old.authorID, body: body, createdAt: old.createdAt, editedAt: .now, deletedAt: nil)
                 },
@@ -342,6 +343,58 @@ struct ChatModelTests {
         #expect(fake.sendBodies == ["21st"])      // not retried automatically
         await m.retry(m.pending[0].localID)       // manual retry works and clears the message
         #expect(m.pending.isEmpty && m.actionError == nil)
+    }
+
+    // MARK: Refused for good (specs/chat-safety.md rules 2 and 14)
+
+    @Test func offensiveTextGoesBackIntoTheComposer() async {
+        let fake = Fake(); let m = model(fake)
+        await m.load()
+        fake.failSend = PostgrestError(code: "OC422", message: "offensive")
+        m.draft = "bad words"
+        await m.send()
+        #expect(m.pending.isEmpty && m.draft == "bad words")
+        #expect(m.actionError == SafetyError.offensive.message)
+    }
+
+    @Test func aRefusedMessageNeverReplacesANewDraftOrRetriesByItself() async {
+        let fake = Fake(); let m = model(fake)
+        await m.load()
+        fake.failSend = PostgrestError(code: "BL403", message: "no contact")
+        fake.holdSend = true
+        m.draft = "first"
+        let sending = Task { await m.send() }
+        #expect(await Wait.until { fake.heldCount == 1 })
+        m.draft = "second"
+        fake.release()
+        await sending.value
+        #expect(m.draft == "second" && m.pending.map(\.body) == ["first"])
+        #expect(m.pending.first?.status == .failed(rateLimited: false))
+        #expect(m.actionError == SafetyError.noContact.message)
+        await m.setOnline(false)
+        await m.setOnline(true)
+        #expect(fake.sendBodies == ["first"])
+    }
+
+    @Test func anOffensiveEditKeepsTheTextAndSaysWhy() async {
+        let fake = Fake(); fake.append(1); let m = model(fake)
+        await m.load()
+        fake.refuseEdit = true
+        m.beginEdit(m.messages[0])
+        m.draft = "bad words"
+        await m.send()
+        #expect(m.editing != nil && m.draft == "bad words")
+        #expect(m.actionError == SafetyError.offensive.message)
+    }
+
+    @Test func blockedPeoplesMessagesAreHidden() async {
+        let other = UUID()
+        let fake = Fake(); fake.append(1, by: other); fake.append(1, from: 2)
+        let m = model(fake)
+        await m.load()
+        let shown = m.rows(hiding: [other]).compactMap { if case .message(let message, _, _) = $0.kind { message.id } else { nil } }
+        #expect(shown == [2])
+        #expect(m.messages.count == 2) // back after unblocking
     }
 
     @Test func offlineFailuresRetryOnceInOrderWhenBackOnline() async {

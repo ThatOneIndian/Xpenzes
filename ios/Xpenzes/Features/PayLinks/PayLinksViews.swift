@@ -276,6 +276,7 @@ struct PayOptionsView: View {
 struct MemberPayCardSheet: View {
     let member: GroupMember
     @State private var model = PayOptionsModel()
+    @State private var safety: SafetyRequest?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -287,6 +288,17 @@ struct MemberPayCardSheet: View {
                     Text("How \(member.firstName) likes to be paid").font(Theme.body(Theme.FontSize.title, .medium))
                         .foregroundStyle(Theme.Colors.text)
                     PayOptionsView(model: model, target: member.userID, firstName: member.firstName, mode: .card)
+                    // specs/chat-safety.md: the card only opens for other people.
+                    let person = SafetyPerson(id: member.userID, name: member.fullName)
+                    HStack(spacing: 24) {
+                        Button { safety = .report(.person(person)) } label: { Label("Report", systemImage: "flag").foregroundStyle(Theme.Colors.textMuted) }
+                            .accessibilityIdentifier("member_card_report")
+                        if !BlockStore.shared.ids.contains(member.userID) {
+                            Button(role: .destructive) { safety = .block(person) } label: { Label("Block", systemImage: "hand.raised").foregroundStyle(Theme.Colors.danger) }
+                                .accessibilityIdentifier("member_card_block")
+                        }
+                    }
+                    .font(Theme.body(Theme.FontSize.small, .medium))
                 }
                 .font(Theme.body())
                 .padding(20)
@@ -295,6 +307,7 @@ struct MemberPayCardSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.accessibilityIdentifier("member_card_done") } }
         }
+        .safetyDialogs($safety)
         .presentationDetents([.medium, .large])
         .screenIdentifier("member_card")
     }

@@ -124,9 +124,10 @@ direct groups, same as group detail).
     Queueing never blocks or fails the message. The flush re-checks at send
     time that the recipient is still an accepted member, hasn't muted the chat and isn't a
     deleted account, and drops the row otherwise (leaving a group does not clear queued rows).
-16. **Deleted author:** `delete_my_account` keeps the profile as "Deleted user", so messages
-    stay; the app maps `author_name` exactly "Deleted user" (or a missing profile) to the
-    localized "Deleted user"; any other blank name shows "Unknown member".
+16. **Deleted author:** `delete_my_account` deletes their messages like rule 7's delete does
+    (`account.md` rule 6), so others see "Message deleted" from "Deleted user". The app maps
+    `author_name` exactly "Deleted user" (or a missing profile) to the localized "Deleted user"; any
+    other blank name shows "Unknown member".
 17. **Cascades:** a group that is gone for good (31 days after `delete_group`, `deleted-groups.md`, or
     `delete_my_account` removing an empty group) takes its messages, read rows and queued pushes with
     it (FK cascade). Leaving a group keeps
@@ -145,6 +146,8 @@ direct groups, same as group detail).
       chat open) answers 42501 "You can only ..." and it isn't in that list, or while that is checked.
     The chat finds out at once from the realtime DELETE of my own `group_members` row, or, if that is
     missed, from the 30-second call of rule 13.
+21. **Blocked people and offensive text:** messages of people I blocked are left out everywhere, long-pressing someone else's
+    message offers Report and Block, and the server refuses offensive text: [chat-safety](chat-safety.md).
 
 ## Data
 Migration `supabase/migrations/20261208130000_group_chat.sql`; test

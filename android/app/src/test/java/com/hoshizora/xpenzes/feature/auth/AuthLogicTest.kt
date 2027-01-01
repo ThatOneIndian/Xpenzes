@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.auth
 
+import com.hoshizora.xpenzes.feature.safety.TermsState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -15,6 +16,14 @@ class AuthGateTest {
     @Test fun noSessionGoesToSignIn() = assertEquals(AppRoute.SignIn, route(session = false, profile = ProfileState.Unknown))
     @Test fun missingProfileGoesToCreateProfile() = assertEquals(AppRoute.CreateProfile, route(profile = ProfileState.Missing))
     @Test fun profileGoesToMain() = assertEquals(AppRoute.Main, route())
+    // specs/chat-safety.md rule 16
+    @Test fun termsComeBetweenTheProfileAndTheTabs() {
+        fun gate(terms: TermsState, profile: ProfileState = ProfileState.Exists) = AuthGate.route(true, true, profile, RecoveryState.NONE, terms)
+        assertEquals(AppRoute.Loading, gate(TermsState.Checking))
+        assertEquals(AppRoute.Terms, gate(TermsState.Needed))
+        assertEquals(AppRoute.Main, gate(TermsState.Accepted))
+        assertEquals(AppRoute.CreateProfile, gate(TermsState.Needed, ProfileState.Missing))
+    }
     @Test fun checkingIsLoading() = assertEquals(AppRoute.Loading, route(profile = ProfileState.Checking))
     @Test fun failureShowsError() = assertEquals(AppRoute.ProfileError("x"), route(profile = ProfileState.Failed("x")))
     /** Rule 1.1: a known account opens at once and survives a failed check. */

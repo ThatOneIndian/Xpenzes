@@ -84,7 +84,7 @@ enum GroupsAPI {
                 .in("group_id", values: directIDs).neq("user_id", value: userID)
                 .execute().value
             for other in others {
-                let first = other.profiles?.full_name?.nilIfBlank?.split(separator: " ").first.map(String.init) ?? String(localized: "Friend", bundle: .ui)
+                let first = MemberName.first(other.profiles?.full_name) ?? String(localized: "Friend", bundle: .ui)
                 directNames[other.group_id] = String(localized: "You & \(first)", bundle: .ui)
             }
         }

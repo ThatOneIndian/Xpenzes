@@ -85,6 +85,14 @@ import com.hoshizora.xpenzes.feature.mentions.ReactionChips
 import com.hoshizora.xpenzes.feature.mentions.ReactionPickerRow
 import com.hoshizora.xpenzes.feature.mentions.SupabaseMentionDirectoryApi
 import com.hoshizora.xpenzes.feature.mentions.rememberComposerField
+import com.hoshizora.xpenzes.feature.safety.BlockStore
+import com.hoshizora.xpenzes.feature.safety.ReportKind
+import com.hoshizora.xpenzes.feature.safety.ReportTarget
+import com.hoshizora.xpenzes.feature.safety.SafetyActions
+import com.hoshizora.xpenzes.feature.safety.SafetyError
+import com.hoshizora.xpenzes.feature.safety.SafetyMenuItems
+import com.hoshizora.xpenzes.feature.safety.SafetyPerson
+import com.hoshizora.xpenzes.feature.safety.rememberSafetyActions
 import com.hoshizora.xpenzes.ui.components.KeepWindowStill
 import com.hoshizora.xpenzes.ui.components.LinkButton
 import com.hoshizora.xpenzes.ui.components.exposeTestTags
@@ -110,7 +118,8 @@ fun ChatScreen(groupId: String, title: String, userId: String?, onBack: () -> Un
     }
     KeepWindowStill()
     val closed = state.closed
-    if (closed == null) ChatContent(state, title, userId, onBack, vm) else ClosedNotice(closed, title, onGroupGone)
+    val blocked by BlockStore.shared.ids.collectAsStateWithLifecycle()
+    if (closed == null) ChatContent(remember(state, blocked) { state.without(blocked) }, title, userId, onBack, vm) else ClosedNotice(closed, title, onGroupGone)
 }
 
 /** Rule 20. The group screen behind the chat is gone too, so every way out leads to the groups list. */
@@ -136,6 +145,7 @@ private fun ClosedNotice(reason: ChatClosed, title: String, onLeave: () -> Unit)
 private fun ChatContent(state: ChatUiState, title: String, me: String?, onBack: () -> Unit, vm: ChatViewModel) {
     var pendingDelete by remember { mutableStateOf<ChatMessage?>(null) }
     var openedPhoto by remember { mutableStateOf<Bitmap?>(null) }
+    val safety = rememberSafetyActions()
     val listState = rememberLazyListState()
     // Set by the composer when I send: scroll to my message even if I had scrolled up.
     var stickToBottom by remember { mutableStateOf(true) }
@@ -160,7 +170,7 @@ private fun ChatContent(state: ChatUiState, title: String, me: String?, onBack: 
                             modifier = Modifier.align(Alignment.Center).padding(24.dp).testTag("chat_empty"))
                     } else {
                         MessageList(state, me, listState, stickToBottom, { stickToBottom = it }, vm, onDelete = { pendingDelete = it },
-                            onOpenPhoto = { openedPhoto = it })
+                            onOpenPhoto = { openedPhoto = it }, safety = safety)
                     }
                 }
             }
@@ -234,7 +244,7 @@ private val BellOff: ImageVector by lazy {
 @Composable
 private fun MessageList(
     state: ChatUiState, me: String?, listState: LazyListState, stick: Boolean, setStick: (Boolean) -> Unit,
-    vm: ChatViewModel, onDelete: (ChatMessage) -> Unit, onOpenPhoto: (Bitmap) -> Unit,
+    vm: ChatViewModel, onDelete: (ChatMessage) -> Unit, onOpenPhoto: (Bitmap) -> Unit, safety: SafetyActions,
 ) {
     val items = remember(state.messages, state.pending, me) { ChatDisplay.build(state.messages, state.pending, me) }
     val today = remember(items) { LocalDate.now() } // re-read when the list changes, e.g. after midnight
@@ -311,7 +321,7 @@ private fun MessageList(
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag(item.testTag),
                 )
                 is ChatItem.Message -> MessageRow(item, state.names[item.message.authorId], onEdit = vm::startEdit, onDelete = onDelete,
-                    state = state, me = me, vm = vm, onOpenPhoto = onOpenPhoto)
+                    state = state, me = me, vm = vm, onOpenPhoto = onOpenPhoto, safety = safety)
                 is ChatItem.Local -> LocalRow(item, onRetry = { vm.retry(item.pending.localId) })
             }
         }
@@ -337,7 +347,7 @@ private fun LoadOlderRow(failed: Boolean, onRetry: () -> Unit) {
 @Composable
 private fun MessageRow(
     item: ChatItem.Message, author: AuthorName?, onEdit: (ChatMessage) -> Unit, onDelete: (ChatMessage) -> Unit,
-    state: ChatUiState, me: String?, vm: ChatViewModel, onOpenPhoto: (Bitmap) -> Unit,
+    state: ChatUiState, me: String?, vm: ChatViewModel, onOpenPhoto: (Bitmap) -> Unit, safety: SafetyActions,
 ) {
     val m = item.message
     var menu by remember { mutableStateOf(false) }
@@ -383,6 +393,8 @@ private fun MessageRow(
                     DropdownMenuItem(text = { Text(str(R.string.edit)) }, onClick = { menu = false; onEdit(m) }, modifier = Modifier.testTag("chat_message_edit"))
                     DropdownMenuItem(text = { Text(str(R.string.delete), color = XpenzesColors.danger) }, onClick = { menu = false; onDelete(m) },
                         modifier = Modifier.testTag("chat_message_delete"))
+                } else if (me != null) {
+                    SafetyMenuItems("chat_message", ReportTarget(ReportKind.Message, "${m.id}", SafetyPerson(m.authorId, name ?: str(R.string.unknown))), safety) { menu = false }
                 }
             }
         }
@@ -432,6 +444,8 @@ private fun Composer(state: ChatUiState, vm: ChatViewModel, onSent: () -> Unit) 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
         val error = when {
             state.tooLong -> str(R.string.messages_can_be_at_most_2000_characters)
+            state.composerError == ComposerError.Offensive -> SafetyError.Offensive.message
+            state.composerError == ComposerError.NoContact -> SafetyError.NoContact.message
             state.composerError == ComposerError.RateLimit -> str(R.string.youre_sending_messages_too_fast_wait_a_moment_and_try_again)
             state.composerError == ComposerError.CouldntUpdate -> str(R.string.couldnt_update_your_message)
             state.composerError == ComposerError.CouldntDelete -> str(R.string.couldnt_delete_your_message)

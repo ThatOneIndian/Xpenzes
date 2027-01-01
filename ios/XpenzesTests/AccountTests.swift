@@ -19,4 +19,11 @@ struct AccountTests {
         #expect(AccountLogic.deleteOutcome("too_many_attempts") == .tooManyAttempts)
         #expect(AccountLogic.deleteOutcome("weird") == .unknown("weird"))
     }
+
+    @Test("rule 10: says how to finish at Apple unless it was revoked")
+    func deletedMessage() {
+        #expect(AccountLogic.deletedMessage(hadApple: true, appleRevoked: false).contains("account.apple.com"))
+        #expect(!AccountLogic.deletedMessage(hadApple: true, appleRevoked: true).contains("account.apple.com"))
+        #expect(!AccountLogic.deletedMessage(hadApple: false, appleRevoked: false).contains("account.apple.com"))
+    }
 }

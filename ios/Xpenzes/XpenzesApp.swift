@@ -73,6 +73,7 @@ struct AppRootView: View {
             case .setNewPassword: SetNewPasswordView()
             case .resetLinkInvalid: ResetLinkInvalidView()
             case .profileError(let message): ProfileErrorView(message: message)
+            case .terms: TermsView()
             // One tab tree per account: signing in as someone else starts every tab fresh, so no
             // screen can keep (or finish loading) the previous account's data (auth rule 6).
             case .main: RootView().id(session.userID)
@@ -106,6 +107,10 @@ struct AppRootView: View {
         // saves, so the newest one still runs. Signed out (or the fake UI-test session, no user) resets.
         .task(id: LocaleSync.key(isMain: session.route == .main, user: session.userID, language: language.effective)) {
             await localeSync.apply(LocaleSync.key(isMain: session.route == .main, user: session.userID, language: language.effective))
+        }
+        // specs/chat-safety.md rule 2.
+        .task(id: session.route == .main ? session.userID : nil) {
+            await BlockStore.shared.start(userID: session.route == .main ? session.userID : nil)
         }
         // Rule 8: once fully signed in, load the home currency and today's rates.
         .task(id: session.route == .main ? session.userID : nil) {
