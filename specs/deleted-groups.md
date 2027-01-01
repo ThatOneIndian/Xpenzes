@@ -83,7 +83,7 @@ the chat open.
 
 ## Parity checklist
 - [x] Migration, `schema.sql`, SQL test (`supabase/tests/deleted_groups_test.sql`)
-- [ ] Migration applied to production, edge function `purge-files` deployed
+- [x] Migration applied to production, edge function `purge-files` deployed (2026-12-28)
 - [x] Android implemented, unit tests written
 - [x] Android acceptance flow on emulator (2026-12-28, local backend)
 - [x] iOS implemented, unit tests written
