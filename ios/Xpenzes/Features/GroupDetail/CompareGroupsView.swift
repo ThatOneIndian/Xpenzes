@@ -156,7 +156,9 @@ struct CompareGroupsSheet: View {
         VStack(spacing: 6) {
             Capsule().fill(color).frame(width: 28, height: 6)
             Text(verbatim: name).font(Theme.body(Theme.FontSize.body, .semibold)).foregroundStyle(Theme.Colors.text)
-                .multilineTextAlignment(.center).lineLimit(3)
+                .multilineTextAlignment(.center)
+                // Half the screen each: bigger than this, long words break in the middle.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
         .frame(maxWidth: .infinity)
     }

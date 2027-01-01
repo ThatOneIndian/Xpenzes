@@ -58,7 +58,7 @@ with their share?", plus the fun facts: who spent the most, the priciest day, th
 - **Compare sheet**, titled "Compare groups":
   1. First a list of my other groups (`compare_group_<groupId>`), then the archived ones under
      "Archived (<n>)". None: "You're not in any other groups yet." (`compare_no_groups`).
-  2. Then the two groups side by side, this one on the left: the names, one line saying which spent more
+  2. Then the two groups side by side, this one on the left: the names in full (their text grows less than the rest at large text sizes), one line saying which spent more
      (`compare_difference`), the rows of rule 28 (`compare_<row>`) and "By category"
      (`compare_category_<categoryId>`). "Choose another group" (`compare_change`) goes back to the list.
   3. A spinner while loading; an error shows its message and "Try again" (`compare_retry`).
@@ -218,6 +218,6 @@ None.
 - [x] Stats (Beta 8) on Android: fixture tests, acceptance steps 8-9 (emulator, 2026-12-28)
 - [x] Share as a picture on iOS: unit tests, acceptance step 10 (simulator, 2026-12-28)
 - [x] Share as a picture on Android: unit tests, acceptance step 10 (emulator, 2026-12-28)
-- [ ] Compare two groups on iOS: unit tests, acceptance step 11
-- [ ] Compare two groups on Android: unit tests, acceptance step 11
+- [x] Compare two groups on iOS: unit tests, acceptance step 11 (simulator, 2027-01-02)
+- [x] Compare two groups on Android: unit tests, acceptance step 11 (emulator, 2027-01-02)
 - [x] Spec updated with anything learned
