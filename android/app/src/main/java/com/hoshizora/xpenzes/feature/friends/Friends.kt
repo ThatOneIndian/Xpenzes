@@ -102,8 +102,15 @@ object FriendsApi {
 
     /** Rule 5: delete both rows. */
     suspend fun remove(friend: String, me: String) {
-        Backend.client.from("friends").delete { filter { eq("user_id", me); eq("friend_id", friend) } }
-        Backend.client.from("friends").delete { filter { eq("user_id", friend); eq("friend_id", me) } }
+        // One request, so it can't stop halfway and leave one of us still a friend.
+        Backend.client.from("friends").delete {
+            filter {
+                or {
+                    and { eq("user_id", me); eq("friend_id", friend) }
+                    and { eq("user_id", friend); eq("friend_id", me) }
+                }
+            }
+        }
     }
 
     /** Rule 4: the hidden two-person group used for 1:1 expenses. */

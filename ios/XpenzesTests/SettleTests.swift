@@ -24,6 +24,9 @@ struct SettleLogicTests {
                 == "Just posted a settlement payment of €30.00 with you in Tokyo trip.")
         #expect(SettleLogic.reminderMessage(from: "Alex", amount: 1200, currency: .jpy, group: "Tokyo trip")
                 == "Alex sent a friendly reminder: you owe ¥1200 in Tokyo trip.")
+        // A 1:1 group's stored name isn't something people see.
+        #expect(SettleLogic.settlementMessage(amount: 30, currency: .eur, group: nil) == "Just posted a settlement payment of €30.00 with you.")
+        #expect(SettleLogic.reminderMessage(from: "Alex", amount: 1200, currency: .jpy, group: nil) == "Alex sent a friendly reminder: you owe ¥1200.")
     }
 }
 

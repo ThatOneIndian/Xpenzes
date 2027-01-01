@@ -60,6 +60,8 @@ import com.hoshizora.xpenzes.ui.theme.DisplayFont
 import com.hoshizora.xpenzes.ui.theme.Radii
 import com.hoshizora.xpenzes.ui.theme.XpenzesColors
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.exception.AuthErrorCode
+import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
@@ -88,6 +90,9 @@ object AccountLogic {
         new == current -> str(R.string.same_password) to str(R.string.choose_a_password_thats_different_from_your_current_one)
         else -> null
     }
+
+    /** Rule 3: the server refused the password, as opposed to being offline or rate-limited. */
+    fun isWrongPassword(e: Throwable): Boolean = e is AuthRestException && e.errorCode == AuthErrorCode.InvalidCredentials
 
     enum class DeleteOutcome { DELETED, WRONG_CONFIRMATION, TOO_MANY_ATTEMPTS, UNKNOWN }
     fun deleteOutcome(result: String) = when (result) {
@@ -125,19 +130,21 @@ object AccountApi {
             .decodeList<IdRow>().isNotEmpty()
 
     suspend fun saveProfile(id: String, fullName: String, username: String, email: String, currentEmail: String?) {
-        Backend.client.from("profiles").update(ProfileUpdate(fullName, username)) { filter { eq("id", id) } }
+        // The account first: it can refuse the email address, and then nothing else should have changed.
         Backend.client.auth.updateUser {
             if (!email.equals(currentEmail, ignoreCase = true)) this.email = email
             data { put("full_name", fullName) }
         }
+        Backend.client.from("profiles").update(ProfileUpdate(fullName, username)) { filter { eq("id", id) } }
         runCatching { Backend.client.auth.refreshCurrentSession() }
     }
 
-    /** False if the current password is wrong. */
+    /** False if the current password is wrong; throws when it couldn't be checked. */
     suspend fun changePassword(email: String, current: String, new: String): Boolean {
         try { Backend.client.auth.signInWith(Email) { this.email = email; password = current } } catch (e: Throwable) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            return false
+            if (AccountLogic.isWrongPassword(e)) return false
+            throw e
         }
         Backend.client.auth.updateUser { password = new }
         return true

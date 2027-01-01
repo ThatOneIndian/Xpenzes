@@ -29,6 +29,9 @@ enum Currency: String, CaseIterable, Codable, Sendable, Identifiable {
         }
     }
 
+    /// Half a minor unit: less than this rounds to zero (specs/balances.md rule 3).
+    var halfUnit: Decimal { Decimal(sign: .plus, exponent: -(decimals + 1), significand: 5) }
+
     /// Rough "1 unit = X USD", used only when no live or saved rate is available.
     var fallbackRateToUSD: Decimal {
         switch self {

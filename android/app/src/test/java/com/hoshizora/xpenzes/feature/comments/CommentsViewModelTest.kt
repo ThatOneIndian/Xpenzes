@@ -134,6 +134,25 @@ class CommentsViewModelTest {
         assertEquals(1, api.inserted.size)
     }
 
+    @Test fun textTypedWhileSendingStays() {
+        api.server += comment(1, "old")
+        val vm = vm()
+        api.gate = CompletableDeferred()
+        vm.onText("first"); vm.submit()
+        vm.onText("second")
+        api.gate!!.complete(Unit)
+        assertEquals(listOf("first"), api.inserted)
+        assertEquals("second", vm.state.value.text)
+        // The same for an edit that was cancelled while it was being saved.
+        api.updateGate = CompletableDeferred()
+        vm.startEdit(vm.state.value.comments.first())
+        vm.onText("new"); vm.submit()
+        vm.cancelEdit(); vm.onText("third")
+        api.updateGate!!.complete(Unit)
+        assertEquals("third", vm.state.value.text)
+        assertEquals("new", vm.state.value.comments.first().body)
+    }
+
     @Test fun sendFailureKeepsText() {
         val vm = vm()
         api.writeError = RuntimeException("boom")

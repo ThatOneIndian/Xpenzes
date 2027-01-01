@@ -39,5 +39,6 @@ class CsvTest {
         val shared = e.copy(payers = listOf(ExpensePayer("alex", BigDecimal("600")), ExpensePayer("gone", BigDecimal(400))))
         assertTrue(GroupCsv.build(listOf(shared), listOf(alex, sam), emptyList()).contains(",Alex Kim 600 + Former member 400,1000,JPY,"))
         assertTrue(GroupCsv.fileName("Tokyo Trip!", LocalDate.of(2026, 11, 17)) == "xpenzes-tokyo-trip--2026-11-17.csv")
+        assertEquals("xpenzes-京都旅行-2026-2026-11-17.csv", GroupCsv.fileName("京都旅行 2026", LocalDate.of(2026, 11, 17)))
     }
 }

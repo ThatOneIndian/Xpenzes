@@ -24,6 +24,9 @@ enum AccountLogic {
             : String(localized: "Your account has been deleted. Sorry to see you go!", bundle: .ui)
     }
 
+    /// Rule 3: the server refused the password, as opposed to being offline or rate-limited.
+    static func isWrongPassword(_ error: Error) -> Bool { (error as? AuthError)?.errorCode == .invalidCredentials }
+
     enum DeleteOutcome: Equatable { case deleted, wrongConfirmation, tooManyAttempts, unknown(String) }
 
     static func deleteOutcome(_ result: String) -> DeleteOutcome {
@@ -53,15 +56,20 @@ enum AccountAPI {
 
     static func saveProfile(userID: UUID, fullName: String, username: String, email: String, currentEmail: String?) async throws {
         struct Update: Encodable { let full_name: String; let username: String }
-        try await Backend.client.from("profiles").update(Update(full_name: fullName, username: username))
-            .eq("id", value: userID).execute()
+        // The account first: it can refuse the email address, and then nothing else should have changed.
         let changedEmail = email.lowercased() != (currentEmail ?? "").lowercased() ? email : nil
         _ = try await Backend.client.auth.update(user: UserAttributes(email: changedEmail, data: ["full_name": .string(fullName)]))
+        try await Backend.client.from("profiles").update(Update(full_name: fullName, username: username))
+            .eq("id", value: userID).execute()
         _ = try? await Backend.client.auth.refreshSession()
     }
 
+    /// False if the current password is wrong; throws when it couldn't be checked.
     static func changePassword(email: String, current: String, new: String) async throws -> Bool {
-        do { _ = try await Backend.client.auth.signIn(email: email, password: current) } catch { return false }
+        do { _ = try await Backend.client.auth.signIn(email: email, password: current) } catch {
+            if AccountLogic.isWrongPassword(error) { return false }
+            throw error
+        }
         _ = try await Backend.client.auth.update(user: UserAttributes(password: new))
         return true
     }

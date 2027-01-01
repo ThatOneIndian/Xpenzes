@@ -12,6 +12,17 @@ import java.time.Instant
 
 /** specs/balances.md rule 4: past expenses and debts convert at their saved rates. */
 class HomeConverterTest {
+    /** balances.md rule 3: what shows as ¥0 isn't a debt. */
+    @Test fun lessThanHalfAYenIsZero() {
+        fun owed(usd: String, home: Currency) = BalanceSummary.summarize(
+            listOf(PairDebt("g", "sam", "me", null, BigDecimal(usd), BigDecimal(usd), emptyMap())), "me", home,
+            HomeConverter(home, RatesToUsd.FALLBACK.with(Currency.JPY, BigDecimal("0.01")))::value).owed
+        assertEquals(0, owed("0.004", Currency.JPY).signum()) // ¥0.4
+        assertEquals(1, owed("0.006", Currency.JPY).signum()) // ¥0.6 rounds to ¥1
+        assertEquals(1, owed("0.006", Currency.USD).signum())
+        assertEquals(0, owed("0.004", Currency.USD).signum())
+    }
+
     /** Today: 1 JPY = 0.006 USD, 1 EUR = 1.2 USD. */
     private val today = RatesToUsd.FALLBACK.with(Currency.JPY, BigDecimal("0.006")).with(Currency.EUR, BigDecimal("1.2"))
     private fun assertMoney(expected: String, actual: BigDecimal, scale: Int = 6) =
@@ -51,7 +62,7 @@ class HomeConverterTest {
             ),
         )
         val c = HomeConverter(Currency.USD, today)
-        val stats = HomeStats.compute(activity, start) { a, cur, r -> c.value(a, cur, r) }
+        val stats = HomeStats.compute(activity, start, c.home) { a, cur, r -> c.value(a, cur, r) }
         assertMoney("12.5", stats.monthByCategory.single().amount)
         assertMoney("12.4", stats.lifetimePaid)
     }

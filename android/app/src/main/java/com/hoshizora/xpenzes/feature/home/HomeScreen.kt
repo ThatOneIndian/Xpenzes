@@ -92,7 +92,7 @@ fun HomeScreen(session: SessionViewModel, prefsVm: PrefsViewModel, onFriends: ()
     // Never from saved data: old totals would get a new "Updated" time.
     val context = LocalContext.current
     val widgetTotals = userId?.takeIf { state.phase == HomeUiState.Phase.Loaded && state.saved == null && prefs.loadedFor == it }?.let { id ->
-        BalanceSummary.summarize(state.data.debts, id, prefs.converter::value).let { BalanceTotals(it.owed, it.owe, prefs.homeCurrency) }
+        BalanceSummary.summarize(state.data.debts, id, prefs.homeCurrency, prefs.converter::value).let { BalanceTotals(it.owed, it.owe, prefs.homeCurrency) }
     }
     LaunchedEffect(widgetTotals) { widgetTotals?.let { BalanceWidget.save(context, it) } }
 
@@ -143,8 +143,8 @@ private fun HomeContent(
     converter: HomeConverter,
     onOpenGroup: (String, String?) -> Unit,
 ) {
-    val summary = userId?.let { BalanceSummary.summarize(data.debts, it, converter::value) } ?: BalanceSummary()
-    val stats = HomeStats.compute(data.activity, HomeStats.startOfMonth()) { a, c, r -> converter.value(a, c, r) }
+    val summary = userId?.let { BalanceSummary.summarize(data.debts, it, converter.home, converter::value) } ?: BalanceSummary()
+    val stats = HomeStats.compute(data.activity, HomeStats.startOfMonth(), converter.home) { a, c, r -> converter.value(a, c, r) }
 
     Card {
         Text(str(R.string.welcome_back_n, data.firstName.lowercase()), fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold,

@@ -63,7 +63,7 @@ class HomeStatsTest {
                 share("4", category = null), // -> general
             ),
         )
-        val stats = HomeStats.compute(activity, monthStart, toHome)
+        val stats = HomeStats.compute(activity, monthStart, Currency.USD, toHome)
         assertEquals(listOf("food", "transport", "general"), stats.monthByCategory.map { it.id })
         listOf("20", "7", "4").zip(stats.monthByCategory).forEach { (e, r) -> eq(e, r.amount) }
         eq("31", stats.monthTotal)
@@ -74,7 +74,7 @@ class HomeStatsTest {
             paid = listOf(MyExpenseActivity.Paid(BigDecimal(30), Currency.USD), MyExpenseActivity.Paid(BigDecimal(10), Currency.EUR)),
             shares = listOf(share("10"), share("10", Currency.EUR), share("0.004", Currency.GBP)),
         )
-        val stats = HomeStats.compute(activity, monthStart, toHome)
+        val stats = HomeStats.compute(activity, monthStart, Currency.USD, toHome)
         eq("50", stats.lifetimePaid)
         assertEquals(listOf(Currency.USD), stats.currencyNets.map { it.currency })
         eq("20", stats.currencyNets.single().net)

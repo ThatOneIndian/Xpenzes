@@ -23,7 +23,8 @@ Work out who owes whom, and show totals in the user's home currency.
    - `amount_usd` (every debt) is the USD value at the saved rates of the currencies that are
      still open. A currency that has netted to zero adds nothing, even if its expense and its
      settlement were saved at different rates (changed 2026-11-18; legacy added that drift).
-   - A net under half a minor unit counts as zero.
+   - A net under half a minor unit counts as zero; for the totals in the home currency too (half a yen,
+     not half a cent).
 4. **User summary**: convert each debt to home currency, net per group, then sum positives
    into "you are owed" and negatives into "you owe".
    - **Saved rates, not today's** (decided 2026-11-18). A debt already in the home currency is

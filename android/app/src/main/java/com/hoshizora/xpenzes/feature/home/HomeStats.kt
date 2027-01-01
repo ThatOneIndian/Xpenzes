@@ -50,7 +50,6 @@ data class HomeStats(
     val monthTotal: BigDecimal get() = monthByCategory.fold(BigDecimal.ZERO) { acc, r -> acc + r.amount }
 
     companion object {
-        private val THRESHOLD = BigDecimal("0.005")
         private val CENT = BigDecimal("0.01")
 
         /** Settlements are expenses too; legacy also marked them with a 💸 description. */
@@ -63,6 +62,7 @@ data class HomeStats(
         fun compute(
             activity: MyExpenseActivity,
             monthStart: Instant,
+            home: Currency,
             /** (amount, currency, the expense's saved rate) -> home currency. */
             toHome: (BigDecimal, Currency, BigDecimal?) -> BigDecimal,
         ): HomeStats {
@@ -78,7 +78,7 @@ data class HomeStats(
                 }
             val rows = byCategory
                 .map { (id, amount) -> CategoryRow(id, amount) }
-                .filter { it.amount > THRESHOLD }
+                .filter { it.amount >= home.halfUnit }
                 .sortedByDescending { it.amount }
 
             val nets = mutableMapOf<Currency, BigDecimal>()

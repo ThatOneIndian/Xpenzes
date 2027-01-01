@@ -11,6 +11,22 @@ import java.math.BigDecimal
 
 /** specs/add-expense.md rule 6: "Charged to card". */
 class ChargedAmountTest {
+    /** receipt-scan.md rule 8. */
+    @Test fun aScanClearsTheChargedAmount() {
+        val typed = AddExpenseUiState(amount = "10000", currency = Currency.JPY, charged = "64.10", chargedEdited = true)
+        val s = typed.filledFrom(com.hoshizora.xpenzes.feature.receipt.ReceiptScanResult(
+            "Cafe", Currency.JPY, java.math.BigDecimal("3162"), mapOf("a" to java.math.BigDecimal("3162")), null))
+        assertEquals("3162", s.amount)
+        assertEquals("", s.charged)
+        org.junit.Assert.assertFalse(s.chargedEdited)
+    }
+
+    @Test fun savesOnlyOnce() {
+        val s = AddExpenseUiState()
+        org.junit.Assert.assertTrue(s.canSave)
+        listOf(s.copy(saving = true), s.copy(saved = true), s.copy(savedWithNotice = true)).forEach { org.junit.Assert.assertFalse(it.canSave) }
+    }
+
     /** Today: 1 JPY = 0.0062 USD, 1 EUR = 1.10 USD. */
     private val today = RatesToUsd.FALLBACK.with(Currency.JPY, BigDecimal("0.0062")).with(Currency.EUR, BigDecimal("1.1"))
     private fun state(amount: String, currency: Currency) = AddExpenseUiState(amount = amount, currency = currency)

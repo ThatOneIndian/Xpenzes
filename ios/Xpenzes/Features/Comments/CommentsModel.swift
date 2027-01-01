@@ -213,7 +213,7 @@ final class CommentsModel {
 
     func startLive() async {
         guard channel == nil else { return }
-        let channel = Backend.client.channel("expense-comments-\(expenseID)")
+        let channel = Backend.client.channel("expense-comments-\(expenseID)-\(UUID().uuidString.lowercased())")
         let filter = "expense_id=eq.\(expenseID)"
         let inserts = channel.postgresChange(InsertAction.self, table: "expense_comments", filter: filter)
         let updates = channel.postgresChange(UpdateAction.self, table: "expense_comments", filter: filter)

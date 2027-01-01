@@ -64,7 +64,7 @@ extension UIImage {
         let longSide = max(pixels.width, pixels.height)
         guard longSide > 0 else { return nil }
         let factor = min(1, 2000 / longSide)
-        let target = CGSize(width: (pixels.width * factor).rounded(), height: (pixels.height * factor).rounded())
+        let target = CGSize(width: max(1, (pixels.width * factor).rounded()), height: max(1, (pixels.height * factor).rounded()))
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let resized = UIGraphicsImageRenderer(size: target, format: format).image { _ in

@@ -1,8 +1,21 @@
+import Foundation
+import Supabase
 import Testing
 @testable import Xpenzes
 
 @Suite("Account")
 struct AccountTests {
+    @Test func onlyARefusedPasswordIsAWrongPassword() {
+        func api(_ code: ErrorCode, _ status: Int) -> AuthError {
+            .api(message: "", errorCode: code, underlyingData: Data(),
+                 underlyingResponse: HTTPURLResponse(url: URL(string: "https://example.invalid")!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        }
+        #expect(AccountLogic.isWrongPassword(api(.invalidCredentials, 400)))
+        #expect(!AccountLogic.isWrongPassword(api(.overRequestRateLimit, 429)))
+        #expect(!AccountLogic.isWrongPassword(URLError(.notConnectedToInternet)))
+        #expect(!AccountLogic.isWrongPassword(CancellationError()))
+    }
+
     @Test("rule 3: password checks in order")
     func passwordOrder() {
         #expect(AccountLogic.passwordProblem(current: "", new: "x", confirmation: "y")?.title == "Missing Password")

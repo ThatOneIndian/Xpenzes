@@ -24,7 +24,9 @@ expense.
 4. Parse rows (`parseReceiptText`): merchant, items, tax, tip, total, currency
    (NT$/NTD/TWD/新台幣 → TWD, ¥/JPY/円 → JPY, € → EUR, £ → GBP, else USD). `NT$250` is read as
    the price 250; JPY and TWD prices may have no decimals and are rounded to whole units. Skip payment/footer lines and
-   suggested-tip lines. If there's no total line, total = items + tax + tip.
+   suggested-tip lines ("18% Tip"); an auto or mandatory gratuity or a service charge counts as tip even
+   with a percentage. A single Japanese or Chinese character can be an item name (茶), except column
+   marks like 計. If there's no total line, total = items + tax + tip.
    4a. Japanese receipts: the same parser also knows 小計 (subtotal), 消費税 / 外税 (tax), サービス料
    (tip) and 合計 / 総計 / お会計 (total), and skips payment and footer lines (お預り, お釣り, 現金,
    クレジット, ポイント, 点数, 値引, …) and the per-rate base lines (8%対象). Tax that is already inside
@@ -46,7 +48,8 @@ expense.
    tax and tip spread proportionally to item spend (or equally if chosen); leftover minor
    units go to the largest remainders, ties by turn (`add-expense.md` rule 18), so shares sum exactly; unassigned items are ignored.
 8. Result fills Add Expense: total, currency, custom split amounts, description = merchant,
-   category guessed from the merchant, and the photo to upload with the expense.
+   category guessed from the merchant, and the photo to upload with the expense. A "Charged to your
+   card" amount typed before the scan is cleared: it was for the old amount.
 
 ## Accessibility IDs
 `receipt_take_photo_button`, `receipt_choose_photo_button`, `receipt_enter_text_button`,

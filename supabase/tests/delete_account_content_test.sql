@@ -174,5 +174,35 @@ select da_test.check(public._delete_account(gen_random_uuid()) = 'not_found', 'u
 select da_test.check((select public._delete_account(id) from auth.users where email = da_test.email('M')) = 'deleted', 'by the owner');
 select da_test.check((select full_name from public.profiles where id = da_test.id('M')) = 'Deleted user', 'M is anonymized');
 
+-- Rule 4 (20270101120000): what confirms is what the apps ask for.
+insert into da_test.ids select k, gen_random_uuid() from unnest(array['G', 'P', 'L', 'I']) k;
+insert into auth.users (id, email, encrypted_password, raw_app_meta_data)
+  select i.v, da_test.email(i.k), extensions.crypt('secret-pass', extensions.gen_salt('bf', 4)), x.meta
+  from da_test.ids i join (values
+    ('G', '{"provider": "google", "providers": ["google"]}'::jsonb),  -- a password, but no email sign-in
+    ('P', '{"provider": "google", "providers": ["google", "email"]}'),
+    ('L', '{"provider": "email"}'),                                   -- no providers list
+    ('I', '{"provider": "google", "providers": ["google"]}')) x (k, meta) using (k);
+insert into auth.identities (user_id, provider) select v, 'google' from da_test.ids where k in ('G', 'P', 'I');
+insert into auth.identities (user_id, provider) select v, 'email' from da_test.ids where k = 'I';
+insert into public.profiles (id, full_name, username)
+  select v, 'Da' || k || ' Person', 'da_' || lower(k) || '_' || substr(v::text, 1, 6) from da_test.ids where k in ('G', 'P', 'L', 'I');
+select da_test.act('G');
+select da_test.check(public.delete_my_account('someone@else.invalid') = 'wrong_confirmation', 'Google with a password: a wrong email');
+select da_test.check(public.delete_my_account(upper(da_test.email('G'))) = 'deleted', 'Google with a password confirms with the email');
+reset role;
+select da_test.act('P');
+select da_test.check(public.delete_my_account(da_test.email('P')) = 'wrong_confirmation', 'email sign-in: the address is not enough');
+select da_test.check(public.delete_my_account('secret-pass') = 'deleted', 'email sign-in confirms with the password');
+reset role;
+select da_test.act('L');
+select da_test.check(public.delete_my_account(da_test.email('L')) = 'wrong_confirmation', 'provider alone counts too');
+select da_test.check(public.delete_my_account('secret-pass') = 'deleted', 'and takes the password');
+reset role;
+select da_test.act('I');
+select da_test.check(public.delete_my_account(da_test.email('I')) = 'wrong_confirmation', 'an email identity counts too');
+select da_test.check(public.delete_my_account('secret-pass') = 'deleted', 'and takes the password');
+reset role;
+
 select 'ALL DELETE ACCOUNT CONTENT TESTS PASSED' as result;
 rollback;

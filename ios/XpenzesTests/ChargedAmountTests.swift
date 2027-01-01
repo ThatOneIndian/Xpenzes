@@ -50,6 +50,23 @@ struct ChargedAmountTests {
         #expect(try m.rateForSave(home: .usd, today: today).get() == Decimal(string: "0.00641")!)
     }
 
+    /// receipt-scan.md rule 8.
+    @Test func aScanClearsTheChargedAmount() throws {
+        let m = model("10000", .jpy)
+        m.setCharged("64.10")
+        m.apply(ReceiptScanResult(merchant: "Cafe", currency: .jpy, total: 3162, shares: [UUID().uuidString: 3162], photoJPEG: nil))
+        #expect(!m.chargedEdited)
+        #expect(try m.rateForSave(home: .usd, today: today).get() == Decimal(string: "0.0062")!)
+    }
+
+    /// A second tap after saving does nothing, not even validate.
+    @Test func savesOnlyOnce() async {
+        let m = model("", .usd)
+        m.savedWithNotice = true
+        await m.save(today: today, home: .usd)
+        #expect(m.alert == nil)
+    }
+
     @Test func taxIsPartOfWhatTheCardWasCharged() throws {
         let m = model("10000", .jpy)
         m.taxEnabled = true

@@ -627,7 +627,7 @@ class ChatAdversarialViewModelTest {
         assertTrue(vm.state.value.pending.isEmpty())
     }
 
-    @Test fun flappingWhileTheRetryFailsRetriesTheLeftoversInOrderOnTheNextReconnect() {
+    @Test fun flappingWhileTheRetryFailsRetriesEachMessageOnlyOnceInOrder() {
         val vm = vm()
         online.tryEmit(false)
         api.sendErrors += listOf(offlineError(), offlineError(), offlineError(), offlineError())
@@ -637,8 +637,10 @@ class ChatAdversarialViewModelTest {
         online.tryEmit(true)
         online.tryEmit(false); online.tryEmit(true)
         g.complete(Unit) // batch 1: "one" and "two" fail again
-        assertEquals(listOf("one", "two", "one", "two"), api.sendLog)
+        online.tryEmit(false); online.tryEmit(true)
+        assertEquals(listOf("one", "two"), api.sendLog) // spec rule 3: once, then it takes a tap
         assertEquals(1, api.maxSendInFlight)
+        vm.state.value.pending.forEach { vm.retry(it.localId) }
         assertTrue(vm.state.value.pending.isEmpty())
         assertEquals(listOf("one", "two"), vm.state.value.messages.map { it.body })
     }
@@ -872,10 +874,9 @@ class ChatAdversarialTimingTest {
         for (i in 1..21) { vm.onText("m$i"); vm.submit() }
         scheduler.runCurrent()
         assertEquals(21, vm.state.value.pending.size)
-        scheduler.advanceTimeBy(100); scheduler.runCurrent()
+        scheduler.advanceTimeBy(21 * 50 + 10); scheduler.runCurrent() // one at a time
         assertTrue(vm.state.value.pending.isEmpty())
-        assertEquals(21, vm.state.value.messages.size)
-        assertEquals((1..21).map { "m$it" }.toSet(), vm.state.value.messages.map { it.body }.toSet())
+        assertEquals((1..21).map { "m$it" }, vm.state.value.messages.map { it.body })
     }
 }
 

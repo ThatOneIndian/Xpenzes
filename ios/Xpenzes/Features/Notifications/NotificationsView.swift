@@ -167,7 +167,7 @@ final class NotificationBadge {
         await stop()
         self.userID = userID
         await refresh()
-        let channel = Backend.client.channel("notifications-\(userID.uuidString.lowercased())")
+        let channel = Backend.client.channel("notifications-\(userID.uuidString.lowercased())-\(UUID().uuidString.lowercased())")
         let changes = channel.postgresChange(AnyAction.self, table: "notifications",
                                              filter: .eq("user_id", value: userID.uuidString.lowercased()))
         self.channel = channel
@@ -177,7 +177,9 @@ final class NotificationBadge {
 
     func refresh() async {
         guard let userID else { return }
-        if let count = try? await NotificationsAPI.unreadCount(userID: userID) { unread = count }
+        if let count = try? await NotificationsAPI.unreadCount(userID: userID) {
+            if self.userID == userID { unread = count } // not after signing out or switching accounts meanwhile
+        }
     }
 
     func clear() { unread = 0 }

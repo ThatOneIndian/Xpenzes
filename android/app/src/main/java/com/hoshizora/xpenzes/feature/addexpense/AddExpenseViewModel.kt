@@ -132,6 +132,8 @@ data class AddExpenseUiState(
     val payersRemaining: BigDecimal get() = Payers.remaining(payerAmounts, memberIds, total, currency)
     val noteTooLong: Boolean get() = ExpenseNote.isTooLong(note)
     val memberIds get() = members.map { it.id }
+    /** Nothing is being saved, or already saved. */
+    val canSave: Boolean get() = !saving && !saved && !savedWithNotice
     val involvedInOrder get() = memberIds.filter { it in involved }
     val turnOrder: List<String> get() = extraUnits.turnOrder(memberIds, currency)
     private val involvedInTurn get() = turnOrder.filter { it in involved }
@@ -154,6 +156,24 @@ data class AddExpenseUiState(
             ?: splitsForSave.toMap()
     val splitsForSave: List<Pair<String, BigDecimal>> get() =
         ExpenseMath.splitsForSave(memberIds, involvedInOrder.toSet(), mode, custom, totalUnits, currency, percents, shareCounts, turnOrder, savedEqual)
+
+    /** receipt-scan.md rule 8: the form filled in from a scan. */
+    fun filledFrom(scan: com.hoshizora.xpenzes.feature.receipt.ReceiptScanResult): AddExpenseUiState {
+        val guessed = if (!categoryPicked) ExpenseCategory.guess(scan.merchant) else null
+        return copy(
+            description = scan.merchant.trim().ifEmpty { description },
+            category = guessed ?: category,
+            currency = scan.currency,
+            amount = ExpenseMath.text(scan.total, scan.currency),
+            taxEnabled = false,
+            mode = SplitMode.CUSTOM,
+            involved = scan.shares.keys,
+            custom = scan.shares.mapValues { ExpenseMath.text(it.value, scan.currency) },
+            receiptJpeg = scan.photoJpeg ?: receiptJpeg,
+            // It was typed for the old amount.
+            charged = "", chargedEdited = false,
+        )
+    }
 }
 
 class AddExpenseViewModel(
@@ -172,20 +192,7 @@ class AddExpenseViewModel(
     private var existingReceiptPath: String? = null
 
     /** Spec receipt-scan rule 8: fill the form from a scan. */
-    fun applyScan(scan: com.hoshizora.xpenzes.feature.receipt.ReceiptScanResult) = update { s ->
-        val guessed = if (!s.categoryPicked) ExpenseCategory.guess(scan.merchant) else null
-        s.copy(
-            description = scan.merchant.trim().ifEmpty { s.description },
-            category = guessed ?: s.category,
-            currency = scan.currency,
-            amount = ExpenseMath.text(scan.total, scan.currency),
-            taxEnabled = false,
-            mode = SplitMode.CUSTOM,
-            involved = scan.shares.keys,
-            custom = scan.shares.mapValues { ExpenseMath.text(it.value, scan.currency) },
-            receiptJpeg = scan.photoJpeg ?: s.receiptJpeg,
-        )
-    }
+    fun applyScan(scan: com.hoshizora.xpenzes.feature.receipt.ReceiptScanResult) = update { it.filledFrom(scan) }
     private var draftReady = false
 
     @Serializable private data class ProfileName(@SerialName("full_name") val fullName: String? = null)
@@ -406,6 +413,7 @@ class AddExpenseViewModel(
 
     fun save(today: RatesToUsd, home: Currency) {
         val s = _state.value
+        if (!s.canSave) return // a second tap before the button turns off or the screen closes
         ExpenseMath.validate(s.description, s.amount, s.involvedInOrder, s.mode, s.custom, s.currency,
             taxText = if (s.taxEnabled) s.tax else null, percents = s.percents, shareCounts = s.shareCounts)?.let {
             _state.update { st -> st.copy(alert = it.title to it.message) }

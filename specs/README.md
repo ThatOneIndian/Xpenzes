@@ -18,15 +18,15 @@ Build order (each is one vertical slice, iOS then Android):
 | 6 | [add-expense](add-expense.md) | `group/add-expense.tsx`, `utils/splitMath.ts` | ☑ | ☑ |
 | 7 | [friends](friends.md) | `friends.tsx`, `add-friend.tsx` | ☑ | ☑ |
 | 8 | [settle-up](settle-up.md) | `group/[id].tsx` (settle + remind) | ☑ | ☑ |
-| 9 | [notifications](notifications.md) | `(tabs)/notifications.tsx`, `(tabs)/_layout.tsx`, `utils/push.ts` | ◐ in-app | ◐ in-app |
+| 9 | [notifications](notifications.md) | `(tabs)/notifications.tsx`, `(tabs)/_layout.tsx`, `utils/push.ts` | ☑ | ☑ |
 | 10 | [receipt-scan](receipt-scan.md) | `components/ReceiptScannerModal.tsx`, `utils/receipt*.ts` | ☑ | ☑ |
 | 11 | [recurring-and-export](recurring-and-export.md) | `group/[id].tsx`, `utils/csv.ts` | ☑ | ☑ |
 | 12 | [account](account.md) | `(tabs)/settings.tsx`, `profile.tsx`, `change-password.tsx`, `delete-account.tsx` | ☑ | ☑ |
 | 13 | [invite-links](invite-links.md) (https links + web fallback) | `utils/invite.ts` | ☑ | ☑ |
-| 14 | [localization](localization.md) (ja, zh-Hans, zh-Hant) | none | ☑ slice 1, ☐ slice 2 (notifications; spec 2026-12-09) | ☑ slice 1, ☐ slice 2 |
-| 15 | [expense-comments](expense-comments.md) | none | ☐ | ☐ |
-| 16 | [group-chat](group-chat.md) | none | ☐ | ☐ |
-| 17 | [pay-links](pay-links.md) | none | ☐ | ☐ |
+| 14 | [localization](localization.md) (ja, zh-Hans, zh-Hant) | none | ☑ | ☑ |
+| 15 | [expense-comments](expense-comments.md) | none | ☑ | ☑ |
+| 16 | [group-chat](group-chat.md) | none | ☑ | ☑ |
+| 17 | [pay-links](pay-links.md) | none | ☑ | ☑ |
 | 18 | [pending-expenses](pending-expenses.md) | none | ☑ | ☑ |
 | 19 | [leave-group](leave-group.md) | none | ◐ built, not walked | ◐ built, not walked |
 | 20 | [group-summary](group-summary.md) (Stats) | none | ☑ | ☑ |

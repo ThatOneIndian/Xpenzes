@@ -49,8 +49,9 @@ enum FriendsAPI {
 
     /// Rule 5: delete both rows.
     static func remove(_ friend: UUID, me: UUID) async throws {
-        try await Backend.client.from("friends").delete().eq("user_id", value: me).eq("friend_id", value: friend).execute()
-        try await Backend.client.from("friends").delete().eq("user_id", value: friend).eq("friend_id", value: me).execute()
+        // One request, so it can't stop halfway and leave one of us still a friend.
+        try await Backend.client.from("friends").delete()
+            .or("and(user_id.eq.\(me),friend_id.eq.\(friend)),and(user_id.eq.\(friend),friend_id.eq.\(me))").execute()
     }
 
     /// Rule 4: the hidden two-person group used for 1:1 expenses.

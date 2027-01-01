@@ -103,7 +103,7 @@ final class BalanceWidgetUpdater {
         async let rates = ExchangeRateService().todaysRates()
         let home = Currency(code: try await profile.home_currency)
         let converter = HomeConverter(home: home, rates: await rates)
-        let summary = BalanceSummary.summarize(try await debts, for: userID) { converter.value($0) }
+        let summary = BalanceSummary.summarize(try await debts, for: userID, home: home) { converter.value($0) }
         return BalanceTotals(owed: summary.owed, owe: summary.owe, currency: home)
     }
 }

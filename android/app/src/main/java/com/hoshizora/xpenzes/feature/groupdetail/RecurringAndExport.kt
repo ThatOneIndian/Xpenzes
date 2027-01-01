@@ -96,18 +96,18 @@ object GroupCsv {
     }
 
     fun fileName(group: String, date: LocalDate = LocalDate.now()): String {
-        val safe = group.lowercase().replace(Regex("[^a-z0-9]+"), "-").ifEmpty { "group" }
+        val safe = group.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), "-").ifEmpty { "group" }
         return "xpenzes-$safe-$date.csv"
     }
 
     /** Writes to cache/exports and opens the system share sheet through the FileProvider. */
     fun share(context: Context, csv: String, name: String) {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val file = File(dir, name).apply { writeText(csv) }
+        val file = File(dir, name).apply { writeText("\uFEFF$csv") } // the mark lets Excel read Japanese and Chinese
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         val send = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        context.startActivity(Intent.createChooser(send, "Export expenses"))
+        context.startActivity(Intent.createChooser(send, str(R.string.export)))
     }
 }
 

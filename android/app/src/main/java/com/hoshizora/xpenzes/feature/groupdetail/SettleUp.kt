@@ -255,6 +255,7 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
     var alert by remember { mutableStateOf<Pair<String, String>?>(null) }
     var nextReminder by remember { mutableStateOf<Instant?>(null) }
     var reminded by remember { mutableStateOf(false) }
+    var reminding by remember { mutableStateOf(false) }
     var showBreakdown by remember { mutableStateOf(false) }
     var showAllRows by remember { mutableStateOf(false) }
     var breakdown by remember { mutableStateOf<List<BreakdownRow>?>(null) }
@@ -364,7 +365,7 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
             // Rule 6: creditor only.
             if (debt.creditorId == me) {
                 HorizontalDivider(color = XpenzesColors.border)
-                val name = member(debt.debtorId)?.firstName ?: "them"
+                val name = member(debt.debtorId)?.firstName ?: str(R.string.someone)
                 val next = nextReminder
                 when {
                     reminded -> Text("✓ " + str(R.string.n_has_been_reminded, name), color = XpenzesColors.success)
@@ -375,6 +376,7 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
                     }
                     else -> TextButton(onClick = {
                         val myId = me ?: return@TextButton
+                        reminding = true
                         scope.launch {
                             runCatching {
                                 SettleApi.notify(SettleApi.reminderNotification(debt.debtorId, myId, groupId, debt.amount, currency,
@@ -383,8 +385,9 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
                                 alert = str(R.string.couldnt_send) to AuthApiError.from(it).userMessage
                                 nextReminder = runCatching { SettleApi.reminderAvailableAt(groupId, debt.debtorId) }.getOrNull()
                             }
+                            reminding = false
                         }
-                    }, modifier = Modifier.testTag("remind_button")) { Text("🔔 " + str(R.string.remind_n, name), color = XpenzesColors.accent) }
+                    }, enabled = !reminding, modifier = Modifier.testTag("remind_button")) { Text("🔔 " + str(R.string.remind_n, name), color = XpenzesColors.accent) }
                 }
             }
         }

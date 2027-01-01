@@ -22,6 +22,11 @@ class AccountTest {
         assertEquals(AccountLogic.DeleteOutcome.UNKNOWN, AccountLogic.deleteOutcome("weird"))
     }
 
+    @Test fun onlyARefusedPasswordIsAWrongPassword() {
+        assertFalse(AccountLogic.isWrongPassword(java.io.IOException("offline")))
+        assertFalse(AccountLogic.isWrongPassword(IllegalStateException("Invalid login credentials")))
+    }
+
     @Test fun passwordLogin() {
         assertTrue(AccountLogic.hasPasswordLogin(listOf("email", "google"), emptyList()))
         assertTrue(AccountLogic.hasPasswordLogin(listOf("google"), listOf("email")))

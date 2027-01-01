@@ -6,6 +6,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.hoshizora.xpenzes.core.Backend
+import com.hoshizora.xpenzes.core.allRows
 import com.hoshizora.xpenzes.core.money.Currency
 import com.hoshizora.xpenzes.core.money.ExpenseCategory
 import com.hoshizora.xpenzes.core.money.Money
@@ -178,11 +179,11 @@ object GroupDetailApi {
             }.decodeList<MemberRow>()
         }
         val expenses = async {
-            client.from("expenses")
+            allRows { from, to -> client.from("expenses")
                 .select(Columns.raw("id, paid_by, created_by, description, amount::text, currency, category, receipt_path, created_at, exchange_rate_to_usd::text, is_pending, quoted_amount::text, payers, note, expense_comments(count), expense_splits(user_id, amount_owed::text)")) {
                     filter { eq("group_id", groupId) }
-                    order("created_at", Order.DESCENDING)
-                }.decodeList<ExpenseRow>()
+                    order("created_at", Order.DESCENDING); order("id", Order.DESCENDING); range(from, to)
+                }.decodeList<ExpenseRow>() }
         }
         val debts = async { BalancesApi.pairDebts(listOf(groupId)) }
 

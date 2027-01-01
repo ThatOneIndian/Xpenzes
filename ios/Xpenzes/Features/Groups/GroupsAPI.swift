@@ -122,7 +122,13 @@ enum GroupsAPI {
         struct Member: Encodable { let group_id: UUID; let user_id: UUID; let status: String }
         let members = [Member(group_id: group.id, user_id: creator, status: "accepted")]
             + friendIDs.map { Member(group_id: group.id, user_id: $0, status: "pending") }
-        try await Backend.client.from("group_members").insert(members).execute()
+        do {
+            try await Backend.client.from("group_members").insert(members).execute()
+        } catch {
+            // Don't leave a group nobody is in behind.
+            try? await GroupDetailAPI.deleteGroup(id: group.id)
+            throw error
+        }
         return group.id
     }
 

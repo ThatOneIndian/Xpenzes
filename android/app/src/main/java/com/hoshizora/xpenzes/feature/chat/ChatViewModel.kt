@@ -125,10 +125,9 @@ class ChatViewModel(
     private val muteLock = Mutex()
     private var loadJob: Job? = null
     private var catchUpJob: Job? = null
-    private var retryJob: Job? = null
     private val deleting = mutableSetOf<Long>()
-    /** The newest photo being sent; later messages wait for it, so they arrive after it (chat-photos rule 5). */
-    private var photoJob: Job? = null
+    /** The newest message being sent; later ones wait for it, so they arrive in order (rule 3, chat-photos rule 5). */
+    private var lastSend: Job? = null
 
     init {
         stopLive = live.messages(viewModelScope, groupId, ::onLive, onJoined = ::catchUp)
@@ -220,7 +219,7 @@ class ChatViewModel(
                 _state.update { s ->
                     s.copy(
                         phase = ChatUiState.Phase.Loaded,
-                        messages = ChatMerge.mergePage(s.messages, page.map { it.message }),
+                        messages = ChatMerge.firstPage(s.messages, page.map { it.message }),
                         names = s.names + page.authors(),
                         hasMore = page.size >= ChatMerge.PAGE_SIZE,
                         reactions = s.reactions + page.reactionMap(),
@@ -307,10 +306,15 @@ class ChatViewModel(
 
     private fun onLive(m: ChatMessage) {
         var isNew = false
+        var skipped = false
         _state.update { s ->
             isNew = s.messages.none { it.id == m.id }
-            s.copy(messages = ChatMerge.upsert(s.messages, m), reactions = if (m.isDeleted) s.reactions - m.id else s.reactions).withValidEdit()
+            // An older message that isn't loaded yet: adding it would move the paging cursor past the ones in between.
+            skipped = isNew && firstPageLoaded && s.hasMore && ChatMerge.isOlderThanShown(s.messages, m)
+            if (skipped) s
+            else s.copy(messages = ChatMerge.upsert(s.messages, m), reactions = if (m.isDeleted) s.reactions - m.id else s.reactions).withValidEdit()
         }
+        if (skipped) return
         if (m.authorId !in _state.value.names) fetchName(m.authorId)
         if (isNew && m.authorId != me && !m.isDeleted && visible && firstPageLoaded) markRead()
     }
@@ -387,18 +391,17 @@ class ChatViewModel(
         launchAttempt(p)
     }
 
-    /** Texts go out side by side; anything sent after a photo waits until the photo is sent or failed. */
+    /** One at a time, in the order they were sent: each waits until the one before is sent or has failed. */
     private fun launchAttempt(p: PendingMessage) {
-        val previous = photoJob
-        val job = viewModelScope.launch {
+        val previous = lastSend
+        lastSend = viewModelScope.launch {
             previous?.join()
             attempt(p.localId, p.body)
         }
-        if (p.photo != null) photoJob = job
     }
 
     private suspend fun attempt(localId: String, body: String) {
-        if (_state.value.closed != null) return // it was waiting for a photo
+        if (_state.value.closed != null) return // it was waiting for an earlier message
         try {
             val item = _state.value.pending.firstOrNull { it.localId == localId }
             val created = if (item?.photo == null) api.send(groupId, body, item?.mentions.orEmpty()) else sendPhoto(item, item.photo)
@@ -411,7 +414,7 @@ class ChatViewModel(
             val limited = ChatErrors.isRateLimit(e)
             _state.update { s ->
                 s.copy(
-                    pending = s.pending.map { if (it.localId == localId) it.copy(status = PendingStatus.Failed, autoRetry = !limited) else it },
+                    pending = s.pending.map { if (it.localId == localId) it.copy(status = PendingStatus.Failed, autoRetry = it.autoRetry && !limited) else it },
                     composerError = if (limited) ComposerError.RateLimit else s.composerError,
                 )
             }
@@ -493,21 +496,13 @@ class ChatViewModel(
         retryFailedInOrder()
     }
 
-    /** Failed messages are retried once, in order, one after the other; rate-limited ones are not. */
+    /** Failed messages are retried once, in order; after that, and for rate-limited ones, only a tap sends them again. */
     private fun retryFailedInOrder() {
-        val previous = retryJob
-        // One batch at a time: a second reconnect (flapping) waits for the first, so order holds
-        // and no message is in flight twice.
-        retryJob = viewModelScope.launch {
-            previous?.join()
-            val ids = _state.value.pending.filter { it.status == PendingStatus.Failed && it.autoRetry }.map { it.localId }
-            if (ids.isEmpty()) return@launch
-            _state.update { s -> s.copy(pending = s.pending.map { if (it.localId in ids) it.copy(status = PendingStatus.Sending) else it }) }
-            for (id in ids) {
-                val body = _state.value.pending.firstOrNull { it.localId == id && it.status == PendingStatus.Sending }?.body ?: continue
-                attempt(id, body)
-            }
-        }
+        val failed = _state.value.pending.filter { it.status == PendingStatus.Failed && it.autoRetry }
+        if (failed.isEmpty()) return
+        val ids = failed.map { it.localId }
+        _state.update { s -> s.copy(pending = s.pending.map { if (it.localId in ids) it.copy(status = PendingStatus.Sending, autoRetry = false) else it }) }
+        failed.forEach(::launchAttempt)
     }
 
     // Mute (rule 12)

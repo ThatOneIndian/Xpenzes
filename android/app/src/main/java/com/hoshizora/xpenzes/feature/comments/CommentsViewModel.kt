@@ -182,13 +182,19 @@ class CommentsViewModel(
                     val created = api.insert(expenseId, body, mentions)
                     writeEpoch++
                     _state.update { cur ->
-                        cur.copy(inFlight = false, text = "", picks = emptyList(), comments = cur.comments.upsert(created))
+                        // Keep what was typed (or an edit that was started) while this was in flight.
+                        val same = cur.text == s.text && cur.editing == null
+                        cur.copy(inFlight = false, text = if (same) "" else cur.text, picks = if (same) emptyList() else cur.picks,
+                            comments = cur.comments.upsert(created))
                     }
                 } else {
                     val updated = api.update(editing.id, body, mentions)
                     writeEpoch++
                     _state.update { cur ->
-                        cur.copy(inFlight = false, text = "", picks = emptyList(), editing = null, comments = cur.comments.upsert(updated))
+                        // Only leave edit mode if this comment is still the one being edited.
+                        val still = cur.editing?.id == editing.id
+                        cur.copy(inFlight = false, text = if (still) "" else cur.text, picks = if (still) emptyList() else cur.picks,
+                            editing = if (still) null else cur.editing, comments = cur.comments.upsert(updated))
                     }
                 }
             } catch (e: Throwable) {
