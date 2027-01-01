@@ -649,5 +649,14 @@
   "Show names": ["名前を表示", "显示姓名", "顯示姓名"],
   "Show amounts": ["金額を表示", "显示金额", "顯示金額"],
   "Made with Xpenzes": ["Xpenzesで作成", "由 Xpenzes 制作", "由 Xpenzes 製作"],
-  "Could not create the picture.": ["画像を作成できませんでした。", "无法创建图片。", "無法建立圖片。"]
+  "Could not create the picture.": ["画像を作成できませんでした。", "无法创建图片。", "無法建立圖片。"],
+  "Compare with another group": ["別のグループと比較", "与其他群组比较", "與其他群組比較"],
+  "Compare groups": ["グループを比較", "比较群组", "比較群組"],
+  "Compare {1} with": ["{1}と比較するグループ", "选择要与{1}比较的群组", "選擇要與{1}比較的群組"],
+  "Choose another group": ["別のグループを選ぶ", "选择其他群组", "選擇其他群組"],
+  "You're not in any other groups yet.": ["ほかに参加しているグループはまだありません。", "你还没有加入其他群组。", "你還沒有加入其他群組。"],
+  "Both groups spent the same.": ["2つのグループの支出は同じです。", "两个群组的支出相同。", "兩個群組的支出相同。"],
+  "{1} spent {2} more.": ["{1}の支出が{2}多いです。", "{1}多花了{2}。", "{1}多花了{2}。"],
+  "Per person": ["1人あたり", "人均", "每人平均"],
+  "Per day": ["1日あたり", "日均", "每日平均"]
 }

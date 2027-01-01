@@ -112,7 +112,7 @@ struct GroupDetailView: View {
                 Text("Only the two people in this debt can settle it.")
             }
             .sheet(isPresented: $showSummary, onDismiss: openExpenseFromStats) {
-                GroupSummarySheet(model: model, me: me) { expenseFromStats = $0 }
+                GroupSummarySheet(model: model, me: me, title: title) { expenseFromStats = $0 }
             }
             .sheet(isPresented: $showInviteLink) { InviteLinkSheet(model: model, isOwner: isOwner) }
             .sheet(isPresented: $showActivity) { ActivitySheet(groupID: model.groupID) }

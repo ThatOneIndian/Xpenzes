@@ -147,7 +147,7 @@ private fun StatsPicture(recap: StatsRecap) = CompositionLocalProvider(LocalDens
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 recap.rows.forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(str(row.label), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Text(str(row.label), color = XpenzesColors.textMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1.3f))
                         Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(1.2f)) {
                             Text(row.value, color = XpenzesColors.text, fontWeight = FontWeight.Medium, textAlign = TextAlign.End,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
