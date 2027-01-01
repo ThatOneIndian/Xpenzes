@@ -66,8 +66,9 @@ direct groups, same as group detail).
    inserts it (see Data). On success the pending row is replaced by the returned row (dedupe by
    `id` with the realtime echo). On failure the row turns "Not sent. Tap to retry.", the text
    is not lost. Pending/failed rows live only in memory while the chat screen is open; leaving
-   the chat drops them. When the network comes back while the chat is open, failed messages are
-   retried once, in order.
+   the chat drops them. Messages go out one at a time, in the order they were sent. When the network
+   comes back while the chat is open, failed messages are retried once, in order; after that only a
+   tap sends them again.
 4. **Rate limit:** at most 20 messages per user per rolling 60 seconds, across all groups
    (soft-deleted ones count). The 21st fails with SQLSTATE `GC429` (PostgREST error `code`
    "GC429", HTTP 400). The app marks the message "Not sent. Tap to retry." and shows
@@ -91,6 +92,8 @@ direct groups, same as group detail).
    bottom it scrolls to show it. Events are missed while the app is in the background, so
    returning to an open chat, and every (re)connection of the live channel, fetches the newest
    page and merges it (new, edited and deleted). The connection takes seconds to come back.
+   A change to an older message that isn't loaded yet is ignored: showing it would move the paging
+   cursor past the messages in between.
 9. **Unread:** a message counts as unread for me when it is in one of my groups, someone else
    wrote it, it isn't deleted, and it is newer than my `last_read_at` for that group (never
    opened = everything counts). Own messages never count. Counts come from

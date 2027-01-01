@@ -25,6 +25,8 @@
 -- uploaded; _delete_account; specs/account.md rule 6) and
 -- migrations/20261228130000_chat_safety.sql (user_blocks, content_reports, blocked_terms, terms_acceptances;
 -- specs/chat-safety.md).
+-- migrations/20270101120000_delete_confirmation.sql (delete_my_account asks for what the app asks for;
+-- specs/account.md rule 4).
 
 -- Extensions in use: pgcrypto, uuid-ossp, pg_net (extensions schema), pg_cron, supabase_vault.
 
@@ -2911,8 +2913,12 @@ begin
     return 'too_many_attempts';
   end if;
 
-  -- Password accounts confirm with their password; Google-only accounts confirm with their email
-  if coalesce(v_user.encrypted_password, '') <> '' then
+  -- The same test as the apps' hasPasswordLogin: an email sign-in method confirms with the password,
+  -- a Google- or Apple-only account with its email address (even if a password is stored).
+  if coalesce(v_user.encrypted_password, '') <> ''
+     and (coalesce(v_user.raw_app_meta_data -> 'providers' ? 'email', false)
+          or coalesce(v_user.raw_app_meta_data ->> 'provider' = 'email', false)
+          or exists (select 1 from auth.identities i where i.user_id = v_me and i.provider = 'email')) then
     v_ok := v_user.encrypted_password = crypt(coalesce(p_confirmation, ''), v_user.encrypted_password);
   else
     v_ok := lower(trim(coalesce(p_confirmation, ''))) = lower(coalesce(v_user.email, ''));

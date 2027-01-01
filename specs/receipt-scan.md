@@ -46,7 +46,8 @@ expense.
    tax and tip spread proportionally to item spend (or equally if chosen); leftover minor
    units go to the largest remainders, ties by turn (`add-expense.md` rule 18), so shares sum exactly; unassigned items are ignored.
 8. Result fills Add Expense: total, currency, custom split amounts, description = merchant,
-   category guessed from the merchant, and the photo to upload with the expense.
+   category guessed from the merchant, and the photo to upload with the expense. A "Charged to your
+   card" amount typed before the scan is cleared: it was for the old amount.
 
 ## Accessibility IDs
 `receipt_take_photo_button`, `receipt_choose_photo_button`, `receipt_enter_text_button`,

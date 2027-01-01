@@ -28,7 +28,7 @@ done
 $PSQL -d postgres -c "create database xpz" || exit 2
 $PSQL -d xpz -f $HERE/bootstrap.sql 2>&1 | grep -v -e wal_level -e 'HINT:  Set "wal_level"'
 # shellcheck disable=SC2086
-python3 $HERE/load_schema.py supabase/schema.sql $MIGS > "$DIR/schema_run.sql" || exit 2
+python3 $HERE/load_schema.py supabase/schema.sql $MIGS --data > "$DIR/schema_run.sql" || exit 2
 $PSQL -d xpz -f "$DIR/schema_run.sql" || { echo "schema.sql did not load"; exit 2; }
 
 fail=0

@@ -30,7 +30,7 @@ create table auth.users (
   deleted_at timestamptz,
   created_at timestamptz default now()
 );
-create table auth.identities (id uuid default gen_random_uuid() primary key, user_id uuid);
+create table auth.identities (id uuid default gen_random_uuid() primary key, user_id uuid, provider text);
 create table auth.mfa_factors (id uuid default gen_random_uuid() primary key, user_id uuid);
 create table auth.refresh_tokens (id bigserial primary key, user_id text);
 create table auth.sessions (id uuid default gen_random_uuid() primary key, user_id uuid);

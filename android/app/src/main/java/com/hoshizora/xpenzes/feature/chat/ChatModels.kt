@@ -130,6 +130,18 @@ object ChatMerge {
         return if (connected) pageNewestFirst.reversed().fold(list, ::upsert) else null
     }
 
+    /**
+     * The first page, merged into what realtime delivered while it loaded. An edit to a message older than a full
+     * page is dropped: keeping it would move the paging cursor past the messages in between.
+     */
+    fun firstPage(list: List<ChatMessage>, pageNewestFirst: List<ChatMessage>): List<ChatMessage> {
+        val oldest = pageNewestFirst.lastOrNull()?.takeIf { pageNewestFirst.size >= PAGE_SIZE }
+        return mergePage(if (oldest == null) list else list.filter { order.compare(it, oldest) >= 0 }, pageNewestFirst)
+    }
+
+    /** Before the oldest message shown, so it belongs to a page that isn't loaded yet. */
+    fun isOlderThanShown(list: List<ChatMessage>, m: ChatMessage): Boolean = list.firstOrNull()?.let { order.compare(m, it) < 0 } ?: false
+
     /** The keyset cursor: the oldest message id shown. */
     fun cursor(list: List<ChatMessage>): Long? = list.firstOrNull()?.id
 }

@@ -466,6 +466,8 @@ class ChatViewModelTest {
         online.tryEmit(true) // same state again
         assertEquals(3, api.sendLog.size)
         online.tryEmit(false); online.tryEmit(true)
+        assertEquals(3, api.sendLog.size) // once only: now it takes a tap
+        vm.retry(vm.state.value.pending.single().localId)
         assertEquals(listOf("one", "two", "three", "two"), api.sendLog)
         assertTrue(vm.state.value.pending.isEmpty())
     }
@@ -484,7 +486,35 @@ class ChatViewModelTest {
         assertTrue(vm.state.value.pending.isEmpty())
     }
 
+    @Test fun messagesGoOutOneAtATimeInOrder() {
+        val vm = vm()
+        val gate = CompletableDeferred<Unit>().also { api.sendGates += it }
+        vm.onText("one"); vm.submit(); vm.onText("two"); vm.submit()
+        assertEquals(listOf("one"), api.sendLog)
+        gate.complete(Unit)
+        assertEquals(listOf("one", "two"), api.sendLog)
+        assertEquals(1, api.maxSendInFlight)
+    }
+
     // Live
+
+    @Test fun anOldEditDuringTheFirstLoadDoesntSkipHistory() {
+        val page = (120L downTo 71L).map { msg(it, "bob") }
+        val merged = ChatMerge.firstPage(listOf(msg(5, "bob", edited = true), msg(90, "bob", body = "new", edited = true)), page)
+        assertEquals((71L..120L).toList(), merged.map { it.id })
+        assertEquals("new", merged.first { it.id == 90L }.body)
+    }
+
+    @Test fun changesToMessagesNotLoadedYetDontSkipHistory() {
+        seed(120)
+        val vm = vm()
+        live.onMessage(msg(5, "bob", body = "edited", edited = true))
+        live.onMessage(msg(6, "bob", deleted = true))
+        live.onMessage(msg(7, "bob"))
+        assertEquals((71L..120L).toList(), vm.state.value.messages.map { it.id })
+        vm.loadOlder()
+        assertEquals((21L..120L).toList(), vm.state.value.messages.map { it.id })
+    }
 
     @Test fun liveMessagesAppearAndAUnknownAuthorNameIsFetchedOnce() {
         api.names["zoe"] = "Zoe Park"

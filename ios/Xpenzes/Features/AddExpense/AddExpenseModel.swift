@@ -269,6 +269,7 @@ final class AddExpenseModel {
         }
         currency = scan.currency
         amountText = ExpenseMath.text(scan.total, scan.currency)
+        setCharged("") // typed for the old amount
         taxEnabled = false
         mode = .custom
         let shares = scan.shares.compactMap { k, v in UUID(uuidString: k).map { ($0, v) } }
@@ -587,6 +588,8 @@ final class AddExpenseModel {
     struct AlertMessage: Error, Equatable { let title: String; let message: String }
 
     func save(today: RatesToUSD, home: Currency) async {
+        // A second tap before the button turns off or the screen closes.
+        guard !isSaving, !saved, !savedWithNotice else { return }
         if let error = ExpenseMath.validate(description: description, amountText: amountText, involved: involvedInOrder,
                                             mode: mode, customAmounts: customByString, currency: currency,
                                             taxText: taxEnabled ? taxText : nil, percents: percentByString,

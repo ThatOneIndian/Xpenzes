@@ -18,10 +18,12 @@ Delete Account, and Sign Out.
 **Change password** (only for accounts with an email/password login; hide for Google-only)
 3. Checks in order (minimum length 8, as in legacy): current password entered → new password meets the minimum length →
    confirmation matches → new differs from current → current password is correct
-   (re-authenticate). Then update and go back.
+   (re-authenticate). Then update and go back. "Incorrect Password" only when the server says the
+   password is wrong; anything else (offline, too many attempts) shows its own message.
 
 **Delete account**
-4. Password accounts confirm with their password; Google-only accounts type their email.
+4. Accounts with an email sign-in method confirm with their password; Google- or Apple-only accounts type
+   their email, even if a password is stored for them (the server uses the same test, 2027-01-01).
 5. Final "are you sure" confirmation, then `delete_my_account(confirmation)`:
    `deleted` → sign out locally, go to Sign in, show "Account Deleted";
    `wrong_confirmation` → error, stay; `too_many_attempts` → "Please wait 15 minutes".
