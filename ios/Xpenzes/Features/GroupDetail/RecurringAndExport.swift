@@ -62,9 +62,9 @@ enum GroupCSV {
         return e.payers.map { "\(name($0.userID)) \(ExpenseMath.text($0.amount, e.currency))" }.joined(separator: " + ")
     }
 
-    static func fileName(group: String, date: Date = .now) -> String {
+    static func fileName(group: String, date: Date = .now, timeZone: TimeZone = .current) -> String {
         let safe = group.lowercased().replacing(/[^\p{L}\p{N}]+/, with: "-")
-        return "xpenzes-\(safe.isEmpty ? "group" : safe)-\(date.formatted(.iso8601.year().month().day())).csv"
+        return "xpenzes-\(safe.isEmpty ? "group" : safe)-\(date.formatted(Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day())).csv"
     }
 
     /// Writes the CSV to the caches folder and returns its URL for the share sheet.
@@ -141,6 +141,8 @@ enum RecurringAPI {
 /// The "Repeating" section on the group screen.
 struct RecurringSection: View {
     let groupID: UUID
+    /// The list loads again when this changes: removing a member stops their repeats (rule 2a).
+    let refreshKey: [String]
     @Binding var items: [RecurringExpense]
     @State private var toStop: RecurringExpense?
     @State private var error: String?
@@ -174,7 +176,7 @@ struct RecurringSection: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("recurring_list")
-        .task { await load() }
+        .task(id: refreshKey) { await load() }
         .confirmationDialog("Stop Repeating", isPresented: .constant(toStop != nil), titleVisibility: .visible, presenting: toStop) { item in
             Button("Stop", role: .destructive) { Task { await stop(item) } }
             Button("Cancel", role: .cancel) { toStop = nil }

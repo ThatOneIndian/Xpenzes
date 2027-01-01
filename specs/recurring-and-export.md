@@ -12,7 +12,7 @@ Legacy reference: `app/(app)/group/[id].tsx`, `utils/csv.ts`; server:
 2. A daily server job (06:00 UTC) creates the due expenses with the same splits, using a
    fresh FX rate when one from the last 3 days exists. The apps do nothing for this.
    2a. It stops when its payer or someone it charges is removed from the group (2027-01-02), as when they
-   leave (`leave-group.md` rule 3.3).
+   leave (`leave-group.md` rule 3.3), and the list on the open group screen updates.
 3. Group detail lists the group's recurring items. "Stop Repeating" confirms
    (`Stop adding "<desc>" every week|month? Past expenses stay.`) then deletes the row.
 

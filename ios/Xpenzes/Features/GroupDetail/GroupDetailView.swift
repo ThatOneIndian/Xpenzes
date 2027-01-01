@@ -241,7 +241,8 @@ struct GroupDetailView: View {
                     balancesSection(data)
                         .opacity(model.balancesUpdating ? 0.4 : 1)
                         .disabled(model.balancesUpdating)
-                    RecurringSection(groupID: model.groupID, items: $recurring)
+                    RecurringSection(groupID: model.groupID,
+                                     refreshKey: ["\(data.expenses.count)"] + data.members.map(\.userID.uuidString), items: $recurring)
                     expensesSection(data)
                 }
                 .padding(.horizontal, 20)

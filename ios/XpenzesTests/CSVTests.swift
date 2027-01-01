@@ -40,5 +40,7 @@ struct CSVFixtureTests {
         #expect(GroupCSV.build(expenses: [shared], members: [alex, sam], shares: []).contains(",Alex Kim 600 + Former member 400,1000,JPY,"))
         #expect(GroupCSV.fileName(group: "Tokyo Trip!", date: date).hasPrefix("xpenzes-tokyo-trip--"))
         #expect(GroupCSV.fileName(group: "京都旅行 2026", date: date).hasPrefix("xpenzes-京都旅行-2026-"))
+        // The phone's date, not UTC's: 23:30 UTC is the next morning in Tokyo.
+        #expect(GroupCSV.fileName(group: "Trip", date: date, timeZone: TimeZone(identifier: "Asia/Tokyo")!) == "xpenzes-trip-2026-11-18.csv")
     }
 }

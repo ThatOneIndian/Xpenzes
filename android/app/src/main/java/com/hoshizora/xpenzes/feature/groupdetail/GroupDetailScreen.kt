@@ -272,7 +272,7 @@ fun GroupDetailScreen(
                             if (d.debtorId == me || d.creditorId == me) settling = d else notInvolved = true
                         }
                     }
-                    item { RecurringSection(groupId, data.expenses.size) { recurring = it } }
+                    item { RecurringSection(groupId, data.expenses.size to data.members.map { it.userId }) { recurring = it } }
                     item { ExpenseFilters(state, vm) }
                     if (data.expenses.isEmpty()) item { Text(str(R.string.no_expenses_yet_add_the_first_one), color = XpenzesColors.textMuted) }
                     else if (state.visibleExpenses.isEmpty()) item { Text(str(R.string.no_expenses_match), color = XpenzesColors.textMuted) }
