@@ -7,6 +7,7 @@ struct GroupDetailView: View {
     @Environment(AppRouter.self) private var router
     @Environment(ChatUnreadStore.self) private var chatUnread
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: GroupDetailModel
     private let initialName: String?
 
@@ -91,7 +92,11 @@ struct GroupDetailView: View {
                 Task { await model.stopLive() }
                 finishDeletes()
             }
-            .onChange(of: scenePhase) { _, phase in if phase == .background { finishDeletes() } }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { finishDeletes() }
+                // What happened meanwhile never arrives live, the group being deleted included (rule 9).
+                if phase == .active, model.phase == .loaded { Task { await model.load() } }
+            }
             .refreshable {
                 await model.load()
                 await model.loadFriendLinks(me: me)
@@ -125,7 +130,7 @@ struct GroupDetailView: View {
                 }
                 Button("Cancel", role: .cancel) { memberToRemove = nil }
             } message: { member in
-                Text("Remove \(member.fullName) from the group?")
+                Text("Remove \(member.displayName) from the group?")
             }
             // The edit sheet shows its own: an alert can't open under a sheet.
             .alert("Something went wrong", isPresented: .constant(model.actionError != nil && !showEdit)) {
@@ -168,17 +173,17 @@ struct GroupDetailView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            if let data = model.data {
+            if let data = openData {
                 Button { export(data) } label: { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel("Export CSV")
                     .accessibilityIdentifier("export_csv_button")
             }
-            if model.data != nil {
+            if openData != nil {
                 Button { showActivity = true } label: { Image(systemName: "clock.arrow.circlepath") }
                     .accessibilityLabel("Activity")
                     .accessibilityIdentifier("group_activity_button")
             }
-            if model.data != nil, !isDirect {
+            if openData != nil, !isDirect {
                 Button { showInviteLink = true } label: { Image(systemName: "qrcode") }
                     .accessibilityLabel("Invite link")
                     .accessibilityIdentifier("invite_link_button")
@@ -195,7 +200,38 @@ struct GroupDetailView: View {
         }
     }
 
-    @ViewBuilder private var content: some View {
+    /// Nil once the group is gone: nothing in the toolbar works any more.
+    private var openData: GroupDetailData? { model.closed == nil ? model.data : nil }
+
+    /// Rule 9: nothing stays open over the notice.
+    private func closeSheets() {
+        selectedExpense = nil
+        expenseFromStats = nil
+        settling = nil
+        cardMember = nil
+        memberToRemove = nil
+        exportFile = nil
+        showInviteFriends = false
+        showInviteLink = false
+        showEdit = false
+        showActivity = false
+        showSummary = false
+        nothingToExport = false
+        notInvolved = false
+    }
+
+    private var content: some View {
+        Group {
+            if let closed = model.closed {
+                GroupGoneNotice(reason: closed, idPrefix: "group") { router.backToGroups() }
+            } else {
+                openContent
+            }
+        }
+        .onChange(of: model.closed) { closeSheets() }
+    }
+
+    @ViewBuilder private var openContent: some View {
         switch model.phase {
         case .loading:
             ProgressView().tint(Theme.Colors.accent)
@@ -214,25 +250,7 @@ struct GroupDetailView: View {
         ZStack(alignment: .bottomTrailing) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(title).font(Theme.display(30, .semibold)).foregroundStyle(Theme.Colors.text)
-                            .accessibilityIdentifier("group_title")
-                        Spacer()
-                        // specs/group-summary.md
-                        Button { showSummary = true } label: {
-                            Label("Stats", systemImage: "chart.pie")
-                                .font(Theme.body(Theme.FontSize.small, .medium))
-                        }
-                        .accessibilityIdentifier("group_summary_button")
-                        HStack(spacing: 6) {
-                            NavigationLink(value: GroupsRoute.chat(groupID: model.groupID, title: title)) {
-                                Label("Chat", systemImage: "bubble.left.and.bubble.right")
-                                    .font(Theme.body(Theme.FontSize.small, .medium))
-                            }
-                            .accessibilityIdentifier("group_chat_button")
-                            ChatUnreadBadge(count: chatUnread.count(for: model.groupID), id: "group_chat_unread_badge")
-                        }
-                    }
+                    header
                     if let description = data.info.description, !isDirect {
                         Text(description).font(Theme.body()).foregroundStyle(Theme.Colors.textMuted)
                     }
@@ -265,6 +283,55 @@ struct GroupDetailView: View {
             }
             .padding(20)
             .animation(.default, value: model.undoable)
+        }
+    }
+
+    // MARK: Header
+
+    /// At the accessibility text sizes the title gets its own line, with the buttons under it: side
+    /// by side there is no room for a word, and they broke letter by letter.
+    @ViewBuilder private var header: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 12) {
+                // Capped like the system's own large titles, so an ordinary word still fits on a line.
+                titleText.dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 20) { statsButton; chatButton }
+                    VStack(alignment: .leading, spacing: 12) { statsButton; chatButton }
+                }
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline) {
+                titleText
+                Spacer()
+                statsButton
+                chatButton
+            }
+        }
+    }
+
+    private var titleText: some View {
+        Text(title).font(Theme.display(30, .semibold)).foregroundStyle(Theme.Colors.text)
+            .accessibilityIdentifier("group_title")
+    }
+
+    /// specs/group-summary.md
+    private var statsButton: some View {
+        Button { showSummary = true } label: {
+            Label("Stats", systemImage: "chart.pie")
+                .font(Theme.body(Theme.FontSize.small, .medium))
+        }
+        .accessibilityIdentifier("group_summary_button")
+    }
+
+    private var chatButton: some View {
+        HStack(spacing: 6) {
+            NavigationLink(value: GroupsRoute.chat(groupID: model.groupID, title: title)) {
+                Label("Chat", systemImage: "bubble.left.and.bubble.right")
+                    .font(Theme.body(Theme.FontSize.small, .medium))
+            }
+            .accessibilityIdentifier("group_chat_button")
+            ChatUnreadBadge(count: chatUnread.count(for: model.groupID), id: "group_chat_unread_badge")
         }
     }
 
@@ -595,7 +662,7 @@ private struct ExpenseDetailSheet: View {
         VStack(spacing: 8) {
             ForEach(expense.payers, id: \.userID) { payer in
                 HStack {
-                    Text(payer.userID == me ? String(localized: "You", bundle: .ui) : members.first { $0.userID == payer.userID }?.fullName ?? String(localized: "Someone", bundle: .ui))
+                    Text(payer.userID == me ? String(localized: "You", bundle: .ui) : members.first { $0.userID == payer.userID }?.displayName ?? String(localized: "Someone", bundle: .ui))
                         .foregroundStyle(Theme.Colors.text)
                     Spacer()
                     Text(Money.format(payer.amount, expense.currency)).foregroundStyle(Theme.Colors.textMuted)
@@ -615,7 +682,7 @@ private struct ExpenseDetailSheet: View {
         let members = model.data?.people ?? []
         let category = ExpenseCategory.of(expense.isSettlement ? "settlement" : expense.category)
         let shares = (model.data?.shares ?? []).filter { $0.expenseID == expense.id && $0.amount > 0 }
-        let mainPayer = members.first { $0.userID == expense.paidBy }?.fullName ?? String(localized: "Unknown member", bundle: .ui)
+        let mainPayer = members.first { $0.userID == expense.paidBy }?.displayName ?? String(localized: "Unknown member", bundle: .ui)
         let payer = GroupDetailLogic.payerLabel(expense, mainPayer: mainPayer)
         let canManage = GroupDetailLogic.canManage(expense, me: me, owner: owner)
 
@@ -660,7 +727,7 @@ private struct ExpenseDetailSheet: View {
                         VStack(spacing: 8) {
                             ForEach(shares, id: \.userID) { share in
                                 HStack {
-                                    Text(share.userID == me ? String(localized: "You", bundle: .ui) : members.first { $0.userID == share.userID }?.fullName ?? String(localized: "Someone", bundle: .ui))
+                                    Text(share.userID == me ? String(localized: "You", bundle: .ui) : members.first { $0.userID == share.userID }?.displayName ?? String(localized: "Someone", bundle: .ui))
                                         .foregroundStyle(Theme.Colors.text)
                                     Spacer()
                                     Text(PendingLogic.amountText(share.amount, expense.currency, pending: expense.isPending))
@@ -726,6 +793,13 @@ private struct ExpenseDetailSheet: View {
                             if canManage {
                                 Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash").foregroundStyle(Theme.Colors.danger) }
                                     .accessibilityIdentifier("expense_delete_button")
+                                    // On the button itself, so it opens there and not at the top of the sheet.
+                                    .confirmationDialog("Delete this expense?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                                        Button("Delete", role: .destructive) {
+                                            dismiss()
+                                            model.deleteExpense(expense)
+                                        }
+                                    } message: { Text("You'll have a few seconds to undo.") }
                             }
                         }
                         .font(Theme.body(Theme.FontSize.body, .medium))
@@ -764,12 +838,6 @@ private struct ExpenseDetailSheet: View {
                                          Task { await model.load() }
                                      })
             }
-            .confirmationDialog("Delete this expense?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) {
-                    dismiss()
-                    model.deleteExpense(expense)
-                }
-            } message: { Text("You'll have a few seconds to undo.") }
         }
         .presentationDetents([.medium, .large])
     }
@@ -864,6 +932,9 @@ private struct InviteLinkSheet: View {
                     if isOwner {
                         Button(role: .destructive) { confirmReset = true } label: { Text("Reset link").foregroundStyle(Theme.Colors.danger) }
                             .accessibilityIdentifier("invite_reset_button")
+                            .confirmationDialog("Reset invite link?", isPresented: $confirmReset, titleVisibility: .visible) {
+                                Button("Reset", role: .destructive) { Task { await model.resetInvite(); copied = false } }
+                            } message: { Text("The current link and QR code will stop working.") }
                     }
                 } else {
                     Text("This group has no invite link.").foregroundStyle(Theme.Colors.textMuted)
@@ -876,9 +947,6 @@ private struct InviteLinkSheet: View {
             .navigationTitle("Invite link")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
-            .confirmationDialog("Reset invite link?", isPresented: $confirmReset, titleVisibility: .visible) {
-                Button("Reset", role: .destructive) { Task { await model.resetInvite(); copied = false } }
-            } message: { Text("The current link and QR code will stop working.") }
         }
     }
 }

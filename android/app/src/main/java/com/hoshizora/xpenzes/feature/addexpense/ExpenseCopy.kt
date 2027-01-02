@@ -38,8 +38,10 @@ object ExpenseCopy {
     /** Rule 2. The saved rate, receipt photo and repeat aren't copied. */
     fun fill(state: AddExpenseUiState, source: Source, me: String?): AddExpenseUiState {
         val currency = source.currency
-        val form = form(source.paidBy, source.shares.map { (id, amount) -> id to amount.movePointRight(currency.decimals).toLong() }, state.memberIds, me)
-        val payers = source.payers.takeIf { p -> keepsPayers(p.map { it.userId }, state.memberIds) }.orEmpty()
+        // Rule 3: a deleted account counts as someone who left.
+        val active = state.members.filterNot { it.isDeletedUser }.map { it.id }
+        val form = form(source.paidBy, source.shares.map { (id, amount) -> id to amount.movePointRight(currency.decimals).toLong() }, active, me)
+        val payers = source.payers.takeIf { p -> keepsPayers(p.map { it.userId }, active) }.orEmpty()
         return state.copy(
             description = source.description, amount = ExpenseMath.text(source.amount, currency), currency = currency,
             paidBy = form.payer, category = source.category, categoryPicked = true,

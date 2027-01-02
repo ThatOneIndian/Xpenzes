@@ -1,5 +1,6 @@
 package com.hoshizora.xpenzes.feature.chat
 
+import com.hoshizora.xpenzes.feature.groups.GroupGone
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.mockk.every
 import io.mockk.mockk
@@ -148,7 +149,7 @@ class ChatViewModelTest {
         vm.onResume(); vm.onText("half typed")
         api.inDeletedList = true
         live.onEnded()
-        assertEquals(ChatClosed.Deleted, vm.state.value.closed)
+        assertEquals(GroupGone.Deleted, vm.state.value.closed)
         assertEquals("", vm.state.value.text)
         vm.onText("more"); vm.submit()
         assertTrue(api.sendLog.isEmpty())
@@ -161,7 +162,7 @@ class ChatViewModelTest {
         val vm = vm()
         api.gone = noAccess()
         vm.onText("hello?"); vm.submit()
-        assertEquals(ChatClosed.NoAccess, vm.state.value.closed)
+        assertEquals(GroupGone.NoAccess, vm.state.value.closed)
         assertTrue(vm.state.value.pending.isEmpty())
     }
 
@@ -169,13 +170,13 @@ class ChatViewModelTest {
         val vm = vm()
         api.gone = noAccess(); api.inDeletedList = true
         vm.onText("hello?"); vm.submit()
-        assertEquals(ChatClosed.Deleted, vm.state.value.closed)
+        assertEquals(GroupGone.Deleted, vm.state.value.closed)
     }
 
     @Test fun beingRemovedIsNotCalledADeletion() {
         val vm = vm()
         live.onEnded()
-        assertEquals(ChatClosed.NoAccess, vm.state.value.closed)
+        assertEquals(GroupGone.NoAccess, vm.state.value.closed)
     }
 
     @Test fun theHeartbeatNoticesAMissedDeletion() {
@@ -184,7 +185,7 @@ class ChatViewModelTest {
         api.gone = noAccess()
         assertNull(vm.state.value.closed)
         scheduler.advanceTimeBy(30_001); scheduler.runCurrent()
-        assertEquals(ChatClosed.NoAccess, vm.state.value.closed)
+        assertEquals(GroupGone.NoAccess, vm.state.value.closed)
         val beats = api.opens.size
         scheduler.advanceTimeBy(60_000); scheduler.runCurrent()
         assertEquals(beats, api.opens.size)
@@ -193,7 +194,7 @@ class ChatViewModelTest {
     @Test fun openingTheChatOfAGoneGroupSaysSoInsteadOfOfferingRetry() {
         api.gone = noAccess()
         val vm = vm()
-        assertEquals(ChatClosed.NoAccess, vm.state.value.closed)
+        assertEquals(GroupGone.NoAccess, vm.state.value.closed)
         assertFalse(vm.state.value.phase == ChatUiState.Phase.Error)
     }
 

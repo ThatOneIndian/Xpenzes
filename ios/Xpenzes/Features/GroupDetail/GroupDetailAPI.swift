@@ -17,6 +17,11 @@ enum MemberName {
         if fullName == "Deleted user" { return String(localized: "Deleted user", bundle: .ui) }
         return fullName?.nilIfBlank?.split(separator: " ").first.map(String.init)
     }
+
+    /// The whole name, with a deleted account's translated.
+    static func full(_ fullName: String) -> String {
+        fullName == "Deleted user" ? String(localized: "Deleted user", bundle: .ui) : fullName
+    }
 }
 
 struct GroupMember: Identifiable, Equatable, Sendable {
@@ -24,6 +29,8 @@ struct GroupMember: Identifiable, Equatable, Sendable {
     let id: Int
     let userID: UUID
     let fullName: String
+    /// The whole name to show; a deleted account's is translated.
+    var displayName: String { MemberName.full(fullName) }
     var firstName: String { MemberName.first(fullName) ?? String(localized: "Someone", bundle: .ui) }
 }
 
@@ -96,6 +103,9 @@ enum MemberFriendState: Equatable, Sendable {
 }
 
 enum GroupDetailAPI {
+    /// The server shows me no such group: it was deleted, or I'm not in it.
+    struct NotVisible: Error {}
+
     /// One `expenses` row of the group detail select.
     struct ExpenseRow: Decodable {
         struct CommentCount: Decodable { let count: Int }
@@ -152,8 +162,8 @@ enum GroupDetailAPI {
             let profiles: Profile?
         }
         let client = Backend.client
-        async let info: InfoRow = client.from("groups")
-            .select("name, description, created_by, is_direct, invite_code").eq("id", value: groupID).single()
+        async let info: [InfoRow] = client.from("groups")
+            .select("name, description, created_by, is_direct, invite_code").eq("id", value: groupID)
             .execute().value
         async let members: [MemberRow] = client.from("group_members")
             .select("id, user_id, profiles(full_name)").eq("group_id", value: groupID).eq("status", value: "accepted")
@@ -168,7 +178,7 @@ enum GroupDetailAPI {
         }
         async let debts = BalancesAPI.pairDebts(groupIDs: [groupID])
 
-        let infoRow = try await info
+        guard let infoRow = try await info.first else { throw NotVisible() }
         var data = GroupDetailData(info: GroupInfo(
             id: groupID, name: infoRow.name?.nilIfBlank ?? String(localized: "Unnamed Group", bundle: .ui), description: infoRow.description?.nilIfBlank,
             createdBy: infoRow.created_by, isDirect: infoRow.is_direct, inviteCode: infoRow.invite_code))

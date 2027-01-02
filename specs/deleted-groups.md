@@ -22,8 +22,8 @@ everyone at once, waits 31 days in a "Recently deleted" list, and is then gone f
 1. **Deleting** stays the owner's (`group-detail.md` rule 3), with the confirmation above. Direct
    (1:1) groups can't be deleted, in the apps as before and now on the server too.
 2. **Gone at once, for everyone**, the owner included: lists, balances and Home totals, expenses,
-   chat, photos, activity, pushes and notifications about it. An open chat closes
-   (`group-chat.md` rule 20). Its invite link says it is invalid, and nobody can be added.
+   chat, photos, activity, pushes and notifications about it. An open chat or group
+   screen closes (`group-chat.md` rule 20, `group-detail.md` rule 9). Its invite link says it is invalid, and nobody can be added.
 3. **The list** shows the groups I was an accepted member of when they were deleted. People who had
    only been invited don't see it. "N days left" counts the started day: 31 right after deleting, 1
    on the last day; the server counts. The "Deleted by" line is left out when that person's name is

@@ -7,8 +7,8 @@ import Supabase
 final class ChatModel {
     enum Phase: Equatable { case loading, loaded, failed }
     enum OlderState: Equatable { case idle, loading, failed }
-    /// Why the chat closed (rule 20): the group is known to be deleted, or it is that or I'm out of it.
-    enum Closed: Equatable { case deleted, noAccess }
+    /// Why the chat closed (rule 20).
+    typealias Closed = GroupGone
 
     let groupID: UUID
     let me: UUID

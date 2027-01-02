@@ -344,7 +344,7 @@ fun SettleUpSheet(debt: PairDebt, groupId: String, groupName: String, data: Grou
                     var expenseId: Long?
                     try {
                         expenseId = SettleApi.settle(groupId, debt, value, rates.rate(currency),
-                            member(debt.debtorId)?.fullName ?: str(R.string.someone), member(debt.creditorId)?.fullName ?: str(R.string.someone))
+                            member(debt.debtorId)?.displayName ?: str(R.string.someone), member(debt.creditorId)?.displayName ?: str(R.string.someone))
                     } catch (e: Throwable) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
                         alert = str(R.string.settlement_failed) to AuthApiError.from(e).userMessage // keep the sheet open to retry

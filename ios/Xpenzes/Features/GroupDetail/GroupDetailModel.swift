@@ -13,6 +13,12 @@ final class GroupDetailModel {
     /// Without expenses whose delete is waiting or done (specs/undo-delete.md).
     var data: GroupDetailData? { loaded?.hiding(deletes.hidden) }
     private let deletes: ExpenseDeleteQueue
+    /// Rule 9: set once the group is deleted or I'm out of it; the screen then shows only a notice.
+    private(set) var closed: GroupGone?
+    /// I'm deleting or leaving it from here, which goes back to Groups without the notice.
+    private var goingOnPurpose = false
+    private let fetch: @Sendable (UUID) async throws -> GroupDetailData
+    private let wasDeleted: @Sendable (UUID) async throws -> Bool
     var query = ""
     var categoryFilter: String?
     /// Shown as an alert.
@@ -26,7 +32,13 @@ final class GroupDetailModel {
     private var channel: RealtimeChannelV2?
     private var listeners: [Task<Void, Never>] = []
 
-    init(groupID: UUID, deletes: ExpenseDeleteQueue? = nil) {
+    init(groupID: UUID, deletes: ExpenseDeleteQueue? = nil,
+         fetch: @escaping @Sendable (UUID) async throws -> GroupDetailData = { try await GroupDetailAPI.load(groupID: $0) },
+         wasDeleted: @escaping @Sendable (UUID) async throws -> Bool = { id in
+             try await DeletedGroupsAPI.list().contains { $0.id == id }
+         }) {
+        self.fetch = fetch
+        self.wasDeleted = wasDeleted
         self.groupID = groupID
         self.deletes = deletes ?? .shared
     }
@@ -36,22 +48,44 @@ final class GroupDetailModel {
     }
 
     func load() async {
+        guard closed == nil else { return }
         async let archived: Void = loadArchived() // alongside, so the group doesn't wait for it
         await loadGroup()
         await archived
     }
 
-    private func loadGroup() async {
+    func loadGroup() async {
         do {
-            let fresh = try await GroupDetailAPI.load(groupID: groupID)
+            let fresh = try await fetch(groupID)
             loaded = fresh
             // undo-delete.md rule 8: already gone on the server.
             if let undoable, !fresh.expenses.contains(where: { $0.id == undoable.expenseID }) { deletes.dropWaiting() }
             phase = .loaded
         } catch is CancellationError {
             return
+        } catch is GroupDetailAPI.NotVisible {
+            await closeIfGone()
         } catch {
-            if phase != .loaded { phase = .failed(AuthAPIError.from(error).userMessage) }
+            loadFailed(error)
+        }
+    }
+
+    private func loadFailed(_ error: Error) {
+        if phase != .loaded { phase = .failed(AuthAPIError.from(error).userMessage) }
+    }
+
+    /// Rule 9. An expired sign-in sees no groups either, so the notice waits for the list of deleted
+    /// groups, which only answers when I'm signed in.
+    private func closeIfGone() async {
+        do {
+            let reason: GroupGone = try await wasDeleted(groupID) ? .deleted : .noAccess
+            guard !goingOnPurpose else { return }
+            if undoable != nil { deletes.dropWaiting() } // nothing left to delete it from
+            actionError = nil
+            leaveBlocker = nil
+            closed = reason
+        } catch {
+            loadFailed(error)
         }
     }
 
@@ -80,6 +114,8 @@ final class GroupDetailModel {
         let commentDeletes = channel.postgresChange(DeleteAction.self, table: "expense_comments")
         let members = channel.postgresChange(AnyAction.self, table: "group_members",
                                              filter: .eq("group_id", value: groupID.uuidString.lowercased()))
+        // Only the deleted row's id arrives, and it can't be filtered: someone left, or the group is gone.
+        let memberDeletes = channel.postgresChange(DeleteAction.self, table: "group_members")
         self.channel = channel
         listeners = [
             Task { [weak self] in for await _ in expenses { self?.refreshSoon() } },
@@ -91,6 +127,13 @@ final class GroupDetailModel {
                 }
             },
             Task { [weak self] in for await _ in members { self?.refreshSoon() } },
+            Task { [weak self] in
+                for await action in memberDeletes {
+                    guard let self else { return }
+                    let id = action.oldRecord["id"]?.intValue
+                    if let id, self.loaded?.members.contains(where: { $0.id == id }) == true { self.refreshSoon() }
+                }
+            },
             Task { [weak self] in for await _ in comments { self?.refreshSoon() } },
             // Under RLS the old record has only the comment id; any delete we can see may change a count.
             Task { [weak self] in for await _ in commentDeletes { self?.refreshSoon() } },
@@ -195,7 +238,9 @@ final class GroupDetailModel {
     /// Rule 3. Its pin and draft stay on the phone for a restore (deleted-groups.md rule 4).
     func deleteGroup() async -> Bool {
         await finishDeletes()
-        return await perform { try await GroupDetailAPI.deleteGroup(id: groupID) }
+        goingOnPurpose = true
+        goingOnPurpose = await perform { try await GroupDetailAPI.deleteGroup(id: groupID) }
+        return goingOnPurpose
     }
 
     private func forgetGroupLocally(userID: UUID?) {
@@ -247,6 +292,7 @@ final class GroupDetailModel {
         leaving = true
         defer { leaving = false }
         await finishDeletes()
+        goingOnPurpose = true
         do {
             switch try await LeaveGroupAPI.leave(groupID: groupID) {
             case .left:
@@ -260,6 +306,7 @@ final class GroupDetailModel {
         } catch {
             actionError = AuthAPIError.from(error).userMessage
         }
+        goingOnPurpose = false
         await load()
         return false
     }

@@ -56,6 +56,8 @@ enum AddExpenseAPI {
     struct Member: Identifiable, Equatable, Sendable {
         let id: UUID
         let fullName: String
+        var displayName: String { MemberName.full(fullName) }
+        var isDeletedUser: Bool { fullName == "Deleted user" }
     }
 
     struct Existing: Sendable {
@@ -435,7 +437,7 @@ final class AddExpenseModel {
                 applyCopy(of: source, me: me)
             } else {
                 paidBy = me ?? members.first?.id
-                involved = Set(members.map(\.id))
+                involved = Self.startingInvolved(members)
                 let draft = ExpenseDraft.load(groupID)
                 if let draft { restore(draft) }
                 let draftCurrency = draft.flatMap {
@@ -449,6 +451,11 @@ final class AddExpenseModel {
             alert = (String(localized: "Error", bundle: .ui), AuthAPIError.from(error).userMessage)
             isLoading = false
         }
+    }
+
+    /// Rule 19: everyone but deleted accounts, who can still be ticked.
+    static func startingInvolved(_ members: [AddExpenseAPI.Member]) -> Set<UUID> {
+        Set(members.filter { !$0.isDeletedUser }.map(\.id))
     }
 
     func apply(_ e: AddExpenseAPI.Existing) {
@@ -486,10 +493,12 @@ final class AddExpenseModel {
     /// and `draftReady` stays off so the group's own draft is left alone (rule 5).
     func applyCopy(of e: AddExpenseAPI.Existing, me: UUID?) {
         let factor = ExpenseMath.unitFactor(e.currency)
+        // Rule 3: a deleted account counts as someone who left.
+        let active = members.filter { !$0.isDeletedUser }.map(\.id.uuidString)
         let form = ExpenseCopy.form(
             payer: e.paidBy?.uuidString,
             shares: e.shares.map { ($0.userID.uuidString, NSDecimalNumber(decimal: $0.amount * factor).intValue) },
-            members: memberOrder, me: me?.uuidString)
+            members: active, me: me?.uuidString)
         isCategoryPicked = true // before the description, so it isn't guessed from it
         category = e.category ?? "general"
         description = e.description
@@ -502,7 +511,7 @@ final class AddExpenseModel {
             UUID(uuidString: id).map { ($0, ExpenseMath.text(ExpenseMath.decimal(units: units, currency: e.currency), e.currency)) }
         })
         isPending = e.isPending
-        if ExpenseCopy.keepsPayers(e.payers.map(\.userID.uuidString), members: memberOrder) {
+        if ExpenseCopy.keepsPayers(e.payers.map(\.userID.uuidString), members: active) {
             severalPayers = true
             payerAmounts = Dictionary(uniqueKeysWithValues: e.payers.map { ($0.userID, ExpenseMath.text($0.amount, e.currency)) })
         }

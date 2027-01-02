@@ -369,17 +369,17 @@ struct DeleteAccountView: View {
                 }
                 .disabled(deleting)
                 .accessibilityIdentifier("delete_account_submit")
+                .confirmationDialog("Delete your account?", isPresented: $askFinal, titleVisibility: .visible) {
+                    Button("Delete account", role: .destructive) { Task { await confirmed(hasPassword: hasPassword, asksApple: asksApple) } }
+                } message: { Text("This is permanent.") }
+                .confirmationDialog("Delete without Apple?", isPresented: $askWithoutApple, titleVisibility: .visible) {
+                    Button("Delete account", role: .destructive) { Task { await delete(hasPassword: hasPassword, appleCode: nil) } }
+                } message: { Text("Apple didn't confirm. You can still delete your account, but Xpenzes stays listed in your Apple Account until you remove it at account.apple.com.") }
             }
             .padding(20)
         }
         .screenBackground()
         .navigationTitle("Delete account")
-        .confirmationDialog("Delete your account?", isPresented: $askFinal, titleVisibility: .visible) {
-            Button("Delete account", role: .destructive) { Task { await confirmed(hasPassword: hasPassword, asksApple: asksApple) } }
-        } message: { Text("This is permanent.") }
-        .confirmationDialog("Delete without Apple?", isPresented: $askWithoutApple, titleVisibility: .visible) {
-            Button("Delete account", role: .destructive) { Task { await delete(hasPassword: hasPassword, appleCode: nil) } }
-        } message: { Text("Apple didn't confirm. You can still delete your account, but Xpenzes stays listed in your Apple Account until you remove it at account.apple.com.") }
         .alert(alert?.title ?? "", isPresented: .constant(alert != nil)) { Button("OK") { alert = nil } } message: { Text(alert?.message ?? "") }
     }
 

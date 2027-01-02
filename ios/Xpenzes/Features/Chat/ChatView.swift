@@ -63,7 +63,7 @@ struct ChatView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let closed = model.closed { closedNotice(closed) } else { content }
+            if let closed = model.closed { GroupGoneNotice(reason: closed, idPrefix: "chat") { router.groupsPath = [] } } else { content }
             if model.phase != .failed, model.closed == nil {
                 if !model.isOnline {
                     Text("You're offline. Messages will send when you're back online.")
@@ -161,20 +161,6 @@ struct ChatView: View {
     }
 
     // MARK: States
-
-    private func closedNotice(_ reason: ChatModel.Closed) -> some View {
-        VStack(spacing: 16) {
-            (reason == .deleted ? Text("This group was deleted.") : Text("This group was deleted, or you're no longer in it."))
-                .font(Theme.body()).foregroundStyle(Theme.Colors.text)
-                .multilineTextAlignment(.center)
-                .accessibilityIdentifier("chat_closed")
-            Button("Back to groups") { router.groupsPath = [] }
-                .font(Theme.body(Theme.FontSize.body, .medium))
-                .accessibilityIdentifier("chat_closed_back")
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
 
     @ViewBuilder private var content: some View {
         switch model.phase {

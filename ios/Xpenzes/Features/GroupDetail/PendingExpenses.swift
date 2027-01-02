@@ -214,7 +214,7 @@ struct FinalizeExpenseSheet: View {
 
     private func name(_ id: UUID) -> String {
         id == me ? String(localized: "You", bundle: .ui)
-            : members.first { $0.userID == id }?.fullName ?? String(localized: "Someone", bundle: .ui)
+            : members.first { $0.userID == id }?.displayName ?? String(localized: "Someone", bundle: .ui)
     }
 
     var body: some View {

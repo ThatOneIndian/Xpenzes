@@ -204,7 +204,7 @@ struct SettleUpSheet: View {
     @State private var payModel = PayOptionsModel()
 
     private var members: [GroupMember] { model.data?.members ?? [] }
-    private func fullName(_ id: UUID) -> String { members.first { $0.userID == id }?.fullName ?? String(localized: "Someone", bundle: .ui) }
+    private func fullName(_ id: UUID) -> String { members.first { $0.userID == id }?.displayName ?? String(localized: "Someone", bundle: .ui) }
     private func firstName(_ id: UUID) -> String { members.first { $0.userID == id }?.firstName ?? String(localized: "Someone", bundle: .ui) }
     private var currency: Currency { debt.amountCurrency }
 

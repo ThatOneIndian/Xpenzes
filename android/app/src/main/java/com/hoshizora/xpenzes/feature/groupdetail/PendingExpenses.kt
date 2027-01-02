@@ -232,7 +232,7 @@ fun FinalizeSheet(
     }
     val home = prefs.homeCurrency
     val currency = form.currency
-    fun name(id: String) = if (id == me) str(R.string.you) else data.members.firstOrNull { it.userId == id }?.fullName ?: str(R.string.someone)
+    fun name(id: String) = if (id == me) str(R.string.you) else data.members.firstOrNull { it.userId == id }?.displayName ?: str(R.string.someone)
 
     fun save() {
         form.validationError()?.let { alert = it.title to it.message; return }

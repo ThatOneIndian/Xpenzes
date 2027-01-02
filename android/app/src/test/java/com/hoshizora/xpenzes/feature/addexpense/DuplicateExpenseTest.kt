@@ -61,6 +61,16 @@ class DuplicateExpenseTest {
         assertFalse(s.taxEnabled || s.pending || s.chargedEdited)
     }
 
+    /** Rules 3-4: a deleted account counts as someone who left; add-expense.md rule 19. */
+    @Test fun deletedAccountsStartUnticked() {
+        val group = listOf(ExpenseMember("a", "A"), ExpenseMember("b", "Deleted user"), ExpenseMember("c", "C"))
+        assertEquals(setOf("a", "c"), group.startingInvolved())
+        val s = ExpenseCopy.fill(AddExpenseUiState(members = group),
+            source("9", Currency.USD, listOf("a" to "3", "b" to "3", "c" to "3")), me = "a")
+        assertEquals(setOf("a", "c"), s.involved)
+        assertEquals("a", s.paidBy)
+    }
+
     /** expense-notes.md rule 11. */
     @Test fun copiesTheNote() {
         val original = source("10", Currency.USD, listOf("a" to "5", "b" to "5"))
