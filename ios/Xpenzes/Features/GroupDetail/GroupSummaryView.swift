@@ -17,6 +17,7 @@ struct GroupSummarySheet: View {
     @State private var customRange: ClosedRange<Date>?
     @State private var showShare = false
     @State private var showCompare = false
+    @State private var showParts = false
 
     var body: some View {
         NavigationStack {
@@ -74,6 +75,19 @@ struct GroupSummarySheet: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if summary.count > 0 {
+                SummaryPartsSection(
+                    isOpen: $showParts,
+                    parts: showParts ? SpendingSummary.parts(
+                        expenses: data.expenses, shares: data.shares, me: me,
+                        since: range.since, until: range.until, scale: home.decimals, toHome: toHome) : [],
+                    total: summary.total, mine: summary.people.first { $0.id == me && !$0.isFormer }, currency: home,
+                    name: { name($0, members: data.members) }
+                ) { id in
+                    onOpenExpense(id)
+                    dismiss()
+                }
+            }
         }
 
         if summary.count > 0 {
@@ -215,6 +229,109 @@ struct GroupSummarySheet: View {
     private func name(_ id: UUID, members: [GroupMember]) -> String {
         if id == me { return String(localized: "You", bundle: .ui) }
         return members.first { $0.userID == id }?.firstName ?? String(localized: "Former member", bundle: .ui)
+    }
+}
+
+/// Rule 31, "How is this calculated?": the expenses behind the total, and the totals they add up to.
+private struct SummaryPartsSection: View {
+    @Binding var isOpen: Bool
+    /// Empty while closed.
+    let parts: [SpendingSummary.Part]
+    let total: Decimal
+    /// Nil when I'm not a member: no shares then.
+    let mine: SpendingSummary.Person?
+    let currency: Currency
+    let name: (UUID) -> String
+    let onOpenExpense: (Int) -> Void
+    @State private var limit = 20
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button { isOpen.toggle() } label: {
+                HStack {
+                    Text("How is this calculated?").font(Theme.body(Theme.FontSize.small, .medium))
+                    Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.caption)
+                }
+                .foregroundStyle(Theme.Colors.accent)
+            }
+            .accessibilityIdentifier("stats_parts_toggle")
+            if isOpen { list }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var list: some View {
+        caption("Every expense in this total, newest first. Other currencies are converted to \(currency.code).")
+        VStack(spacing: 0) {
+            ForEach(parts.prefix(limit)) { part in
+                Button { onOpenExpense(part.id) } label: { row(part) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("stats_part_\(part.id)")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("stats_parts_list")
+        if parts.count > limit {
+            Button("Show more") { limit += 50 }
+                .font(Theme.body(Theme.FontSize.small, .medium)).foregroundStyle(Theme.Colors.accent)
+                .accessibilityIdentifier("stats_parts_more")
+        }
+        Divider().overlay(Theme.Colors.border)
+        sum("Total spent", total, id: "stats_parts_total")
+        if let mine {
+            sum("Your share", mine.share, id: "stats_parts_share")
+            sum("You paid", mine.paid, id: "stats_parts_paid")
+        }
+        if listDiffers {
+            caption("Amounts are rounded, so the list can differ slightly from the totals.")
+                .accessibilityIdentifier("stats_parts_rounding")
+        }
+    }
+
+    /// Rule 32.
+    private var listDiffers: Bool {
+        if parts.map(\.amount).reduce(0, +) != total { return true }
+        guard let mine else { return false }
+        return parts.map(\.share).reduce(0, +) != mine.share
+    }
+
+    private func row(_ part: SpendingSummary.Part) -> some View {
+        let expense = part.expense
+        let payers = expense.paidAmounts.isEmpty ? String(localized: "Someone", bundle: .ui)
+            : StatsText.names(expense.paidAmounts.map(\.userID), name)
+        return HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(expense.description).font(Theme.body(Theme.FontSize.small, .medium)).foregroundStyle(Theme.Colors.text).lineLimit(2)
+                Text("\(StatsText.date(expense.createdAt)) · \(payers) paid")
+                if expense.currency != currency { Text(verbatim: Money.format(expense.amount, expense.currency)) }
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(verbatim: Money.format(part.amount, currency)).font(Theme.body(Theme.FontSize.small, .semibold)).foregroundStyle(Theme.Colors.text)
+                if mine != nil { Text("Your share \(Money.format(part.share, currency))") }
+            }
+            .multilineTextAlignment(.trailing)
+        }
+        .font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private func sum(_ label: LocalizedStringKey, _ amount: Decimal, id: String) -> some View {
+        HStack {
+            Text(label)
+            Spacer()
+            Text(verbatim: Money.format(amount, currency)).fontWeight(.semibold)
+        }
+        .font(Theme.body(Theme.FontSize.small)).foregroundStyle(Theme.Colors.text)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
+    }
+
+    private func caption(_ text: LocalizedStringKey) -> some View {
+        Text(text).font(Theme.body(Theme.FontSize.caption)).foregroundStyle(Theme.Colors.textMuted)
     }
 }
 

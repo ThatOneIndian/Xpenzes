@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,6 +74,9 @@ data class SpendingSummary(
         /** Rounded paid − rounded share (rule 4.3). */
         val net: BigDecimal get() = paid - share
     }
+
+    /** One line of "How is this calculated?" (rule 31): a counted expense and my part of it. */
+    data class Part(val expense: GroupExpense, val amount: BigDecimal, val share: BigDecimal)
 
     data class CategoryRow(val id: String, val amount: BigDecimal)
 
@@ -145,6 +149,23 @@ data class SpendingSummary(
 
             return SpendingSummary(round(total), counted.size, pendingCount, people, categories)
         }
+
+        /** Rule 31: the counted expenses, newest first, each rounded on its own. */
+        fun parts(
+            expenses: List<GroupExpense>,
+            shares: List<ExpenseShare>,
+            me: String?,
+            since: Instant?,
+            scale: Int,
+            until: Instant? = null,
+            toHome: (GroupExpense, BigDecimal) -> BigDecimal,
+        ): List<Part> {
+            fun round(v: BigDecimal) = v.setScale(scale, RoundingMode.HALF_UP)
+            val mine = shares.filter { it.userId == me }.groupBy { it.expenseId }
+            return expenses.filter { isCounted(it, since, until) }
+                .sortedWith(compareByDescending<GroupExpense> { it.createdAt }.thenByDescending { it.id })
+                .map { e -> Part(e, round(toHome(e, e.amount)), round(toHome(e, mine[e.id].orEmpty().sumOf { it.amount }))) }
+        }
     }
 }
 
@@ -180,6 +201,7 @@ fun GroupSummarySheet(
     }
     var sharing by rememberSaveable { mutableStateOf(false) }
     var comparing by rememberSaveable { mutableStateOf(false) }
+    var showParts by rememberSaveable { mutableStateOf(false) }
     val nameOf = { id: String ->
         if (id == me) str(R.string.you)
         else data.members.firstOrNull { it.userId == id }?.firstName ?: str(R.string.former_member)
@@ -239,6 +261,20 @@ fun GroupSummarySheet(
                     else str(R.string.n_pending_expenses_arent_counted_yet, summary.pendingCount),
                     color = XpenzesColors.warning, style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("summary_pending_note"),
                 )
+                if (summary.count > 0) {
+                    TextButton(onClick = { showParts = !showParts }, contentPadding = PaddingValues(0.dp), modifier = Modifier.testTag("stats_parts_toggle")) {
+                        Text(str(R.string.how_is_this_calculated) + if (showParts) " ▴" else " ▾", color = XpenzesColors.accent,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (showParts) {
+                        val parts = remember(data, me, home, converter, since, until) {
+                            SpendingSummary.parts(data.expenses, data.shares, me, since, home.decimals, until) { e, amount ->
+                                converter.value(amount, e.currency, e.rateToUsd)
+                            }
+                        }
+                        SummaryParts(parts, summary.total, mine, home, nameOf, onOpenExpense)
+                    }
+                }
             }
 
             if (summary.count > 0) {

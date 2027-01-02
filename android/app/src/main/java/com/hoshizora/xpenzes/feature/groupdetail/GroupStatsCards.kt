@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
@@ -24,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,6 +55,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -98,6 +102,59 @@ internal fun StatsHighlights(stats: GroupStats, expenses: List<GroupExpense>, ho
                 }
             }
         }
+    }
+}
+
+/** Rule 31, "How is this calculated?": the expenses behind the total, and the totals they add up to. */
+@Composable
+internal fun SummaryParts(
+    parts: List<SpendingSummary.Part>, total: BigDecimal,
+    /** Null when I'm not a member: no shares then. */
+    mine: SpendingSummary.Person?,
+    home: Currency, nameOf: (String) -> String, onOpenExpense: (Long) -> Unit,
+) {
+    var limit by rememberSaveable { mutableIntStateOf(20) }
+    val small = MaterialTheme.typography.labelSmall
+    Text(str(R.string.every_expense_in_this_total_newest_first_other_currencies_ar, home.code), color = XpenzesColors.textMuted, style = small)
+    Column(Modifier.testTag("stats_parts_list")) {
+        parts.take(limit).forEach { part ->
+            val e = part.expense
+            val payers = if (e.paidAmounts.isEmpty()) str(R.string.someone) else names(e.paidAmounts.map { it.userId }, nameOf)
+            val date = dateFormatter().format(e.createdAt.atZone(ZoneId.systemDefault()))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()
+                .clickable { onOpenExpense(e.id) }.heightIn(min = 48.dp).padding(vertical = 8.dp).testTag("stats_part_${e.id}")) {
+                Column(Modifier.weight(1f)) {
+                    Text(e.description, color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(str(R.string.n_n2_paid, date, payers), color = XpenzesColors.textMuted, style = small)
+                    if (e.currency != home) Text(Money.format(e.amount, e.currency), color = XpenzesColors.textMuted, style = small)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(Money.format(part.amount, home), color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    if (mine != null) Text(str(R.string.your_share_n, Money.format(part.share, home)), color = XpenzesColors.textMuted, style = small)
+                }
+            }
+        }
+    }
+    if (parts.size > limit) TextButton(onClick = { limit += 50 }, contentPadding = PaddingValues(0.dp), modifier = Modifier.testTag("stats_parts_more")) {
+        Text(str(R.string.show_more), color = XpenzesColors.accent, style = MaterialTheme.typography.bodySmall)
+    }
+    HorizontalDivider(color = XpenzesColors.border)
+    PartsSum(R.string.total_spent, total, home, "stats_parts_total")
+    if (mine != null) {
+        PartsSum(R.string.your_share, mine.share, home, "stats_parts_share")
+        PartsSum(R.string.you_paid, mine.paid, home, "stats_parts_paid")
+    }
+    // Rule 32.
+    val differs = parts.sumOf { it.amount }.compareTo(total) != 0 || (mine != null && parts.sumOf { it.share }.compareTo(mine.share) != 0)
+    if (differs) Text(str(R.string.amounts_are_rounded_so_the_list_can_differ_slightly_from_the), color = XpenzesColors.textMuted, style = small, modifier = Modifier.testTag("stats_parts_rounding"))
+}
+
+@Composable
+private fun PartsSum(@StringRes label: Int, amount: BigDecimal, home: Currency, tag: String) {
+    Row(Modifier.fillMaxWidth().testTag(tag)) {
+        Text(str(label), color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        Text(Money.format(amount, home), color = XpenzesColors.text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
     }
 }
 

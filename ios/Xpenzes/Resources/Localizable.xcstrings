@@ -1918,6 +1918,29 @@
         }
       }
     },
+    "Amounts are rounded, so the list can differ slightly from the totals.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "金額は端数処理しているため、一覧の合計が表示の合計とわずかに異なることがあります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "金额经过四舍五入，因此列表相加可能与总额略有出入。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "金額經過四捨五入，因此清單相加可能與總額略有出入。"
+          }
+        }
+      }
+    },
     "Appearance": {
       "extractionState": "manual",
       "localizations": {
@@ -5345,6 +5368,29 @@
         }
       }
     },
+    "Every expense in this total, newest first. Other currencies are converted to %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この合計に含まれるすべての支出です（新しい順）。ほかの通貨は%@に換算しています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "计入总额的每笔支出，按时间从新到旧排列。其他货币已换算为 %@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "計入總額的每筆支出，由新到舊排列。其他貨幣已換算為 %@。"
+          }
+        }
+      }
+    },
     "Everyone is square! No open debts. ✓": {
       "extractionState": "manual",
       "localizations": {
@@ -6146,6 +6192,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@偏好的收款方式"
+          }
+        }
+      }
+    },
+    "How is this calculated?": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この金額の計算方法"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是怎么算出来的？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這是怎麼算出來的？"
           }
         }
       }
@@ -10681,6 +10750,29 @@
         }
       }
     },
+    "Show more": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もっと見る"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示更多"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示更多"
+          }
+        }
+      }
+    },
     "Show names": {
       "extractionState": "manual",
       "localizations": {
@@ -14062,6 +14154,29 @@
         }
       }
     },
+    "You paid": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払った額"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你支付了"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你支付了"
+          }
+        }
+      }
+    },
     "You paid %@ · Your share %@": {
       "extractionState": "manual",
       "localizations": {
@@ -14518,6 +14633,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的個人資料、聊天訊息、照片、留言和備註都會被刪除。為了讓大家的餘額保持正確，共同支出會以「已刪除的使用者」的名義保留在群組中。你的好友關係將解除，沒有其他成員的群組將被刪除，你擁有的群組將移交給加入最久的成員。"
+          }
+        }
+      }
+    },
+    "Your share": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分の負担"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的份额"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的分攤"
+          }
+        }
+      }
+    },
+    "Your share %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分の負担 %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的份额 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的分攤 %@"
           }
         }
       }

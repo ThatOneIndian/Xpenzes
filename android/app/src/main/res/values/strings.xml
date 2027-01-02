@@ -35,6 +35,7 @@
     <string name="allow_camera_access_in_settings_to_take_photos">Allow camera access in Settings to take photos.</string>
     <string name="already_have_an_account_sign_in">Already have an account? Sign In</string>
     <string name="amount_n_n2">Amount: %1$s → %2$s</string>
+    <string name="amounts_are_rounded_so_the_list_can_differ_slightly_from_the">Amounts are rounded, so the list can differ slightly from the totals.</string>
     <string name="appearance">Appearance</string>
     <string name="archive_group">Archive group</string>
     <string name="archived_n">Archived (%1$s)</string>
@@ -179,6 +180,7 @@
     <string name="enter_your_password_to_continue">Enter your password to continue.</string>
     <string name="equal">Equal</string>
     <string name="error">Error</string>
+    <string name="every_expense_in_this_total_newest_first_other_currencies_ar">Every expense in this total, newest first. Other currencies are converted to %1$s.</string>
     <string name="everyone_is_square_no_open_debts">Everyone is square! No open debts. ✓</string>
     <string name="expense_deleted">Expense deleted</string>
     <string name="expense_finalized">Expense Finalized</string>
@@ -214,6 +216,7 @@
     <string name="highlights">Highlights</string>
     <string name="home">Home</string>
     <string name="home_currency">Home currency</string>
+    <string name="how_is_this_calculated">How is this calculated?</string>
     <string name="how_n_likes_to_be_paid">How %1$s likes to be paid</string>
     <string name="how_to_pay_me">How to pay me</string>
     <string name="if_an_account_exists_for_n_weve_sent_a_code">If an account exists for %1$s, we\'ve sent a code.</string>
@@ -472,6 +475,7 @@
     <string name="shopping">Shopping</string>
     <string name="show_all">Show all</string>
     <string name="show_amounts">Show amounts</string>
+    <string name="show_more">Show more</string>
     <string name="show_names">Show names</string>
     <string name="show_only_since_you_were_last_even">Show only since you were last even</string>
     <string name="shown_in_n">Shown in %1$s</string>
@@ -622,6 +626,7 @@
     <string name="you_owe">You owe</string>
     <string name="you_owe_n">You owe %1$s</string>
     <string name="you_owe_n_2">you owe %1$s</string>
+    <string name="you_paid">You paid</string>
     <string name="you_paid_n_your_share_n2">You paid %1$s · Your share %2$s</string>
     <string name="you_wont_be_able_to_sign_in_with_n_any_more">You won\'t be able to sign in with %1$s any more.</string>
     <string name="you_wont_see_their_messages_or_comments_and_neither_of_you_c">You won\'t see their messages or comments, and neither of you can send the other friend requests or direct messages. Shared expenses and balances stay. They won\'t be told.</string>
@@ -635,6 +640,8 @@
     <string name="your_new_password_needs_at_least_n_characters">Your new password needs at least %1$s characters.</string>
     <string name="your_password_has_been_updated">Your password has been updated.</string>
     <string name="your_profile_chat_messages_photos_comments_and_notes_are_del">Your profile, chat messages, photos, comments and notes are deleted. Shared expenses stay in your groups under \"Deleted user\", so everyone\'s balances stay right. Your friendships end, groups with nobody else left are deleted, and groups you own pass to their longest-standing member.</string>
+    <string name="your_share">Your share</string>
+    <string name="your_share_n">Your share %1$s</string>
     <string name="your_share_of_this_months_expenses_will_show_up_here">Your share of this month\'s expenses will show up here.</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">Your shared expenses stay; you just won\'t be friends with %1$s any more.</string>
     <string name="youre_not_in_any_other_groups_yet">You\'re not in any other groups yet.</string>

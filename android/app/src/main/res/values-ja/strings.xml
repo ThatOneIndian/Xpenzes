@@ -34,6 +34,7 @@
     <string name="allow_camera_access_in_settings_to_take_photos">写真を撮るには、設定でカメラへのアクセスを許可してください。</string>
     <string name="already_have_an_account_sign_in">アカウントをお持ちの方はサインイン</string>
     <string name="amount_n_n2">金額：%1$s → %2$s</string>
+    <string name="amounts_are_rounded_so_the_list_can_differ_slightly_from_the">金額は端数処理しているため、一覧の合計が表示の合計とわずかに異なることがあります。</string>
     <string name="appearance">外観</string>
     <string name="archive_group">グループをアーカイブ</string>
     <string name="archived_n">アーカイブ済み（%1$s）</string>
@@ -178,6 +179,7 @@
     <string name="enter_your_password_to_continue">続けるにはパスワードを入力してください。</string>
     <string name="equal">均等</string>
     <string name="error">エラー</string>
+    <string name="every_expense_in_this_total_newest_first_other_currencies_ar">この合計に含まれるすべての支出です（新しい順）。ほかの通貨は%1$sに換算しています。</string>
     <string name="everyone_is_square_no_open_debts">全員精算済みです！未払いはありません。✓</string>
     <string name="expense_deleted">支出を削除しました</string>
     <string name="expense_finalized">支出が確定しました</string>
@@ -213,6 +215,7 @@
     <string name="highlights">ハイライト</string>
     <string name="home">ホーム</string>
     <string name="home_currency">基準通貨</string>
+    <string name="how_is_this_calculated">この金額の計算方法</string>
     <string name="how_n_likes_to_be_paid">%1$sさんの希望する支払い方法</string>
     <string name="how_to_pay_me">支払い方法</string>
     <string name="if_an_account_exists_for_n_weve_sent_a_code">%1$s のアカウントが存在する場合、コードを送信しました。</string>
@@ -468,6 +471,7 @@
     <string name="shopping">買い物</string>
     <string name="show_all">すべて表示</string>
     <string name="show_amounts">金額を表示</string>
+    <string name="show_more">もっと見る</string>
     <string name="show_names">名前を表示</string>
     <string name="show_only_since_you_were_last_even">前回の精算以降のみ表示</string>
     <string name="shown_in_n">%1$sで表示</string>
@@ -618,6 +622,7 @@
     <string name="you_owe">支払う金額</string>
     <string name="you_owe_n">%1$sさんへの支払い</string>
     <string name="you_owe_n_2">支払い %1$s</string>
+    <string name="you_paid">支払った額</string>
     <string name="you_paid_n_your_share_n2">支払った額 %1$s・自分の負担 %2$s</string>
     <string name="you_wont_be_able_to_sign_in_with_n_any_more">今後%1$sでサインインできなくなります。</string>
     <string name="you_wont_see_their_messages_or_comments_and_neither_of_you_c">相手のメッセージやコメントは表示されなくなり、お互いに友達リクエストやダイレクトメッセージを送れなくなります。共有した支出と残高は残ります。相手には通知されません。</string>
@@ -631,6 +636,8 @@
     <string name="your_new_password_needs_at_least_n_characters">新しいパスワードは%1$s文字以上にしてください。</string>
     <string name="your_password_has_been_updated">パスワードを更新しました。</string>
     <string name="your_profile_chat_messages_photos_comments_and_notes_are_del">プロフィール、チャットのメッセージ、写真、コメント、メモは削除されます。全員の残高を正しく保つため、共有した支出は「削除されたユーザー」としてグループに残ります。友達関係は解除され、他にメンバーのいないグループは削除され、あなたがオーナーのグループは最も古いメンバーに引き継がれます。</string>
+    <string name="your_share">自分の負担</string>
+    <string name="your_share_n">自分の負担 %1$s</string>
     <string name="your_share_of_this_months_expenses_will_show_up_here">今月のあなたの負担額がここに表示されます。</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">共有した支出は残ります。%1$sさんと友達ではなくなるだけです。</string>
     <string name="youre_not_in_any_other_groups_yet">ほかに参加しているグループはまだありません。</string>
