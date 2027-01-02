@@ -241,6 +241,6 @@ None.
 - [x] Share as a picture on Android: unit tests, acceptance step 10 (emulator, 2026-12-28)
 - [x] Compare two groups on iOS: unit tests, acceptance step 11 (simulator, 2027-01-02)
 - [x] Compare two groups on Android: unit tests, acceptance step 11 (emulator, 2027-01-02)
-- [ ] How is this calculated on iOS: fixture tests, acceptance step 12 (simulator)
-- [ ] How is this calculated on Android: fixture tests, acceptance step 12 (emulator)
+- [x] How is this calculated on iOS: fixture tests, acceptance step 12 (simulator, 2027-01-02)
+- [x] How is this calculated on Android: fixture tests, acceptance step 12 (emulator, 2027-01-02)
 - [x] Spec updated with anything learned
