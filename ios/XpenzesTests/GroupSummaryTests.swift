@@ -20,7 +20,9 @@ struct GroupSummaryFixtureTests {
         struct Share: Decodable { let expenseId: Int; let userId: String; let amount: String }
         struct Person: Decodable { let id: String; let paid: String; let share: String; let net: String; let former: Bool }
         struct Category: Decodable { let id: String; let amount: String }
+        struct Part: Decodable { let expenseId: Int; let amount: String; let share: String }
         struct Expected: Decodable {
+            let parts: [Part]
             let total: String
             let count: Int
             let pendingCount: Int
@@ -64,6 +66,13 @@ struct GroupSummaryFixtureTests {
                 expenses: expenses, shares: shares, members: c.members.map(Self.uuid),
                 since: c.since.map(Self.date), scale: c.homeDecimals
             ) { expense, amount in amount * rates[expense.id]! }
+
+            let parts = SpendingSummary.parts(
+                expenses: expenses, shares: shares, me: Self.uuid("a"), since: c.since.map(Self.date), scale: c.homeDecimals
+            ) { expense, amount in amount * rates[expense.id]! }
+            #expect(parts.map(\.id) == c.expected.parts.map(\.expenseId), "\(c.name): parts order")
+            #expect(parts.map(\.amount) == c.expected.parts.map { Money.parse($0.amount)! }, "\(c.name): part amounts")
+            #expect(parts.map(\.share) == c.expected.parts.map { Money.parse($0.share)! }, "\(c.name): part shares")
 
             #expect(summary.total == Money.parse(c.expected.total)!, "\(c.name): total")
             #expect(summary.count == c.expected.count, "\(c.name): count")

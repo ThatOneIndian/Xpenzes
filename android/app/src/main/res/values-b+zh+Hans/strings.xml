@@ -34,6 +34,7 @@
     <string name="allow_camera_access_in_settings_to_take_photos">请在设置中允许访问相机以拍照。</string>
     <string name="already_have_an_account_sign_in">已有账号？登录</string>
     <string name="amount_n_n2">金额：%1$s → %2$s</string>
+    <string name="amounts_are_rounded_so_the_list_can_differ_slightly_from_the">金额经过四舍五入，因此列表相加可能与总额略有出入。</string>
     <string name="appearance">外观</string>
     <string name="archive_group">归档群组</string>
     <string name="archived_n">已归档（%1$s）</string>
@@ -178,6 +179,7 @@
     <string name="enter_your_password_to_continue">请输入密码以继续。</string>
     <string name="equal">均分</string>
     <string name="error">错误</string>
+    <string name="every_expense_in_this_total_newest_first_other_currencies_ar">计入总额的每笔支出，按时间从新到旧排列。其他货币已换算为 %1$s。</string>
     <string name="everyone_is_square_no_open_debts">大家都结清了！没有未结欠款。✓</string>
     <string name="expense_deleted">支出已删除</string>
     <string name="expense_finalized">支出已确定</string>
@@ -213,6 +215,7 @@
     <string name="highlights">亮点</string>
     <string name="home">首页</string>
     <string name="home_currency">主要货币</string>
+    <string name="how_is_this_calculated">这是怎么算出来的？</string>
     <string name="how_n_likes_to_be_paid">%1$s希望的收款方式</string>
     <string name="how_to_pay_me">如何向我付款</string>
     <string name="if_an_account_exists_for_n_weve_sent_a_code">如果 %1$s 有对应账号，我们已发送验证码。</string>
@@ -468,6 +471,7 @@
     <string name="shopping">购物</string>
     <string name="show_all">显示全部</string>
     <string name="show_amounts">显示金额</string>
+    <string name="show_more">显示更多</string>
     <string name="show_names">显示姓名</string>
     <string name="show_only_since_you_were_last_even">仅显示上次结清之后的记录</string>
     <string name="shown_in_n">以 %1$s 显示</string>
@@ -618,6 +622,7 @@
     <string name="you_owe">应付</string>
     <string name="you_owe_n">你欠%1$s</string>
     <string name="you_owe_n_2">你欠 %1$s</string>
+    <string name="you_paid">你支付了</string>
     <string name="you_paid_n_your_share_n2">你支付了 %1$s · 你的份额 %2$s</string>
     <string name="you_wont_be_able_to_sign_in_with_n_any_more">之后将无法再使用 %1$s 登录。</string>
     <string name="you_wont_see_their_messages_or_comments_and_neither_of_you_c">你将看不到对方的消息和评论，双方也无法互相发送好友请求或私信。共同支出和余额会保留。对方不会收到通知。</string>
@@ -631,6 +636,8 @@
     <string name="your_new_password_needs_at_least_n_characters">新密码至少需要 %1$s 个字符。</string>
     <string name="your_password_has_been_updated">你的密码已更新。</string>
     <string name="your_profile_chat_messages_photos_comments_and_notes_are_del">你的个人资料、聊天消息、照片、评论和备注都会被删除。为了让大家的余额保持正确，共同支出会以“已删除的用户”的名义保留在群组中。你的好友关系将解除，没有其他成员的群组将被删除，你拥有的群组将转交给加入最久的成员。</string>
+    <string name="your_share">你的份额</string>
+    <string name="your_share_n">你的份额 %1$s</string>
     <string name="your_share_of_this_months_expenses_will_show_up_here">你本月分摊的支出会显示在这里。</string>
     <string name="your_shared_expenses_stay_you_just_wont_be_friends_with_n_an">共同支出会保留，只是你和%1$s不再是好友。</string>
     <string name="youre_not_in_any_other_groups_yet">你还没有加入其他群组。</string>

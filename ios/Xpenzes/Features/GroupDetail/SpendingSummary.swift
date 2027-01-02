@@ -106,4 +106,32 @@ struct SpendingSummary: Equatable {
             .sorted { $0.amount != $1.amount ? $0.amount > $1.amount : (rank($0.id), $0.id) < (rank($1.id), $1.id) }
         return summary
     }
+
+    /// One line of "How is this calculated?" (rule 31): a counted expense and my part of it.
+    struct Part: Equatable, Identifiable {
+        let expense: GroupExpense
+        let amount: Decimal
+        let share: Decimal
+        var id: Int { expense.id }
+    }
+
+    /// Rule 31: the counted expenses, newest first, each rounded on its own.
+    static func parts(
+        expenses: [GroupExpense],
+        shares: [ExpenseShare],
+        me: UUID?,
+        since: Date?,
+        until: Date? = nil,
+        scale: Int,
+        toHome: (GroupExpense, Decimal) -> Decimal
+    ) -> [Part] {
+        var mine: [Int: Decimal] = [:]
+        for share in shares where share.userID == me { mine[share.expenseID, default: 0] += share.amount }
+        return expenses.filter { isCounted($0, since: since, until: until) }
+            .sorted { ($0.createdAt, $0.id) > ($1.createdAt, $1.id) }
+            .map { expense in
+                Part(expense: expense, amount: Money.round(toHome(expense, expense.amount), scale: scale),
+                     share: Money.round(toHome(expense, mine[expense.id] ?? 0), scale: scale))
+            }
+    }
 }

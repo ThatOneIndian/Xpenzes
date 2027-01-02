@@ -49,6 +49,15 @@ class GroupSummaryFixtureTest {
             ) { e, amount -> amount * rates.getValue(e.id) }
 
             val expected = c.getValue("expected").jsonObject
+            val parts = SpendingSummary.parts(
+                expenses, shares, me = "a", since = c.strOrNull("since")?.let(Instant::parse), scale = c.getValue("homeDecimals").jsonPrimitive.int,
+            ) { e, amount -> amount * rates.getValue(e.id) }
+            val wantParts = expected.list("parts")
+            assertEquals("$name: parts order", wantParts.map { it.getValue("expenseId").jsonPrimitive.long }, parts.map { it.expense.id })
+            wantParts.zip(parts).forEach { (want, got) ->
+                assertMoney("$name: part ${got.expense.id}", want.str("amount"), got.amount)
+                assertMoney("$name: part ${got.expense.id} share", want.str("share"), got.share)
+            }
             assertMoney("$name: total", expected.str("total"), summary.total)
             assertEquals("$name: count", expected.getValue("count").jsonPrimitive.int, summary.count)
             assertEquals("$name: pending", expected.getValue("pendingCount").jsonPrimitive.int, summary.pendingCount)

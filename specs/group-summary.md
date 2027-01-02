@@ -25,6 +25,8 @@ with their share?", plus the fun facts: who spent the most, the priciest day, th
      yet." / "<n> pending expenses aren't counted yet." (`summary_pending_note`).
      When I am a member, a line "You paid <x> · Your share <y>" (`stats_mine`), and when they
      apply "<x> per person" (`stats_per_person`) and "<x> per day over <n> days" (`stats_per_day`).
+     When an expense is counted, a toggle "How is this calculated?" (`stats_parts_toggle`), closed at first,
+     opens the list behind the total (rules 31-32).
   - **Share as a picture** (`stats_share_button`), under the total card, when at least one expense is
     counted. Opens the share sheet below.
   - **Compare with another group** (`stats_compare_button`), next to it under the same condition. Opens the
@@ -157,6 +159,19 @@ summed at full precision and rounded once for display.
 30. **By category:** every category either group used, biggest combined amount first, ties by category id. Zero
     for a group that has none. Each bar is a whole percent of the biggest amount shown for any category on either side.
 
+### How is this calculated? (Beta 8, the owner asked for it 2027-01-02)
+31. **The list** (`stats_parts_list`): "Every expense in this total, newest first. Other currencies are converted to
+    <HOME>.", then a row per counted expense (rule 1, the chosen period), newest first, ties by highest id
+    (`stats_part_<expenseId>`): description, "<date> · <payers> paid" (every payer named), and the original amount when
+    it isn't in the home currency; on the right the converted amount and "Your share <y>" (zero when I'm not in
+    the split). Tapping a row closes Stats and opens that expense. The first 20 show; "Show more"
+    (`stats_parts_more`) adds 50. Under the rows: "Total spent" (`stats_parts_total`), "Your share"
+    (`stats_parts_share`) and "You paid" (`stats_parts_paid`), the same numbers as the card (rules 3 and 4).
+    When I'm not a member, nothing about my share or payments shows.
+32. **Rounding.** Each row is rounded on its own; the totals are not the sum of rounded rows (rule 4.3). When
+    all rows together differ from the total, or from my share, a note says so: "Amounts are rounded, so the list can
+    differ slightly from the totals." (`stats_parts_rounding`).
+
 ## Data
 No backend change. Reads what `GroupDetailAPI.load` already selects: `expenses` (with
 `is_pending` from PR 102, `exchange_rate_to_usd`), `expense_splits`, accepted `group_members`.
@@ -177,6 +192,9 @@ default is 1,000) would be counted short, here and on the group screen.
 `stats_compare_button`, `compare_group_<groupId>`, `compare_no_groups`, `compare_difference`, `compare_total`,
 `compare_count`, `compare_per_person`, `compare_per_day`, `compare_biggest`, `compare_category_<categoryId>`,
 `compare_change`, `compare_retry`
+
+`stats_parts_toggle`, `stats_parts_list`, `stats_part_<expenseId>`, `stats_parts_more`, `stats_parts_total`,
+`stats_parts_share`, `stats_parts_paid`, `stats_parts_rounding`
 
 ## Acceptance flow
 Group "Tokyo trip" with A (home USD), B and C:
@@ -200,11 +218,14 @@ Group "Tokyo trip" with A (home USD), B and C:
 11. Compare: with a second group "Osaka" holding one $20.00 food expense, compare Tokyo trip with it → both
     totals, "Tokyo trip spent $89.50 more.", and Food & Drink with an amount on both sides. Archive Osaka →
     it is still offered, under Archived.
+12. How is this calculated, as A after steps 1-2 → Taxi first ("B paid", ¥3000, $19.50, Your share $9.75), then
+    Dinner ($90.00, Your share $30.00); Total spent $109.50, Your share $39.75, You paid $90.00, no rounding
+    note. Tapping Dinner opens it. The pending "Car rental" and the settle-up are not in the list.
 
 ## Fixtures
 `shared/fixtures/groupSummary.json`, function `SpendingSummary.compute(expenses, shares, members,
 since, toHome)`. Each expense carries `homeRate` (home units per unit of its currency), so the
-test's converter is `amount × homeRate`.
+test's converter is `amount × homeRate`. `expected.parts` is `SpendingSummary.parts` for user a (rule 31).
 `shared/fixtures/groupStats.json`, function `GroupStats.compute`, for rules 8-20: the time zone decides the days.
 
 ## Open questions
@@ -220,4 +241,6 @@ None.
 - [x] Share as a picture on Android: unit tests, acceptance step 10 (emulator, 2026-12-28)
 - [x] Compare two groups on iOS: unit tests, acceptance step 11 (simulator, 2027-01-02)
 - [x] Compare two groups on Android: unit tests, acceptance step 11 (emulator, 2027-01-02)
+- [x] How is this calculated on iOS: fixture tests, acceptance step 12 (simulator, 2027-01-02)
+- [x] How is this calculated on Android: fixture tests, acceptance step 12 (emulator, 2027-01-02)
 - [x] Spec updated with anything learned
